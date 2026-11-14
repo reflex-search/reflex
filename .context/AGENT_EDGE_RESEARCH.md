@@ -985,3 +985,46 @@ Cost of S (the `reflex` plugin) ÷ grep, tokio unless named; vs A / vs Askills:
 | explain | 0.61× / 0.63×, acc = | 0.82× / 0.80×, acc = | 0.82× / 0.88×, acc = |
 | impact-wide | 0.63× / 0.62×, acc +0.014 | 1.01× / 0.95×, acc = | 0.84× / 0.83×, acc +0.03 |
 | tests | 0.89×, −0.035 (ripgrep 1.09×, −0.229) | 1.06×, +0.047 (pooled) | not measured |
+
+## Tests design: why the walk misses, and a filter — 2026-11-14, offline, `0308e13`
+
+Prototype: `$S/tests_proto.py` (scratch; the walk of `score_tests.py` plus guards,
+dead ends and a trait hop). Binary `frozen-leftout`. 16 questions (8 ripgrep, 8 tokio),
+keys from a test run (`tests_keys.py`). F1 counts compiled files only.
+
+Error classes of the `--at` walk (offline F1 0.564, reach recall 0.615):
+
+| Class | Questions | What happens |
+| --- | --- | --- |
+| data guard (over-reach) | `quit_byte`, `binary_data`, `globals`, `async_trace_leaf` | the call sits under a condition only some tests turn on: `glue.rs:83` `&& self.config.binary.quit_byte().is_some()`; 101 tests reach it, 6 run it |
+| trait dispatch (miss) | `trim_ascii_prefix`, `copy_to`, part of `quit_byte` | the walk dies in `impl Sink for StandardSink`, `impl AsyncRead for File`, `impl Drop for Reset`: callers go through the trait, so `--at` finds 0 uses |
+| unknown receiver (miss) | `is_cancelled`, `waker_ref` | `err.is_cancelled()` on a `match` binding with no written type |
+
+Measured:
+- **Trait hop** (at a dead end in `impl Trait for Type`, go on from every function
+  that names `Type`): reach recall 0.615 → **0.740** (`trim_ascii_prefix` 0 → 1.00,
+  `copy_to` 0 → 1.00), F1 0.564 → 0.595: precision falls (70 and 31 tests).
+- **Body filter on the reach, best word the walk output shows** (an upper bound: it
+  picks the word with the key): F1 0.595 → 0.686. Reach caps it: `quit_byte` reaches 2
+  of its 6 key tests.
+- **Body filter over every test in scope**: tests whose body names `binary_detection(`
+  or `BinaryDetection::quit` are exactly the 6 `quit_byte` key tests (F1 1.00, walk 0.04).
+  Tests in `fs/file/tests.rs` that call `.read(`: 13, all 8 `copy_to` key tests (F1 0.76).
+- A guard shows on a first or second hop in 12 of 16 questions (some are only closures,
+  `loom::model(|| {`); the setter the agent needs
+  (`binary_detection`) is a word of the guard (`searcher.binary_detection().quit_byte()`).
+
+Design (not built):
+1. **Walk in one call**: `rfx refs X --at P:L --tests` (MCP: hidden `tests: true`)
+   walks callers to test functions server-side, with the trait hop, and stops at hub
+   callers (most tests reach them). Each test row carries the hop chain; each hop its
+   guard line. Replaces the 3–8 `--at` turns per question.
+2. **Test-marked callers**: in `find_references`, `in` names a test as a test
+   (`[in test binary1:693]`), and `--tests` on a plain `rfx refs NAME` keeps only uses
+   inside tests. Then "which tests turn on the guard" is one call:
+   `rfx refs binary_detection --tests`.
+3. Routing: "walk with `--tests`; at a guard, list the tests that set what it reads
+   (`rfx refs SETTER --tests`)". Live gate: tests sessions, Haiku and Sonnet, 3 trials.
+
+Not solved by this: unknown receivers (`is_cancelled`), and guards on runtime data no
+test body names (`globals`: signal driver on).
