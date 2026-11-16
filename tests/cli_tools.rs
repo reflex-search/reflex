@@ -491,3 +491,106 @@ fn refs_at_groups_a_long_left_out_list_by_file() {
     );
     assert!(!text.contains("y.run()"), "no text past the cap: {text}");
 }
+
+/// `rfx refs X --at P:L --tests`: the walk from one function up to the tests, with
+/// the guard of each call, the trait hop (a method called only through its trait goes
+/// on from the functions that name the type) and helpers in test modules followed.
+/// `rfx refs X --tests`: only the uses inside test functions, marked `[in test f:L]`.
+#[test]
+fn refs_tests_walks_to_the_tests_and_marks_test_callers() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "pub struct Cfg { pub quit: bool }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         pub fn mid(c: &Cfg) -> u32 {\n\
+         \x20   if c.quit {\n\
+         \x20       leaf()\n\
+         \x20   } else {\n\
+         \x20       0\n\
+         \x20   }\n\
+         }\n\
+         pub trait Sink { fn sink(&self) -> u32; }\n\
+         pub struct S;\n\
+         impl Sink for S {\n\
+         \x20   fn sink(&self) -> u32 { leaf() }\n\
+         }\n\
+         pub fn make() -> S { S }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn quits() { mid(&Cfg { quit: true }); }\n\
+         \x20   #[tokio::test]\n\
+         \x20   async fn makes() { make(); }\n\
+         \x20   fn helper() -> u32 { leaf() }\n\
+         \x20   #[test]\n\
+         \x20   fn plain() { assert_eq!(helper(), 1); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:2", "--tests"],
+    );
+    assert_eq!(walk["test_count"], 3, "{walk}");
+    assert_eq!(
+        walk["tests"]["src/a.rs"],
+        json!([
+            [20, "quits", "mid"],
+            [22, "makes", "make"],
+            [25, "plain", "helper"]
+        ]),
+        "{walk}"
+    );
+    let functions = walk["functions"].as_array().unwrap();
+    let mid = functions.iter().find(|f| f["fn"] == "mid").unwrap();
+    assert_eq!(mid["guard"], "4: if c.quit", "{walk}");
+    let make = functions.iter().find(|f| f["fn"] == "make").unwrap();
+    assert_eq!(make["calls"], "S", "{walk}");
+    assert_eq!(make["via"], "sink is in impl Sink for S", "{walk}");
+
+    let out = rfx(root, &["refs", "leaf", "--at", "src/a.rs:2", "--tests"]);
+    let text = stdout(&out);
+    assert!(
+        text.contains("mid src/a.rs:3 calls leaf at 5; guard 4: if c.quit"),
+        "{text}"
+    );
+    assert!(
+        text.contains("make src/a.rs:15 names S at 15 (trait hop: sink is in impl Sink for S)"),
+        "{text}"
+    );
+    assert!(
+        text.contains("  src/a.rs: 20 quits<-mid, 22 makes<-make, 25 plain<-helper"),
+        "{text}"
+    );
+
+    let plain = json_out(root, &["refs", "mid", "--json", "--tests"]);
+    let refs = plain["references"].as_array().unwrap();
+    assert_eq!(refs.len(), 1, "{plain}");
+    assert_eq!(refs[0]["line"], 20);
+    assert_eq!(refs[0]["in_test"], true);
+    let none = json_out(root, &["refs", "leaf", "--json", "--tests"]);
+    assert_eq!(none["returned_count"], 0, "{none}");
+    assert_eq!(none["not_in_tests"], 4, "{none}");
+    let out = rfx(root, &["refs", "mid", "--tests"]);
+    assert!(
+        stdout(&out).contains("[in test quits:20]"),
+        "{}",
+        stdout(&out)
+    );
+    // `--at` rows carry the mark too.
+    let at = json_out(root, &["refs", "mid", "--at", "src/a.rs:3", "--json"]);
+    let rows = at["references"].as_array().unwrap();
+    assert!(
+        rows.iter().any(|r| r["line"] == 20 && r["in_test"] == true),
+        "{at}"
+    );
+}

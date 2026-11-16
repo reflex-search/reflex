@@ -38,7 +38,7 @@ keeps the uses of one.
 | Where does X occur | `rfx locations X` (add `--preview` for the line text) |
 | Every use of X in code, not comments or strings | `rfx refs X` (`--count` for the number) |
 | Callers of the X defined at one line, or what breaks if it changes (Rust) | `rfx refs X --at src/a.rs:35` (only that definition's uses; `[import]` lines marked) |
-| Which tests reach X (Rust) | Walk callers up: for each `[in f:LINE]`, run `rfx refs f --at <that file>:LINE`, until the callers are test functions. At a caller most tests reach (runtime setup, `block_on`), stop the walk and list every test that uses it |
+| Which tests run X (Rust) | `rfx refs X --at src/a.rs:35 --tests`: one call walks the callers up to the tests (trait methods through the types that implement them). Each call near X shows its guard, the condition it runs under. A test runs X only if it makes each guard true: `rfx refs SETTER --tests` lists the tests that call what sets the value a guard reads (`[in test f:LINE]`); keep the walk's tests that do. Uses inside tests only: `rfx refs X --tests` |
 | Where is X defined | `rfx query X --symbols --json` (narrow with `--kind function`) |
 | The full body of a definition | `rfx query X --symbols --expand --json` |
 | Lines around each match | `rfx query X -C 3 --json` |

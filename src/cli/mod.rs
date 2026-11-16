@@ -383,6 +383,11 @@ pub enum Command {
         /// out; lines it cannot place are listed apart.
         #[arg(long, value_name = "PATH:LINE")]
         at: Option<String>,
+
+        /// Only the uses inside test functions. With --at: walk the callers of that
+        /// function up to the tests that reach it, with the condition each call runs under
+        #[arg(long)]
+        tests: bool,
     },
 
     /// List every matching line, by file (the MCP `list_locations`)
@@ -1521,6 +1526,7 @@ impl Cli {
                 limit,
                 offset,
                 at,
+                tests,
             }) => tools::handle_refs(
                 filters,
                 tools::RefsOptions {
@@ -1530,6 +1536,7 @@ impl Cli {
                     limit,
                     offset,
                     at,
+                    tests,
                 },
                 no_update,
             ),

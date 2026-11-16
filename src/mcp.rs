@@ -360,7 +360,7 @@ const HIDDEN_TOOLS: [&str; 4] = [
 /// were ~1.2K of the 8,054 characters of the six listed schemas. The server still
 /// accepts them: [`tool_specs`] validates against the full schemas in [`tool_list`].
 /// `offset` stays listed, because the `search_code` description pages with it.
-const HIDDEN_PARAMS: [&str; 7] = [
+const HIDDEN_PARAMS: [&str; 8] = [
     "exclude",
     "force",
     "dependencies",
@@ -369,6 +369,8 @@ const HIDDEN_PARAMS: [&str; 7] = [
     "exact",
     // `find_references` `at` (task 2.x, `bind.rs`): unlisted until it is measured.
     "at",
+    // `find_references` `tests`: uses in tests only; with `at`, the walk to the tests.
+    "tests",
 ];
 
 /// The tools whose listed schemas drop [`HIDDEN_PARAMS`]. `search_ast` and
@@ -474,6 +476,7 @@ fn tool_list() -> Vec<Value> {
                 "kind": {"type": "string", "description": "Symbol kind of the definition"},
                 "include_strings": {"type": "boolean", "description": "Keep matches in strings and comments"},
                 "at": {"type": "string", "description": "path:line of one Rust fn: only uses of that fn, each with its caller (in); unsure lines in possible"},
+                "tests": {"type": "boolean", "description": "Only uses inside test functions; with at, walk callers up to the tests that reach the fn"},
                 "mode": mode,
                 "limit": limit,
                 "offset": offset
@@ -798,6 +801,7 @@ const BOOL_ARG_KEYS: &[&str] = &[
     "include_strings",
     "preview",
     "reverse",
+    "tests",
     "structure",
     "file_types",
     "project_type",
@@ -2821,6 +2825,9 @@ fn dispatch_tool(
             // `at: "path:line"`: keep only the uses of THE function defined there
             // (`bind.rs`); every use is checked, so paging does not apply.
             let at = arguments["at"].as_str().map(|s| s.to_string());
+            // `tests: true`: the uses inside test functions; with `at`, the walk from
+            // that function up to the tests (`walk_tests`).
+            let tests = arguments["tests"].as_bool().unwrap_or(false);
 
             let language = parse_language(lang);
             let parsed_kind = parse_symbol_kind(kind);
@@ -2981,7 +2988,7 @@ fn dispatch_tool(
                 use_regex: false,
                 // REF-191: default to the one-call page size so "find all callers"
                 // returns the full set instead of paginating at 50.
-                limit: if at.is_some() {
+                limit: if at.is_some() || tests {
                     None
                 } else {
                     limit.map(|l| l.min(500)).or(Some(DEFAULT_MCP_RESULT_LIMIT))
@@ -3001,7 +3008,7 @@ fn dispatch_tool(
                 glob_patterns,
                 exclude_patterns,
                 paths_only: false,
-                offset: if at.is_some() { None } else { offset },
+                offset: if at.is_some() || tests { None } else { offset },
                 force,
                 suppress_output: true,
                 include_dependencies: false,
@@ -3011,35 +3018,28 @@ fn dispatch_tool(
                 ..Default::default()
             };
 
-            let ref_response = engine.search_with_metadata(&pattern, ref_filter)?;
+            let ref_response = engine.search_with_metadata(&pattern, ref_filter.clone())?;
 
             // Flatten references to compact {path, line, preview} array,
             // excluding matches inside string literals or comments (unless include_strings).
-            let mut references: Vec<serde_json::Value> = ref_response.results.iter()
-                .flat_map(|fg| {
-                    let file = if include_strings { None } else { file_regions(root, fg) };
-                    let pattern = &pattern;
-                    fg.matches.iter()
-                        .filter(move |m| {
-                            include_strings
-                                || !reference_is_non_code(
-                                    file.as_ref(),
-                                    fg.language,
-                                    m,
-                                    pattern,
-                                    !contains,
-                                )
-                        })
-                        .map(move |m| {
-                            json!({
-                                "path": fg.path,
-                                "line": m.span.start_line,
-                                "preview": crate::cli::truncate_preview(&m.preview, DEFAULT_MCP_PREVIEW_LENGTH)
-                            })
-                        })
-                })
-                .collect();
+            let mut references =
+                code_rows(root, &ref_response, &pattern, include_strings, contains);
 
+            if let Some(at) = &at
+                && tests
+            {
+                let mut response =
+                    walk_tests(root, at, &pattern, &engine, &ref_filter, include_strings)?;
+                response["status"] = json!(ref_response.status);
+                annotate_literal_fields(
+                    &mut response,
+                    &ref_response.warnings,
+                    ref_response.hint.as_deref(),
+                    ref_response.excluded_reason,
+                    ref_response.excluded_by_default,
+                );
+                return Ok(response);
+            }
             if let Some(at) = &at {
                 let mut response = bind_references(root, at, &pattern, &references, &engine)?;
                 response["status"] = json!(ref_response.status);
@@ -3080,6 +3080,9 @@ fn dispatch_tool(
                 if let Some(l) = f.caller_line {
                     r["in_line"] = json!(l);
                 }
+                if f.caller_test {
+                    r["in_test"] = json!(true);
+                }
                 // A definition the symbol cache missed (inside `cfg_rt! { … }`).
                 if let Some(kind) = f.defines {
                     let path = r["path"].clone();
@@ -3113,9 +3116,17 @@ fn dispatch_tool(
             //   filtered_out      — how many this page dropped. The missing number.
             //   total_references  — kept as an alias of pagination.total for callers
             //                       that already read it.
-            let returned_count = references.len();
             let page_matches: usize = ref_response.results.iter().map(|fg| fg.matches.len()).sum();
-            let filtered_out = page_matches.saturating_sub(returned_count);
+            let filtered_out = page_matches.saturating_sub(references.len());
+            // `tests`: keep the uses inside test functions; the rest are counted.
+            let not_in_tests = if tests {
+                let before = references.len();
+                references.retain(|r| r["in_test"] == json!(true));
+                Some(before - references.len())
+            } else {
+                None
+            };
+            let returned_count = references.len();
             let total_references = ref_response.pagination.total;
             let has_more = ref_response.pagination.has_more;
             // Plus what only the definition search knows (Swift has no symbols), once.
@@ -3140,6 +3151,9 @@ fn dispatch_tool(
                 "has_more": has_more,
                 "pagination": ref_response.pagination,
             });
+            if let Some(n) = not_in_tests {
+                response["not_in_tests"] = json!(n);
+            }
             annotate_literal_fields(
                 &mut response,
                 &engine_warnings,
@@ -3194,33 +3208,7 @@ fn bind_references(
             ))
         })
         .collect();
-    // Every line that defines a type of a given name (the binder resolves a
-    // receiver's type path when two types share the target's `impl` type name).
-    let type_defs = |t: &str| -> Vec<(String, usize)> {
-        let filter = QueryFilter {
-            language: Some(Language::Rust),
-            use_regex: true,
-            limit: None,
-            exclude_text: true,
-            suppress_output: true,
-            timeout_secs: 10,
-            ..Default::default()
-        };
-        let pat = format!(r"\b(struct|enum|union|type|trait)\s+{}\b", regex::escape(t));
-        engine
-            .search_with_metadata(&pat, filter)
-            .map(|r| {
-                r.results
-                    .iter()
-                    .flat_map(|fg| {
-                        fg.matches
-                            .iter()
-                            .map(|m| (fg.path.clone(), m.span.start_line))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
+    let type_defs = |t: &str| type_defs_in(engine, t);
     let binding = crate::bind::bind(root, at, pattern, &lines, &type_defs)?;
     let preview: std::collections::HashMap<(String, usize), &serde_json::Value> = references
         .iter()
@@ -3251,6 +3239,9 @@ fn bind_references(
         if let Some(n) = l.caller_line {
             row["in_line"] = json!(n);
         }
+        if l.caller_test {
+            row["in_test"] = json!(true);
+        }
         if l.import {
             row["import"] = json!(true);
         }
@@ -3276,16 +3267,7 @@ fn bind_references(
         }
         serde_json::Value::Object(by_file)
     });
-    let t = &binding.target;
-    let mut definition = json!({
-        "path": t.path,
-        "line": t.line,
-        "symbol": pattern,
-        "kind": if t.has_self || !t.free { "Method" } else { "Function" },
-    });
-    if let Some(ty) = &t.impl_type {
-        definition["impl"] = json!(ty);
-    }
+    let definition = definition_of(&binding.target, pattern);
     let mut out = json!({
         "definition": definition,
         "references": bound,
@@ -3297,6 +3279,348 @@ fn bind_references(
     match left_out_by_file {
         Some(g) => out["left_out_by_file"] = g,
         None => out["left_out"] = json!(left_out),
+    }
+    Ok(out)
+}
+
+/// The code lines that name `pattern` in a search answer, as `{path, line, preview}`
+/// rows: lines where it is only in a comment or a string are dropped (unless
+/// `include_strings`).
+fn code_rows(
+    root: &Path,
+    response: &crate::models::QueryResponse,
+    pattern: &str,
+    include_strings: bool,
+    contains: bool,
+) -> Vec<Value> {
+    response
+        .results
+        .iter()
+        .flat_map(|fg| {
+            let file = if include_strings { None } else { file_regions(root, fg) };
+            fg.matches
+                .iter()
+                .filter(move |m| {
+                    include_strings
+                        || !reference_is_non_code(file.as_ref(), fg.language, m, pattern, !contains)
+                })
+                .map(move |m| {
+                    json!({
+                        "path": fg.path,
+                        "line": m.span.start_line,
+                        "preview": crate::cli::truncate_preview(&m.preview, DEFAULT_MCP_PREVIEW_LENGTH)
+                    })
+                })
+        })
+        .collect()
+}
+
+/// Every line that defines a type of a given name (the binder resolves a receiver's
+/// type path when two types share the target's `impl` type name).
+fn type_defs_in(engine: &QueryEngine, t: &str) -> Vec<(String, usize)> {
+    let filter = QueryFilter {
+        language: Some(Language::Rust),
+        use_regex: true,
+        limit: None,
+        exclude_text: true,
+        suppress_output: true,
+        timeout_secs: 10,
+        ..Default::default()
+    };
+    let pat = format!(r"\b(struct|enum|union|type|trait)\s+{}\b", regex::escape(t));
+    engine
+        .search_with_metadata(&pat, filter)
+        .map(|r| {
+            r.results
+                .iter()
+                .flat_map(|fg| {
+                    fg.matches
+                        .iter()
+                        .map(|m| (fg.path.clone(), m.span.start_line))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The `definition` object of an `at` answer.
+fn definition_of(t: &crate::bind::Def, pattern: &str) -> Value {
+    let mut definition = json!({
+        "path": t.path,
+        "line": t.line,
+        "symbol": pattern,
+        "kind": if t.has_self || !t.free { "Method" } else { "Function" },
+    });
+    if let Some(ty) = &t.impl_type {
+        definition["impl"] = json!(ty);
+    }
+    if let Some(tr) = &t.trait_impl {
+        definition["trait"] = json!(tr);
+    }
+    definition
+}
+
+/// Deepest caller level a `tests` walk goes to.
+const WALK_DEPTH: usize = 8;
+/// Most functions a `tests` walk visits (tests not counted).
+const WALK_FUNCTIONS: usize = 300;
+/// A function with more uses outside tests than this is a hub (runtime setup,
+/// `block_on`): the walk keeps its uses inside tests and does not go past its other
+/// callers. ripgrep's `search_reader` (116 uses, 109 in tests) is not one: its 7 other
+/// callers lead to the `SearcherTester` tests. Without a stop,
+/// a tokio walk reached every runtime test and Haiku 5.5 gave up (2026-11-13).
+const HUB_USES: usize = 40;
+/// A function with no sure use is followed through its possible lines (a receiver with
+/// no written type) when there are this many or fewer; more means a common name.
+const WALK_POSSIBLE_FOLLOW: usize = 12;
+/// Most `possible` rows (uses the binder could not place) a walk lists.
+const WALK_POSSIBLE_ROWS: usize = 40;
+
+/// One call of a function on the walk.
+struct WalkEdge {
+    caller: String,
+    caller_line: usize,
+    caller_test: bool,
+    path: String,
+    line: usize,
+}
+
+/// `find_references` with `at` and `tests`: from the function at `at`, walk its
+/// callers (`bind::bind` at each level) up to the test functions that reach it.
+///
+/// - Each function on the walk carries the call that put it there and the condition
+///   that call runs under (`guard`, `bind::guards`): a static walk says which tests
+///   MAY run the function; the guard says what a test must set for it to run.
+/// - Trait hop: a method of `impl Trait for Type` with no direct use (it is called
+///   through the trait) goes on from every function that names `Type`
+///   (AGENT_EDGE_RESEARCH.md "Tests design": reach recall 0.615 → 0.740 offline).
+/// - Hubs: past [`HUB_USES`] uses, only the uses inside tests are taken.
+fn walk_tests(
+    root: &Path,
+    at: &str,
+    pattern: &str,
+    engine: &QueryEngine,
+    base: &QueryFilter,
+    include_strings: bool,
+) -> Result<Value> {
+    use std::collections::{BTreeMap, HashSet};
+    let rows_of = |name: &str| -> Result<Vec<(String, usize)>> {
+        let filter = QueryFilter {
+            language: Some(Language::Rust),
+            use_contains: false,
+            ignore_case: false,
+            limit: None,
+            offset: None,
+            force: true,
+            ..base.clone()
+        };
+        let r = engine.search_with_metadata(name, filter)?;
+        Ok(code_rows(root, &r, name, include_strings, false)
+            .iter()
+            .filter_map(|r| {
+                Some((
+                    r["path"].as_str()?.to_string(),
+                    r["line"].as_u64()? as usize,
+                ))
+            })
+            .collect())
+    };
+    let type_defs = |t: &str| type_defs_in(engine, t);
+    let (at_path, at_line) = crate::bind::parse_at(at)?;
+    let mut seen: HashSet<String> = HashSet::from([format!("{at_path}:{at_line}")]);
+    let mut seen_tests: HashSet<String> = HashSet::new();
+    let mut hopped: HashSet<String> = HashSet::new();
+    let mut frontier = vec![(pattern.to_string(), at.to_string())];
+    let mut definition = Value::Null;
+    let mut functions = Vec::new();
+    let mut tests: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    let mut hubs = Vec::new();
+    let mut possible = Vec::new();
+    let mut possible_count = 0usize;
+    let mut warnings: Vec<String> = Vec::new();
+    let mut stopped: Option<&str> = None;
+    for depth in 0..WALK_DEPTH {
+        let mut next = Vec::new();
+        for (name, at) in std::mem::take(&mut frontier) {
+            let lines = rows_of(&name)?;
+            let binding = match crate::bind::bind(root, &at, &name, &lines, &type_defs) {
+                Ok(b) => b,
+                Err(e) if depth > 0 => {
+                    warnings.push(format!("{name} at {at}: {e}"));
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
+            if depth == 0 {
+                definition = definition_of(&binding.target, pattern);
+            }
+            let mut named = name.clone();
+            let mut via: Option<String> = None;
+            let mut edges: Vec<WalkEdge> = Vec::new();
+            let mut maybe: Vec<WalkEdge> = Vec::new();
+            for l in &binding.lines {
+                if l.import {
+                    continue;
+                }
+                match l.verdict {
+                    crate::bind::Verdict::This => {
+                        if let (Some(c), Some(cl)) = (&l.caller, l.caller_line) {
+                            edges.push(WalkEdge {
+                                caller: c.clone(),
+                                caller_line: cl,
+                                caller_test: l.caller_test,
+                                path: l.path.clone(),
+                                line: l.line,
+                            });
+                        }
+                    }
+                    crate::bind::Verdict::Possible => {
+                        if let (Some(c), Some(cl)) = (&l.caller, l.caller_line) {
+                            maybe.push(WalkEdge {
+                                caller: c.clone(),
+                                caller_line: cl,
+                                caller_test: l.caller_test,
+                                path: l.path.clone(),
+                                line: l.line,
+                            });
+                        }
+                        possible_count += 1;
+                        if possible.len() < WALK_POSSIBLE_ROWS {
+                            let mut row = json!({"path": l.path, "line": l.line, "calls": name});
+                            if let Some(c) = &l.caller {
+                                row["in"] = json!(c);
+                            }
+                            possible.push(row);
+                        }
+                    }
+                    crate::bind::Verdict::Other => {}
+                }
+            }
+            // Called only through its trait (a method of `impl Trait for Type` with no
+            // direct use): go on from the functions that name the type. Before the
+            // possible lines: those are the trait's other callers (`sink.matched(…)`).
+            let t = &binding.target;
+            if edges.is_empty()
+                && let (Some(tr), Some(ty)) = (&t.trait_impl, &t.impl_type)
+                && hopped.insert(ty.clone())
+            {
+                let tl = rows_of(ty)?;
+                for ((p, l), f) in tl.iter().zip(crate::bind::enclosing_fns(root, ty, &tl)) {
+                    if let (Some(c), Some(cl), None) = (f.caller, f.caller_line, f.defines) {
+                        edges.push(WalkEdge {
+                            caller: c,
+                            caller_line: cl,
+                            caller_test: f.caller_test,
+                            path: p.clone(),
+                            line: *l,
+                        });
+                    }
+                }
+                via = Some(format!("{name} is in impl {tr} for {ty}"));
+                named = ty.clone();
+            }
+            // No sure use: go on from the lines the binder could not place (a receiver
+            // with no written type: ripgrep's `config.search_reader(…)` in
+            // `SearcherTester::test`). Recall first; a guard and the setter's tests
+            // narrow it down.
+            // Not for a trait method (its type was hopped already), and not past
+            // [`WALK_POSSIBLE_FOLLOW`] lines: ripgrep's `SummarySink::finish` took every
+            // `debug_struct(…).finish()` in the tree.
+            let mut maybe_hop = false;
+            if edges.is_empty()
+                && t.trait_impl.is_none()
+                && !maybe.is_empty()
+                && maybe.len() <= WALK_POSSIBLE_FOLLOW
+            {
+                edges = maybe;
+                maybe_hop = true;
+            }
+            // Tests calling it directly are listed, not walked, so they do not count.
+            let hub = edges.iter().filter(|e| !e.caller_test).count() > HUB_USES;
+            if hub {
+                hubs.push(json!({
+                    "fn": name,
+                    "at": at,
+                    "uses": edges.len(),
+                    "uses_in_tests": edges.iter().filter(|e| e.caller_test).count(),
+                }));
+            }
+            let guards = crate::bind::guards(
+                root,
+                &named,
+                &edges
+                    .iter()
+                    .map(|e| (e.path.clone(), e.line))
+                    .collect::<Vec<_>>(),
+            );
+            for (e, g) in edges.into_iter().zip(guards) {
+                let loc = format!("{}:{}", e.path, e.caller_line);
+                if e.caller_test {
+                    if seen_tests.insert(loc) {
+                        tests.entry(e.path.clone()).or_default().push(json!([
+                            e.caller_line,
+                            e.caller,
+                            named
+                        ]));
+                    }
+                    continue;
+                }
+                if hub || seen.contains(&loc) {
+                    continue;
+                }
+                if seen.len() > WALK_FUNCTIONS {
+                    stopped = Some("functions");
+                    continue;
+                }
+                seen.insert(loc.clone());
+                let mut row = json!({
+                    "fn": e.caller,
+                    "path": e.path,
+                    "line": e.caller_line,
+                    "calls": named,
+                    "use_line": e.line,
+                    "depth": depth,
+                });
+                if let Some((gl, gt)) = g {
+                    row["guard"] = json!(format!("{gl}: {gt}"));
+                }
+                if let Some(v) = &via {
+                    row["via"] = json!(v);
+                }
+                if maybe_hop {
+                    row["possible"] = json!(true);
+                }
+                functions.push(row);
+                next.push((e.caller, loc));
+            }
+        }
+        frontier = next;
+        if frontier.is_empty() {
+            break;
+        }
+        if depth + 1 == WALK_DEPTH {
+            stopped = Some("depth");
+        }
+    }
+    for rows in tests.values_mut() {
+        rows.sort_by_key(|r| r[0].as_u64());
+    }
+    let test_count: usize = tests.values().map(Vec::len).sum();
+    let mut out = json!({
+        "definition": definition,
+        "tests": tests,
+        "test_count": test_count,
+        "functions": functions,
+        "hubs": hubs,
+        "possible": possible,
+        "possible_count": possible_count,
+        "has_more": false,
+    });
+    if let Some(s) = stopped {
+        out["stopped"] = json!(s);
+    }
+    if !warnings.is_empty() {
+        out["walk_warnings"] = json!(warnings);
     }
     Ok(out)
 }

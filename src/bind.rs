@@ -45,6 +45,8 @@ pub struct Def {
     pub impl_type: Option<String>,
     /// In a trait, or in an `impl Trait for Type` block.
     pub in_trait: bool,
+    /// The trait of an `impl Trait for Type` block (`Sink` for `impl Sink for JSONSink`).
+    pub trait_impl: Option<String>,
     pub has_self: bool,
     /// Not in an `impl` or a trait.
     pub free: bool,
@@ -65,6 +67,8 @@ pub struct BoundLine {
     /// The line of that function's name (`[in f:LINE]`): the next `--at` when an
     /// agent walks callers up. None for a `macro_rules!` body.
     pub caller_line: Option<usize>,
+    /// The caller is a test function (`#[test]`, `#[tokio::test]`, `#[x::test]`).
+    pub caller_test: bool,
     /// A `use` line: it names the function but does not call it.
     pub import: bool,
 }
@@ -238,12 +242,20 @@ pub fn bind(
             Some(f) => cx.line(p, f, *line),
             None => (Verdict::Other, None, false), // not Rust: not a use of a Rust function
         };
+        let caller_line = at.as_ref().and_then(|(_, l)| *l);
+        let caller_test = match (files.get(p), &at, caller_line) {
+            (Some(f), Some((c, _)), Some(l)) => {
+                fn_named_at(f, c, l).is_some_and(|n| is_test_fn(n, &f.src))
+            }
+            _ => false,
+        };
         out.push(BoundLine {
             path: p.clone(),
             line: *line,
             verdict,
-            caller: at.as_ref().map(|(c, _)| c.clone()),
-            caller_line: at.and_then(|(_, l)| l),
+            caller: at.map(|(c, _)| c),
+            caller_line,
+            caller_test,
             import,
         });
     }
@@ -314,6 +326,8 @@ pub struct LineFn {
     pub caller: Option<String>,
     /// The line of that function's name. None for a macro.
     pub caller_line: Option<usize>,
+    /// The caller is a test function (`#[test]`, `#[tokio::test]`, `#[x::test]`).
+    pub caller_test: bool,
     /// The line defines a function named `name`: `Some("Method")` in an `impl` or a
     /// trait, else `Some("Function")`. It sees definitions inside item-level macros
     /// (`cfg_rt! { … }`), which the symbol cache misses.
@@ -364,6 +378,7 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
                     } else if c.kind() == "function_item" {
                         out.caller = Some(src[nm.start_byte()..nm.end_byte()].to_string());
                         out.caller_line = Some(nm.start_position().row + 1);
+                        out.caller_test = is_test_fn(c, src);
                         break;
                     }
                 }
@@ -712,6 +727,154 @@ fn crate_name(cargo_toml: &Path) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
+/// The `function_item` whose name `name` is on line `line` of `f`.
+fn fn_named_at<'t>(f: &'t File, name: &str, line: usize) -> Option<Node<'t>> {
+    let row = f.src.split('\n').nth(line - 1)?;
+    let start: usize = f.src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+    row.match_indices(name).find_map(|(col, _)| {
+        let a = start + col;
+        let n = f
+            .tree
+            .root_node()
+            .descendant_for_byte_range(a, a + name.len())?;
+        let p = n.parent()?;
+        (p.kind() == "function_item" && p.child_by_field_name("name") == Some(n)).then_some(p)
+    })
+}
+
+/// A test function: an attribute whose path ends in `test` (`#[test]`,
+/// `#[tokio::test(flavor = "multi_thread")]`, `#[crate::test]`), among the attributes
+/// and comments written right above it. `#[test_case]` and `#[rstest]` do not count.
+pub(crate) fn is_test_fn(func: Node, src: &str) -> bool {
+    let mut cur = func.prev_named_sibling();
+    while let Some(n) = cur {
+        match n.kind() {
+            "attribute_item" => {
+                let t = text(n, src).trim_start_matches("#[").trim_start();
+                let path = t
+                    .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
+                    .next()
+                    .unwrap_or("");
+                if path.rsplit("::").next() == Some("test") {
+                    return true;
+                }
+            }
+            "line_comment" | "block_comment" => {}
+            _ => return false,
+        }
+        cur = n.prev_named_sibling();
+    }
+    false
+}
+
+/// The condition a line runs under, inside its function: the innermost `if` or
+/// `while` condition, `match` arm, or left side of `&&` / `||` around the first
+/// whole-word `name` on the line. `(line of the construct, its source line trimmed)`.
+pub type Guard = (usize, String);
+
+/// [`Guard`] for each line (None: no condition, not Rust, or the file cannot be read).
+pub fn guards(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<Option<Guard>> {
+    let mut parser = Parser::new();
+    if parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .is_err()
+    {
+        return vec![None; lines.len()];
+    }
+    let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
+    lines
+        .iter()
+        .map(|(p, line)| {
+            if !p.ends_with(".rs") {
+                return None;
+            }
+            let entry = parsed.entry(p.clone()).or_insert_with(|| {
+                let src = std::fs::read_to_string(root.join(p)).ok()?;
+                parse_flat(&mut parser, src)
+            });
+            let (src, tree) = entry.as_ref()?;
+            let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+            let row = src.split('\n').nth(line - 1)?;
+            let col = row.find(name)?;
+            let n = tree
+                .root_node()
+                .descendant_for_byte_range(start + col, start + col + name.len())?;
+            guard_of(n, src)
+        })
+        .collect()
+}
+
+fn guard_of(n: Node, src: &str) -> Option<Guard> {
+    let flat = |x: Node| -> String {
+        let t = text(x, src)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if t.chars().count() > 100 {
+            format!("{}…", t.chars().take(100).collect::<String>())
+        } else {
+            t
+        }
+    };
+    let mut prev = n;
+    let mut cur = n.parent();
+    while let Some(c) = cur {
+        let row = c.start_position().row + 1;
+        match c.kind() {
+            "function_item" => return None,
+            "if_expression" | "while_expression" => {
+                if let Some(cond) = c.child_by_field_name("condition")
+                    && cond != prev
+                {
+                    let kw = if c.kind() == "if_expression" {
+                        "if"
+                    } else {
+                        "while"
+                    };
+                    let els = if prev.kind() == "else_clause" {
+                        "else of "
+                    } else {
+                        ""
+                    };
+                    return Some((
+                        cond.start_position().row + 1,
+                        format!("{els}{kw} {}", flat(cond)),
+                    ));
+                }
+            }
+            "match_arm" => {
+                if c.child_by_field_name("pattern") != Some(prev) {
+                    let value = ancestor(c, &["match_expression"])
+                        .and_then(|m| m.child_by_field_name("value"))
+                        .map(flat)
+                        .unwrap_or_default();
+                    let pat = c
+                        .child_by_field_name("pattern")
+                        .map(flat)
+                        .unwrap_or_default();
+                    return Some((row, format!("match {value} => {pat}")));
+                }
+            }
+            "binary_expression" => {
+                let op = c.child_by_field_name("operator").map(|o| text(o, src));
+                if let Some(op @ ("&&" | "||")) = op
+                    && c.child_by_field_name("right") == Some(prev)
+                    && let Some(left) = c.child_by_field_name("left")
+                {
+                    return Some((
+                        left.start_position().row + 1,
+                        format!("{} {op}", flat(left)),
+                    ));
+                }
+            }
+            _ => {}
+        }
+        prev = c;
+        cur = c.parent();
+    }
+    None
+}
+
 // Syntax helpers
 // ---------------------------------------------------------------------------
 
@@ -981,18 +1144,21 @@ fn collect_defs(path: &str, f: &File, name: &str, out: &mut Vec<Def>) {
             })
         });
         let owner = ancestor(n, &["impl_item", "trait_item", "function_item"]);
-        let (impl_type, in_trait) = match owner {
+        let (impl_type, in_trait, trait_impl) = match owner {
             Some(o) if o.kind() == "impl_item" => (
                 o.child_by_field_name("type")
                     .map(|t| type_name(impl_written(o, t, &f.src))),
                 o.child_by_field_name("trait").is_some(),
+                o.child_by_field_name("trait")
+                    .map(|t| type_name(text(t, &f.src))),
             ),
             Some(o) if o.kind() == "trait_item" => (
                 o.child_by_field_name("name")
                     .map(|t| text(t, &f.src).to_string()),
                 true,
+                None,
             ),
-            _ => (None, false),
+            _ => (None, false, None),
         };
         out.push(Def {
             path: path.to_string(),
@@ -1000,6 +1166,7 @@ fn collect_defs(path: &str, f: &File, name: &str, out: &mut Vec<Def>) {
             free: impl_type.is_none(),
             impl_type,
             in_trait,
+            trait_impl,
             has_self,
             krate: f.krate.clone(),
             module: module_of(f, n),
@@ -3715,6 +3882,53 @@ mod tests {
                 (None, Some("Method")),
             ]
         );
+    }
+
+    #[test]
+    fn enclosing_fns_marks_tests_and_guards_name_the_condition() {
+        let src = "fn go(x: u8) -> u8 { x }\n\
+fn a(c: bool, d: Option<u8>) {\n\
+    if c {\n\
+        go(1);\n\
+    } else {\n\
+        go(2);\n\
+    }\n\
+    match d {\n\
+        Some(v) => { go(v); }\n\
+        None => {}\n\
+    }\n\
+    let _ = c && go(3) > 0;\n\
+    go(4);\n\
+}\n\
+#[cfg(test)]\n\
+mod tests {\n\
+    #[test]\n\
+    fn t1() { super::go(5); }\n\
+    #[tokio::test(flavor = \"multi_thread\")]\n\
+    // a comment\n\
+    async fn t2() { super::go(6); }\n\
+    #[test_case(1)]\n\
+    fn t3() { super::go(7); }\n\
+}\n";
+        let root = tree(&[CARGO, ("src/lib.rs", src)]);
+        let lines: Vec<(String, usize)> = [4, 6, 9, 12, 13, 18, 21, 23]
+            .iter()
+            .map(|l| ("src/lib.rs".to_string(), *l))
+            .collect();
+        let tests: Vec<bool> = enclosing_fns(root.path(), "go", &lines)
+            .into_iter()
+            .map(|f| f.caller_test)
+            .collect();
+        assert_eq!(
+            tests,
+            vec![false, false, false, false, false, true, true, false]
+        );
+        let g = guards(root.path(), "go", &lines);
+        assert_eq!(g[0], Some((3, "if c".to_string())));
+        assert_eq!(g[1], Some((3, "else of if c".to_string())));
+        assert_eq!(g[2], Some((9, "match d => Some(v)".to_string())));
+        assert_eq!(g[3], Some((12, "c &&".to_string())));
+        assert_eq!(g[4], None);
     }
 
     #[test]

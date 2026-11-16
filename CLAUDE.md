@@ -125,6 +125,8 @@ rfx locations "extract_symbols"            # --preview adds the line text
 # Definition + every use in code, not in comments or strings (the MCP find_references)
 rfx refs "extract_symbols"                 # --count, --json
 rfx refs "run" --at src/a.rs:3              # Rust: only the uses of the `run` defined at that line
+rfx refs "run" --at src/a.rs:3 --tests      # Rust: walk its callers up to the tests, with each call's guard
+rfx refs "builder" --tests                  # only the uses inside test functions ([in test f:LINE])
 
 # Symbol definitions only (--symbols finds DEFINITIONS, not usages)
 rfx query "extract_symbols" --symbols
@@ -280,7 +282,7 @@ the instructions follows the listing (`instructions()`).
 |------|--------|---------|
 | `search_code` | yes | Literal search with previews (default limit 200); `regex: true` = regex search (`->`, `::`, alternation); `mode: "count"` → `{count, files}` |
 | `list_locations` | yes | Path+line only, grouped by file (`{path: [line, ...]}`) — cheapest; `preview: true` gives `[line, text]` (120 chars); `REFLEX_MCP_GROUPED=0` = the flat `[{path, line}]` array |
-| `find_references` | yes | Definition + all usages in one atomic call (default limit: 200); hidden `at: "path:line"` (Rust) keeps only the uses of that one definition (`src/bind.rs`; CLI `rfx refs X --at path:line`). Rust: each reference carries `in` (its caller) and `in_line` (the line of its name; the CLI prints `[in f:LINE]`); several same-name functions → `definitions` + a `hint` naming `at`. Lines of other same-name items: `left_out` rows, or past 40 `left_out_by_file` (`{path: [line, ...]}`) |
+| `find_references` | yes | Definition + all usages in one atomic call (default limit: 200); hidden `at: "path:line"` (Rust) keeps only the uses of that one definition (`src/bind.rs`; CLI `rfx refs X --at path:line`). Rust: each reference carries `in` (its caller) and `in_line` (the line of its name; the CLI prints `[in f:LINE]`); several same-name functions → `definitions` + a `hint` naming `at`. Lines of other same-name items: `left_out` rows, or past 40 `left_out_by_file` (`{path: [line, ...]}`). A row whose caller is a test function carries `in_test` (CLI `[in test f:LINE]`); hidden `tests: true` keeps only those rows (`not_in_tests` counts the rest); with `at`, the walk to the tests (`walk_tests`: `tests` `{path: [[line, name, calls]]}`, `functions` with `guard` / `via` (trait hop) / `possible`, `hubs`) |
 | `get_dependencies` | yes | What a file imports; `reverse: true` = what imports it; `depth: N` = transitive |
 | `analyze` | yes | Import graph: `kind` = summary / hotspots / circular / unused / islands (hidden with `[mcp] enable_structural_tools = false`) |
 | `search_ast` | `extra_tools` | Tree-sitter AST pattern matching (⚠️ slow — requires `glob`) |

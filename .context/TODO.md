@@ -56,7 +56,9 @@ Open follow-ups (2026-11-10):
   Open: tests needs a did-run judgment (the condition on the path), not a longer walk.
   Design 2026-11-14 (AGENT_EDGE_RESEARCH.md "Tests design"): `--tests` walk in one call
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
-  for the tests that turn a guard on. Offline: trait hop recall 0.615 → 0.740. Not built.
+  for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
+  0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live gate next: tests
+  sessions, Haiku and Sonnet, 3 trials.
   Opus 5.5 impact-wide (2026-11-13): S 0.83× A's cost, accuracy 1.000 vs 0.972 (grep
   arms miss part of `is_error` in 5 of 6 trials): **met**. Impact: Haiku and Opus met,
   Sonnet parity.

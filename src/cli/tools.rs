@@ -238,6 +238,8 @@ pub(super) struct RefsOptions {
     pub offset: Option<usize>,
     /// `path:line` of one Rust function (`find_references` `at`).
     pub at: Option<String>,
+    /// Uses inside tests only; with `at`, the walk to the tests (`find_references` `tests`).
+    pub tests: bool,
 }
 
 /// `rfx refs`: the definition and every use in code (`find_references`).
@@ -249,10 +251,14 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
         limit,
         offset,
         at,
+        tests,
     } = opts;
     let mut args = filters.arguments()?;
     if let Some(at) = &at {
         args.insert("at".into(), json!(at));
+    }
+    if tests {
+        args.insert("tests".into(), json!(true));
     }
     if let Some(kind) = kind {
         args.insert("kind".into(), json!(kind));
@@ -288,6 +294,14 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
         println!("{}", data["count"]);
         return Ok(());
     }
+    if at.is_some() && tests {
+        print!("{}", walk_text(&data));
+        eprintln!(
+            "{} tests reach it. A guard is the condition a call runs under: a test runs the function only if it makes every guard on its way true. To keep those, list the tests that set what a guard reads: rfx refs NAME --tests",
+            data["test_count"].as_u64().unwrap_or(0)
+        );
+        return Ok(());
+    }
     print!("{}", refs_text(&data, at_hint));
     if at.is_some() {
         let n = |k: &str| data[k].as_array().map_or(0, |a| a.len());
@@ -310,6 +324,9 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
     let shown = data["returned_count"].as_u64().unwrap_or(0);
     let filtered = data["filtered_out"].as_u64().unwrap_or(0);
     eprintln!("{shown} references in code; {filtered} lines only in comments or strings left out");
+    if let Some(n) = data["not_in_tests"].as_u64() {
+        eprintln!("{n} lines outside test functions left out (--tests)");
+    }
     if data["has_more"] == json!(true) {
         let next = data["pagination"]["offset"].as_u64().unwrap_or(0) + shown + filtered;
         eprintln!("More: --offset {next}");
@@ -368,8 +385,13 @@ fn refs_text(data: &Value, at_hint: bool) -> String {
         } else {
             // `[in spawn:156]`: the caller and the line of its name, so walking callers
             // up is `rfx refs spawn --at <same file>:156`.
+            let test = if r["in_test"] == json!(true) {
+                "test "
+            } else {
+                ""
+            };
             match (r["in"].as_str(), r["in_line"].as_u64()) {
-                (Some(c), Some(l)) => format!("  [in {c}:{l}]"),
+                (Some(c), Some(l)) => format!("  [in {test}{c}:{l}]"),
                 (Some(c), None) => format!("  [in {c}]"),
                 _ => String::new(),
             }
@@ -418,6 +440,131 @@ fn refs_text(data: &Value, at_hint: bool) -> String {
                 .collect();
             out.push_str(&format!("{path}:{}\n", lines.join(",")));
         }
+    }
+    out
+}
+
+/// The walk text lists guarded calls this many levels from the function at most: a
+/// guard far up (`main` choosing the mode) holds for nearly every test, and listing
+/// them all printed 41 KB for ripgrep's `quit_byte`.
+const TEXT_GUARD_DEPTH: u64 = 3;
+
+/// `rfx refs X --at P:L --tests`: the definition, the functions on the walk (each
+/// with the call that reached it and its guard), the hubs, then the tests by file.
+fn walk_text(data: &Value) -> String {
+    let mut out = String::new();
+    let def = &data["definition"];
+    let s = |v: &Value| v.as_str().unwrap_or("").to_string();
+    let owner = match (def["trait"].as_str(), def["impl"].as_str()) {
+        (Some(tr), Some(t)) => format!(" in impl {tr} for {t}"),
+        (None, Some(t)) => format!(" in impl {t}"),
+        _ => String::new(),
+    };
+    out.push_str(&format!(
+        "definition {}:{} {} {}{owner}\n",
+        s(&def["path"]),
+        def["line"],
+        s(&def["kind"]),
+        s(&def["symbol"]),
+    ));
+    let functions = data["functions"]
+        .as_array()
+        .map_or(&[][..], |a| a.as_slice());
+    let tests = data["tests"].as_object();
+    let files = tests.map_or(0, |t| t.len());
+    out.push_str(&format!(
+        "walk to the tests: {} tests in {files} files, {} functions on the way\n",
+        data["test_count"],
+        functions.len()
+    ));
+    // Only the calls that carry a condition or a hop: the rest is the path, and a
+    // 300-function walk printed 54 KB, which Claude Code saves to a file.
+    let marked: Vec<&Value> = functions
+        .iter()
+        .filter(|f| {
+            (f["guard"].is_string() || f["via"].is_string() || f["possible"] == json!(true))
+                && f["depth"].as_u64().is_none_or(|d| d < TEXT_GUARD_DEPTH)
+        })
+        .collect();
+    if !marked.is_empty() {
+        out.push_str("calls near it with a guard or a hop (FN PATH:LINE calls CALLEE at line N; guard: the condition of that call):\n");
+        for f in &marked {
+            let verb = if f["via"].is_string() {
+                "names"
+            } else {
+                "calls"
+            };
+            let mut line = format!(
+                "  {} {}:{} {verb} {} at {}",
+                s(&f["fn"]),
+                s(&f["path"]),
+                f["line"],
+                s(&f["calls"]),
+                f["use_line"],
+            );
+            if let Some(v) = f["via"].as_str() {
+                line.push_str(&format!(" (trait hop: {v})"));
+            }
+            if f["possible"] == json!(true) {
+                line.push_str(" (possible: the receiver's type is not written)");
+            }
+            if let Some(g) = f["guard"].as_str() {
+                line.push_str(&format!("; guard {g}"));
+            }
+            out.push_str(&line);
+            out.push('\n');
+        }
+    }
+    if functions.len() > marked.len() {
+        out.push_str(&format!(
+            "{} more functions on the way: no condition, or {TEXT_GUARD_DEPTH}+ calls away (--json lists them)\n",
+            functions.len() - marked.len()
+        ));
+    }
+    for h in data["hubs"].as_array().into_iter().flatten() {
+        out.push_str(&format!(
+            "hub: {} at {} has {} uses ({} in tests); most tests reach it, so only its uses in tests are listed\n",
+            s(&h["fn"]),
+            s(&h["at"]),
+            h["uses"],
+            h["uses_in_tests"],
+        ));
+    }
+    if let Some(t) = tests {
+        out.push_str("tests by file (LINE NAME<-the function on the way it calls):\n");
+        for (path, rows) in t {
+            let rows: Vec<String> = rows
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|r| format!("{} {}<-{}", r[0], s(&r[1]), s(&r[2])))
+                .collect();
+            out.push_str(&format!("  {path}: {}\n", rows.join(", ")));
+        }
+    }
+    let possible = data["possible"]
+        .as_array()
+        .map_or(&[][..], |a| a.as_slice());
+    if !possible.is_empty() {
+        out.push_str(&format!(
+            "possible, not walked ({} lines; the receiver's type is not written):\n",
+            data["possible_count"]
+        ));
+        for p in possible {
+            out.push_str(&format!(
+                "  {}:{} calls {}{}\n",
+                s(&p["path"]),
+                p["line"],
+                s(&p["calls"]),
+                p["in"]
+                    .as_str()
+                    .map(|c| format!(" [in {c}]"))
+                    .unwrap_or_default(),
+            ));
+        }
+    }
+    if let Some(st) = data["stopped"].as_str() {
+        out.push_str(&format!("stopped early: the {st} limit was reached\n"));
     }
     out
 }

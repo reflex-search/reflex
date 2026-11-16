@@ -1028,3 +1028,46 @@ Design (not built):
 
 Not solved by this: unknown receivers (`is_cancelled`), and guards on runtime data no
 test body names (`globals`: signal driver on).
+
+### Built: `--tests` walk and test-marked callers — 2026-11-16, offline, `feat/tests-walk`
+
+Parts 1 and 2 of the design are built (`walk_tests` in `src/mcp.rs`, `is_test_fn` and
+`guards` in `src/bind.rs`, `walk_text` in `src/cli/tools.rs`). Scorer: `$S/score_walk.py`
+(walk alone), `$S/score_walk2.py` (walk + best setter filter, an upper bound). Same 16
+questions and keys as above.
+
+| Walk version | recall | F1 | largest text answer |
+| --- | --- | --- | --- |
+| prototype + trait hop (above) | 0.740 | 0.595 | — |
+| Rust walk, hub = >40 uses | 0.740 | 0.591 | 26 KB (JSON) |
+| hub counts only non-test uses | 0.740 | 0.589 | — |
+| + follow `possible` lines at any dead end | 0.915 | 0.553 | 54 KB |
+| + trait hop first, then `possible` | 0.978 | 0.590 | 47 KB |
+| **final**: `possible` only for a non-trait fn with ≤12 such lines; text lists guards ≤3 calls away | **0.973** | **0.659** | **13.4 KB** |
+
+What each step fixed:
+- The hub was not what cut `quit_byte`. The binder could not place
+  `config.search_reader(…)` in `SearcherTester::test` (a receiver with no written type),
+  so the walk stopped there. Following those `possible` lines reaches all 6 key tests.
+- Following `possible` lines everywhere took ripgrep's `SummarySink::finish` into
+  every `debug_struct(…).finish()` in the tree (`quit_byte` 327 tests, 47 KB). The
+  trait hop now runs first, and `possible` is followed only for a fn that is not a
+  trait method and has ≤12 such lines (`WALK_POSSIBLE_FOLLOW`).
+- The text answer listed every guarded call (204 for `quit_byte`, 41 KB). It now lists
+  guards ≤3 calls from the function (`TEXT_GUARD_DEPTH`); `--json` keeps all of them.
+- `set_thread_id` is now exact (18 of 18); `is_cancelled` 0 → 1.00 (`possible`).
+
+Setter filter bound on the final walk (keep the walk's tests that also call a word of a
+guard, the best word per question): **F1 0.827** (prototype bound 0.686). Walk alone 0.659. `quit_byte`'s guard shows only the left operand
+(`self.binary_byte_offset.is_some() &&`), so `binary_detection` is not among the words;
+the agent must read the right operand. `binary_data` has no setter in its guards
+(best 0.33).
+
+Routing (hook and SKILL.md, 1,382 bytes): "`rfx refs X --at FILE:LINE --tests` walks
+its callers up to the tests in one call. A test runs X only if it makes each guard on
+the way true: list the tests that set what a guard reads (`rfx refs SETTER --tests`)."
+It does not ask for a strict intersection (that drops the `glue.rs` tests reached
+through `possible`).
+
+Next: live tests sessions, Haiku 5.5 and Sonnet 5.5, 3 trials, arms A, Askills, S.
+
