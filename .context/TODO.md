@@ -57,8 +57,10 @@ Open follow-ups (2026-11-10):
   Design 2026-11-14 (AGENT_EDGE_RESEARCH.md "Tests design"): `--tests` walk in one call
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
-  0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live gate next: tests
-  sessions, Haiku and Sonnet, 3 trials.
+  0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S
+  0.88× A's cost at 0.939 vs 0.955, Haiku 0.64× at 0.890 vs 0.965: not met (no chain
+  shown, hub cut a test helper, Haiku returned the whole list). Round 2 (chains, test
+  helpers past hubs, `likely`): offline likely-first F1 0.80–0.82. Live round 2 next.
   Opus 5.5 impact-wide (2026-11-13): S 0.83× A's cost, accuracy 1.000 vs 0.972 (grep
   arms miss part of `is_error` in 5 of 6 trials): **met**. Impact: Haiku and Opus met,
   Sonnet parity.

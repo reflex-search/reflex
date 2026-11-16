@@ -544,10 +544,21 @@ fn refs_tests_walks_to_the_tests_and_marks_test_callers() {
     assert_eq!(
         walk["tests"]["src/a.rs"],
         json!([
-            [20, "quits", "mid"],
-            [22, "makes", "make"],
-            [25, "plain", "helper"]
+            [20, "quits", "mid", "src/a.rs:3"],
+            [22, "makes", "make", "src/a.rs:15"],
+            [25, "plain", "helper", "src/a.rs:23"]
         ]),
+        "{walk}"
+    );
+    // How each function the tests call reaches `leaf`.
+    assert_eq!(
+        walk["chains"]["src/a.rs:3"],
+        json!(["mid", "leaf"]),
+        "{walk}"
+    );
+    assert_eq!(
+        walk["chains"]["src/a.rs:15"],
+        json!(["make", "S", "sink", "leaf"]),
         "{walk}"
     );
     let functions = walk["functions"].as_array().unwrap();
@@ -567,10 +578,14 @@ fn refs_tests_walks_to_the_tests_and_marks_test_callers() {
         text.contains("make src/a.rs:15 names S at 15 (trait hop: sink is in impl Sink for S)"),
         "{text}"
     );
+    // Tests come first, grouped under the chain they reach `leaf` through.
+    let tests_at = text.find("via mid src/a.rs:3 -> leaf\n  src/a.rs: 20 quits\n");
+    assert!(tests_at.is_some(), "{text}");
     assert!(
-        text.contains("  src/a.rs: 20 quits<-mid, 22 makes<-make, 25 plain<-helper"),
+        text.contains("via make src/a.rs:15 -> S -> sink -> leaf\n  src/a.rs: 22 makes\n"),
         "{text}"
     );
+    assert!(tests_at < text.find("calls near it"), "{text}");
 
     let plain = json_out(root, &["refs", "mid", "--json", "--tests"]);
     let refs = plain["references"].as_array().unwrap();

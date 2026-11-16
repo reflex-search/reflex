@@ -449,8 +449,9 @@ fn refs_text(data: &Value, at_hint: bool) -> String {
 /// them all printed 41 KB for ripgrep's `quit_byte`.
 const TEXT_GUARD_DEPTH: u64 = 3;
 
-/// `rfx refs X --at P:L --tests`: the definition, the functions on the walk (each
-/// with the call that reached it and its guard), the hubs, then the tests by file.
+/// `rfx refs X --at P:L --tests`: the definition, the hubs, the tests grouped by the
+/// chain they reach X through, then the calls near X with a guard. Tests come first:
+/// agents cut the output with `| head -60`.
 fn walk_text(data: &Value) -> String {
     let mut out = String::new();
     let def = &data["definition"];
@@ -477,6 +478,82 @@ fn walk_text(data: &Value) -> String {
         data["test_count"],
         functions.len()
     ));
+    for h in data["hubs"].as_array().into_iter().flatten() {
+        out.push_str(&format!(
+            "hub: {} at {} has {} uses ({} in tests); most tests reach it, so only its uses in tests are listed\n",
+            s(&h["fn"]),
+            s(&h["at"]),
+            h["uses"],
+            h["uses_in_tests"],
+        ));
+    }
+    // Tests grouped by the function they call, under its chain down to the target, so
+    // each test shows how it gets there: shown only `sync_all`, an agent could not
+    // check it and dropped the test (sonnet55-tests-walk, 2026-11-16). Shortest chains
+    // first; agents cut the output with `| head -60`.
+    if let Some(l) = data["likely"].as_object() {
+        let words: Vec<String> = data["likely_words"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(s)
+            .collect();
+        out.push_str(&format!(
+            "likely: {} of the {} tests name {} in their body (they set up what the guards near it read; the rest may not make the guards true):\n",
+            data["likely_count"],
+            data["test_count"],
+            words.join(", "),
+        ));
+        for (path, lines) in l {
+            let lines: Vec<String> = lines
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|n| n.to_string())
+                .collect();
+            out.push_str(&format!("  {path}: {}\n", lines.join(", ")));
+        }
+    }
+    if let Some(t) = tests {
+        let chains = data["chains"].as_object();
+        type Group = std::collections::BTreeMap<String, Vec<String>>;
+        let mut groups: std::collections::BTreeMap<String, Group> = Default::default();
+        for (path, rows) in t {
+            for r in rows.as_array().into_iter().flatten() {
+                groups
+                    .entry(s(&r[3]))
+                    .or_default()
+                    .entry(path.clone())
+                    .or_default()
+                    .push(format!("{} {}", r[0], s(&r[1])));
+            }
+        }
+        let chain = |at: &str| -> Vec<String> {
+            chains
+                .and_then(|c| c.get(at))
+                .and_then(Value::as_array)
+                .map(|a| a.iter().map(s).collect())
+                .unwrap_or_default()
+        };
+        let mut order: Vec<(usize, String)> = groups
+            .keys()
+            .map(|at| (chain(at).len(), at.clone()))
+            .collect();
+        order.sort();
+        out.push_str("tests, grouped by the function they call (FN PATH:LINE -> ... -> target):\n");
+        for (_, at) in order {
+            let names = chain(&at);
+            match names.split_first() {
+                Some((first, rest)) => {
+                    out.push_str(&format!("via {first} {at} -> {}\n", rest.join(" -> ")))
+                }
+                None => out.push_str(&format!("calling it directly ({at}):\n")),
+            }
+            for (path, rows) in &groups[&at] {
+                out.push_str(&format!("  {path}: {}\n", rows.join(", ")));
+            }
+        }
+    }
     // Only the calls that carry a condition or a hop: the rest is the path, and a
     // 300-function walk printed 54 KB, which Claude Code saves to a file.
     let marked: Vec<&Value> = functions
@@ -520,27 +597,6 @@ fn walk_text(data: &Value) -> String {
             "{} more functions on the way: no condition, or {TEXT_GUARD_DEPTH}+ calls away (--json lists them)\n",
             functions.len() - marked.len()
         ));
-    }
-    for h in data["hubs"].as_array().into_iter().flatten() {
-        out.push_str(&format!(
-            "hub: {} at {} has {} uses ({} in tests); most tests reach it, so only its uses in tests are listed\n",
-            s(&h["fn"]),
-            s(&h["at"]),
-            h["uses"],
-            h["uses_in_tests"],
-        ));
-    }
-    if let Some(t) = tests {
-        out.push_str("tests by file (LINE NAME<-the function on the way it calls):\n");
-        for (path, rows) in t {
-            let rows: Vec<String> = rows
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|r| format!("{} {}<-{}", r[0], s(&r[1]), s(&r[2])))
-                .collect();
-            out.push_str(&format!("  {path}: {}\n", rows.join(", ")));
-        }
     }
     let possible = data["possible"]
         .as_array()

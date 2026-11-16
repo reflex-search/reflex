@@ -3365,14 +3365,34 @@ const WALK_DEPTH: usize = 8;
 /// Most functions a `tests` walk visits (tests not counted).
 const WALK_FUNCTIONS: usize = 300;
 /// A function with more uses outside tests than this is a hub (runtime setup,
-/// `block_on`): the walk keeps its uses inside tests and does not go past its other
-/// callers. ripgrep's `search_reader` (116 uses, 109 in tests) is not one: its 7 other
+/// `block_on`): the walk keeps its uses inside tests and goes past only its callers in
+/// test code (`bind::in_test_code`). ripgrep's `search_reader` (116 uses, 109 in tests) is not one: its 7 other
 /// callers lead to the `SearcherTester` tests. Without a stop,
 /// a tokio walk reached every runtime test and Haiku 5.5 gave up (2026-11-13).
 const HUB_USES: usize = 40;
+/// A walk that reaches more tests than this marks the likely ones (`likely`).
+const WALK_LIKELY_MIN: usize = 20;
+/// Words of a guard that say nothing about what a test sets up.
+const GUARD_STOP_WORDS: &[&str] = &[
+    "self", "Some", "None", "let", "match", "else", "while", "true", "false", "unwrap", "is_some",
+    "is_none", "is_ok", "is_err", "is_empty", "len", "as_ref", "clone", "into", "get", "new",
+    "iter", "map", "and_then", "mut", "ref", "move",
+];
+
+fn snake_case(camel: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in camel.chars().enumerate() {
+        if c.is_uppercase() && i > 0 {
+            out.push('_');
+        }
+        out.extend(c.to_lowercase());
+    }
+    out
+}
+
 /// A function with no sure use is followed through its possible lines (a receiver with
 /// no written type) when there are this many or fewer; more means a common name.
-const WALK_POSSIBLE_FOLLOW: usize = 12;
+const WALK_POSSIBLE_FOLLOW: usize = 24;
 /// Most `possible` rows (uses the binder could not place) a walk lists.
 const WALK_POSSIBLE_ROWS: usize = 40;
 
@@ -3403,7 +3423,7 @@ fn walk_tests(
     base: &QueryFilter,
     include_strings: bool,
 ) -> Result<Value> {
-    use std::collections::{BTreeMap, HashSet};
+    use std::collections::{BTreeMap, HashMap, HashSet};
     let rows_of = |name: &str| -> Result<Vec<(String, usize)>> {
         let filter = QueryFilter {
             language: Some(Language::Rust),
@@ -3439,6 +3459,12 @@ fn walk_tests(
     let mut possible_count = 0usize;
     let mut warnings: Vec<String> = Vec::new();
     let mut stopped: Option<&str> = None;
+    // The names from each function on the walk down to the target. An agent shown only
+    // `sync_all` cannot see that it reaches `async_trace_leaf`, and drops the test
+    // (sonnet55-tests-walk, 2026-11-16).
+    let mut chain_of: HashMap<String, Vec<String>> =
+        HashMap::from([(at.to_string(), vec![pattern.to_string()])]);
+    let mut chains: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for depth in 0..WALK_DEPTH {
         let mut next = Vec::new();
         for (name, at) in std::mem::take(&mut frontier) {
@@ -3532,7 +3558,7 @@ fn walk_tests(
                 && !maybe.is_empty()
                 && maybe.len() <= WALK_POSSIBLE_FOLLOW
             {
-                edges = maybe;
+                edges = std::mem::take(&mut maybe);
                 maybe_hop = true;
             }
             // Tests calling it directly are listed, not walked, so they do not count.
@@ -3545,6 +3571,18 @@ fn walk_tests(
                     "uses_in_tests": edges.iter().filter(|e| e.caller_test).count(),
                 }));
             }
+            // Past a hub, only helpers in test code (`run_test` calling `block_on`), sure
+            // or possible: `create_runtime().block_on(…)` has no written receiver type.
+            if hub {
+                edges.extend(maybe.into_iter().filter(|e| !e.caller_test));
+            }
+            let mut down = chain_of
+                .get(&at)
+                .cloned()
+                .unwrap_or_else(|| vec![name.clone()]);
+            if named != name {
+                down.insert(0, named.clone());
+            }
             let guards = crate::bind::guards(
                 root,
                 &named,
@@ -3553,19 +3591,34 @@ fn walk_tests(
                     .map(|e| (e.path.clone(), e.line))
                     .collect::<Vec<_>>(),
             );
-            for (e, g) in edges.into_iter().zip(guards) {
+            let test_code = if hub {
+                crate::bind::in_test_code(
+                    root,
+                    &edges
+                        .iter()
+                        .map(|e| (e.path.clone(), e.line))
+                        .collect::<Vec<_>>(),
+                )
+            } else {
+                vec![true; edges.len()]
+            };
+            for ((e, g), helper) in edges.into_iter().zip(guards).zip(test_code) {
                 let loc = format!("{}:{}", e.path, e.caller_line);
                 if e.caller_test {
                     if seen_tests.insert(loc) {
                         tests.entry(e.path.clone()).or_default().push(json!([
                             e.caller_line,
                             e.caller,
-                            named
+                            named,
+                            at
                         ]));
+                        if down.len() > 1 {
+                            chains.entry(at.clone()).or_insert_with(|| down.clone());
+                        }
                     }
                     continue;
                 }
-                if hub || seen.contains(&loc) {
+                if !helper || seen.contains(&loc) {
                     continue;
                 }
                 if seen.len() > WALK_FUNCTIONS {
@@ -3591,6 +3644,9 @@ fn walk_tests(
                     row["possible"] = json!(true);
                 }
                 functions.push(row);
+                let mut up = down.clone();
+                up.insert(0, e.caller.clone());
+                chain_of.insert(loc.clone(), up);
                 next.push((e.caller, loc));
             }
         }
@@ -3606,16 +3662,74 @@ fn walk_tests(
         rows.sort_by_key(|r| r[0].as_u64());
     }
     let test_count: usize = tests.values().map(Vec::len).sum();
+    // Past [`WALK_LIKELY_MIN`] tests, mark the ones whose body names the target, its
+    // type, or a word of a guard next to it: those set up what the guard reads. Offline
+    // (16 questions, 2026-11-16) F1 0.655 → 0.82; below the limit the walk is already
+    // close and marking cut recall (`set_thread_id` 18 → 9).
+    // (the words, the marked tests by file)
+    type Likely = (Vec<String>, BTreeMap<String, Vec<u64>>);
+    let mut likely: Option<Likely> = None;
+    if test_count > WALK_LIKELY_MIN {
+        let mut words: Vec<String> = vec![pattern.to_string()];
+        if let Some(t) = definition["impl"].as_str() {
+            words.push(t.to_string());
+            words.push(snake_case(t));
+        }
+        for f in &functions {
+            if f["depth"] != json!(0) {
+                continue;
+            }
+            let Some(g) = f["guard"].as_str() else {
+                continue;
+            };
+            let g = g.split_once(':').map_or(g, |(_, t)| t);
+            for w in g.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
+                if w.len() > 2
+                    && !w.starts_with(|c: char| c.is_ascii_digit())
+                    && !GUARD_STOP_WORDS.contains(&w)
+                {
+                    words.push(w.to_string());
+                }
+            }
+        }
+        words.sort();
+        words.dedup();
+        let lines: Vec<(String, usize)> = tests
+            .iter()
+            .flat_map(|(p, rows)| {
+                rows.iter()
+                    .filter_map(|r| Some((p.clone(), r[0].as_u64()? as usize)))
+            })
+            .collect();
+        let mut marked: BTreeMap<String, Vec<u64>> = BTreeMap::new();
+        for ((p, l), m) in lines
+            .iter()
+            .zip(crate::bind::bodies_name(root, &lines, &words))
+        {
+            if m {
+                marked.entry(p.clone()).or_default().push(*l as u64);
+            }
+        }
+        if !marked.is_empty() {
+            likely = Some((words, marked));
+        }
+    }
     let mut out = json!({
         "definition": definition,
         "tests": tests,
         "test_count": test_count,
+        "chains": chains,
         "functions": functions,
         "hubs": hubs,
         "possible": possible,
         "possible_count": possible_count,
         "has_more": false,
     });
+    if let Some((words, marked)) = likely {
+        out["likely_count"] = json!(marked.values().map(Vec::len).sum::<usize>());
+        out["likely"] = json!(marked);
+        out["likely_words"] = json!(words);
+    }
     if let Some(s) = stopped {
         out["stopped"] = json!(s);
     }

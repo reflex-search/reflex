@@ -767,6 +767,137 @@ pub(crate) fn is_test_fn(func: Node, src: &str) -> bool {
     false
 }
 
+/// Whether each line is test code that is not itself a test function: a file under a
+/// `tests` directory or named `tests.rs` / `test.rs` / `testutil.rs`, or a line inside a
+/// module gated by `#[cfg(test)]` (`#[cfg(all(test, not(loom)))]` too). The walk to the
+/// tests goes on past a hub through these helpers: tokio's `run_test` in
+/// `process/unix/pidfd_reaper.rs` calls `block_on`, a hub, and is the only way to its
+/// three tests.
+pub fn in_test_code(root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
+    let mut parser = Parser::new();
+    if parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .is_err()
+    {
+        return vec![false; lines.len()];
+    }
+    let test_file = |p: &str| {
+        let parts: Vec<&str> = p.split('/').collect();
+        let stem = parts
+            .last()
+            .and_then(|f| f.strip_suffix(".rs"))
+            .unwrap_or("");
+        parts[..parts.len().saturating_sub(1)].contains(&"tests")
+            || matches!(
+                stem,
+                "tests" | "test" | "testutil" | "test_util" | "test_utils"
+            )
+    };
+    let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
+    lines
+        .iter()
+        .map(|(p, line)| {
+            if !p.ends_with(".rs") {
+                return false;
+            }
+            if test_file(p) {
+                return true;
+            }
+            let entry = parsed.entry(p.clone()).or_insert_with(|| {
+                let src = std::fs::read_to_string(root.join(p)).ok()?;
+                parse_flat(&mut parser, src)
+            });
+            let Some((src, tree)) = entry.as_ref() else {
+                return false;
+            };
+            let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+            let Some(mut n) = tree.root_node().descendant_for_byte_range(start, start) else {
+                return false;
+            };
+            while let Some(up) = n.parent() {
+                n = up;
+                if n.kind() == "mod_item" && cfg_test(n, src) {
+                    return true;
+                }
+            }
+            false
+        })
+        .collect()
+}
+
+/// Whether the body of the function named on each line mentions one of `words` as a
+/// whole identifier. The walk to the tests marks such tests as likely to run the target:
+/// ripgrep's 6 `quit_byte` tests are the ones of 134 that name `binary_detection`.
+pub fn bodies_name(root: &Path, lines: &[(String, usize)], words: &[String]) -> Vec<bool> {
+    let mut parser = Parser::new();
+    if words.is_empty()
+        || parser
+            .set_language(&tree_sitter_rust::LANGUAGE.into())
+            .is_err()
+    {
+        return vec![false; lines.len()];
+    }
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let names = |body: &str| {
+        let b = body.as_bytes();
+        words.iter().any(|w| {
+            body.match_indices(w.as_str()).any(|(i, _)| {
+                (i == 0 || !is_word(b[i - 1])) && b.get(i + w.len()).is_none_or(|&c| !is_word(c))
+            })
+        })
+    };
+    let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
+    lines
+        .iter()
+        .map(|(p, line)| {
+            let entry = parsed.entry(p.clone()).or_insert_with(|| {
+                let src = std::fs::read_to_string(root.join(p)).ok()?;
+                parse_flat(&mut parser, src)
+            });
+            let Some((src, tree)) = entry.as_ref() else {
+                return false;
+            };
+            let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+            let Some(row) = src.split('\n').nth(line - 1) else {
+                return false;
+            };
+            let col = row.len() - row.trim_start().len();
+            let mut cur = tree
+                .root_node()
+                .descendant_for_byte_range(start + col, start + col);
+            while let Some(n) = cur {
+                if n.kind() == "function_item" {
+                    return names(text(n, src));
+                }
+                cur = n.parent();
+            }
+            false
+        })
+        .collect()
+}
+
+/// A `#[cfg(…)]` attribute before `item` that turns it on for tests (`not(test)` does not).
+fn cfg_test(item: Node, src: &str) -> bool {
+    let mut cur = item.prev_named_sibling();
+    while let Some(n) = cur {
+        match n.kind() {
+            "attribute_item" => {
+                let t = text(n, src).replace(' ', "").replace("not(test)", "");
+                if t.starts_with("#[cfg(")
+                    && t.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                        .any(|w| w == "test")
+                {
+                    return true;
+                }
+            }
+            "line_comment" | "block_comment" => {}
+            _ => return false,
+        }
+        cur = n.prev_named_sibling();
+    }
+    false
+}
+
 /// The condition a line runs under, inside its function: the innermost `if` or
 /// `while` condition, `match` arm, or left side of `&&` / `||` around the first
 /// whole-word `name` on the line. `(line of the construct, its source line trimmed)`.
@@ -3882,6 +4013,40 @@ mod tests {
                 (None, Some("Method")),
             ]
         );
+    }
+
+    #[test]
+    fn test_helpers_and_bodies_that_name_a_word() {
+        let src = "fn go() {}\n\
+#[cfg(all(test, not(loom)))]\n\
+mod t {\n\
+    fn helper() { super::go(); }\n\
+    #[test]\n\
+    fn names() { let d = BinaryDetection::quit(0); helper(); }\n\
+    #[test]\n\
+    fn plain() { helper(); }\n\
+}\n\
+#[cfg(not(test))]\n\
+mod live {\n\
+    fn run() { super::go(); }\n\
+}\n";
+        let root = tree(&[CARGO, ("src/lib.rs", src), ("tests/it.rs", "fn h() {}\n")]);
+        let p = |l: usize| ("src/lib.rs".to_string(), l);
+        assert_eq!(
+            in_test_code(root.path(), &[p(4), p(12), ("tests/it.rs".into(), 1)]),
+            vec![true, false, true]
+        );
+        let words = vec![
+            "binary_detection".to_string(),
+            "BinaryDetection".to_string(),
+        ];
+        assert_eq!(
+            bodies_name(root.path(), &[p(6), p(8)], &words),
+            vec![true, false]
+        );
+        // Whole identifiers only.
+        let part = vec!["Binary".to_string()];
+        assert_eq!(bodies_name(root.path(), &[p(6)], &part), vec![false]);
     }
 
     #[test]

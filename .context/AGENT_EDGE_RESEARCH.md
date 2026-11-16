@@ -1071,3 +1071,48 @@ through `possible`).
 
 Next: live tests sessions, Haiku 5.5 and Sonnet 5.5, 3 trials, arms A, Askills, S.
 
+### Live round 1: tests sessions with the walk — 2026-11-16, `16cc387`
+
+Arms A, Askills, S; 3 trials; tokio and ripgrep tests sessions; `--warm-tree`. Cost is
+API-equivalent (Max plan).
+
+| Model | S cost vs A | S accuracy | A accuracy | D5 |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 (`sonnet55-tests-walk`) | 0.88× (turns 0.88×) | 0.939 | 0.955 | not met |
+| Haiku 5.5 (`haiku55-tests-walk`) | 0.64× (turns 0.46×) | 0.890 | 0.965 | not met |
+
+S used the walk on every question (Sonnet 8–14 rfx calls per session). Losses:
+- **No chain shown** (Sonnet, `async_trace_leaf`): the text gave `742
+  sync_all_ordered_after_write<-sync_all`; the agent could not see that `sync_all`
+  reaches the target and wrote "fs/file/tests.rs never reach one of the seven call
+  sites" (7 of 9 key tests dropped).
+- **Hub cut a test helper** (both, `globals`): unscoped, `block_on` (148 uses) is a hub,
+  and `run_test` in `process/unix/pidfd_reaper.rs` (a helper in `#[cfg(test)] mod`,
+  calling `create_runtime().block_on(…)`, a `possible` line) was not followed: 3 of 4
+  key tests missing. Scoped to `tokio/src` it is not a hub.
+- **List returned whole** (Haiku trial 3, ripgrep): 134 tests for `quit_byte`
+  ("I did not check whether each test's inputs satisfy the guard conditions"), F1 0.09
+  on three questions.
+- Agents cut the text with `| head -40` … `| head -100`; tests came after the calls.
+
+### Round 2 changes — 2026-11-16, offline
+
+- `chains` (`{calls_at: [fn, …, target]}`); each test row gets the location of the
+  function it calls; the text groups tests under `via FN PATH:LINE -> … -> target`,
+  shortest chains first, before the guarded calls.
+- At a hub, callers in test code (`bind::in_test_code`: a `tests/` path, `tests.rs`,
+  `testutil.rs`, or a `#[cfg(test)]` module), sure or `possible`, are walked.
+- `likely`: past 20 tests, the tests whose body names the target, its type (Camel and
+  snake) or a word of a depth-0 guard (`bind::bodies_name`), listed first in the text.
+- `WALK_POSSIBLE_FOLLOW` 12 → 24 (unscoped `is_cancelled` has 20 possible lines).
+
+| | scoped recall | scoped F1 | likely-first F1 | unscoped recall | unscoped F1 | likely-first F1 | largest text |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| round 1 (`16cc387`) | 0.973 | 0.659 | — | 0.920 | 0.639 | — | 13.4 KB |
+| round 2 | 0.978 | 0.656 | **0.802** | **0.987** | 0.701 | **0.823** | 18.8 KB |
+
+"Likely-first" = the `likely` tests when present, else all. Words that mark too much:
+`handle` (`set_thread_id`, 30 of 229 tests, 9 of 18 key), `time_source`
+(`instant_to_tick`, 5 of 8 key); a count limit cannot separate them from `copy_to`
+(`buf`, 32 of 90, 8 of 8 key).
+
