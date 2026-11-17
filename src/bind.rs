@@ -2862,6 +2862,16 @@ fn pattern_binds(p: Node, src: &str, name: &str) -> bool {
 
 /// The first segment of the `use` path that imports `name` into `f`
 /// (`use std::time::{Duration, Instant}` → `std` for `Instant`).
+/// The path of `use a::X as Y`: the use binds `Y`, not `X`.
+fn renamed(x: Node) -> bool {
+    let mut node = x;
+    if let Some(p) = x.parent().filter(|p| p.kind() == "scoped_identifier") {
+        node = p;
+    }
+    node.parent()
+        .is_some_and(|p| p.kind() == "use_as_clause" && p.child_by_field_name("path") == Some(node))
+}
+
 fn imported_root(f: &File, name: &str) -> Option<String> {
     let mut stack = vec![f.tree.root_node()];
     while let Some(c) = stack.pop() {
@@ -2872,7 +2882,8 @@ fn imported_root(f: &File, name: &str) -> Option<String> {
                     && text(x, &f.src) == name
                     && x.parent().is_none_or(|p| {
                         p.kind() != "scoped_identifier" || p.child_by_field_name("name") == Some(x)
-                    });
+                    })
+                    && !renamed(x);
                 if leaf {
                     // The highest node above the name that is not a `{…}` list: its
                     // leftmost identifier is the path's first segment.
@@ -4821,6 +4832,25 @@ mod tests {\n\
         let v = verdicts(&files, "src/sem.rs:3", "new");
         let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
         assert_eq!(get("src/user.rs:3"), Some(Verdict::This));
+    }
+
+    #[test]
+    fn a_renamed_import_does_not_hide_the_local_type() {
+        // ripgrep ignore/walk.rs: `use crossbeam_deque::{Stealer, Worker as Deque}` next to
+        // its own `struct Worker`: `self.generate_work(..)` is a call on the local `Worker`.
+        let files = [
+            (
+                "Cargo.toml",
+                "[package]\nname = \"demo\"\n[dependencies]\ncrossbeam_deque = \"0.8\"\n",
+            ),
+            (
+                "src/lib.rs",
+                "use {\n    crossbeam_deque::{Stealer, Worker as Deque},\n};\nstruct Worker<'s> {\n    s: &'s str,\n}\nimpl<'s> Worker<'s> {\n    fn run_one(&mut self) -> usize {\n        self.generate_work(1)\n    }\n    fn generate_work(&mut self, d: usize) -> usize {\n        d\n    }\n}\n",
+            ),
+        ];
+        let v = verdicts(&files, "src/lib.rs:11", "generate_work");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
+        assert_eq!(get("src/lib.rs:9"), Some(Verdict::This));
     }
 
     #[test]

@@ -495,6 +495,408 @@
      ]
     }
    ]
+  },
+  {
+   "id": "ripgrep-session-tests-hard",
+   "repo": "ripgrep",
+   "kind": "tests",
+   "steps": [
+    {
+     "kind": "tests",
+     "key": {
+      "name": "write_exceeded_line",
+      "where": "crates/printer/src/standard.rs:1354",
+      "tests": [
+       "crates/printer/src/standard.rs:2509",
+       "crates/printer/src/standard.rs:2533",
+       "crates/printer/src/standard.rs:2558",
+       "crates/printer/src/standard.rs:2583",
+       "crates/printer/src/standard.rs:2609",
+       "crates/printer/src/standard.rs:2635",
+       "crates/printer/src/standard.rs:2662",
+       "crates/printer/src/standard.rs:2687",
+       "crates/printer/src/standard.rs:2976",
+       "crates/printer/src/standard.rs:3003",
+       "crates/printer/src/standard.rs:3031",
+       "crates/printer/src/standard.rs:3064",
+       "crates/printer/src/standard.rs:3098",
+       "crates/printer/src/standard.rs:3128",
+       "crates/printer/src/standard.rs:3484",
+       "crates/printer/src/standard.rs:3510",
+       "crates/printer/src/standard.rs:3537"
+      ],
+      "test_names": [
+       "standard::tests::max_columns",
+       "standard::tests::max_columns_multi_line",
+       "standard::tests::max_columns_multi_line_preview",
+       "standard::tests::max_columns_preview",
+       "standard::tests::max_columns_with_count",
+       "standard::tests::max_columns_with_count_preview_no_match",
+       "standard::tests::max_columns_with_count_preview_one_match",
+       "standard::tests::max_columns_with_count_preview_two_matches",
+       "standard::tests::only_matching_max_columns",
+       "standard::tests::only_matching_max_columns_multi_line1",
+       "standard::tests::only_matching_max_columns_multi_line2",
+       "standard::tests::only_matching_max_columns_preview",
+       "standard::tests::only_matching_max_columns_preview_multi_line1",
+       "standard::tests::only_matching_max_columns_preview_multi_line2",
+       "standard::tests::replacement_max_columns",
+       "standard::tests::replacement_max_columns_preview1",
+       "standard::tests::replacement_max_columns_preview2"
+      ]
+     },
+     "expected": [
+      "crates/printer/src/standard.rs:2509",
+      "crates/printer/src/standard.rs:2533",
+      "crates/printer/src/standard.rs:2558",
+      "crates/printer/src/standard.rs:2583",
+      "crates/printer/src/standard.rs:2609",
+      "crates/printer/src/standard.rs:2635",
+      "crates/printer/src/standard.rs:2662",
+      "crates/printer/src/standard.rs:2687",
+      "crates/printer/src/standard.rs:2976",
+      "crates/printer/src/standard.rs:3003",
+      "crates/printer/src/standard.rs:3031",
+      "crates/printer/src/standard.rs:3064",
+      "crates/printer/src/standard.rs:3098",
+      "crates/printer/src/standard.rs:3128",
+      "crates/printer/src/standard.rs:3484",
+      "crates/printer/src/standard.rs:3510",
+      "crates/printer/src/standard.rs:3537"
+     ]
+    },
+    {
+     "kind": "tests",
+     "key": {
+      "name": "sink_slow_multi_line",
+      "where": "crates/printer/src/standard.rs:1095",
+      "tests": [
+       "crates/printer/src/standard.rs:2430",
+       "crates/printer/src/standard.rs:2687",
+       "crates/printer/src/standard.rs:2947",
+       "crates/printer/src/standard.rs:3098",
+       "crates/printer/src/standard.rs:3128",
+       "crates/printer/src/standard.rs:3213",
+       "crates/printer/src/standard.rs:3242",
+       "crates/printer/src/standard.rs:3300",
+       "crates/printer/src/standard.rs:3328",
+       "crates/printer/src/standard.rs:3414",
+       "crates/printer/src/standard.rs:3462"
+      ],
+      "test_names": [
+       "standard::tests::column_number_multi_line",
+       "standard::tests::max_columns_multi_line_preview",
+       "standard::tests::only_matching_max_columns_multi_line2",
+       "standard::tests::only_matching_max_columns_preview_multi_line2",
+       "standard::tests::only_matching_multi_line2",
+       "standard::tests::per_match_multi_line2",
+       "standard::tests::per_match_multi_line2_only_first_line",
+       "standard::tests::per_match_multi_line3",
+       "standard::tests::per_match_multi_line3_only_first_line",
+       "standard::tests::replacement_multi_line",
+       "standard::tests::replacement_multi_line_combine_lines"
+      ]
+     },
+     "expected": [
+      "crates/printer/src/standard.rs:2430",
+      "crates/printer/src/standard.rs:2687",
+      "crates/printer/src/standard.rs:2947",
+      "crates/printer/src/standard.rs:3098",
+      "crates/printer/src/standard.rs:3128",
+      "crates/printer/src/standard.rs:3213",
+      "crates/printer/src/standard.rs:3242",
+      "crates/printer/src/standard.rs:3300",
+      "crates/printer/src/standard.rs:3328",
+      "crates/printer/src/standard.rs:3414",
+      "crates/printer/src/standard.rs:3462"
+     ]
+    },
+    {
+     "kind": "tests",
+     "key": {
+      "name": "cross",
+      "where": "crates/regex/src/literal.rs:384",
+      "tests": [
+       "crates/regex/src/literal.rs:1017",
+       "crates/regex/src/literal.rs:686",
+       "crates/regex/src/literal.rs:705",
+       "crates/regex/src/literal.rs:720",
+       "crates/regex/src/literal.rs:748",
+       "crates/regex/src/literal.rs:756",
+       "crates/regex/src/literal.rs:788",
+       "crates/regex/src/literal.rs:848",
+       "crates/regex/src/literal.rs:857",
+       "crates/regex/src/literal.rs:893",
+       "crates/regex/src/literal.rs:933",
+       "crates/regex/src/literal.rs:969",
+       "crates/searcher/src/searcher/glue.rs:1518"
+      ],
+      "test_names": [
+       "literal::tests::alternation",
+       "literal::tests::anything",
+       "literal::tests::case_insensitive_alternation",
+       "literal::tests::class",
+       "literal::tests::concat",
+       "literal::tests::crazy_repeats",
+       "literal::tests::heuristics",
+       "literal::tests::impossible",
+       "literal::tests::literal",
+       "literal::tests::look",
+       "literal::tests::repetition",
+       "literal::tests::various",
+       "searcher::glue::tests::regression_2260"
+      ]
+     },
+     "expected": [
+      "crates/regex/src/literal.rs:1017",
+      "crates/regex/src/literal.rs:686",
+      "crates/regex/src/literal.rs:705",
+      "crates/regex/src/literal.rs:720",
+      "crates/regex/src/literal.rs:748",
+      "crates/regex/src/literal.rs:756",
+      "crates/regex/src/literal.rs:788",
+      "crates/regex/src/literal.rs:848",
+      "crates/regex/src/literal.rs:857",
+      "crates/regex/src/literal.rs:893",
+      "crates/regex/src/literal.rs:933",
+      "crates/regex/src/literal.rs:969",
+      "crates/searcher/src/searcher/glue.rs:1518"
+     ]
+    },
+    {
+     "kind": "tests",
+     "key": {
+      "name": "trim_ascii_prefix",
+      "where": "crates/printer/src/standard.rs:1620",
+      "tests": [
+       "crates/printer/src/standard.rs:2430",
+       "crates/printer/src/standard.rs:2687",
+       "crates/printer/src/standard.rs:2947",
+       "crates/printer/src/standard.rs:3098",
+       "crates/printer/src/standard.rs:3128",
+       "crates/printer/src/standard.rs:3213",
+       "crates/printer/src/standard.rs:3242",
+       "crates/printer/src/standard.rs:3300",
+       "crates/printer/src/standard.rs:3328",
+       "crates/printer/src/standard.rs:3414",
+       "crates/printer/src/standard.rs:3462",
+       "crates/printer/src/standard.rs:3791"
+      ],
+      "test_names": [
+       "standard::tests::column_number_multi_line",
+       "standard::tests::max_columns_multi_line_preview",
+       "standard::tests::only_matching_max_columns_multi_line2",
+       "standard::tests::only_matching_max_columns_preview_multi_line2",
+       "standard::tests::only_matching_multi_line2",
+       "standard::tests::per_match_multi_line2",
+       "standard::tests::per_match_multi_line2_only_first_line",
+       "standard::tests::per_match_multi_line3",
+       "standard::tests::per_match_multi_line3_only_first_line",
+       "standard::tests::regression_search_empty_with_crlf",
+       "standard::tests::replacement_multi_line",
+       "standard::tests::replacement_multi_line_combine_lines"
+      ]
+     },
+     "expected": [
+      "crates/printer/src/standard.rs:2430",
+      "crates/printer/src/standard.rs:2687",
+      "crates/printer/src/standard.rs:2947",
+      "crates/printer/src/standard.rs:3098",
+      "crates/printer/src/standard.rs:3128",
+      "crates/printer/src/standard.rs:3213",
+      "crates/printer/src/standard.rs:3242",
+      "crates/printer/src/standard.rs:3300",
+      "crates/printer/src/standard.rs:3328",
+      "crates/printer/src/standard.rs:3414",
+      "crates/printer/src/standard.rs:3462",
+      "crates/printer/src/standard.rs:3791"
+     ]
+    },
+    {
+     "kind": "tests",
+     "key": {
+      "name": "make_not_prefix",
+      "where": "crates/regex/src/literal.rs:551",
+      "tests": [
+       "crates/regex/src/literal.rs:1017",
+       "crates/regex/src/literal.rs:686",
+       "crates/regex/src/literal.rs:705",
+       "crates/regex/src/literal.rs:788",
+       "crates/regex/src/literal.rs:933",
+       "crates/searcher/src/searcher/glue.rs:1518"
+      ],
+      "test_names": [
+       "literal::tests::anything",
+       "literal::tests::case_insensitive_alternation",
+       "literal::tests::heuristics",
+       "literal::tests::repetition",
+       "literal::tests::various",
+       "searcher::glue::tests::regression_2260"
+      ]
+     },
+     "expected": [
+      "crates/regex/src/literal.rs:1017",
+      "crates/regex/src/literal.rs:686",
+      "crates/regex/src/literal.rs:705",
+      "crates/regex/src/literal.rs:788",
+      "crates/regex/src/literal.rs:933",
+      "crates/searcher/src/searcher/glue.rs:1518"
+     ]
+    },
+    {
+     "kind": "tests",
+     "key": {
+      "name": "generate_work",
+      "where": "crates/ignore/src/walk.rs:1588",
+      "tests": [
+       "crates/ignore/src/walk.rs:2010",
+       "crates/ignore/src/walk.rs:2025",
+       "crates/ignore/src/walk.rs:2041",
+       "crates/ignore/src/walk.rs:2061",
+       "crates/ignore/src/walk.rs:2079",
+       "crates/ignore/src/walk.rs:2095",
+       "crates/ignore/src/walk.rs:2116",
+       "crates/ignore/src/walk.rs:2129",
+       "crates/ignore/src/walk.rs:2153",
+       "crates/ignore/src/walk.rs:2188",
+       "crates/ignore/src/walk.rs:2226",
+       "crates/ignore/src/walk.rs:2242",
+       "crates/ignore/src/walk.rs:2290"
+      ],
+      "test_names": [
+       "walk::tests::custom_ignore",
+       "walk::tests::custom_ignore_exclusive_use",
+       "walk::tests::explicit_ignore",
+       "walk::tests::explicit_ignore_exclusive_use",
+       "walk::tests::filter",
+       "walk::tests::gitignore",
+       "walk::tests::gitignore_parent",
+       "walk::tests::max_depth",
+       "walk::tests::max_filesize",
+       "walk::tests::no_ignores",
+       "walk::tests::same_file_system",
+       "walk::tests::symlink_loop",
+       "walk::tests::symlinks"
+      ]
+     },
+     "expected": [
+      "crates/ignore/src/walk.rs:2010",
+      "crates/ignore/src/walk.rs:2025",
+      "crates/ignore/src/walk.rs:2041",
+      "crates/ignore/src/walk.rs:2061",
+      "crates/ignore/src/walk.rs:2079",
+      "crates/ignore/src/walk.rs:2095",
+      "crates/ignore/src/walk.rs:2116",
+      "crates/ignore/src/walk.rs:2129",
+      "crates/ignore/src/walk.rs:2153",
+      "crates/ignore/src/walk.rs:2188",
+      "crates/ignore/src/walk.rs:2226",
+      "crates/ignore/src/walk.rs:2242",
+      "crates/ignore/src/walk.rs:2290"
+     ]
+    },
+    {
+     "kind": "tests",
+     "key": {
+      "name": "visit",
+      "where": "crates/ignore/src/walk.rs:1229",
+      "tests": [
+       "crates/ignore/src/walk.rs:2010",
+       "crates/ignore/src/walk.rs:2025",
+       "crates/ignore/src/walk.rs:2041",
+       "crates/ignore/src/walk.rs:2061",
+       "crates/ignore/src/walk.rs:2079",
+       "crates/ignore/src/walk.rs:2095",
+       "crates/ignore/src/walk.rs:2116",
+       "crates/ignore/src/walk.rs:2129",
+       "crates/ignore/src/walk.rs:2153",
+       "crates/ignore/src/walk.rs:2188",
+       "crates/ignore/src/walk.rs:2205",
+       "crates/ignore/src/walk.rs:2226",
+       "crates/ignore/src/walk.rs:2242",
+       "crates/ignore/src/walk.rs:2272",
+       "crates/ignore/src/walk.rs:2290"
+      ],
+      "test_names": [
+       "walk::tests::custom_ignore",
+       "walk::tests::custom_ignore_exclusive_use",
+       "walk::tests::explicit_ignore",
+       "walk::tests::explicit_ignore_exclusive_use",
+       "walk::tests::filter",
+       "walk::tests::first_path_not_symlink",
+       "walk::tests::gitignore",
+       "walk::tests::gitignore_parent",
+       "walk::tests::max_depth",
+       "walk::tests::max_filesize",
+       "walk::tests::no_ignores",
+       "walk::tests::no_read_permissions",
+       "walk::tests::same_file_system",
+       "walk::tests::symlink_loop",
+       "walk::tests::symlinks"
+      ]
+     },
+     "expected": [
+      "crates/ignore/src/walk.rs:2010",
+      "crates/ignore/src/walk.rs:2025",
+      "crates/ignore/src/walk.rs:2041",
+      "crates/ignore/src/walk.rs:2061",
+      "crates/ignore/src/walk.rs:2079",
+      "crates/ignore/src/walk.rs:2095",
+      "crates/ignore/src/walk.rs:2116",
+      "crates/ignore/src/walk.rs:2129",
+      "crates/ignore/src/walk.rs:2153",
+      "crates/ignore/src/walk.rs:2188",
+      "crates/ignore/src/walk.rs:2205",
+      "crates/ignore/src/walk.rs:2226",
+      "crates/ignore/src/walk.rs:2242",
+      "crates/ignore/src/walk.rs:2272",
+      "crates/ignore/src/walk.rs:2290"
+     ]
+    },
+    {
+     "kind": "tests",
+     "key": {
+      "name": "make_inexact",
+      "where": "crates/regex/src/literal.rs:480",
+      "tests": [
+       "crates/regex/src/literal.rs:1017",
+       "crates/regex/src/literal.rs:686",
+       "crates/regex/src/literal.rs:705",
+       "crates/regex/src/literal.rs:756",
+       "crates/regex/src/literal.rs:788",
+       "crates/regex/src/literal.rs:848",
+       "crates/regex/src/literal.rs:857",
+       "crates/regex/src/literal.rs:893",
+       "crates/regex/src/literal.rs:933",
+       "crates/searcher/src/searcher/glue.rs:1518"
+      ],
+      "test_names": [
+       "literal::tests::alternation",
+       "literal::tests::anything",
+       "literal::tests::case_insensitive_alternation",
+       "literal::tests::concat",
+       "literal::tests::heuristics",
+       "literal::tests::impossible",
+       "literal::tests::look",
+       "literal::tests::repetition",
+       "literal::tests::various",
+       "searcher::glue::tests::regression_2260"
+      ]
+     },
+     "expected": [
+      "crates/regex/src/literal.rs:1017",
+      "crates/regex/src/literal.rs:686",
+      "crates/regex/src/literal.rs:705",
+      "crates/regex/src/literal.rs:756",
+      "crates/regex/src/literal.rs:788",
+      "crates/regex/src/literal.rs:848",
+      "crates/regex/src/literal.rs:857",
+      "crates/regex/src/literal.rs:893",
+      "crates/regex/src/literal.rs:933",
+      "crates/searcher/src/searcher/glue.rs:1518"
+     ]
+    }
+   ]
   }
  ]
 }

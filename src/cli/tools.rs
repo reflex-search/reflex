@@ -296,6 +296,8 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
     }
     if at.is_some() && tests {
         print!("{}", walk_text(&data));
+        // The note goes to stderr: flush first, so a merged capture keeps the order.
+        std::io::Write::flush(&mut std::io::stdout()).ok();
         eprintln!(
             "{} tests reach it. A guard is the condition a call runs under: a test runs the function only if it makes every guard on its way true. To keep those, list the tests that set what a guard reads: rfx refs NAME --tests",
             data["test_count"].as_u64().unwrap_or(0)
@@ -303,6 +305,7 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
         return Ok(());
     }
     print!("{}", refs_text(&data, at_hint));
+    std::io::Write::flush(&mut std::io::stdout()).ok();
     if at.is_some() {
         let n = |k: &str| data[k].as_array().map_or(0, |a| a.len());
         eprintln!(
