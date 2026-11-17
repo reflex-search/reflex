@@ -10,7 +10,7 @@ function directly, and every arm scored 1.000. Here every rule is tool-independe
 - pick: 5-40 key tests, one question per name, the first 8 in sha1 order of `path:line`.
 
   tests_keys_hard.py probe --out tasks/tests_hard_probes.json [--max-probes 150]
-  tests_keys_hard.py pick --out tasks/tests_hard_probes.json  # writes the session into tasks/tests_keys.json
+  tests_keys_hard.py pick --out tasks/tests_hard_probes.json [--set 2]  # writes the session into tasks/tests_keys.json
 """
 import argparse, hashlib, json, os, re, signal, sys
 from pathlib import Path
@@ -77,7 +77,8 @@ def body_names(files, loc, name):
     return any(w.search(info["lines"][k - 1]) for k in range(span[0] + 1, span[1] + 1))
 
 
-def pick(work: Path) -> None:
+def pick(work: Path, n: int) -> None:
+    """Question set `n`: picks 8(n-1)+1 .. 8n. Set 2 is a holdout for set 1."""
     done = [x for x in json.loads(work.read_text()) if x.get("tests") and 5 <= len(x["tests"]) <= 40]
     done.sort(key=lambda x: hashlib.sha1(x["where"].encode()).hexdigest())
     seen, steps = set(), []
@@ -87,11 +88,12 @@ def pick(work: Path) -> None:
         seen.add(x["name"])
         key = {k: x[k] for k in ("name", "where", "tests", "test_names")}
         steps.append({"kind": "tests", "key": key, "expected": x["tests"]})
-        if len(steps) == 8:
+        if len(steps) == 8 * n:
             break
+    steps = steps[8 * (n - 1):]
     out = Path(__file__).parent / "tasks" / "tests_keys.json"
     data = json.loads(out.read_text())
-    sid = f"{REPO}-session-tests-hard"
+    sid = f"{REPO}-session-tests-hard" + ("" if n == 1 else str(n))
     data["sessions"] = [s for s in data["sessions"] if s["id"] != sid] + [
         {"id": sid, "repo": REPO, "kind": "tests", "steps": steps}]
     out.write_text(json.dumps(data, indent=1) + "\n")
@@ -103,9 +105,10 @@ def main():
     ap.add_argument("cmd", choices=["probe", "pick"])
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-probes", type=int, default=150)
+    ap.add_argument("--set", type=int, default=1, help="pick: question set (2 = holdout)")
     args = ap.parse_args()
     if args.cmd == "pick":
-        return pick(Path(args.out))
+        return pick(Path(args.out), args.set)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     files = scan()
     defs = {}

@@ -118,10 +118,12 @@ fn session_start_hook_routes_to_rfx() {
     // walked into runtime-wide callers and gave up (haiku55-explain-tests).
     // 2026-11-16: the tests line names the one-call walk (`--tests`) and the setter
     // check instead of the hand walk and its stop rule.
-    assert!(text.len() < 1400, "routing.md is {} bytes", text.len());
+    // 1400 → 1450 (2026-11-16): "a check inside X does not count"; on the hard ripgrep
+    // tests set, agents read an early `return` in X as a guard (S 0.0 in 4 of 6 trials).
+    assert!(text.len() < 1450, "routing.md is {} bytes", text.len());
     for needle in [
         "Callers of a function, or what breaks if it changes: `rfx refs X --at FILE:LINE` (its definition) lists only its uses.",
-        "Tests that run it: `rfx refs X --at FILE:LINE --tests` walks its callers up to the tests in one call. A test runs X only if it makes each guard on the way true: list the tests that set what a guard reads (`rfx refs SETTER --tests`).",
+        "Tests that run it: `rfx refs X --at FILE:LINE --tests` walks its callers up to the tests in one call. A test runs X when it makes each guard on the way true; a check inside X does not count. List the tests that set what a guard reads (`rfx refs SETTER --tests`).",
     ] {
         assert!(text.contains(needle), "lost: {needle}");
     }

@@ -876,6 +876,83 @@ pub fn bodies_name(root: &Path, lines: &[(String, usize)], words: &[String]) -> 
         .collect()
 }
 
+/// The names that the function at `path:line` binds: its parameters and the names its
+/// `let`, `if let`, `while let`, `for`, `match` arms and closures bind. A test cannot set
+/// such a name, so a guard word that is one says nothing about the test (ripgrep
+/// `while let Some((start, end)) = stepper.next(bytes)`).
+pub fn bound_names(root: &Path, path: &str, line: usize) -> HashSet<String> {
+    let mut out = HashSet::new();
+    let mut parser = Parser::new();
+    if parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .is_err()
+    {
+        return out;
+    }
+    let Some((src, tree)) = std::fs::read_to_string(root.join(path))
+        .ok()
+        .and_then(|s| parse_flat(&mut parser, s))
+    else {
+        return out;
+    };
+    let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+    let Some(row) = src.split('\n').nth(line - 1) else {
+        return out;
+    };
+    let col = row.len() - row.trim_start().len();
+    let mut cur = tree
+        .root_node()
+        .descendant_for_byte_range(start + col, start + col);
+    let func = loop {
+        match cur {
+            Some(n) if n.kind() == "function_item" => break n,
+            Some(n) => cur = n.parent(),
+            None => return out,
+        }
+    };
+    // The identifiers of a pattern that it binds: not a tuple struct's type (`Some`),
+    // not a path segment (`hir::Repetition`).
+    fn names(p: Node, src: &str, out: &mut HashSet<String>) {
+        match p.kind() {
+            "identifier" | "shorthand_field_identifier" => {
+                let skip = p.parent().is_some_and(|q| {
+                    q.kind().starts_with("scoped_")
+                        || (q.kind() == "tuple_struct_pattern"
+                            && q.child_by_field_name("type") == Some(p))
+                });
+                if !skip {
+                    out.insert(text(p, src).to_string());
+                }
+            }
+            _ => {
+                // `Some(x) if x > limit`: the arm's condition uses names, it binds none.
+                let cond = p.child_by_field_name("condition");
+                let mut c = p.walk();
+                for ch in p.named_children(&mut c) {
+                    if Some(ch) != cond {
+                        names(ch, src, out);
+                    }
+                }
+            }
+        }
+    }
+    let mut stack = vec![func];
+    while let Some(n) = stack.pop() {
+        match n.kind() {
+            "parameter" | "let_declaration" | "let_condition" | "for_expression" | "match_arm" => {
+                if let Some(p) = n.child_by_field_name("pattern") {
+                    names(p, &src, &mut out);
+                }
+            }
+            "closure_parameters" => names(n, &src, &mut out),
+            _ => {}
+        }
+        let mut c = n.walk();
+        stack.extend(n.named_children(&mut c));
+    }
+    out
+}
+
 /// A `#[cfg(…)]` attribute before `item` that turns it on for tests (`not(test)` does not).
 fn cfg_test(item: Node, src: &str) -> bool {
     let mut cur = item.prev_named_sibling();
@@ -4022,6 +4099,29 @@ mod tests {
                 (Some("run".to_string()), None),
                 (Some("macro_rules! many".to_string()), None),
                 (None, Some("Method")),
+            ]
+        );
+    }
+
+    #[test]
+    fn bound_names_are_the_names_a_function_binds() {
+        let src = "fn go(cfg: &Config, rep: &Rep) {\n\
+    let stepper = Step::new();\n\
+    while let Some((start, end)) = stepper.next(bytes) {}\n\
+    match *rep { hir::Repetition { min, max: Some(max), .. } if min == LIMIT => {} _ => {} }\n\
+    for item in cfg.items() {}\n\
+    let f = |arg| arg;\n\
+}\n";
+        let root = tree(&[CARGO, ("src/lib.rs", src)]);
+        let got = bound_names(root.path(), "src/lib.rs", 1);
+        let mut got: Vec<&str> = got.iter().map(String::as_str).collect();
+        got.sort();
+        // Not `Some`, `hir`, `Repetition` (types and paths), not `LIMIT` (the arm's
+        // condition), not `bytes` (used, never bound).
+        assert_eq!(
+            got,
+            [
+                "arg", "cfg", "end", "f", "item", "max", "min", "rep", "start", "stepper"
             ]
         );
     }

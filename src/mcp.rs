@@ -3376,8 +3376,50 @@ const WALK_LIKELY_MIN: usize = 20;
 const GUARD_STOP_WORDS: &[&str] = &[
     "self", "Some", "None", "let", "match", "else", "while", "true", "false", "unwrap", "is_some",
     "is_none", "is_ok", "is_err", "is_empty", "len", "as_ref", "clone", "into", "get", "new",
-    "iter", "map", "and_then", "mut", "ref", "move",
+    "iter", "map", "and_then", "mut", "ref", "move", "return", "break", "continue", "for", "loop",
+    "as", "dyn", "impl", "await", "async", "unsafe",
 ];
+
+/// The words of a guard that a test can set up: not a name the caller binds
+/// (`bound`), not a module path segment (`hir::`), not a method called on a bound name
+/// (`stepper.next`), not a [`GUARD_STOP_WORDS`] word. Offline (24 questions, 2026-11-17):
+/// likely-first recall 0.802 → 0.912, F1 0.702 → 0.681; the lists lost were ones that hit
+/// by chance (`offset`), the ones removed sent agents to 0 (`stepper`, `min`, `max`).
+/// Following `let NAME = VALUE` to VALUE's words was tried: recall 0.870 (it pulled in
+/// `Match`, `TSeq`, `trim_ascii` from locals no test sets).
+fn guard_words(g: &str, bound: &std::collections::HashSet<String>) -> Vec<String> {
+    let b = g.as_bytes();
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < g.len() {
+        let rest = &g[i..];
+        let len = rest.find(|c: char| !is_word(c)).unwrap_or(rest.len());
+        if len == 0 {
+            i += rest.chars().next().map_or(1, char::len_utf8);
+            continue;
+        }
+        let w = &rest[..len];
+        let path = rest[len..].starts_with("::") && !w.starts_with(|c: char| c.is_uppercase());
+        // `x.w` with `x` bound: the receiver is a local.
+        let on_local = i > 0 && b[i - 1] == b'.' && {
+            let before = &g[..i - 1];
+            let r = before.trim_end_matches(is_word);
+            bound.contains(&before[r.len()..])
+        };
+        if w.len() > 2
+            && !w.starts_with(|c: char| c.is_ascii_digit())
+            && !GUARD_STOP_WORDS.contains(&w)
+            && !bound.contains(w)
+            && !path
+            && !on_local
+        {
+            out.push(w.to_string());
+        }
+        i += len;
+    }
+    out
+}
 
 fn snake_case(camel: &str) -> String {
     let mut out = String::new();
@@ -3675,6 +3717,7 @@ fn walk_tests(
             words.push(t.to_string());
             words.push(snake_case(t));
         }
+        // Depth 0 only: depth 1 too was tried (recall 0.861, F1 0.659).
         for f in &functions {
             if f["depth"] != json!(0) {
                 continue;
@@ -3683,14 +3726,11 @@ fn walk_tests(
                 continue;
             };
             let g = g.split_once(':').map_or(g, |(_, t)| t);
-            for w in g.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
-                if w.len() > 2
-                    && !w.starts_with(|c: char| c.is_ascii_digit())
-                    && !GUARD_STOP_WORDS.contains(&w)
-                {
-                    words.push(w.to_string());
-                }
-            }
+            let bound = match (f["path"].as_str(), f["line"].as_u64()) {
+                (Some(p), Some(l)) => crate::bind::bound_names(root, p, l as usize),
+                _ => Default::default(),
+            };
+            words.extend(guard_words(g, &bound));
         }
         words.sort();
         words.dedup();
@@ -3983,6 +4023,33 @@ mod tests {
     }
 
     // REF-61: malformed JSON must return -32700 Parse error (not silence)
+    #[test]
+    fn guard_words_keep_what_a_test_can_set() {
+        let bound: std::collections::HashSet<String> =
+            ["start", "end", "stepper", "bytes", "rep", "min", "max"]
+                .iter()
+                .map(|w| w.to_string())
+                .collect();
+        assert!(
+            guard_words("while let Some((start, end)) = stepper.next(bytes)", &bound).is_empty()
+        );
+        assert_eq!(
+            guard_words(
+                "match *rep => hir::Repetition { min, max: Some(max), .. } if min == max",
+                &bound
+            ),
+            ["Repetition"]
+        );
+        assert_eq!(
+            guard_words("if let Some(i) = self.config.binary.quit_byte()", &bound),
+            ["config", "binary", "quit_byte"]
+        );
+        assert_eq!(
+            guard_words("BinaryDetection::Quit(b) => return", &bound),
+            ["BinaryDetection", "Quit"]
+        );
+    }
+
     #[test]
     fn test_parse_error_returns_32700() {
         let raw = call_server("not-valid-json\n");
