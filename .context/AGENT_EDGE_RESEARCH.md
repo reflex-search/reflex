@@ -1116,3 +1116,29 @@ S used the walk on every question (Sonnet 8–14 rfx calls per session). Losses:
 (`instant_to_tick`, 5 of 8 key); a count limit cannot separate them from `copy_to`
 (`buf`, 32 of 90, 8 of 8 key).
 
+### Live round 2 — 2026-11-16, `de35f58`
+
+Same plan as round 1 (3 trials, arms A / Askills / S, `--warm-tree`; API-equivalent cost).
+
+| Model | Repo | S cost vs A | S acc | A acc | Askills acc |
+| --- | --- | --- | --- | --- | --- |
+| Sonnet 5.5 | tokio | 0.94× | **0.979** | 0.908 | 0.841 |
+| Sonnet 5.5 | ripgrep | 1.01× | 1.000 | 1.000 | 1.000 |
+| Sonnet 5.5 | all (`sonnet55-tests-walk2`) | 0.98× (turns 0.76×) | **0.990** | 0.954 | 0.920 |
+| Haiku 5.5 | tokio | **0.46×** | 0.836 | 0.885 | 0.897 |
+| Haiku 5.5 | ripgrep | 0.85× | 1.000 | 1.000 | 0.958 |
+| Haiku 5.5 | all (`haiku55-tests-walk2`) | **0.65×** (turns 0.56×) | 0.918 | 0.942 | 0.928 |
+
+- Sonnet: S is never below A on any question; tokio meets D5 (+0.071 at 0.94×); overall
+  +0.036 at 0.98× (ripgrep is at the ceiling for every arm). Round 1 → 2 on tokio:
+  0.877 → 0.979.
+- Haiku: ripgrep fixed by `likely` (round 1 trial 3 returned 134 tests, 0.09; now 1.000
+  in all trials). Tokio still loses: trial 3 returned the whole list for `globals` (52)
+  and `async_trace_leaf` (41), where no test body names a guard word, so no `likely`;
+  trial 1 kept the Windows signal tests and dropped `pidfd_reaper.rs` (its group comes
+  late: chains are ordered shortest first). A is noisy on the same questions (`globals`
+  0.08 in one trial).
+- D5 not met on either model overall. Open: guards on runtime state (signal driver on,
+  I/O enabled) that no test body names; ordering groups by `likely`/test-code helpers
+  before long chains.
+

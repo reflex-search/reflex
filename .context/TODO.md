@@ -60,7 +60,10 @@ Open follow-ups (2026-11-10):
   0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S
   0.88× A's cost at 0.939 vs 0.955, Haiku 0.64× at 0.890 vs 0.965: not met (no chain
   shown, hub cut a test helper, Haiku returned the whole list). Round 2 (chains, test
-  helpers past hubs, `likely`): offline likely-first F1 0.80–0.82. Live round 2 next.
+  helpers past hubs, `likely`): offline likely-first F1 0.80–0.82. Live round 2
+  (`de35f58`): Sonnet S 0.990 vs A 0.954 at 0.98× (tokio +0.071 at 0.94×: met there);
+  Haiku 0.918 vs 0.942 at 0.65× (ripgrep 1.000 at 0.85×; tokio −0.049 at 0.46×). Not met
+  overall. Open: runtime-state guards no test body names (`globals`, `async_trace_leaf`).
   Opus 5.5 impact-wide (2026-11-13): S 0.83× A's cost, accuracy 1.000 vs 0.972 (grep
   arms miss part of `is_error` in 5 of 6 trials): **met**. Impact: Haiku and Opus met,
   Sonnet parity.
