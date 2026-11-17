@@ -1142,3 +1142,98 @@ Same plan as round 1 (3 trials, arms A / Askills / S, `--warm-tree`; API-equival
   I/O enabled) that no test body names; ordering groups by `likely`/test-code helpers
   before long chains.
 
+
+### Harder ripgrep tests questions — 2026-11-16/17
+
+The round 2 ripgrep set was at the ceiling (every arm 1.000): 6 of 8 questions had 1–3
+tests, most calling the function directly. `benches/efficacy/tests_keys_hard.py` picks
+functions that the tests reach only through other functions, with tool-independent rules:
+- candidates: non-test `fn`s under `crates/` (no trait impl, no `const fn`), at least one
+  caller outside tests, at most 2 mentions in test code (plain text); 733 candidates;
+- keys: the test run (`tests_keys.probe`), not any arm's tool; 300 probes
+  (`tasks/tests_hard_probes.json`);
+- pick: 5–40 key tests, one question per name, sha1 order of `path:line`. Set 1
+  (`ripgrep-session-tests-hard`) = picks 1–8; set 2 (`…-hard2`, holdout) = picks 9–16.
+
+Set 1: `write_exceeded_line`, `sink_slow_multi_line`, `cross`, `trim_ascii_prefix`
+(standard.rs:1620), `make_not_prefix`, `generate_work`, `visit`, `make_inexact` (6–17
+tests each, none named in a test body). Set 2: `matched_dir_entry`, `get_work`,
+`trim_line_terminator`, `add_child_path`, `append_char`, `is_line_dependent`,
+`create_gitignore`, `sink_matched_inverted`.
+
+What makes them hard: runtime guards. `printer`: 62 tests reach the target through the
+test helper `sink`; only the multi-line ones run it (`if self.multi_line() && …`).
+`regex`: most key tests sit behind the test helper `e`; the 90 tests through
+`RegexMatcher::new` almost never run the target.
+
+Bugs found on the way:
+- `use crossbeam_deque::{Stealer, Worker as Deque}` made the local `struct Worker` look
+  external (`imported_root` took the path of a `use … as` for the bound name): the walk
+  found 0 of 13 tests for `generate_work`. Fixed (`0e06b42`); walk recall on set 1
+  0.875 → 1.000.
+- The `--tests` note on stderr landed mid-line in a merged capture: stdout is flushed first.
+- `likely` from guard words that the caller binds: `while let Some((start, end)) =
+  stepper.next(bytes)` marked 1 wrong test of 70; Haiku answered with it (0.0).
+  `guard_words` now drops names the caller binds (`bind::bound_names`), lowercase path
+  segments (`hir::`) and methods called on a bound name. Offline, 24 questions:
+  likely-first recall 0.802 → 0.912, F1 0.702 → 0.681; set 2 (holdout): recall 0.757 →
+  0.876, F1 0.570 → 0.613. Tried and dropped: guards at depth ≤ 1 (recall 0.861, F1
+  0.659); following `let NAME = VALUE` to VALUE's words (recall 0.870: `Match`, `TSeq`,
+  `trim_ascii` from locals no test sets); no impl-type words (F1 0.664 → 0.656,
+  `quit_byte` recall 1.00 → 0.17).
+- Agents read an early `return` inside X as a guard (`trim_ascii_prefix` returns at once
+  unless `trim_ascii`; the key counts every test that calls it). Routing now says "X runs
+  even if it returns at once".
+
+Group features over 32 questions (questions with > 20 walk tests): a group whose entry is
+in the target's file has precision 0.34 (others 0.08) and holds 59 % of the key tests;
+chains of length ≤ 3 are precise (0.54–0.91) but rare. No clean rule for which groups
+to keep.
+
+Still open: `append_char` — `from_str` in `impl FromStr` runs through `str::parse`, which
+names no `from_str`; the walk misses those tests (std-trait desugaring: `parse`, `into`,
+`?`).
+
+### Live round 3 — 2026-11-16, `0e06b42`, set 1 only (3 trials, `--warm-tree`)
+
+| Model | S cost vs A | S acc | A acc | Askills acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | 0.91× | 0.895 | **0.928** | 0.891 |
+| Haiku 5.5 | 0.95× | 0.801 | **0.861** | 0.907 |
+
+The set separates the arms, in grep's favour. S made 6 Reflex calls in 24 questions
+(Sonnet), 10 (Haiku). The gap is `trim_ascii_prefix` (S 0.0 in 3/3 Haiku, 1/3 Sonnet
+trials: the early return read as a guard).
+
+### Live round 4 — 2026-11-17, `66400c7`: a wording regression
+
+Same plan, sets 1 + 2 + tokio. Routing said "a test runs X **when** it makes each guard
+true" (was "only if"). Sonnet: S 0.867 vs A 0.941 at 0.66× cost; tokio `globals` 1.0 →
+0.27 in 3/3 trials (S kept all 53 tests the walk lists). Haiku: S 0.745 vs A 0.924 at
+0.31×. "Only if" is the filter; `32f562e` restores it (`tests/plugin_manifest.rs` says
+why). Haiku also returns the whole walk list when it cannot check the guards (`cross`
+115 tests, F1 0.2, in 2 of 3 trials).
+
+### Live round 5 — 2026-11-17, `32f562e` (sets 1 + 2 + tokio, 3 trials, `--warm-tree`)
+
+API-equivalent cost. A has no plugin, so its rounds 4 and 5 pool (6 trials) as a steadier
+baseline: Sonnet A pooled 0.902, Haiku A pooled 0.916.
+
+| Model | Set | S cost vs A | S acc | A acc | Askills acc |
+| --- | --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard (set 1) | 1.04× | **0.933** | 0.799 (pooled 0.859) | 0.880 |
+| Sonnet 5.5 | hard2 (holdout) | 0.81× | 0.928 | 0.949 (pooled 0.949) | 0.941 |
+| Sonnet 5.5 | tokio | **0.64×** | **0.934** | 0.841 (pooled 0.899) | 0.880 |
+| Sonnet 5.5 | all (`sonnet55-tests-walk5`) | **0.81×** | **0.932** | 0.863 (pooled 0.902) | 0.901 |
+| Haiku 5.5 | hard (set 1) | 0.65× | 0.836 | 0.905 | 0.950 |
+| Haiku 5.5 | hard2 (holdout) | 0.47× | 0.765 | 0.883 | 0.901 |
+| Haiku 5.5 | tokio | **0.55×** | **0.968** | 0.933 | 0.883 |
+| Haiku 5.5 | all (`haiku55-tests-walk5`) | 0.63× | 0.856 | 0.907 (pooled 0.916) | 0.911 |
+
+- Sonnet: S meets D5 against this round's A (+0.069 at 0.81×); against pooled A it is
+  +0.030 at 0.81×. `trim_ascii_prefix` fixed (S 0.77–0.80 in 3/3; round 4 0.0 twice).
+- Haiku: tokio meets D5 (+0.035 at 0.55×). The hard sets lose: `sink_matched_inverted`
+  S 0.0 in 3/3 (a long guard trace that kept the 3 multi-line printer tests; the key is
+  the 5 `glue.rs` tests that `SearcherTester` runs in multi-line mode), `cross` /
+  `make_inexact` 0.43 / 0.49 in one trial (part of the whole walk list),
+  `trim_line_terminator` 0.04 once, `append_char` 0.8 (the `FromStr` gap).

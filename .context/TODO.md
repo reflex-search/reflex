@@ -55,6 +55,12 @@ Open follow-ups (2026-11-10):
   is "did run"; S gave up mid-session until the stop line). **Haiku: 2 of 3 met.**
   Open: tests needs a did-run judgment (the condition on the path), not a longer walk.
   Design 2026-11-14 (AGENT_EDGE_RESEARCH.md "Tests design"): `--tests` walk in one call
+  Hard ripgrep sets (2026-11-17, `tests_keys_hard.py`; set 2 is a holdout). Round 5
+  (`32f562e`, API-equivalent cost): Sonnet S 0.932 vs A 0.863 at 0.81× (pooled A 0.902);
+  Haiku S 0.856 vs A 0.907 at 0.63× (tokio +0.035 at 0.55×; hard sets −0.07/−0.12).
+  Open: Haiku on runtime-guard questions (whole list, or a wrong long trace:
+  `sink_matched_inverted`); std-trait calls (`str::parse` → `FromStr::from_str`,
+  `into`, `?`) that the walk cannot see; keep "only if" in the guard sentence.
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
   0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S
