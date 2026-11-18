@@ -3377,7 +3377,7 @@ const GUARD_STOP_WORDS: &[&str] = &[
     "self", "Some", "None", "let", "match", "else", "while", "true", "false", "unwrap", "is_some",
     "is_none", "is_ok", "is_err", "is_empty", "len", "as_ref", "clone", "into", "get", "new",
     "iter", "map", "and_then", "mut", "ref", "move", "return", "break", "continue", "for", "loop",
-    "as", "dyn", "impl", "await", "async", "unsafe",
+    "as", "dyn", "impl", "await", "async", "unsafe", "unless",
 ];
 
 /// The words of a guard that a test can set up: not a name the caller binds
@@ -3419,6 +3419,23 @@ fn guard_words(g: &str, bound: &std::collections::HashSet<String>) -> Vec<String
         i += len;
     }
     out
+}
+
+/// Whether a line parses a string into `ty`: `parse::<ty>`, `parse::<path::ty>`, or
+/// `: ty = ….parse()`.
+fn names_parse_of(row: &str, ty: &str) -> bool {
+    let word_end = |s: &str| !s.starts_with(|c: char| c.is_alphanumeric() || c == '_');
+    let turbofish = row.match_indices("parse::<").any(|(i, m)| {
+        let rest = &row[i + m.len()..];
+        let end = rest.find(['>', ',']).unwrap_or(rest.len());
+        let arg = rest[..end].trim();
+        arg.rsplit("::").next() == Some(ty)
+    });
+    let annotated = row.contains(".parse()")
+        && row
+            .match_indices(&format!(": {ty}"))
+            .any(|(i, m)| word_end(&row[i + m.len()..]));
+    turbofish || annotated
 }
 
 fn snake_case(camel: &str) -> String {
@@ -3507,6 +3524,15 @@ fn walk_tests(
     let mut chain_of: HashMap<String, Vec<String>> =
         HashMap::from([(at.to_string(), vec![pattern.to_string()])]);
     let mut chains: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // The guards on each chain, from the function at the top down to the target, as
+    // `(depth, "FN LINE: GUARD")`. ripgrep's `cross` is reached from 100 tests through
+    // `RegexMatcher::new`, and only the 3rd call up says they need a line terminator.
+    let mut guards_of: HashMap<String, Vec<(usize, String)>> = HashMap::new();
+    let mut chain_guards: BTreeMap<String, Vec<(usize, String)>> = BTreeMap::new();
+    // The condition around each call, without its early exits: those read internal
+    // state (`self.sink.match_count`), and as `likely` words took ripgrep's
+    // `quit_byte` from 9 to 86 tests (offline, 2026-11-18).
+    let mut cond_of: HashMap<String, String> = HashMap::new();
     for depth in 0..WALK_DEPTH {
         let mut next = Vec::new();
         for (name, at) in std::mem::take(&mut frontier) {
@@ -3564,10 +3590,46 @@ fn walk_tests(
                     crate::bind::Verdict::Other => {}
                 }
             }
+            let t = &binding.target;
+            // `str::parse` runs `FromStr::from_str` and never names it: a line that
+            // names the type next to `parse` calls it (`s.parse::<T>()`,
+            // `let x: T = s.parse()`). ripgrep's `append_char` lost 2 of its 6 tests to
+            // `definition.parse::<HyperlinkFormat>()` (live round 5, 2026-11-17).
+            if name == "from_str"
+                && t.trait_impl
+                    .as_deref()
+                    .and_then(|tr| tr.rsplit("::").next())
+                    == Some("FromStr")
+                && let Some(ty) = &t.impl_type
+            {
+                let parse_lines: Vec<(String, usize)> = rows_of(ty)?
+                    .into_iter()
+                    .filter(|(p, l)| {
+                        std::fs::read_to_string(root.join(p))
+                            .ok()
+                            .and_then(|s| s.lines().nth(l - 1).map(str::to_string))
+                            .is_some_and(|row| names_parse_of(&row, ty))
+                    })
+                    .collect();
+                for ((p, l), f) in
+                    parse_lines
+                        .iter()
+                        .zip(crate::bind::enclosing_fns(root, ty, &parse_lines))
+                {
+                    if let (Some(c), Some(cl), None) = (f.caller, f.caller_line, f.defines) {
+                        edges.push(WalkEdge {
+                            caller: c,
+                            caller_line: cl,
+                            caller_test: f.caller_test,
+                            path: p.clone(),
+                            line: *l,
+                        });
+                    }
+                }
+            }
             // Called only through its trait (a method of `impl Trait for Type` with no
             // direct use): go on from the functions that name the type. Before the
             // possible lines: those are the trait's other callers (`sink.matched(…)`).
-            let t = &binding.target;
             if edges.is_empty()
                 && let (Some(tr), Some(ty)) = (&t.trait_impl, &t.impl_type)
                 && hopped.insert(ty.clone())
@@ -3625,7 +3687,7 @@ fn walk_tests(
             if named != name {
                 down.insert(0, named.clone());
             }
-            let guards = crate::bind::guards(
+            let guards = crate::bind::guard_parts(
                 root,
                 &named,
                 &edges
@@ -3657,6 +3719,9 @@ fn walk_tests(
                         if down.len() > 1 {
                             chains.entry(at.clone()).or_insert_with(|| down.clone());
                         }
+                        if let Some(g) = guards_of.get(&at).filter(|g| !g.is_empty()) {
+                            chain_guards.entry(at.clone()).or_insert_with(|| g.clone());
+                        }
                     }
                     continue;
                 }
@@ -3676,9 +3741,20 @@ fn walk_tests(
                     "use_line": e.line,
                     "depth": depth,
                 });
-                if let Some((gl, gt)) = g {
-                    row["guard"] = json!(format!("{gl}: {gt}"));
+                let (cond, exits) = g;
+                if let Some((_, c)) = &cond {
+                    cond_of.insert(loc.clone(), c.clone());
                 }
+                let mut on_way = guards_of.get(&at).cloned().unwrap_or_default();
+                let mut all = cond.into_iter().chain(exits);
+                if let Some((gl, mut gt)) = all.next() {
+                    for (l, t) in all {
+                        gt.push_str(&format!("; {l}: {t}"));
+                    }
+                    row["guard"] = json!(format!("{gl}: {gt}"));
+                    on_way.insert(0, (depth, format!("{} {gl}: {gt}", e.caller)));
+                }
+                guards_of.insert(loc.clone(), on_way);
                 if let Some(v) = &via {
                     row["via"] = json!(v);
                 }
@@ -3722,10 +3798,10 @@ fn walk_tests(
             if f["depth"] != json!(0) {
                 continue;
             }
-            let Some(g) = f["guard"].as_str() else {
+            let loc = format!("{}:{}", f["path"].as_str().unwrap_or_default(), f["line"]);
+            let Some(g) = cond_of.get(&loc) else {
                 continue;
             };
-            let g = g.split_once(':').map_or(g, |(_, t)| t);
             let bound = match (f["path"].as_str(), f["line"].as_u64()) {
                 (Some(p), Some(l)) => crate::bind::bound_names(root, p, l as usize),
                 _ => Default::default(),
@@ -3770,6 +3846,16 @@ fn walk_tests(
         out["likely"] = json!(marked);
         out["likely_words"] = json!(words);
     }
+    // The rule the text output ends with. Haiku read only `--json` in 2 of 3 tokio
+    // sessions, never saw it, and returned every test the walk listed (live round 6,
+    // 2026-11-18: `globals` 52 tests for a key of 4).
+    if test_count > 0 {
+        out["note"] = json!(WALK_NOTE);
+    }
+    if !chain_guards.is_empty() {
+        // `{calls_at: [[depth, "FN LINE: GUARD"], ...]}`, the top of the chain first.
+        out["chain_guards"] = json!(chain_guards);
+    }
     if let Some(s) = stopped {
         out["stopped"] = json!(s);
     }
@@ -3778,6 +3864,9 @@ fn walk_tests(
     }
     Ok(out)
 }
+
+/// The guard rule of the walk, in its JSON answer.
+const WALK_NOTE: &str = "tests may run it; a test runs it only if it makes every guard on its way true (functions[].guard, chain_guards); it runs even if it returns at once. Keep the tests that set what a guard reads: rfx refs NAME --tests";
 
 /// The most lines `find_references` with `at` lists as rows (path, line, text) under
 /// `left_out`; past it they are `left_out_by_file` (`{path: [line, ...]}`).
@@ -4023,6 +4112,34 @@ mod tests {
     }
 
     // REF-61: malformed JSON must return -32700 Parse error (not silence)
+    #[test]
+    fn parse_lines_name_the_type() {
+        assert!(names_parse_of(
+            "s.parse::<HyperlinkFormat>().unwrap()",
+            "HyperlinkFormat"
+        ));
+        assert!(names_parse_of(
+            "format.parse::<grep::printer::HyperlinkFormat>()",
+            "HyperlinkFormat"
+        ));
+        assert!(names_parse_of(
+            "let f: HyperlinkFormat = s.parse()?;",
+            "HyperlinkFormat"
+        ));
+        assert!(!names_parse_of(
+            "let f: HyperlinkFormatError = s.parse()?;",
+            "HyperlinkFormat"
+        ));
+        assert!(!names_parse_of(
+            "s.parse::<HyperlinkFormatError>()",
+            "HyperlinkFormat"
+        ));
+        assert!(!names_parse_of(
+            "HyperlinkFormat::default()",
+            "HyperlinkFormat"
+        ));
+    }
+
     #[test]
     fn guard_words_keep_what_a_test_can_set() {
         let bound: std::collections::HashSet<String> =

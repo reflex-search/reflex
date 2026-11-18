@@ -980,39 +980,62 @@ fn cfg_test(item: Node, src: &str) -> bool {
 /// whole-word `name` on the line. `(line of the construct, its source line trimmed)`.
 pub type Guard = (usize, String);
 
-/// [`Guard`] for each line (None: no condition, not Rust, or the file cannot be read).
+/// [`Guard`] for each line (None: no condition, not Rust, or the file cannot be read):
+/// the condition around the line, then the early exits before it (`L: TEXT; L2: TEXT2`).
 pub fn guards(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<Option<Guard>> {
+    guard_parts(root, name, lines)
+        .into_iter()
+        .map(|(cond, exits)| {
+            let mut all = cond.into_iter().chain(exits);
+            let (line, mut out) = all.next()?;
+            for (l, t) in all {
+                out.push_str(&format!("; {l}: {t}"));
+            }
+            Some((line, out))
+        })
+        .collect()
+}
+
+/// For each line: the condition around it, and the early exits before it (nearest
+/// first, at most [`EXIT_GUARDS`]).
+pub type GuardParts = (Option<Guard>, Vec<Guard>);
+
+/// [`GuardParts`] for each line.
+pub fn guard_parts(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<GuardParts> {
     let mut parser = Parser::new();
     if parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
         .is_err()
     {
-        return vec![None; lines.len()];
+        return vec![(None, Vec::new()); lines.len()];
     }
     let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
     lines
         .iter()
         .map(|(p, line)| {
             if !p.ends_with(".rs") {
-                return None;
+                return (None, Vec::new());
             }
             let entry = parsed.entry(p.clone()).or_insert_with(|| {
                 let src = std::fs::read_to_string(root.join(p)).ok()?;
                 parse_flat(&mut parser, src)
             });
-            let (src, tree) = entry.as_ref()?;
-            let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
-            let row = src.split('\n').nth(line - 1)?;
-            let col = row.find(name)?;
-            let n = tree
-                .root_node()
-                .descendant_for_byte_range(start + col, start + col + name.len())?;
-            guard_of(n, src)
+            let at = |entry: &Option<(String, Tree)>| -> Option<GuardParts> {
+                let (src, tree) = entry.as_ref()?;
+                let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+                let row = src.split('\n').nth(line - 1)?;
+                let col = row.find(name)?;
+                let n = tree
+                    .root_node()
+                    .descendant_for_byte_range(start + col, start + col + name.len())?;
+                Some(guard_of(n, src))
+            };
+            at(entry).unwrap_or_default()
         })
         .collect()
 }
 
-fn guard_of(n: Node, src: &str) -> Option<Guard> {
+fn guard_of(n: Node, src: &str) -> GuardParts {
     let flat = |x: Node| -> String {
         let t = text(x, src)
             .split_whitespace()
@@ -1024,15 +1047,18 @@ fn guard_of(n: Node, src: &str) -> Option<Guard> {
             t
         }
     };
+    // The innermost condition around the line, then the early exits before it.
+    let mut cond: Option<Guard> = None;
+    let mut exits: Vec<Guard> = Vec::new();
     let mut prev = n;
     let mut cur = n.parent();
     while let Some(c) = cur {
         let row = c.start_position().row + 1;
         match c.kind() {
-            "function_item" => return None,
-            "if_expression" | "while_expression" => {
-                if let Some(cond) = c.child_by_field_name("condition")
-                    && cond != prev
+            "function_item" => break,
+            "if_expression" | "while_expression" if cond.is_none() => {
+                if let Some(cn) = c.child_by_field_name("condition")
+                    && cn != prev
                 {
                     let kw = if c.kind() == "if_expression" {
                         "if"
@@ -1044,13 +1070,13 @@ fn guard_of(n: Node, src: &str) -> Option<Guard> {
                     } else {
                         ""
                     };
-                    return Some((
-                        cond.start_position().row + 1,
-                        format!("{els}{kw} {}", flat(cond)),
+                    cond = Some((
+                        cn.start_position().row + 1,
+                        format!("{els}{kw} {}", flat(cn)),
                     ));
                 }
             }
-            "match_arm" => {
+            "match_arm" if cond.is_none() => {
                 if c.child_by_field_name("pattern") != Some(prev) {
                     let value = ancestor(c, &["match_expression"])
                         .and_then(|m| m.child_by_field_name("value"))
@@ -1060,19 +1086,30 @@ fn guard_of(n: Node, src: &str) -> Option<Guard> {
                         .child_by_field_name("pattern")
                         .map(flat)
                         .unwrap_or_default();
-                    return Some((row, format!("match {value} => {pat}")));
+                    cond = Some((row, format!("match {value} => {pat}")));
                 }
             }
-            "binary_expression" => {
+            "binary_expression" if cond.is_none() => {
                 let op = c.child_by_field_name("operator").map(|o| text(o, src));
                 if let Some(op @ ("&&" | "||")) = op
                     && c.child_by_field_name("right") == Some(prev)
                     && let Some(left) = c.child_by_field_name("left")
                 {
-                    return Some((
+                    cond = Some((
                         left.start_position().row + 1,
                         format!("{} {op}", flat(left)),
                     ));
+                }
+            }
+            "block" => {
+                let mut s = prev.prev_named_sibling();
+                while let Some(x) = s
+                    && exits.len() < EXIT_GUARDS
+                {
+                    if let Some(g) = exit_guard(x, src, &flat) {
+                        exits.push(g);
+                    }
+                    s = x.prev_named_sibling();
                 }
             }
             _ => {}
@@ -1080,7 +1117,73 @@ fn guard_of(n: Node, src: &str) -> Option<Guard> {
         prev = c;
         cur = c.parent();
     }
-    None
+    (cond, exits)
+}
+
+/// Early exits kept per line: ripgrep's `InnerLiterals::new` has 3 before its call.
+const EXIT_GUARDS: usize = 3;
+
+/// The guard an early exit before a line sets: `if C { …; return }` → `unless C`,
+/// `let P = V else { return }` → `let P = V`. `continue`, `break`, `panic!`,
+/// `unreachable!` and `bail!` exit too. ripgrep's `cross` runs from
+/// `RegexMatcher::new` only when a line terminator is set, and the only sign of that
+/// is `if chir.config().line_terminator.is_none() { return … }` (2026-11-18).
+fn exit_guard(x: Node, src: &str, flat: &dyn Fn(Node) -> String) -> Option<Guard> {
+    let exits = |b: Node| -> bool {
+        let mut last = None;
+        let mut k = b.walk();
+        for ch in b.named_children(&mut k) {
+            if !matches!(ch.kind(), "line_comment" | "block_comment") {
+                last = Some(ch);
+            }
+        }
+        let Some(mut l) = last else { return false };
+        if l.kind() == "expression_statement"
+            && let Some(e) = l.named_child(0)
+        {
+            l = e;
+        }
+        match l.kind() {
+            "return_expression" | "continue_expression" | "break_expression" => true,
+            "macro_invocation" => l.child_by_field_name("macro").is_some_and(|m| {
+                matches!(
+                    text(m, src).rsplit("::").next(),
+                    Some("panic" | "unreachable" | "bail")
+                )
+            }),
+            _ => false,
+        }
+    };
+    let e = if x.kind() == "expression_statement" {
+        x.named_child(0)?
+    } else {
+        x
+    };
+    match e.kind() {
+        "if_expression" if e.child_by_field_name("alternative").is_none() => {
+            let c = e.child_by_field_name("condition")?;
+            // `if !A { return }` → `if A`, not `unless !A`.
+            let g = match (c.kind(), c.child(0).map(|o| text(o, src))) {
+                ("unary_expression", Some("!")) => format!("if {}", flat(c.named_child(0)?)),
+                _ => format!("unless {}", flat(c)),
+            };
+            exits(e.child_by_field_name("consequence")?).then(|| (c.start_position().row + 1, g))
+        }
+        "let_declaration" => {
+            let alt = e.child_by_field_name("alternative")?;
+            let (p, v) = (
+                e.child_by_field_name("pattern")?,
+                e.child_by_field_name("value")?,
+            );
+            exits(alt).then(|| {
+                (
+                    e.start_position().row + 1,
+                    format!("let {} = {}", flat(p), flat(v)),
+                )
+            })
+        }
+        _ => None,
+    }
 }
 
 // Syntax helpers
@@ -4205,6 +4308,49 @@ mod tests {\n\
         assert_eq!(g[2], Some((9, "match d => Some(v)".to_string())));
         assert_eq!(g[3], Some((12, "c &&".to_string())));
         assert_eq!(g[4], None);
+    }
+
+    #[test]
+    fn an_early_exit_before_a_call_is_a_guard() {
+        let src = "fn go() {}\n\
+fn a(c: Option<u8>, d: bool, e: bool) {\n\
+    if c.is_none() {\n\
+        log(1);\n\
+        return;\n\
+    }\n\
+    if d {\n\
+        side();\n\
+    }\n\
+    let Some(v) = c else { return };\n\
+    if e {\n\
+        go();\n\
+    }\n\
+    for i in 0..v {\n\
+        if i == 2 { continue; }\n\
+        // a comment\n\
+        go();\n\
+    }\n\
+}\n";
+        let root = tree(&[CARGO, ("src/lib.rs", src)]);
+        let lines: Vec<(String, usize)> = [12, 17]
+            .iter()
+            .map(|l| ("src/lib.rs".to_string(), *l))
+            .collect();
+        let g = guards(root.path(), "go", &lines);
+        assert_eq!(
+            g[0],
+            Some((
+                11,
+                "if e; 10: let Some(v) = c; 3: unless c.is_none()".to_string()
+            ))
+        );
+        assert_eq!(
+            g[1],
+            Some((
+                15,
+                "unless i == 2; 10: let Some(v) = c; 3: unless c.is_none()".to_string()
+            ))
+        );
     }
 
     #[test]

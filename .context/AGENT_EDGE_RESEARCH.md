@@ -1237,3 +1237,76 @@ baseline: Sonnet A pooled 0.902, Haiku A pooled 0.916.
   the 5 `glue.rs` tests that `SearcherTester` runs in multi-line mode), `cross` /
   `make_inexact` 0.43 / 0.49 in one trial (part of the whole walk list),
   `trim_line_terminator` 0.04 once, `append_char` 0.8 (the `FromStr` gap).
+
+### Round 6 changes — 2026-11-18, offline
+Where Haiku lost in round 5 (S vs A, per answer: hits / size / key):
+- Kept too much: `cross` 13/47 of 13, `make_inexact` 10/31 of 10, `trim_line_terminator`
+  20/70 of 20. Grep agents build the list bottom-up and start small; S agents get 70–134
+  tests and must filter.
+- Dropped the wrong tests: `sink_matched_inverted` 0/3 of 5 in 3/3. The 6 printer
+  `invert*` tests do not run it (checked with a marker: `multi_line_with_matcher` is
+  false, as `grep_regex::RegexMatcher` cannot match `\n` for `(?s:.{0})Sherlock`). Haiku
+  read that guard and judged the regex the wrong way round. No tool change fixes that.
+- `append_char` 4/4 of 6: two tests call `.parse::<HyperlinkFormat>()`.
+
+Changes:
+- **Early exits are guards** (`bind::guard_parts`): `if C { …; return }` before a call →
+  `unless C` (`if !C` → `if C`), `let P = V else { return }` → `let P = V`; also
+  `continue`, `break`, `panic!`, `unreachable!`, `bail!`; nearest 3 per line. The
+  decisive guard of `cross` was invisible: `InnerLiterals::new` returns early when no
+  line terminator is set, so the 100 `RegexMatcher` tests do not run it. Same for
+  `write_colored_matches` (`unless !…supports_color() || spec.is_none()`: printer tests
+  use `NoColor`).
+- `likely` still takes only the condition around the call: with the early exits too,
+  `quit_byte` went 9 → 86 tests (`unless self.sink.match_count == 0` adds `sink`).
+- **Guards per test group**: JSON `chain_guards` `{calls_at: [[depth, "FN LINE: GUARD"]]}`;
+  the text prints `guards 3+ calls away:` under each group (at most 4), as the list of
+  calls near it stops at 2 calls. Largest text: ripgrep 12,130 → 12,996 B, tokio 17,725 →
+  19,017 B.
+- **`str::parse`**: for `from_str` in `impl FromStr for T`, a line with `parse::<T>` or
+  `: T = ….parse()` is a call. Walk recall on the 24 ripgrep keys 0.986 → 1.000.
+- Offline `likely` unchanged (ripgrep likely-first F1 0.646 → 0.655 with the parse fix;
+  tokio walk recall 0.955 both).
+
+### Live round 6 — 2026-11-18, walk6 (early exits + group guards, no parse fix), S only
+S arm only, 3 trials; A pooled from rounds 4 and 5 (6 trials). API-equivalent cost.
+
+| Model | Set | S cost vs pooled A | S acc (round 5) | S acc (round 6) | pooled A acc |
+| --- | --- | --- | --- | --- | --- |
+| Haiku 5.5 | hard | 0.38× | 0.836 | 0.844 | 0.912 |
+| Haiku 5.5 | hard2 | 0.44× | 0.765 | **0.838** | 0.903 |
+| Haiku 5.5 | tokio | 0.17× | 0.968 | 0.812 | 0.931 |
+| Sonnet 5.5 | hard | 0.97× | 0.933 | 0.924 | 0.859 |
+| Sonnet 5.5 | hard2 | 0.74× | 0.928 | 0.917 | 0.949 |
+| Sonnet 5.5 | tokio | 0.58× | 0.934 | 0.901 | 0.898 |
+
+- Haiku hard sets: `cross` 0.43/0.93/1.0 → 0.96/0.96/0.93, `trim_line_terminator`
+  0.44/0.87/0.04 → 0.78/0.89/0.74, `make_inexact` 0.49 → 0.87–0.95.
+- Haiku tokio: 2 of 3 sessions were short (28 and 18 tool calls; round 5: 58–70) and
+  returned the whole walk list (`globals` 52 for a key of 4). Short sessions so far:
+  rounds 1, 2, 4, 5, 6 = 0, 1, 1, 0, 2 of 3. The short session read the walk through
+  `--json` from question 3 on, and the JSON had no guard rule: the walk JSON now carries
+  it as `note` (walk7).
+
+### Live round 7 — 2026-11-18, walk7 (round 6 + `str::parse` + JSON `note`), S only
+Haiku: tokio 6 trials, hard sets 3 each; Sonnet 3 each. A pooled from rounds 4 and 5.
+
+| Model | Set | S cost vs pooled A | S acc | pooled A acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard | 0.87× | **0.929** | 0.859 |
+| Sonnet 5.5 | hard2 | 0.74× | 0.948 | 0.949 |
+| Sonnet 5.5 | tokio | **0.67×** | **0.938** | 0.898 |
+| Sonnet 5.5 | all | **0.75×** | **0.939** | 0.902 |
+| Haiku 5.5 | hard | 0.49× | 0.756 | 0.912 |
+| Haiku 5.5 | hard2 | 0.49× | 0.888 | 0.903 |
+| Haiku 5.5 | tokio | 0.38× | 0.858 | 0.931 |
+| Haiku 5.5 | all | 0.43× | 0.834 | 0.916 |
+
+- Sonnet meets D5 against pooled A (+0.037 at 0.75×). `append_char` 1.0 in 3/3 on Haiku.
+- Haiku: 2 of 12 sessions short (8 and 13 tool calls), each returning the whole walk
+  list (`cross` 115 tests for 13). The JSON `note` did not stop it: tokio trial 4 quoted
+  the rule and listed 51 tests anyway.
+- Haiku rounds 6 + 7 by session kind: normal sessions hard 0.876, hard2 0.863, tokio
+  0.881 (pooled A 0.912 / 0.903 / 0.931); short sessions 0.418 (hard), 0.766 (tokio).
+  So the gap is both: the short "whole list" sessions, and filtering that drops too much
+  or too little in normal ones (`globals` 1/7, 1/6, 3/51 of 4 hits).

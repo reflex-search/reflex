@@ -451,6 +451,8 @@ fn refs_text(data: &Value, at_hint: bool) -> String {
 /// guard far up (`main` choosing the mode) holds for nearly every test, and listing
 /// them all printed 41 KB for ripgrep's `quit_byte`.
 const TEXT_GUARD_DEPTH: u64 = 3;
+/// The most far guards a test group lists (the top of its chain first).
+const CHAIN_GUARDS_SHOWN: usize = 4;
 
 /// `rfx refs X --at P:L --tests`: the definition, the hubs, the tests grouped by the
 /// chain they reach X through, then the calls near X with a guard. Tests come first:
@@ -551,6 +553,21 @@ fn walk_text(data: &Value) -> String {
                     out.push_str(&format!("via {first} {at} -> {}\n", rest.join(" -> ")))
                 }
                 None => out.push_str(&format!("calling it directly ({at}):\n")),
+            }
+            // The guards on this chain that the list of calls near it leaves out.
+            let far: Vec<String> = data["chain_guards"][&at]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|g| g[0].as_u64().is_some_and(|d| d >= TEXT_GUARD_DEPTH))
+                .take(CHAIN_GUARDS_SHOWN)
+                .map(|g| s(&g[1]))
+                .collect();
+            if !far.is_empty() {
+                out.push_str(&format!(
+                    "  guards {TEXT_GUARD_DEPTH}+ calls away: {}\n",
+                    far.join(" | ")
+                ));
             }
             for (path, rows) in &groups[&at] {
                 out.push_str(&format!("  {path}: {}\n", rows.join(", ")));
