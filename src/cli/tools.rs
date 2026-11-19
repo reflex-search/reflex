@@ -483,6 +483,12 @@ fn walk_text(data: &Value) -> String {
         data["test_count"],
         functions.len()
     ));
+    if let Some(n) = data["unset_count"].as_u64() {
+        out.push_str(&format!(
+            "left out: {n} more tests reach it only through a guard that needs a setting they never set (listed at the end). The walk checks no other guard: check the rest for the {} tests kept\n",
+            data["test_count"]
+        ));
+    }
     for h in data["hubs"].as_array().into_iter().flatten() {
         out.push_str(&format!(
             "hub: {} at {} has {} uses ({} in tests); most tests reach it, so only its uses in tests are listed\n",
@@ -572,6 +578,26 @@ fn walk_text(data: &Value) -> String {
             for (path, rows) in &groups[&at] {
                 out.push_str(&format!("  {path}: {}\n", rows.join(", ")));
             }
+        }
+    }
+    // Tests that pass no path's guards, by the setting they miss: counts only, the
+    // lines are in `--json` (`unset`).
+    if let Some(u) = data["unset"].as_array() {
+        out.push_str("left out (no path to it passes this guard: it needs the setting on, and the test never sets it):\n");
+        for r in u {
+            let files: Vec<String> = r["tests"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(p, l)| format!("{p} {}", l.as_array().map_or(0, Vec::len)))
+                .collect();
+            out.push_str(&format!(
+                "  needs {} ({}): {} tests: {}\n",
+                s(&r["needs"]),
+                s(&r["guard"]),
+                r["count"],
+                files.join(", ")
+            ));
         }
     }
     // Only the calls that carry a condition or a hop: the rest is the path, and a

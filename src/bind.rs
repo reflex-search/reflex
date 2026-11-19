@@ -829,23 +829,135 @@ pub fn in_test_code(root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
 /// whole identifier. The walk to the tests marks such tests as likely to run the target:
 /// ripgrep's 6 `quit_byte` tests are the ones of 134 that name `binary_detection`.
 pub fn bodies_name(root: &Path, lines: &[(String, usize)], words: &[String]) -> Vec<bool> {
-    let mut parser = Parser::new();
-    if words.is_empty()
-        || parser
-            .set_language(&tree_sitter_rust::LANGUAGE.into())
-            .is_err()
-    {
+    if words.is_empty() {
         return vec![false; lines.len()];
     }
     let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-    let names = |body: &str| {
+    with_bodies(root, lines, false, |body, _| {
         let b = body.as_bytes();
         words.iter().any(|w| {
             body.match_indices(w.as_str()).any(|(i, _)| {
                 (i == 0 || !is_word(b[i - 1])) && b.get(i + w.len()).is_none_or(|&c| !is_word(c))
             })
         })
+    })
+}
+
+/// For the function named on each line, which of `words` it sets (`sets_word`) up to
+/// the line of `until` (the call itself: `inner(&Cfg { term: Some(1) })`), when there
+/// is one: ripgrep's `build_many` sets
+/// `config.line_terminator` after it calls `InnerLiterals::new`, which reads it.
+pub fn bodies_set(
+    root: &Path,
+    lines: &[(String, usize)],
+    until: &[Option<usize>],
+    words: &[String],
+) -> Vec<Vec<bool>> {
+    let mut ends = until.iter();
+    with_bodies(root, lines, vec![false; words.len()], |body, first| {
+        let end = ends.next().copied().flatten();
+        let body = match end {
+            Some(e) if e >= first => body
+                .split('\n')
+                .take(e - first + 1)
+                .collect::<Vec<_>>()
+                .join("\n"),
+            _ => body.to_string(),
+        };
+        words.iter().map(|w| sets_word(&body, w)).collect()
+    })
+}
+
+/// Whether `body` gives `w` a value that is not `None` or `false`: an argument
+/// (`.w(true)`, not the getter `.w()`), a field or a parameter (`w: v`), an assignment
+/// (`w = v`). A guard reads a setting that is off by default (`line_terminator`): a test
+/// that never sets it does not pass the guard.
+pub fn sets_word(body: &str, w: &str) -> bool {
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let b = body.as_bytes();
+    // The value is not off: not `None`, not `false`, not empty.
+    let on = |v: &str| {
+        let v = v.trim_start();
+        let off = |k: &str| {
+            v.strip_prefix(k)
+                .is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+        };
+        !(v.is_empty() || v.starts_with(')') || off("None") || off("false"))
     };
+    body.match_indices(w).any(|(i, _)| {
+        if (i > 0 && is_word(b[i - 1])) || b.get(i + w.len()).is_some_and(|&c| is_word(c)) {
+            return false;
+        }
+        let rest = &body[i + w.len()..];
+        if let Some(a) = rest.strip_prefix('(') {
+            return on(a);
+        }
+        let r = rest.trim_start();
+        if let Some(v) = r.strip_prefix(':') {
+            return !v.starts_with(':') && on(v);
+        }
+        if let Some(v) = r.strip_prefix('=') {
+            return !v.starts_with(['=', '>']) && on(v);
+        }
+        false
+    })
+}
+
+/// The expression that the function `name` of `path` is, when its body is one
+/// expression: `self.config().max_columns.map_or(false, |m| …)` for ripgrep's
+/// `exceeds_max_columns`. A guard that calls it needs what the expression needs.
+pub fn fn_expr(root: &Path, path: &str, name: &str) -> Option<String> {
+    let src = std::fs::read_to_string(root.join(path)).ok()?;
+    let head = format!("fn {name}");
+    let at = src
+        .match_indices(&head)
+        .find(|(i, _)| src[i + head.len()..].starts_with(['(', '<']))?
+        .0;
+    let open = at + src[at..].find('{')?;
+    let mut depth = 0usize;
+    let mut end = None;
+    for (i, c) in src[open..].char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    end = Some(open + i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let body = src[open + 1..end?]
+        .lines()
+        .map(|l| l.split("//").next().unwrap_or("").trim())
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let one = !body.is_empty()
+        && !body.contains(';')
+        && !body.starts_with("let ")
+        && !body.contains("match ")
+        && !body.contains("if ");
+    one.then_some(body)
+}
+
+/// `f` over the text of the function named on each line and the line it starts on
+/// (`default` when there is none). `f` runs once per line, in order.
+fn with_bodies<T: Clone>(
+    root: &Path,
+    lines: &[(String, usize)],
+    default: T,
+    mut f: impl FnMut(&str, usize) -> T,
+) -> Vec<T> {
+    let mut parser = Parser::new();
+    if parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .is_err()
+    {
+        return vec![default; lines.len()];
+    }
     let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
     lines
         .iter()
@@ -854,24 +966,28 @@ pub fn bodies_name(root: &Path, lines: &[(String, usize)], words: &[String]) -> 
                 let src = std::fs::read_to_string(root.join(p)).ok()?;
                 parse_flat(&mut parser, src)
             });
-            let Some((src, tree)) = entry.as_ref() else {
-                return false;
-            };
-            let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
-            let Some(row) = src.split('\n').nth(line - 1) else {
-                return false;
-            };
-            let col = row.len() - row.trim_start().len();
-            let mut cur = tree
-                .root_node()
-                .descendant_for_byte_range(start + col, start + col);
-            while let Some(n) = cur {
-                if n.kind() == "function_item" {
-                    return names(text(n, src));
+            let found = entry.as_ref().and_then(|(src, tree)| {
+                let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+                let row = src.split('\n').nth(line - 1)?;
+                let col = row.len() - row.trim_start().len();
+                let mut cur = tree
+                    .root_node()
+                    .descendant_for_byte_range(start + col, start + col);
+                while let Some(n) = cur {
+                    if n.kind() == "function_item" {
+                        return Some((text(n, src), n.start_position().row + 1));
+                    }
+                    cur = n.parent();
                 }
-                cur = n.parent();
+                None
+            });
+            match found {
+                Some((body, first)) => f(body, first),
+                None => {
+                    f("", 0);
+                    default.clone()
+                }
             }
-            false
         })
         .collect()
 }
@@ -4308,6 +4424,27 @@ mod tests {\n\
         assert_eq!(g[2], Some((9, "match d => Some(v)".to_string())));
         assert_eq!(g[3], Some((12, "c &&".to_string())));
         assert_eq!(g[4], None);
+    }
+
+    #[test]
+    fn a_setting_is_set_by_a_value_that_is_not_off() {
+        assert!(sets_word(
+            "b.line_terminator(Some(b'\\n'))",
+            "line_terminator"
+        ));
+        assert!(sets_word("Cfg { term: Some(1) }", "term"));
+        assert!(sets_word("fn sink_with_path(&mut self, path: P)", "path"));
+        assert!(sets_word(
+            "config.line_terminator = chir.line_terminator();",
+            "line_terminator"
+        ));
+        assert!(!sets_word("b.line_terminator(None)", "line_terminator"));
+        assert!(!sets_word("b.multi_line(false)", "multi_line"));
+        assert!(!sets_word("if self.multi_line() {", "multi_line"));
+        assert!(!sets_word("StandardSink { path: None }", "path"));
+        assert!(!sets_word("if c.term == x {", "term"));
+        assert!(!sets_word("x.terminal(Some(1))", "term"));
+        assert!(!sets_word("match t { term => 1 }", "term"));
     }
 
     #[test]

@@ -3438,6 +3438,99 @@ fn names_parse_of(row: &str, ty: &str) -> bool {
     turbofish || annotated
 }
 
+/// The names a guard needs on (`Some`, `true`): `if x.w`, `if x.w()`, `while x.w`,
+/// `let Some(p) = x.w`, `unless x.w.is_none()`, `else of if !x.w`, each part of `a && b`.
+/// A part with `||`, a comparison or a `!` needs nothing a test can name. A setting is
+/// off by default (`line_terminator: None`), so a test that never sets it does not pass.
+/// Each name comes with whether it stands alone (`enabled`: only such a name can be a
+/// local of the function, not `path` in `let Some(path) = self.std.path()`) and whether
+/// it is a call with arguments (`exceeds_max_columns(line)`: a computation, which a test
+/// does not set; what it reads may be a setting).
+fn set_words(g: &str) -> Vec<(String, bool, bool)> {
+    let (negated, c) = if let Some(c) = g.strip_prefix("else of if ") {
+        (true, c)
+    } else if let Some(c) = g.strip_prefix("unless ") {
+        (true, c)
+    } else if let Some(c) = g.strip_prefix("if ").or_else(|| g.strip_prefix("while ")) {
+        (false, c)
+    } else if g.starts_with("let ") {
+        (false, g)
+    } else {
+        return Vec::new();
+    };
+    if let Some(rest) = c.strip_prefix("let ") {
+        if negated || !rest.starts_with("Some(") {
+            return Vec::new();
+        }
+        return rest
+            .split_once(" = ")
+            .and_then(|(_, x)| last_name(x))
+            .into_iter()
+            .collect();
+    }
+    let (join, other) = if negated { ("||", "&&") } else { ("&&", "||") };
+    if c.contains(other) {
+        return Vec::new();
+    }
+    let compares = |p: &str| {
+        ["==", "!=", "<", ">", " % ", " + ", " - ", " * ", " / "]
+            .iter()
+            .any(|o| p.contains(o))
+    };
+    c.split(join)
+        .filter_map(|p| {
+            let p = p.trim();
+            if compares(p) {
+                return None;
+            }
+            if negated {
+                let x = p
+                    .strip_prefix('!')
+                    .or_else(|| p.strip_suffix(".is_none()"))?;
+                last_name(x)
+            } else {
+                if p.starts_with('!') || p.ends_with(".is_none()") {
+                    return None;
+                }
+                last_name(p.strip_suffix(".is_some()").unwrap_or(p))
+            }
+        })
+        .collect()
+}
+
+/// The last name of `x.y.w`, `x.w()`, `x.w(a)?`: `w`, whether it stands alone, and
+/// whether it is a call with arguments.
+fn last_name(x: &str) -> Option<(String, bool, bool)> {
+    let mut x = x.trim().trim_end_matches('?');
+    let mut args = false;
+    if x.ends_with(')') {
+        let mut depth = 0i32;
+        let mut open = None;
+        for (i, c) in x.char_indices().rev() {
+            match c {
+                ')' => depth += 1,
+                '(' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        open = Some(i);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let open = open?;
+        args = !x[open + 1..x.len() - 1].trim().is_empty();
+        x = &x[..open];
+    }
+    let start = x
+        .rfind(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .map_or(0, |i| i + 1);
+    let w = &x[start..];
+    (!w.is_empty() && !w.starts_with(|c: char| c.is_ascii_digit()))
+        .then(|| (w.to_string(), start == 0, args))
+}
+
 fn snake_case(camel: &str) -> String {
     let mut out = String::new();
     for (i, c) in camel.chars().enumerate() {
@@ -3506,6 +3599,7 @@ fn walk_tests(
     };
     let type_defs = |t: &str| type_defs_in(engine, t);
     let (at_path, at_line) = crate::bind::parse_at(at)?;
+    let target = at.to_string();
     let mut seen: HashSet<String> = HashSet::from([format!("{at_path}:{at_line}")]);
     let mut seen_tests: HashSet<String> = HashSet::new();
     let mut hopped: HashSet<String> = HashSet::new();
@@ -3533,6 +3627,13 @@ fn walk_tests(
     // state (`self.sink.match_count`), and as `likely` words took ripgrep's
     // `quit_byte` from 9 to 86 tests (offline, 2026-11-18).
     let mut cond_of: HashMap<String, String> = HashMap::new();
+    // Every call on the walk, also into a function seen before (`unset` needs each path):
+    // caller loc → (callee loc, the guard parts of the call).
+    let mut calls_of: HashMap<String, Vec<WalkCall>> = HashMap::new();
+    // Each function on the walk: (name, path, line).
+    let mut fn_at: HashMap<String, (String, String, usize)> = HashMap::new();
+    // Each test → every function on the walk it calls.
+    let mut test_calls: BTreeMap<(String, usize), Vec<String>> = BTreeMap::new();
     for depth in 0..WALK_DEPTH {
         let mut next = Vec::new();
         for (name, at) in std::mem::take(&mut frontier) {
@@ -3709,6 +3810,12 @@ fn walk_tests(
             for ((e, g), helper) in edges.into_iter().zip(guards).zip(test_code) {
                 let loc = format!("{}:{}", e.path, e.caller_line);
                 if e.caller_test {
+                    let calls = test_calls
+                        .entry((e.path.clone(), e.caller_line))
+                        .or_default();
+                    if !calls.contains(&at) {
+                        calls.push(at.clone());
+                    }
                     if seen_tests.insert(loc) {
                         tests.entry(e.path.clone()).or_default().push(json!([
                             e.caller_line,
@@ -3725,7 +3832,18 @@ fn walk_tests(
                     }
                     continue;
                 }
-                if !helper || seen.contains(&loc) {
+                if !helper {
+                    continue;
+                }
+                calls_of.entry(loc.clone()).or_default().push(WalkCall {
+                    callee: at.clone(),
+                    use_line: e.line,
+                    guards: g.0.iter().chain(&g.1).cloned().collect(),
+                });
+                fn_at
+                    .entry(loc.clone())
+                    .or_insert_with(|| (e.caller.clone(), e.path.clone(), e.caller_line));
+                if seen.contains(&loc) {
                     continue;
                 }
                 if seen.len() > WALK_FUNCTIONS {
@@ -3779,6 +3897,36 @@ fn walk_tests(
     for rows in tests.values_mut() {
         rows.sort_by_key(|r| r[0].as_u64());
     }
+    // Tests that pass no path's guards: each needs a setting they never set.
+    let unset = unset_tests(root, &target, &calls_of, &fn_at, &test_calls);
+    let mut unset_out: BTreeMap<(String, String), BTreeMap<String, Vec<usize>>> = BTreeMap::new();
+    if !unset.is_empty() {
+        for (path, rows) in tests.iter_mut() {
+            rows.retain(|r| {
+                let line = r[0].as_u64().unwrap_or(0) as usize;
+                match unset.get(&(path.clone(), line)) {
+                    Some(why) => {
+                        unset_out
+                            .entry(why.clone())
+                            .or_default()
+                            .entry(path.clone())
+                            .or_default()
+                            .push(line);
+                        false
+                    }
+                    None => true,
+                }
+            });
+        }
+        tests.retain(|_, rows| !rows.is_empty());
+        let kept: HashSet<String> = tests
+            .values()
+            .flatten()
+            .filter_map(|r| r[3].as_str().map(str::to_string))
+            .collect();
+        chains.retain(|at, _| kept.contains(at));
+        chain_guards.retain(|at, _| kept.contains(at));
+    }
     let test_count: usize = tests.values().map(Vec::len).sum();
     // Past [`WALK_LIKELY_MIN`] tests, mark the ones whose body names the target, its
     // type, or a word of a guard next to it: those set up what the guard reads. Offline
@@ -3826,7 +3974,11 @@ fn walk_tests(
                 marked.entry(p.clone()).or_default().push(*l as u64);
             }
         }
-        if !marked.is_empty() {
+        // A mark on every test says nothing, and read as "all checked": with the setter
+        // check, `sink_slow_multi_line` showed "likely: 26 of the 26", and Sonnet
+        // returned the 26 unchecked (live round 8, 2026-11-19; key 11).
+        let n: usize = marked.values().map(Vec::len).sum();
+        if n > 0 && n < test_count {
             likely = Some((words, marked));
         }
     }
@@ -3856,6 +4008,18 @@ fn walk_tests(
         // `{calls_at: [[depth, "FN LINE: GUARD"], ...]}`, the top of the chain first.
         out["chain_guards"] = json!(chain_guards);
     }
+    if !unset_out.is_empty() {
+        let mut rows: Vec<Value> = unset_out
+            .into_iter()
+            .map(|((w, g), t)| {
+                let n: usize = t.values().map(Vec::len).sum();
+                json!({"needs": w, "guard": g, "count": n, "tests": t})
+            })
+            .collect();
+        rows.sort_by_key(|r| std::cmp::Reverse(r["count"].as_u64()));
+        out["unset_count"] = json!(unset.len());
+        out["unset"] = json!(rows);
+    }
     if let Some(s) = stopped {
         out["stopped"] = json!(s);
     }
@@ -3865,8 +4029,181 @@ fn walk_tests(
     Ok(out)
 }
 
+/// One call on the walk, from the function it is in.
+struct WalkCall {
+    callee: String,
+    use_line: usize,
+    guards: Vec<crate::bind::Guard>,
+}
+
+/// Why a test cannot run the target: (the setting it never sets, "FN LINE: GUARD").
+type Unset = (String, String);
+
+/// The tests of a walk that pass no path's guards: on every path to the target, a call
+/// needs a setting on (`set_words`) that neither the test nor a function above that call
+/// sets (`bind::bodies_set`). A name is a setting only when a test of the walk, or a
+/// function on it other than the guard's own, sets it: `binary_byte_offset` is state
+/// `detect_binary` keeps, not a setting.
+fn unset_tests(
+    root: &Path,
+    target: &str,
+    calls_of: &std::collections::HashMap<String, Vec<WalkCall>>,
+    fn_at: &std::collections::HashMap<String, (String, String, usize)>,
+    test_calls: &std::collections::BTreeMap<(String, usize), Vec<String>>,
+) -> std::collections::HashMap<(String, usize), Unset> {
+    use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+    // The words each call needs: (caller, call, [(word, "FN LINE: GUARD")]).
+    let mut words: BTreeSet<String> = BTreeSet::new();
+    type Want<'a> = (&'a str, &'a WalkCall, Vec<(String, String)>);
+    let mut wants: Vec<Want> = Vec::new();
+    for (caller, calls) in calls_of {
+        let Some((name, path, line)) = fn_at.get(caller) else {
+            continue;
+        };
+        let mut bound: Option<HashSet<String>> = None;
+        for call in calls {
+            let mut need = Vec::new();
+            for (gl, gt) in &call.guards {
+                for (w, alone, computed) in set_words(gt) {
+                    if w.len() <= 2 || GUARD_STOP_WORDS.contains(&w.as_str()) {
+                        continue;
+                    }
+                    if alone
+                        && bound
+                            .get_or_insert_with(|| crate::bind::bound_names(root, path, *line))
+                            .contains(&w)
+                    {
+                        continue;
+                    }
+                    let label = format!("{name} {gl}: {gt}");
+                    // A call of a one-expression function needs what it reads: the
+                    // setting is `max_columns`, not `exceeds_max_columns`.
+                    if !alone && let Some(e) = crate::bind::fn_expr(root, path, &w) {
+                        let e = e.split(".map_or(false,").next().unwrap_or(&e);
+                        for (x, x_alone, x_computed) in set_words(&format!("if {e}")) {
+                            if !x_alone
+                                && !x_computed
+                                && x.len() > 2
+                                && !GUARD_STOP_WORDS.contains(&x.as_str())
+                            {
+                                need.push((x.clone(), label.clone()));
+                                words.insert(x);
+                            }
+                        }
+                    }
+                    if !computed {
+                        need.push((w.clone(), label));
+                        words.insert(w);
+                    }
+                }
+            }
+            wants.push((caller.as_str(), call, need));
+        }
+    }
+    if words.is_empty() {
+        return HashMap::new();
+    }
+    let words: Vec<String> = words.into_iter().take(64).collect();
+    let mask = |sets: &[bool]| {
+        sets.iter()
+            .enumerate()
+            .filter(|(_, s)| **s)
+            .fold(0u64, |m, (i, _)| m | 1 << i)
+    };
+    let tests: Vec<(String, usize)> = test_calls.keys().cloned().collect();
+    let test_masks: Vec<u64> = crate::bind::bodies_set(root, &tests, &[], &words)
+        .iter()
+        .map(|s| mask(s))
+        .collect();
+    // What each function sets anywhere (is the word a setting?), and before each call.
+    let fns: Vec<&String> = fn_at.keys().collect();
+    let fn_lines: Vec<(String, usize)> = fns
+        .iter()
+        .map(|l| (fn_at[*l].1.clone(), fn_at[*l].2))
+        .collect();
+    let fn_masks: HashMap<&str, u64> = fns
+        .iter()
+        .zip(crate::bind::bodies_set(root, &fn_lines, &[], &words))
+        .map(|(l, s)| (l.as_str(), mask(&s)))
+        .collect();
+    let call_lines: Vec<(String, usize)> = wants
+        .iter()
+        .map(|(c, _, _)| (fn_at[*c].1.clone(), fn_at[*c].2))
+        .collect();
+    let until: Vec<Option<usize>> = wants.iter().map(|(_, w, _)| Some(w.use_line)).collect();
+    let before = crate::bind::bodies_set(root, &call_lines, &until, &words);
+    let by_tests = test_masks.iter().fold(0, |m, x| m | x);
+    // caller → [(callee, [(bit, word, guard)], what the caller sets before the call)],
+    // only the words that are settings there.
+    type Edge<'a> = (&'a str, Vec<(u64, String, String)>, u64);
+    let mut edges: HashMap<&str, Vec<Edge>> = HashMap::new();
+    for ((caller, call, need), sets) in wants.into_iter().zip(before) {
+        let need = need
+            .into_iter()
+            .filter_map(|(w, g)| {
+                let b = 1u64 << words.iter().position(|x| *x == w)?;
+                let setting =
+                    by_tests & b != 0 || fn_masks.iter().any(|(l, m)| *l != caller && m & b != 0);
+                setting.then_some((b, w, g))
+            })
+            .collect();
+        edges
+            .entry(caller)
+            .or_default()
+            .push((call.callee.as_str(), need, mask(&sets)));
+    }
+    // From (function the test calls, the settings the test sets): whether a path passes
+    // every guard, else the first guard that stopped one.
+    let mut memo: HashMap<(&str, u64), Option<Unset>> = HashMap::new();
+    let mut out = HashMap::new();
+    for ((t, calls), have) in tests.iter().zip(test_calls.values()).zip(test_masks) {
+        let mut why: Option<Unset> = None;
+        let mut runs = false;
+        for start in calls {
+            let r = memo.entry((start.as_str(), have)).or_insert_with(|| {
+                let mut first: Option<Unset> = None;
+                let mut seen: HashSet<(&str, u64)> = HashSet::new();
+                let mut queue = VecDeque::from([(start.as_str(), have)]);
+                while let Some((node, set)) = queue.pop_front() {
+                    if !seen.insert((node, set)) {
+                        continue;
+                    }
+                    // The target, or a function whose calls the walk did not record:
+                    // runs, as far as the walk knows.
+                    let calls = edges.get(node).filter(|_| node != target)?;
+                    for (callee, need, sets) in calls {
+                        let below = set | sets;
+                        match need.iter().find(|(b, _, _)| below & b == 0) {
+                            Some((_, w, g)) => {
+                                first.get_or_insert_with(|| (w.clone(), g.clone()));
+                            }
+                            None => queue.push_back((callee, below)),
+                        }
+                    }
+                }
+                // No path, and no guard to name: keep the test.
+                Some(first.unwrap_or_default())
+            });
+            match r {
+                None => runs = true,
+                Some(w) if w.0.is_empty() => runs = true,
+                Some(w) => {
+                    why.get_or_insert_with(|| w.clone());
+                }
+            }
+            if runs {
+                break;
+            }
+        }
+        if let (false, Some(w)) = (runs, why) {
+            out.insert(t.clone(), w);
+        }
+    }
+    out
+}
+
 /// The guard rule of the walk, in its JSON answer.
-const WALK_NOTE: &str = "tests may run it; a test runs it only if it makes every guard on its way true (functions[].guard, chain_guards); it runs even if it returns at once. Keep the tests that set what a guard reads: rfx refs NAME --tests";
+const WALK_NOTE: &str = "tests may run it; a test runs it only if it makes every guard on its way true (functions[].guard, chain_guards); it runs even if it returns at once. Keep the tests that set what a guard reads: rfx refs NAME --tests. unset: tests left out, as each path needs a setting they never set; the walk checks no other guard, so check the rest for the kept tests";
 
 /// The most lines `find_references` with `at` lists as rows (path, line, text) under
 /// `left_out`; past it they are `left_out_by_file` (`{path: [line, ...]}`).
@@ -4138,6 +4475,41 @@ mod tests {
             "HyperlinkFormat::default()",
             "HyperlinkFormat"
         ));
+    }
+
+    #[test]
+    fn set_words_are_the_settings_a_guard_needs_on() {
+        let w = |g: &str| -> Vec<String> { set_words(g).into_iter().map(|(w, ..)| w).collect() };
+        assert_eq!(
+            w("unless chir.config().line_terminator.is_none()"),
+            ["line_terminator"]
+        );
+        assert_eq!(
+            w("if self.multi_line() && !self.is_context()"),
+            ["multi_line"]
+        );
+        assert_eq!(w("else of if !self.config().trim_ascii"), ["trim_ascii"]);
+        assert_eq!(w("let Some(path) = self.std.path()"), ["path"]);
+        assert_eq!(w("if let Some(i) = self.config.quit_byte()"), ["quit_byte"]);
+        assert_eq!(
+            w("if self.exceeds_max_columns(&bytes[line])"),
+            ["exceeds_max_columns"]
+        );
+        assert_eq!(
+            set_words("if enabled"),
+            [("enabled".to_string(), true, false)]
+        );
+        assert_eq!(
+            set_words("if self.include(&label)"),
+            [("include".to_string(), false, true)]
+        );
+        // Nothing a test can name: either side, a comparison, the negation of a part.
+        assert!(w("else of if self.multi_line() && !self.is_context()").is_empty());
+        assert!(w("unless signal < 0 || FORBIDDEN.contains(&signal)").is_empty());
+        assert!(w("if !buf.is_empty() || dst.remaining() == 0").is_empty());
+        assert!(w("if fut_size > BOX_FUTURE_THRESHOLD").is_empty());
+        assert!(w("unless self.binary_byte_offset.is_some()").is_empty());
+        assert!(w("match &self.kind => Kind::MultiThread").is_empty());
     }
 
     #[test]

@@ -1310,3 +1310,89 @@ Haiku: tokio 6 trials, hard sets 3 each; Sonnet 3 each. A pooled from rounds 4 a
   0.881 (pooled A 0.912 / 0.903 / 0.931); short sessions 0.418 (hard), 0.766 (tokio).
   So the gap is both: the short "whole list" sessions, and filtering that drops too much
   or too little in normal ones (`globals` 1/7, 1/6, 3/51 of 4 hits).
+
+### Round 8 changes — 2026-11-19, the setter check (walk8, Reflex 2.3.1 dev)
+Goal: make Haiku's lazy answer (the whole walk list) close to right, so the walk itself
+leaves out the tests that cannot pass a guard.
+- The walk records every call edge with its guard parts, also into functions seen
+  before (`calls_of`), and every function each test calls (`test_calls`).
+- `set_words`: the names a guard needs on. `if x.w`, `while x.w`, `let Some(p) = x.w`,
+  `unless x.w.is_none()`, `else of if !x.w`, each part of `a && b`. Nothing for `||`,
+  comparisons or negated parts. A standalone name bound in the function (`if enabled`)
+  is a local, not a setting. A call with arguments (`self.include(&label)`) is a
+  computation: not a setting itself, but a one-expression function is expanded
+  (`exceeds_max_columns` → `self.config().max_columns.map_or(false, …)` → `max_columns`).
+- `bind::sets_word`: a body sets `w` with `.w(v)`, `w: v`, `w = v`, where `v` is not
+  `None`, `false` or empty. So `.w()` (a getter) and `path: None` do not count.
+- A name is a setting only when a walked test, or a walked function other than the
+  guard's own, sets it (`binary_byte_offset` is state `detect_binary` keeps).
+- A test is left out (`unset`) when no path to the target passes: on each path, a guard
+  needs a setting that neither the test nor a function above it sets, up to the call
+  line. The cut at the call line matters: `build_many` writes `config.line_terminator`
+  after it calls `InnerLiterals::new`.
+- Dead ends: expanding a predicate through a method call with arguments
+  (`with_inner(|inner| …)` → `with_mut`) lost a `waker_ref` key test: tests call
+  `.with_mut(closure)`. Fixed by taking only field reads and empty getters.
+
+Offline (32 questions, compiled keys), walk7 → walk8:
+
+| | walk recall | walk F1 | likely-first F1 | likely-first recall |
+| --- | --- | --- | --- | --- |
+| walk7 | 0.989 | 0.600 | 0.670 | 0.913 |
+| walk8 | 0.989 | **0.742** | **0.751** | 0.913 |
+
+Key tests lost: 0. Questions that narrowed (tests kept / key):
+`trim_ascii_prefix` (util) 70 → 3 / 3, `write_exceeded_line` 70 → 17 / 17,
+`is_line_dependent` 70 → 8 / 7, `cross` 115 → 21 / 13, `make_not_prefix` 115 → 21 / 6,
+`make_inexact` 115 → 21 / 10, `sink_slow_multi_line` 70 → 26 / 11,
+`sink_matched_inverted` 134 → 11 / 5.
+Not narrowed: `trim_line_terminator` and `trim_ascii_prefix` (standard) pass through
+`supports_color()`, which depends on the writer type; tokio guards (`globals`
+`if enabled`, a parameter set from `cfg.enable_io`) need the argument followed to the
+caller. `sink_matched_inverted` keeps 6 printer `invert` tests: the binder links
+`search_reader` to `SliceByLine::run`, not `ReadByLine::run`.
+
+### Live round 8 — 2026-11-19, walk8 (setter check), S only
+Haiku: tokio 6 trials, hard sets 3 each; Sonnet 3 each. A pooled from rounds 4 and 5.
+
+| Model | Set | S cost vs pooled A | S acc (round 7) | pooled A acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard | 0.58× | 0.826 (0.929) | 0.859 |
+| Sonnet 5.5 | hard2 | 0.69× | 0.930 (0.948) | 0.949 |
+| Sonnet 5.5 | tokio | 0.59× | **0.979** (0.938) | 0.898 |
+| Sonnet 5.5 | all | 0.62× | 0.912 (0.939) | 0.902 |
+| Haiku 5.5 | hard | 0.06× | 0.709 (0.756) | 0.912 |
+| Haiku 5.5 | hard2 | 0.28× | 0.834 (0.888) | 0.903 |
+| Haiku 5.5 | tokio | 0.27× | 0.841 (0.858) | 0.931 |
+| Haiku 5.5 | all | 0.22× | 0.795 (0.834) | 0.916 |
+
+- Worse on ripgrep: both models now trust the narrowed list. Sonnet `sink_slow_multi_line`:
+  round 7 saw "70 tests" and "likely: 26 of the 70", read `needs_match_granularity` and
+  answered 18 (key 11); round 8 saw "26 tests", "likely: 26 of the 26", ran one call and
+  answered 26. `trim_ascii_prefix` (no test left out): Sonnet read "no tests left out"
+  as "every guard passed" and answered 70 (round 7: 19).
+- All 3 Haiku hard sessions were short (~100 s): each answer is the walk list.
+- walk9: `likely` is dropped when it marks every kept test; the `left out` line and the
+  JSON `note` add "the walk checks no other guard: check the rest for the N tests kept".
+
+### Live round 9 — 2026-11-19, walk9 (round 8 + "the walk checks no other guard"), S only
+Same plan as round 8. A pooled from rounds 4 and 5. Cost is API-equivalent.
+
+| Model | Set | S cost vs pooled A | S acc (round 8, round 7) | pooled A acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard | 0.83× | **0.908** (0.826, 0.929) | 0.859 |
+| Sonnet 5.5 | hard2 | 0.80× | 0.953 (0.930, 0.948) | 0.949 |
+| Sonnet 5.5 | tokio | **0.70×** | **0.975** (0.979, 0.938) | 0.898 |
+| Sonnet 5.5 | all | **0.77×** | **0.945** (0.912, 0.939) | 0.902 |
+| Haiku 5.5 | hard | 0.06× | 0.709 (0.709, 0.756) | 0.912 |
+| Haiku 5.5 | hard2 | 0.80× | 0.894 (0.834, 0.888) | 0.903 |
+| Haiku 5.5 | tokio | 0.23× | 0.847 (0.841, 0.858) | 0.931 |
+| Haiku 5.5 | all | 0.30× | 0.816 (0.795, 0.834) | 0.916 |
+
+- Sonnet meets D5 (+0.043 at 0.77×), its best round. The sentence brought back its own
+  guard checks: `cross` 13/14 in 3 of 3 (round 8: 16–21), `make_not_prefix` 6–7 (7–9),
+  `trim_ascii_prefix` 19–27 (19–70).
+- Haiku: all 3 hard-set sessions were short again ($0.11 each); each answer is the walk
+  list. The setter check made those lists shorter (`cross` 21, was 115), but
+  `trim_ascii_prefix` (1620) still returns 70 for a key of 12. Haiku's score on the hard
+  set is the walk's F1, so the next gain is in the walk: more guard kinds judged.

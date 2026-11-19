@@ -609,3 +609,78 @@ fn refs_tests_walks_to_the_tests_and_marks_test_callers() {
         "{at}"
     );
 }
+
+/// The setter check: a guard that needs a setting on (`unless c.term.is_none()`) leaves
+/// out the tests that never set it, or set it to `None`; a function above the guard
+/// that sets it before its call keeps its tests.
+#[test]
+fn refs_tests_leaves_out_tests_that_never_set_what_a_guard_needs() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "#[derive(Default)]\n\
+         pub struct Cfg { pub term: Option<u8> }\n\
+         impl Cfg {\n\
+         \x20   pub fn term(mut self, t: Option<u8>) -> Self { self.term = t; self }\n\
+         }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         pub fn inner(c: &Cfg) -> u32 {\n\
+         \x20   if c.term.is_none() {\n\
+         \x20       return 0;\n\
+         \x20   }\n\
+         \x20   leaf()\n\
+         }\n\
+         pub fn run(c: Cfg) -> u32 { inner(&c) }\n\
+         pub fn run_lines() -> u32 { inner(&Cfg { term: Some(b'\\n') }) }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn sets() { run(Cfg::default().term(Some(1))); }\n\
+         \x20   #[test]\n\
+         \x20   fn sets_none() { run(Cfg::default().term(None)); }\n\
+         \x20   #[test]\n\
+         \x20   fn never() { run(Cfg::default()); }\n\
+         \x20   #[test]\n\
+         \x20   fn lines() { run_lines(); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:6", "--tests"],
+    );
+    let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r[1].as_str().unwrap())
+        .collect();
+    assert_eq!(kept, ["sets", "lines"], "{walk}");
+    assert_eq!(walk["unset_count"], 2, "{walk}");
+    assert_eq!(walk["unset"][0]["needs"], "term", "{walk}");
+    assert_eq!(
+        walk["unset"][0]["guard"], "inner 8: unless c.term.is_none()",
+        "{walk}"
+    );
+    assert_eq!(
+        walk["unset"][0]["tests"]["src/a.rs"],
+        json!([21, 23]),
+        "{walk}"
+    );
+
+    let out = rfx(root, &["refs", "leaf", "--at", "src/a.rs:6", "--tests"]);
+    let text = stdout(&out);
+    assert!(text.contains("left out: 2 more tests"), "{text}");
+    assert!(
+        text.contains("needs term (inner 8: unless c.term.is_none()): 2 tests: src/a.rs 2"),
+        "{text}"
+    );
+}

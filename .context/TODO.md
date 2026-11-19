@@ -63,6 +63,14 @@ Open follow-ups (2026-11-10):
   0.43× (not met: ~1 session in 6 returns the whole walk list; normal sessions still
   ~0.04 under A). Open: Haiku's whole-list sessions and its guard filtering; `into` / `?`
   desugaring; keep "only if" in the guard sentence.
+  Rounds 8–9 (2026-11-19, setter check: the walk leaves out tests that never set what a
+  guard on every path needs; offline walk F1 0.600 → 0.742, recall 0.989 kept). Round 8
+  hurt (agents trusted the shorter list: Sonnet 0.912, Haiku 0.795). Round 9 (`left out`
+  says the walk checks no other guard; no `likely` when it marks every test): Sonnet
+  **0.945 vs 0.902 at 0.77× (met, best so far)**; Haiku 0.816 vs 0.916 at 0.30× (not
+  met: all 3 hard-set sessions return walk lists, 0.709). Open for Haiku: judge more
+  guards in the walk (a parameter set by the caller's argument, `if enabled`; a method on
+  the writer type, `supports_color`; `needs_match_granularity`).
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
   0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S
