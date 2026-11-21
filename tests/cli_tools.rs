@@ -610,6 +610,77 @@ fn refs_tests_walks_to_the_tests_and_marks_test_callers() {
     );
 }
 
+/// More guard kinds (tokio's `IoStack`, 2026-11-20): a match arm on a variant needs what
+/// the condition its construction runs under needs; that condition is a parameter, so
+/// it needs what the callers pass (`self.enable_io`); a method that sets the word on
+/// its own object (`enable_io`), or calls one on it (`enable_all`), is a setter.
+#[test]
+fn refs_tests_judges_variant_and_parameter_guards() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "pub struct Builder { enable_io: bool }\n\
+         impl Builder {\n\
+         \x20   pub fn new() -> Self { Builder { enable_io: false } }\n\
+         \x20   pub fn enable_io(&mut self) -> &mut Self { self.enable_io = true; self }\n\
+         \x20   pub fn enable_all(&mut self) -> &mut Self { self.enable_io(); self }\n\
+         \x20   pub fn build(&self) -> Stack { create_stack(self.enable_io) }\n\
+         }\n\
+         pub enum Stack { Enabled(u8), Disabled(u8) }\n\
+         fn create_stack(enabled: bool) -> Stack {\n\
+         \x20   if enabled {\n\
+         \x20       Stack::Enabled(1)\n\
+         \x20   } else {\n\
+         \x20       Stack::Disabled(0)\n\
+         \x20   }\n\
+         }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         impl Stack {\n\
+         \x20   pub fn park(&self) -> u32 {\n\
+         \x20       match self {\n\
+         \x20           Stack::Enabled(_) => leaf(),\n\
+         \x20           Stack::Disabled(_) => 0,\n\
+         \x20       }\n\
+         \x20   }\n\
+         }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn io() { Builder::new().enable_io().build().park(); }\n\
+         \x20   #[test]\n\
+         \x20   fn all() { Builder::new().enable_all().build().park(); }\n\
+         \x20   #[test]\n\
+         \x20   fn none() { Builder::new().build().park(); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:16", "--tests"],
+    );
+    let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r[1].as_str().unwrap())
+        .collect();
+    assert_eq!(kept, ["io", "all"], "{walk}");
+    assert_eq!(walk["unset_count"], 1, "{walk}");
+    assert_eq!(walk["unset"][0]["needs"], "enable_io", "{walk}");
+    assert_eq!(
+        walk["unset"][0]["guard"], "park 20: match self => Stack::Enabled(_)",
+        "{walk}"
+    );
+}
+
 /// The setter check: a guard that needs a setting on (`unless c.term.is_none()`) leaves
 /// out the tests that never set it, or set it to `None`; a function above the guard
 /// that sets it before its call keeps its tests.

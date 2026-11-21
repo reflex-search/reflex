@@ -214,6 +214,7 @@ pub fn bind(
         target_home: None,
         type_defs,
         aliases: RefCell::new(HashMap::new()),
+        alias_alts: RefCell::new(HashMap::new()),
         homes: RefCell::new(HashMap::new()),
         depth: std::cell::Cell::new(0),
     };
@@ -847,14 +848,21 @@ pub fn bodies_name(root: &Path, lines: &[(String, usize)], words: &[String]) -> 
 /// the line of `until` (the call itself: `inner(&Cfg { term: Some(1) })`), when there
 /// is one: ripgrep's `build_many` sets
 /// `config.line_terminator` after it calls `InnerLiterals::new`, which reads it.
+///
+/// `setters[i]` are the functions that set `words[i]` (`enable_all` sets `enable_io`):
+/// a call of one sets it too, with an argument that is not off when the setter takes
+/// one (`.multi_line(true)`).
 pub fn bodies_set(
     root: &Path,
     lines: &[(String, usize)],
     until: &[Option<usize>],
     words: &[String],
+    setters: &[Vec<Setter>],
 ) -> Vec<Vec<bool>> {
     let mut ends = until.iter();
+    let mut paths = lines.iter().map(|(p, _)| p);
     with_bodies(root, lines, vec![false; words.len()], |body, first| {
+        let here = paths.next();
         let end = ends.next().copied().flatten();
         let body = match end {
             Some(e) if e >= first => body
@@ -864,8 +872,71 @@ pub fn bodies_set(
                 .join("\n"),
             _ => body.to_string(),
         };
-        words.iter().map(|w| sets_word(&body, w)).collect()
+        words
+            .iter()
+            .enumerate()
+            .map(|(i, w)| {
+                sets_word(&body, w)
+                    || setters.get(i).is_some_and(|s| {
+                        s.iter().any(|(f, args, file)| {
+                            if file.as_ref().is_some_and(|x| Some(x) != here) {
+                                false
+                            } else if *args {
+                                sets_word(&body, f)
+                            } else {
+                                calls_fn(&body, f)
+                            }
+                        })
+                    })
+            })
+            .collect()
     })
+}
+
+/// A function that sets a word: its name (`Runtime::new` for an associated function
+/// with no `self`, which calls name with its type), whether it takes an argument, and
+/// its file when it is a free function (a call counts only in that file).
+pub type Setter = (String, bool, Option<String>);
+
+/// Whether `body` calls the function `f` (`f(`, `.f(`, `X::f(`), not defines it.
+pub fn calls_fn(body: &str, f: &str) -> bool {
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let b = body.as_bytes();
+    body.match_indices(f).any(|(i, _)| {
+        (i == 0 || !is_word(b[i - 1]))
+            && body[i + f.len()..].starts_with('(')
+            && !body[..i].trim_end().ends_with("fn")
+    })
+}
+
+/// Whether `s` names `w` as a whole word.
+pub fn names_word(s: &str, w: &str) -> bool {
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    s.match_indices(w)
+        .any(|(i, _)| !s[..i].ends_with(word) && !s[i + w.len()..].starts_with(word))
+}
+
+/// Whether the line gives `w` a value that is not off (`sets_word`), outside a function's
+/// signature: `fn enable_io(&mut self)` and `fn f(enable_io: bool)` set nothing; the body
+/// of a one-line function does (`fn on(&mut self) { self.enable_io = true; }`).
+pub fn line_sets(line: &str, w: &str) -> bool {
+    // A condition reads it: `if self.multi_line(searcher) {` calls a getter.
+    let t = line.trim_start().trim_start_matches('}').trim_start();
+    if ["if ", "else if ", "while ", "match "]
+        .iter()
+        .any(|k| t.starts_with(k))
+    {
+        return false;
+    }
+    // `let m = self.multi_line(searcher);` reads it too.
+    if t.starts_with("let ") && t.contains(&format!("= self.{w}(")) {
+        return false;
+    }
+    let body = match line.find("fn ") {
+        Some(i) => line[i..].split_once('{').map_or("", |(_, b)| b),
+        None => line,
+    };
+    sets_word(body, w)
 }
 
 /// Whether `body` gives `w` a value that is not `None` or `false`: an argument
@@ -882,7 +953,16 @@ pub fn sets_word(body: &str, w: &str) -> bool {
             v.strip_prefix(k)
                 .is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
         };
-        !(v.is_empty() || v.starts_with(')') || off("None") || off("false"))
+        // A copy (`enable_io: self.enable_io`, `c.line_terminator = chir.line_terminator()`)
+        // passes a value on; it sets nothing.
+        let head = v
+            .split([',', ';', '}', ')', '\n'])
+            .next()
+            .unwrap_or("")
+            .trim()
+            .trim_end_matches('(');
+        let copy = head == w || head.ends_with(&format!(".{w}"));
+        !(v.is_empty() || v.starts_with(')') || off("None") || off("false") || copy)
     };
     body.match_indices(w).any(|(i, _)| {
         if (i > 0 && is_word(b[i - 1])) || b.get(i + w.len()).is_some_and(|&c| is_word(c)) {
@@ -941,6 +1021,124 @@ pub fn fn_expr(root: &Path, path: &str, name: &str) -> Option<String> {
         && !body.contains("match ")
         && !body.contains("if ");
     one.then_some(body)
+}
+
+/// The parameters of the function named on `path:line`, in order and without `self`,
+/// and whether it takes `self`. A guard on a parameter (`if enabled`) needs what each
+/// caller passes (tokio `create_io_stack(cfg.enable_io, cfg.nevents)`).
+pub fn fn_params(root: &Path, path: &str, line: usize) -> Option<(bool, Vec<String>)> {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .ok()?;
+    let (src, tree) = parse_flat(&mut parser, std::fs::read_to_string(root.join(path)).ok()?)?;
+    let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+    let row = src.split('\n').nth(line - 1)?;
+    let col = row.len() - row.trim_start().len();
+    let mut cur = tree
+        .root_node()
+        .descendant_for_byte_range(start + col, start + col);
+    let func = loop {
+        match cur {
+            Some(n) if n.kind() == "function_item" => break n,
+            Some(n) => cur = n.parent(),
+            None => return None,
+        }
+    };
+    let ps = func.child_by_field_name("parameters")?;
+    let mut has_self = false;
+    let mut out = Vec::new();
+    let mut c = ps.walk();
+    for p in ps.named_children(&mut c) {
+        match p.kind() {
+            "self_parameter" => has_self = true,
+            "parameter" => out.push(
+                p.child_by_field_name("pattern")
+                    .filter(|x| x.kind() == "identifier")
+                    .map_or("_".to_string(), |x| text(x, &src).to_string()),
+            ),
+            _ => {}
+        }
+    }
+    Some((has_self, out))
+}
+
+/// The type whose `impl` holds the function named on `path:line` (`""` in a trait), or
+/// None for a free function (a test file's `rt()` helper, which another file's `rt()`
+/// is not).
+pub fn impl_of(root: &Path, path: &str, line: usize) -> Option<String> {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .ok()?;
+    let (src, tree) = parse_flat(&mut parser, std::fs::read_to_string(root.join(path)).ok()?)?;
+    let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+    let row = src.split('\n').nth(line - 1)?;
+    let col = row.len() - row.trim_start().len();
+    let mut cur = tree
+        .root_node()
+        .descendant_for_byte_range(start + col, start + col);
+    while let Some(n) = cur {
+        if n.kind() == "function_item" {
+            let owner = ancestor(n, &["impl_item", "trait_item"])?;
+            if owner.kind() == "trait_item" {
+                return Some(String::new());
+            }
+            let ty = owner.child_by_field_name("type")?;
+            let t = text(ty, &src);
+            return Some(t.split('<').next().unwrap_or(t).trim().to_string());
+        }
+        cur = n.parent();
+    }
+    None
+}
+
+/// The arguments of the first call of `name` on `path:line` (the call may go on over
+/// the next lines), and whether it is a path call (`Type::name(recv, …)` passes the
+/// receiver as the first argument).
+pub fn call_args(root: &Path, path: &str, line: usize, name: &str) -> Option<(bool, Vec<String>)> {
+    let src = std::fs::read_to_string(root.join(path)).ok()?;
+    let text = src
+        .split('\n')
+        .skip(line - 1)
+        .take(30)
+        .map(|l| l.split("//").next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let b = text.as_bytes();
+    let (i, _) = text.match_indices(name).find(|(i, _)| {
+        (*i == 0 || !is_word(b[i - 1]))
+            && text[i + name.len()..].trim_start().starts_with('(')
+            && !text[..*i].trim_end().ends_with("fn")
+    })?;
+    let path_call = text[..i].ends_with("::");
+    let open = i + name.len() + text[i + name.len()..].find('(')?;
+    let mut depth = 0i32;
+    let mut args = Vec::new();
+    let mut from = open + 1;
+    for (j, c) in text[open..].char_indices() {
+        let j = open + j;
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    let a = text[from..j].trim();
+                    if !a.is_empty() {
+                        args.push(a.to_string());
+                    }
+                    return Some((path_call, args));
+                }
+            }
+            ',' if depth == 1 => {
+                args.push(text[from..j].trim().to_string());
+                from = j + 1;
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// `f` over the text of the function named on each line and the line it starts on
@@ -1794,6 +1992,9 @@ struct Cx<'a> {
     type_defs: &'a dyn Fn(&str) -> Vec<(String, usize)>,
     /// `type T = X;`: T → X tagged where it is written; None when T is not one alias.
     aliases: RefCell<HashMap<String, Option<String>>>,
+    /// The types of a `cfg` pair of aliases (`type ProcessDriver = process::Driver;`
+    /// and `type ProcessDriver = SignalDriver;`), when they differ.
+    alias_alts: RefCell<HashMap<String, Vec<String>>>,
     /// Each type name's defining modules (`homes_of`), read once.
     homes: RefCell<HashMap<String, Rc<Vec<Home>>>>,
     /// `receiver_type` nesting: a cycle the rules missed gives "unknown", never a
@@ -2067,6 +2268,9 @@ impl Cx<'_> {
         let owner = bare(&type_name(t)).to_string();
         let field_in = |g: &File| {
             let (t, m) = field_decl(g, &owner, field)?;
+            // `driver: Option<Driver>`: `.take()`, `.expect(..)` and `Some(d)` give a
+            // `Driver`; a method of `Option` itself is not in the crate either way.
+            let t = without_option(&t).to_string();
             let t = if elem { element_type(&t)? } else { t };
             Some(self.tag(g, &m, None, &t))
         };
@@ -2208,8 +2412,8 @@ impl Cx<'_> {
                 let field = match v.as_str() {
                     "Some" | "Ok" => whole,
                     "Err" | "None" => None,
-                    _ if e.is_empty() => self.tuple_field(f, ty, v, None, j),
-                    _ => self.tuple_field(f, ty, &e.join("::"), Some(v), j),
+                    _ if e.is_empty() => self.tuple_field(f, ty, v, None, Pick::At(j)),
+                    _ => self.tuple_field(f, ty, &e.join("::"), Some(v), Pick::At(j)),
                 };
                 self.pattern_type(f, kids[j], var, field)
             }
@@ -2225,7 +2429,7 @@ impl Cx<'_> {
         at: Node,
         e: &str,
         variant: Option<&String>,
-        j: usize,
+        j: Pick,
     ) -> Option<String> {
         let t = if e == "Self" {
             self.impl_tag(f, at)?
@@ -2249,15 +2453,39 @@ impl Cx<'_> {
             .into_iter()
             .filter(|(rel, _)| want.as_ref().is_none_or(|w| w == rel))
             .collect();
-        let [(rel, line)] = defs.as_slice() else {
+        // Each definition in turn: a `cfg` pair (`enum IoStack` / `struct IoStack`) has
+        // the variant in one only. Two answers that differ give none.
+        if defs.is_empty() || defs.len() > 4 {
             return None;
-        };
+        }
+        let mut got: Option<String> = None;
+        for (rel, line) in &defs {
+            let Some(t) = self.def_field(rel, *line, &name, variant, j) else {
+                continue;
+            };
+            if got.as_ref().is_some_and(|g| *g != t) {
+                return None;
+            }
+            got = Some(t);
+        }
+        got
+    }
+
+    /// Field `j` of the type `name` (its variant `variant`) defined on `rel:line`.
+    fn def_field(
+        &self,
+        rel: &str,
+        line: usize,
+        name: &str,
+        variant: Option<&String>,
+        j: Pick,
+    ) -> Option<String> {
         self.with_file(rel, |g| {
             let mut stack = vec![g.tree.root_node()];
             while let Some(x) = stack.pop() {
                 if matches!(x.kind(), "enum_item" | "struct_item")
-                    && x.start_position().row < *line
-                    && *line <= x.end_position().row + 1
+                    && x.start_position().row < line
+                    && line <= x.end_position().row + 1
                     && x.child_by_field_name("name")
                         .is_some_and(|nm| text(nm, &g.src) == name)
                 {
@@ -2275,11 +2503,22 @@ impl Cx<'_> {
                             found?.child_by_field_name("body")?
                         }
                     };
-                    if fields.kind() != "ordered_field_declaration_list" {
-                        return None;
-                    }
-                    let mut w = fields.walk();
-                    let ty = fields.children_by_field_name("type", &mut w).nth(j)?;
+                    let ty = match (fields.kind(), j) {
+                        ("ordered_field_declaration_list", Pick::At(j)) => {
+                            let mut w = fields.walk();
+                            fields.children_by_field_name("type", &mut w).nth(j)?
+                        }
+                        ("field_declaration_list", Pick::Named(want)) => {
+                            let mut w = fields.walk();
+                            let d = fields.named_children(&mut w).find(|d| {
+                                d.kind() == "field_declaration"
+                                    && d.child_by_field_name("name")
+                                        .is_some_and(|nm| text(nm, &g.src) == want)
+                            })?;
+                            d.child_by_field_name("type")?
+                        }
+                        _ => return None,
+                    };
                     return Some(self.tag(g, &module_of(g, x), None, text(ty, &g.src)));
                 }
                 let mut w = x.walk();
@@ -2313,7 +2552,12 @@ impl Cx<'_> {
                     && n.child_by_field_name("name")
                         .is_some_and(|x| text(x, &g.src) == name)
                 {
-                    let t = self.fn_closure_param(g, n, k, method, i)?;
+                    // A function of that name whose argument `k` takes no closure
+                    // (tokio's `Context::enter(&self, core, f)` next to
+                    // `CoreGuard::enter(self, f)`) is not the one called.
+                    let Some(t) = self.fn_closure_param(g, n, k, method, i) else {
+                        continue;
+                    };
                     if found.as_ref().is_some_and(|x| *x != t) {
                         return None; // two functions of that name disagree
                     }
@@ -2384,6 +2628,16 @@ impl Cx<'_> {
             Some(ty.start_byte()),
             text(ty, &f.src),
         );
+        // `TimeDriver::Enabled { driver }`: a struct variant's field.
+        let segs = path_segments(text(ty, &f.src));
+        let variant = match segs.as_slice() {
+            [.., e, v] if is_upper(e) && is_upper(v) && e != "Self" => Some((e.clone(), v.clone())),
+            _ => None,
+        };
+        let field_type = |field: &str| match &variant {
+            Some((e, v)) => self.tuple_field(f, ty, e, Some(v), Pick::Named(field)),
+            None => self.field_type(f, &owner, field),
+        };
         let mut w = pat.walk();
         for fp in pat.named_children(&mut w) {
             if fp.kind() != "field_pattern" {
@@ -2394,12 +2648,12 @@ impl Cx<'_> {
             match fp.child_by_field_name("pattern") {
                 // `ctx: x` (a plain name) binds `x` to the field.
                 Some(sub) if sub.kind() == "identifier" && text(sub, &f.src) == var => {
-                    return self.field_type(f, &owner, field);
+                    return field_type(field);
                 }
                 Some(sub) if pattern_binds(sub, &f.src, var) => {
                     return self.struct_field_bound(f, sub, var);
                 }
-                None if field == var => return self.field_type(f, &owner, field),
+                None if field == var => return field_type(field),
                 _ => {}
             }
         }
@@ -2659,6 +2913,7 @@ impl Cx<'_> {
                     | "unwrap_or_else"
                     | "cloned"
                     | "copied"
+                    | "take"
             );
             return (same && !b.starts_with("std::") && !STD_TYPES.contains(&b))
                 .then(|| ty.to_string());
@@ -2858,6 +3113,19 @@ impl Cx<'_> {
         if let Some(x) = self.alias(t) {
             return self.of_type(&x);
         }
+        // A `cfg` pair of aliases: each is the type in some build.
+        let alts = self.alias_alts.borrow().get(t).cloned().unwrap_or_default();
+        if !alts.is_empty() {
+            self.alias_alts.borrow_mut().remove(t); // a cycle stops here
+            let vs: Vec<Verdict> = alts.iter().map(|a| self.of_type(a)).collect();
+            self.alias_alts.borrow_mut().insert(t.to_string(), alts);
+            if vs.contains(&Verdict::This) {
+                return Verdict::This;
+            }
+            if vs.iter().all(|v| *v == Verdict::Other) {
+                return Verdict::Other;
+            }
+        }
         // A type with no method of this name here: a trait impl, `Deref`, or an
         // external type.
         Verdict::Possible
@@ -2889,6 +3157,10 @@ impl Cx<'_> {
         // The path read through this file's `use` lines and the modules' `pub use`
         // re-exports: where the function is defined.
         if let Some((k, mut p)) = self.absolute(f, &here, q, 6, Some(n.start_byte())) {
+            // `use std::thread;` then `thread::sleep(..)`: a std function.
+            if matches!(k.as_str(), "std" | "core" | "alloc") {
+                return Verdict::Other;
+            }
             p.push(self.name.to_string());
             let (k, p) = self.defined_at(&k, &p, 6);
             if let Some((_, m)) = p.split_last() {
@@ -3405,6 +3677,17 @@ fn return_type(ret: &str, impl_ty: &str) -> Option<String> {
         .then_some(n)
 }
 
+/// `Option<T>` → `T`; any other type as it is.
+fn without_option(t: &str) -> &str {
+    let t = t.trim();
+    match t.find('<') {
+        Some(i) if t[..i].trim().rsplit("::").next() == Some("Option") && t.ends_with('>') => {
+            first_generic(&t[i + 1..t.len() - 1])
+        }
+        _ => t,
+    }
+}
+
 /// The first top-level argument of a generic list `A, B<C, D>`.
 /// Lifetimes are skipped: `'_, InnerState` → `InnerState` (tokio's
 /// `MutexGuard<'_, InnerState>`).
@@ -3455,6 +3738,14 @@ fn element_type(t: &str) -> Option<String> {
 
 fn field_type_text(f: &File, owner: &str, field: &str) -> Option<String> {
     field_decl(f, owner, field).map(|(t, _)| t)
+}
+
+/// Which field of a tuple or struct variant: by position (`Disabled(v)`) or by name
+/// (`Enabled { driver }`).
+#[derive(Clone, Copy)]
+enum Pick<'a> {
+    At(usize),
+    Named(&'a str),
 }
 
 /// The written type of `field` in `struct owner` in `f` (named or tuple field `0`),
@@ -3791,14 +4082,26 @@ impl Cx<'_> {
             .flatten()
         };
         let mut x: Option<String> = None;
+        let mut alts: Vec<String> = Vec::new();
         for (rel, line) in &defs {
             match one(rel, line) {
                 Some(a) if x.as_ref().is_none_or(|b| *b == a) => x = Some(a),
-                _ => {
+                Some(a) => {
+                    alts.extend(x.take());
+                    alts.push(a);
+                }
+                None => {
                     x = None;
+                    alts.clear();
                     break;
                 }
             }
+        }
+        if !alts.is_empty() {
+            x = None;
+            alts.sort();
+            alts.dedup();
+            self.alias_alts.borrow_mut().insert(t.to_string(), alts);
         }
         self.aliases.borrow_mut().insert(t.to_string(), x.clone());
         x
@@ -4434,9 +4737,14 @@ mod tests {\n\
         ));
         assert!(sets_word("Cfg { term: Some(1) }", "term"));
         assert!(sets_word("fn sink_with_path(&mut self, path: P)", "path"));
-        assert!(sets_word(
+        // A copy passes a value on: the caller of `new` sets nothing.
+        assert!(!sets_word(
             "config.line_terminator = chir.line_terminator();",
             "line_terminator"
+        ));
+        assert!(!sets_word(
+            "Builder { enable_io: self.enable_io }",
+            "enable_io"
         ));
         assert!(!sets_word("b.line_terminator(None)", "line_terminator"));
         assert!(!sets_word("b.multi_line(false)", "multi_line"));
@@ -4445,6 +4753,27 @@ mod tests {\n\
         assert!(!sets_word("if c.term == x {", "term"));
         assert!(!sets_word("x.terminal(Some(1))", "term"));
         assert!(!sets_word("match t { term => 1 }", "term"));
+        // A condition calls a getter of that name; a one-line function's body sets it.
+        assert!(!line_sets(
+            "        if self.multi_line(searcher) {",
+            "multi_line"
+        ));
+        assert!(!line_sets(
+            "        let is_multi_line = self.multi_line(searcher);",
+            "multi_line"
+        ));
+        assert!(!line_sets(
+            "    fn f(&mut self, enable_io: bool) {",
+            "enable_io"
+        ));
+        assert!(line_sets(
+            "    fn on(&mut self) { self.enable_io = true; }",
+            "enable_io"
+        ));
+        assert!(line_sets(
+            "        self.config.multi_line = yes;",
+            "multi_line"
+        ));
     }
 
     #[test]
@@ -4605,6 +4934,50 @@ fn a(c: Option<u8>, d: bool, e: bool) {\n\
     }
 
     #[test]
+    fn a_cfg_pair_of_aliases_names_each_type() {
+        // tokio driver.rs: `type ProcessDriver = process::Driver;` and, under another
+        // cfg, `type ProcessDriver = SignalDriver;`.
+        let files = [
+            CARGO,
+            (
+                "src/lib.rs",
+                "pub struct Proc;\nimpl Proc {\n    pub fn park(&self) {}\n}\npub struct Sig;\nimpl Sig {\n    pub fn park(&self) {}\n}\npub struct Other;\nimpl Other {\n    pub fn park(&self) {}\n}\n#[cfg(unix)]\ntype Drv = Proc;\n#[cfg(not(unix))]\ntype Drv = Sig;\nfn a(v: Drv, o: Other) {\n    v.park();\n    o.park();\n}\n",
+            ),
+        ];
+        let v = verdicts(&files, "src/lib.rs:3", "park");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
+        assert_eq!(
+            get("src/lib.rs:18"),
+            Some(Verdict::This),
+            "Drv is Proc in one build"
+        );
+        assert_eq!(get("src/lib.rs:19"), Some(Verdict::Other));
+        let v = verdicts(&files, "src/lib.rs:11", "park");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
+        assert_eq!(
+            get("src/lib.rs:18"),
+            Some(Verdict::Other),
+            "neither alias is Other"
+        );
+    }
+
+    #[test]
+    fn a_path_through_a_std_import_is_std() {
+        // tokio runtime/tests/queue.rs: `use std::thread;` then `thread::sleep(..)`.
+        let files = [
+            CARGO,
+            (
+                "src/lib.rs",
+                "pub mod time {\n    pub fn sleep(d: u64) {}\n}\nmod thread {\n    pub fn sleep(d: u64) {}\n}\nmod t {\n    use std::thread;\n    fn a() {\n        thread::sleep(1);\n        crate::time::sleep(1);\n    }\n}\n",
+            ),
+        ];
+        let v = verdicts(&files, "src/lib.rs:2", "sleep");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
+        assert_eq!(get("src/lib.rs:10"), Some(Verdict::Other), "std::thread");
+        assert_eq!(get("src/lib.rs:11"), Some(Verdict::This));
+    }
+
+    #[test]
     fn self_call_binds_to_the_enclosing_impl() {
         let files = [
             CARGO,
@@ -4658,6 +5031,83 @@ fn a(c: Option<u8>, d: bool, e: bool) {\n\
             get("src/lib.rs:9"),
             Some(Verdict::Other),
             "a field read in a macro"
+        );
+    }
+
+    /// tokio's `driver.rs` (2026-11-20): `IoStack` and `TimeDriver` each have a `cfg`
+    /// pair of definitions, `TimeDriver::Enabled { driver }` is a struct variant and
+    /// `current_thread::Core::driver` is an `Option<Driver>`.
+    #[test]
+    fn variant_fields_and_option_fields_type_their_bindings() {
+        let files = [
+            CARGO,
+            (
+                "src/lib.rs",
+                "pub struct Driver;
+impl Driver {
+    pub fn park(&mut self) {}
+}
+pub struct Other;
+impl Other {
+    pub fn park(&mut self) {}
+}
+#[cfg(a)]
+pub enum Stack {
+    Enabled(Driver),
+    Disabled(Other),
+}
+#[cfg(not(a))]
+pub struct Stack(Other);
+pub enum Time {
+    Enabled { driver: Driver },
+    Disabled(Stack),
+}
+struct Core {
+    driver: Option<Driver>,
+}
+fn a(s: &mut Stack, t: &mut Time, mut core: Box<Core>, c: Core) {
+    match s {
+        Stack::Enabled(v) => v.park(),
+        Stack::Disabled(v) => v.park(),
+    }
+    match t {
+        Time::Enabled { driver } => driver.park(),
+        Time::Disabled(_) => {}
+    }
+    let mut d = core.driver.take().expect(\"x\");
+    d.park();
+    let mut e = c.driver.expect(\"x\");
+    e.park();
+}
+",
+            ),
+        ];
+        let v = verdicts(&files, "src/lib.rs:3", "park");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|(_, x)| *x);
+        assert_eq!(
+            get("src/lib.rs:25"),
+            Some(Verdict::This),
+            "a cfg pair's variant"
+        );
+        assert_eq!(
+            get("src/lib.rs:26"),
+            Some(Verdict::Other),
+            "the other variant"
+        );
+        assert_eq!(
+            get("src/lib.rs:29"),
+            Some(Verdict::This),
+            "a struct variant"
+        );
+        assert_eq!(
+            get("src/lib.rs:33"),
+            Some(Verdict::This),
+            "Option field, take"
+        );
+        assert_eq!(
+            get("src/lib.rs:35"),
+            Some(Verdict::This),
+            "Option field, expect"
         );
     }
 
@@ -4958,7 +5408,7 @@ fn a(c: Option<u8>, d: bool, e: bool) {\n\
             CARGO,
             (
                 "src/lib.rs",
-                "pub struct Cell;\nimpl Cell {\n    pub fn replace(&self) {}\n}\npub struct Other;\nimpl Other {\n    pub fn replace(&self) {}\n}\nstruct Holder;\nimpl Holder {\n    fn fetch<F, T>(&self, f: F) -> T\n    where\n        F: FnMut(Cell) -> (T, Option<Cell>),\n    {\n        todo!()\n    }\n    fn each(&self, f: impl Fn(u8, &Other)) {}\n}\nfn a(h: Holder) {\n    h.fetch(|mut c| (c.replace(), None));\n    h.each(|_, o| o.replace());\n}\n",
+                "pub struct Cell;\nimpl Cell {\n    pub fn replace(&self) {}\n}\npub struct Other;\nimpl Other {\n    pub fn replace(&self) {}\n}\nstruct Holder;\nimpl Holder {\n    fn fetch<F, T>(&self, f: F) -> T\n    where\n        F: FnMut(Cell) -> (T, Option<Cell>),\n    {\n        todo!()\n    }\n    fn each(&self, f: impl Fn(u8, &Other)) {}\n}\nfn a(h: Holder) {\n    h.fetch(|mut c| (c.replace(), None));\n    h.each(|_, o| o.replace());\n}\nstruct Guard;\nimpl Guard {\n    fn enter<F>(self, f: F) where F: FnOnce(Box<Other>) {}\n}\nimpl Holder {\n    fn enter(&self, core: Box<Cell>, f: impl FnOnce()) {}\n}\nfn b(g: Guard) {\n    g.enter(|mut core| core.replace());\n}\n",
             ),
         ];
         let v = verdicts(&files, "src/lib.rs:3", "replace");
@@ -4968,6 +5418,13 @@ fn a(c: Option<u8>, d: bool, e: bool) {\n\
             get("src/lib.rs:21"),
             Some(Verdict::Other),
             "impl Fn(u8, &Other)"
+        );
+        // tokio current_thread: `self.enter(|mut core, context| ..)` next to an `enter`
+        // whose first argument is no closure.
+        assert_eq!(
+            get("src/lib.rs:31"),
+            Some(Verdict::Other),
+            "F: FnOnce(Box<Other>)"
         );
     }
 

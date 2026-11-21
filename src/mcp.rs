@@ -3362,6 +3362,70 @@ fn definition_of(t: &crate::bind::Def, pattern: &str) -> Value {
 
 /// Deepest caller level a `tests` walk goes to.
 const WALK_DEPTH: usize = 8;
+/// Most forwarders (`forwards`) a `tests` walk takes without a level.
+const WALK_FREE_HOPS: usize = 64;
+/// Most lines of a forwarder's body.
+const FORWARD_LINES: usize = 12;
+
+/// Whether the function named on `path:line` only forwards to `callee`: each line of its
+/// body calls it, or is a `let`, an `if`, a `match` or a brace (`Runtime::block_on`
+/// boxes a large future, then calls `block_on_inner` either way).
+fn forwards(root: &Path, path: &str, line: usize, callee: &str) -> bool {
+    let Ok(src) = std::fs::read_to_string(root.join(path)) else {
+        return false;
+    };
+    let call = format!("{callee}(");
+    let mut depth = 0i32;
+    let mut opened = false;
+    let mut calls = 0;
+    for (k, raw) in src.lines().skip(line.saturating_sub(1)).enumerate() {
+        let t = raw.split("//").next().unwrap_or("").trim();
+        if !opened {
+            // The signature: up to the line that opens the body.
+            if let Some(i) = t.find('{') {
+                opened = true;
+                depth = 1 + t[i + 1..].matches('{').count() as i32
+                    - t[i + 1..].matches('}').count() as i32;
+                let rest = t[i + 1..].trim().trim_end_matches('}').trim();
+                if !rest.is_empty() {
+                    if !rest.contains(&call) {
+                        return false;
+                    }
+                    calls += 1;
+                }
+                if depth <= 0 {
+                    return calls > 0;
+                }
+            } else if t.ends_with(';') || k > 6 {
+                return false;
+            }
+            continue;
+        }
+        if k > FORWARD_LINES + 6 {
+            return false;
+        }
+        depth += t.matches('{').count() as i32 - t.matches('}').count() as i32;
+        let structural = t.is_empty()
+            || t.starts_with("#[")
+            || t.trim_matches(|c| c == '{' || c == '}' || c == ')' || c == ';' || c == ',')
+                .is_empty()
+            || t.starts_with("let ")
+            || t.starts_with("if ")
+            || t.starts_with("} else")
+            || t.starts_with("match ")
+            || t.starts_with("else");
+        if t.contains(&call) {
+            calls += 1;
+        } else if !structural {
+            return false;
+        }
+        if depth <= 0 {
+            return calls > 0;
+        }
+    }
+    false
+}
+
 /// Most functions a `tests` walk visits (tests not counted).
 const WALK_FUNCTIONS: usize = 300;
 /// A function with more uses outside tests than this is a hub (runtime setup,
@@ -3634,9 +3698,16 @@ fn walk_tests(
     let mut fn_at: HashMap<String, (String, String, usize)> = HashMap::new();
     // Each test → every function on the walk it calls.
     let mut test_calls: BTreeMap<(String, usize), Vec<String>> = BTreeMap::new();
+    // Forwarders taken at the level of their callee (`free_hops`).
+    let mut free_hops = 0usize;
+    // Functions on a chain with a possible hop: their forwarders cost a level. In
+    // ripgrep, untyped `new` calls reach `Walk::new`, and free hops over
+    // `build` → `build_many` took `add_child_path` from 41 to 153 tests (2026-11-21).
+    let mut doubtful: HashSet<String> = HashSet::new();
     for depth in 0..WALK_DEPTH {
         let mut next = Vec::new();
-        for (name, at) in std::mem::take(&mut frontier) {
+        let mut level = std::mem::take(&mut frontier);
+        while let Some((name, at)) = level.pop() {
             let lines = rows_of(&name)?;
             let binding = match crate::bind::bind(root, &at, &name, &lines, &type_defs) {
                 Ok(b) => b,
@@ -3883,7 +3954,22 @@ fn walk_tests(
                 let mut up = down.clone();
                 up.insert(0, e.caller.clone());
                 chain_of.insert(loc.clone(), up);
-                next.push((e.caller, loc));
+                // A forwarder (`fn park(&mut self, h: &Handle) { self.inner.park(h) }`)
+                // costs no level: tokio's typed path from `smoke` to `instant_to_tick`
+                // is 11 calls, 4 of them forwarders (2026-11-21).
+                let doubt = maybe_hop || doubtful.contains(&at);
+                if doubt {
+                    doubtful.insert(loc.clone());
+                }
+                if free_hops < WALK_FREE_HOPS
+                    && !doubt
+                    && forwards(root, &e.path, e.caller_line, &named)
+                {
+                    free_hops += 1;
+                    level.push((e.caller, loc));
+                } else {
+                    next.push((e.caller, loc));
+                }
             }
         }
         frontier = next;
@@ -3898,7 +3984,8 @@ fn walk_tests(
         rows.sort_by_key(|r| r[0].as_u64());
     }
     // Tests that pass no path's guards: each needs a setting they never set.
-    let unset = unset_tests(root, &target, &calls_of, &fn_at, &test_calls);
+    let rows = |w: &str| rows_of(w).unwrap_or_default();
+    let unset = unset_tests(root, &target, &calls_of, &fn_at, &test_calls, &rows);
     let mut unset_out: BTreeMap<(String, String), BTreeMap<String, Vec<usize>>> = BTreeMap::new();
     if !unset.is_empty() {
         for (path, rows) in tests.iter_mut() {
@@ -4044,17 +4131,186 @@ type Unset = (String, String);
 /// sets (`bind::bodies_set`). A name is a setting only when a test of the walk, or a
 /// function on it other than the guard's own, sets it: `binary_byte_offset` is state
 /// `detect_binary` keeps, not a setting.
+///
+/// - A guard on a parameter (`if enabled`) needs what the callers on the walk pass:
+///   `create_io_stack(cfg.enable_io, …)` needs `enable_io`; a literal `true`, or an
+///   argument that is not a field, needs nothing. A parameter passed on is followed
+///   up to [`PARAM_DEPTH`] callers.
+/// - A function that sets a word (`self.enable_io = true`), or calls one that does
+///   (`enable_all`), is its setter: a call of it sets the word (`rows` finds the lines).
 fn unset_tests(
     root: &Path,
     target: &str,
     calls_of: &std::collections::HashMap<String, Vec<WalkCall>>,
     fn_at: &std::collections::HashMap<String, (String, String, usize)>,
     test_calls: &std::collections::BTreeMap<(String, usize), Vec<String>>,
+    rows: &dyn Fn(&str) -> Vec<(String, usize)>,
 ) -> std::collections::HashMap<(String, usize), Unset> {
     use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
-    // The words each call needs: (caller, call, [(word, "FN LINE: GUARD")]).
+    let usable = |x: &str| x.len() > 2 && !GUARD_STOP_WORDS.contains(&x);
+    // Who calls each function on the walk: callee → [(caller, call)].
+    let mut callers: HashMap<&str, Vec<(&str, &WalkCall)>> = HashMap::new();
+    for (caller, calls) in calls_of {
+        for call in calls {
+            callers
+                .entry(call.callee.as_str())
+                .or_default()
+                .push((caller.as_str(), call));
+        }
+    }
+    // The fields the callers of `f` pass as its parameter `i`; None when one passes
+    // something else (`true`, a local, a computation).
+    #[allow(clippy::too_many_arguments)]
+    fn passed(
+        root: &Path,
+        (name, path, line): (&str, &str, usize),
+        i: usize,
+        depth: usize,
+        callers: &HashMap<&str, Vec<(&str, &WalkCall)>>,
+        fn_at: &HashMap<String, (String, String, usize)>,
+        rows: &dyn Fn(&str) -> Vec<(String, usize)>,
+    ) -> Option<Vec<String>> {
+        let (has_self, _) = crate::bind::fn_params(root, path, line)?;
+        // Its calls: (caller, its path, its line, the call's line). On the walk, its
+        // callers there; else every line that calls it by name (`create_io_stack` is
+        // off the walk when the arm it builds the variant for is on it).
+        let key = format!("{path}:{line}");
+        let sites: Vec<(String, String, usize, usize)> = match callers.get(key.as_str()) {
+            Some(cs) => cs
+                .iter()
+                .map(|(c, call)| {
+                    let (n, p, l) = fn_at.get(*c)?;
+                    Some((n.clone(), p.clone(), *l, call.use_line))
+                })
+                .collect::<Option<_>>()?,
+            None => {
+                let lines: Vec<(String, usize)> = rows(name)
+                    .into_iter()
+                    .filter(|(p, l)| {
+                        std::fs::read_to_string(root.join(p))
+                            .ok()
+                            .and_then(|s| {
+                                s.lines().nth(l - 1).map(|t| crate::bind::calls_fn(t, name))
+                            })
+                            .unwrap_or(false)
+                    })
+                    .collect();
+                if lines.is_empty() || lines.len() > PARAM_SITES {
+                    return None;
+                }
+                let fns = crate::bind::enclosing_fns(root, name, &lines);
+                lines
+                    .iter()
+                    .zip(fns)
+                    .map(|((p, l), lf)| Some((lf.caller?, p.clone(), lf.caller_line?, *l)))
+                    .collect::<Option<_>>()?
+            }
+        };
+        let mut out = Vec::new();
+        for (cname, cpath, cline, use_line) in &sites {
+            let (path_call, args) = crate::bind::call_args(root, cpath, *use_line, name)?;
+            let arg = args.get(i + usize::from(path_call && has_self))?;
+            let (x, alone, computed) = last_name(arg.trim_start_matches(['&', '*']))?;
+            if computed || arg.starts_with('!') || arg.contains("==") {
+                return None;
+            }
+            if !alone {
+                out.push(x);
+                continue;
+            }
+            // A parameter of the caller, passed on.
+            let (_, ps) = crate::bind::fn_params(root, cpath, *cline)?;
+            let j = ps.iter().position(|p| *p == x)?;
+            if depth + 1 >= PARAM_DEPTH {
+                return None;
+            }
+            out.extend(passed(
+                root,
+                (cname, cpath, *cline),
+                j,
+                depth + 1,
+                callers,
+                fn_at,
+                rows,
+            )?);
+        }
+        out.sort();
+        out.dedup();
+        (!out.is_empty()).then_some(out)
+    }
+    // The parameters of each function: (takes self, names).
+    let mut params_of: HashMap<String, Option<(bool, Vec<String>)>> = HashMap::new();
+    // When `w` is a parameter of the function at `f`: Some(the fields its callers pass),
+    // or Some(None) when one passes something else.
+    let param_need = |(name, path, line): (&str, &str, usize),
+                      w: &str,
+                      params_of: &mut HashMap<String, Option<(bool, Vec<String>)>>|
+     -> Option<Option<Vec<String>>> {
+        let ps = params_of
+            .entry(format!("{path}:{line}"))
+            .or_insert_with(|| crate::bind::fn_params(root, path, line));
+        let i = ps.as_ref()?.1.iter().position(|p| p == w)?;
+        Some(
+            passed(root, (name, path, line), i, 0, &callers, fn_at, rows)
+                .map(|a| a.into_iter().filter(|x| usable(x)).collect::<Vec<_>>())
+                .filter(|a| !a.is_empty()),
+        )
+    };
+    // What a variant's constructions need: each runs under a condition with a setting
+    // (`if enabled { IoStack::Enabled(..) }`). A construction with no such condition
+    // (`new_multi_thread` builds `Kind::MultiThread`) needs nothing, so neither does
+    // the arm: the functions that call it can be many levels above the test.
+    let variant_need = |v: &str,
+                        params_of: &mut HashMap<String, Option<(bool, Vec<String>)>>|
+     -> Option<Vec<String>> {
+        let var = v.rsplit("::").next()?;
+        let lines: Vec<(String, usize)> = rows(var)
+            .into_iter()
+            .filter(|(p, l)| {
+                let t = std::fs::read_to_string(root.join(p))
+                    .ok()
+                    .and_then(|s| s.lines().nth(l - 1).map(str::to_string))
+                    .unwrap_or_default();
+                t.contains(v)
+                    && !t.contains("=>")
+                    && !t.contains("let ")
+                    && !t.contains("matches!")
+                    && !t.trim_start().starts_with('|')
+            })
+            .collect();
+        if lines.is_empty() || lines.len() > VARIANT_BUILDS {
+            return None;
+        }
+        let parts = crate::bind::guard_parts(root, var, &lines);
+        let fns = crate::bind::enclosing_fns(root, var, &lines);
+        let mut out = Vec::new();
+        for (((p, _), (cond, _)), lf) in lines.iter().zip(parts).zip(fns) {
+            let (Some(fl), Some(fname), false) = (lf.caller_line, lf.caller, lf.caller_test) else {
+                return None;
+            };
+            let (_, gt) = cond?;
+            let mut got = false;
+            for (w, alone, computed) in set_words(&gt) {
+                if alone {
+                    out.extend(param_need((&fname, p, fl), &w, params_of)??);
+                    got = true;
+                } else if !computed && usable(&w) {
+                    out.push(w);
+                    got = true;
+                }
+            }
+            if !got {
+                return None;
+            }
+        }
+        out.sort();
+        out.dedup();
+        Some(out)
+    };
+    let mut variants: HashMap<String, Option<Vec<String>>> = HashMap::new();
+    // The words each call needs: (caller, call, [(any of these words, "FN LINE: GUARD")]).
     let mut words: BTreeSet<String> = BTreeSet::new();
-    type Want<'a> = (&'a str, &'a WalkCall, Vec<(String, String)>);
+    type Want<'a> = (&'a str, &'a WalkCall, Vec<(Vec<String>, String)>);
     let mut wants: Vec<Want> = Vec::new();
     for (caller, calls) in calls_of {
         let Some((name, path, line)) = fn_at.get(caller) else {
@@ -4065,7 +4321,16 @@ fn unset_tests(
             let mut need = Vec::new();
             for (gl, gt) in &call.guards {
                 for (w, alone, computed) in set_words(gt) {
-                    if w.len() <= 2 || GUARD_STOP_WORDS.contains(&w.as_str()) {
+                    if !usable(&w) {
+                        continue;
+                    }
+                    let label = format!("{name} {gl}: {gt}");
+                    // A parameter (`if enabled`): what the callers pass.
+                    if alone && let Some(r) = param_need((name, path, *line), &w, &mut params_of) {
+                        if let Some(alts) = r {
+                            words.extend(alts.iter().cloned());
+                            need.push((alts, label));
+                        }
                         continue;
                     }
                     if alone
@@ -4075,25 +4340,32 @@ fn unset_tests(
                     {
                         continue;
                     }
-                    let label = format!("{name} {gl}: {gt}");
                     // A call of a one-expression function needs what it reads: the
                     // setting is `max_columns`, not `exceeds_max_columns`.
                     if !alone && let Some(e) = crate::bind::fn_expr(root, path, &w) {
                         let e = e.split(".map_or(false,").next().unwrap_or(&e);
                         for (x, x_alone, x_computed) in set_words(&format!("if {e}")) {
-                            if !x_alone
-                                && !x_computed
-                                && x.len() > 2
-                                && !GUARD_STOP_WORDS.contains(&x.as_str())
-                            {
-                                need.push((x.clone(), label.clone()));
+                            if !x_alone && !x_computed && usable(&x) {
+                                need.push((vec![x.clone()], label.clone()));
                                 words.insert(x);
                             }
                         }
                     }
                     if !computed {
-                        need.push((w.clone(), label));
+                        need.push((vec![w.clone()], label));
                         words.insert(w);
+                    }
+                }
+                // A match arm on a variant (`IoStack::Enabled(v)`) needs what the
+                // conditions its constructions run under need.
+                if let Some(v) = variant_of(gt) {
+                    let alts = variants
+                        .entry(v.clone())
+                        .or_insert_with(|| variant_need(&v, &mut params_of))
+                        .clone();
+                    if let Some(alts) = alts {
+                        words.extend(alts.iter().cloned());
+                        need.push((alts, format!("{name} {gl}: {gt}")));
                     }
                 }
             }
@@ -4104,6 +4376,16 @@ fn unset_tests(
         return HashMap::new();
     }
     let words: Vec<String> = words.into_iter().take(64).collect();
+    // The setters of each word, with whether they take an argument.
+    let files: HashSet<&str> = fn_at
+        .values()
+        .map(|(_, p, _)| p.as_str())
+        .chain(test_calls.keys().map(|(p, _)| p.as_str()))
+        .collect();
+    let setters: Vec<Vec<crate::bind::Setter>> = words
+        .iter()
+        .map(|w| setters_of(root, w, rows, &files))
+        .collect();
     let mask = |sets: &[bool]| {
         sets.iter()
             .enumerate()
@@ -4111,7 +4393,7 @@ fn unset_tests(
             .fold(0u64, |m, (i, _)| m | 1 << i)
     };
     let tests: Vec<(String, usize)> = test_calls.keys().cloned().collect();
-    let test_masks: Vec<u64> = crate::bind::bodies_set(root, &tests, &[], &words)
+    let test_masks: Vec<u64> = crate::bind::bodies_set(root, &tests, &[], &words, &setters)
         .iter()
         .map(|s| mask(s))
         .collect();
@@ -4123,7 +4405,13 @@ fn unset_tests(
         .collect();
     let fn_masks: HashMap<&str, u64> = fns
         .iter()
-        .zip(crate::bind::bodies_set(root, &fn_lines, &[], &words))
+        .zip(crate::bind::bodies_set(
+            root,
+            &fn_lines,
+            &[],
+            &words,
+            &setters,
+        ))
         .map(|(l, s)| (l.as_str(), mask(&s)))
         .collect();
     let call_lines: Vec<(String, usize)> = wants
@@ -4131,20 +4419,29 @@ fn unset_tests(
         .map(|(c, _, _)| (fn_at[*c].1.clone(), fn_at[*c].2))
         .collect();
     let until: Vec<Option<usize>> = wants.iter().map(|(_, w, _)| Some(w.use_line)).collect();
-    let before = crate::bind::bodies_set(root, &call_lines, &until, &words);
+    let before = crate::bind::bodies_set(root, &call_lines, &until, &words, &setters);
     let by_tests = test_masks.iter().fold(0, |m, x| m | x);
     // caller → [(callee, [(bit, word, guard)], what the caller sets before the call)],
     // only the words that are settings there.
     type Edge<'a> = (&'a str, Vec<(u64, String, String)>, u64);
     let mut edges: HashMap<&str, Vec<Edge>> = HashMap::new();
     for ((caller, call, need), sets) in wants.into_iter().zip(before) {
+        // A need of several words (callers pass different fields) passes when any is
+        // set; it counts only when every word is a setting.
         let need = need
             .into_iter()
-            .filter_map(|(w, g)| {
-                let b = 1u64 << words.iter().position(|x| *x == w)?;
-                let setting =
-                    by_tests & b != 0 || fn_masks.iter().any(|(l, m)| *l != caller && m & b != 0);
-                setting.then_some((b, w, g))
+            .filter_map(|(ws, g)| {
+                let mut b = 0u64;
+                for w in &ws {
+                    let bit = 1u64 << words.iter().position(|x| x == w)?;
+                    let setting = by_tests & bit != 0
+                        || fn_masks.iter().any(|(l, m)| *l != caller && m & bit != 0);
+                    if !setting {
+                        return None;
+                    }
+                    b |= bit;
+                }
+                Some((b, ws.join(" or "), g))
             })
             .collect();
         edges
@@ -4200,6 +4497,190 @@ fn unset_tests(
         }
     }
     out
+}
+
+/// A word that more functions than this set directly is followed no further.
+const SETTERS_DIRECT: usize = 6;
+
+/// A variant built on more lines than this is common state; its arms need nothing.
+const VARIANT_BUILDS: usize = 8;
+
+/// The variant a match arm or `if let` guard tests (`match self => IoStack::Enabled(v)`:
+/// `IoStack::Enabled`), when it is a project enum's: not `Some`, `Ok`, `Poll::Ready`.
+fn variant_of(g: &str) -> Option<String> {
+    let pat = if let Some((_, p)) = g.split_once(" => ") {
+        p
+    } else {
+        let r = g
+            .strip_prefix("if let ")
+            .or_else(|| g.strip_prefix("while let "))?;
+        r.split(" = ").next()?
+    };
+    if pat.contains('|') {
+        return None;
+    }
+    let (ty, rest) = pat.trim_start_matches('&').split_once("::")?;
+    let var: String = rest
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '_')
+        .collect();
+    let named = |s: &str| {
+        s.starts_with(|c: char| c.is_ascii_uppercase())
+            && s.chars().all(|c| c.is_alphanumeric() || c == '_')
+    };
+    let std = [
+        "Poll", "Option", "Result", "Ordering", "Cow", "Self", "Bound", "Entry",
+    ];
+    (named(ty) && named(&var) && !std.contains(&ty)).then(|| format!("{ty}::{var}"))
+}
+
+/// A function off the walk with more call sites than this: its parameter guards need
+/// nothing (`passed`).
+const PARAM_SITES: usize = 8;
+
+/// How many callers up a guard on a parameter is followed (`if enabled`).
+const PARAM_DEPTH: usize = 3;
+/// Most setters a word gets; past it the rest are not looked for.
+const SETTERS_MAX: usize = 64;
+
+/// The functions that set `w` (`self.enable_io = true`, `.multi_line(yes)`), and the
+/// functions that call one of them (`enable_all` calls `enable_io()`), up to 3 rounds,
+/// each with whether it takes an argument. Test functions are left out: a test's own
+/// body is read for what it sets.
+fn setters_of(
+    root: &Path,
+    w: &str,
+    rows: &dyn Fn(&str) -> Vec<(String, usize)>,
+    files: &std::collections::HashSet<&str>,
+) -> Vec<crate::bind::Setter> {
+    let mut out: Vec<crate::bind::Setter> = Vec::new();
+    let mut texts: std::collections::HashMap<String, Vec<String>> = Default::default();
+    let mut line_of = |p: &str, l: usize| -> String {
+        texts
+            .entry(p.to_string())
+            .or_insert_with(|| {
+                std::fs::read_to_string(root.join(p))
+                    .map(|s| s.lines().map(str::to_string).collect())
+                    .unwrap_or_default()
+            })
+            .get(l.wrapping_sub(1))
+            .cloned()
+            .unwrap_or_default()
+    };
+    // The name to look for: a value given to `w` itself, else a call of a setter (only
+    // in its file for a free function).
+    let mut round: Vec<crate::bind::Setter> = vec![(w.to_string(), true, None)];
+    // Direct setters left out as off the walk: they still say the word is common.
+    let mut elsewhere = 0usize;
+    for step in 0..3 {
+        let mut next = Vec::new();
+        for (name, args, file) in &round {
+            let lines: Vec<(String, usize)> = rows(name)
+                .into_iter()
+                .filter(|(p, l)| {
+                    if file.as_ref().is_some_and(|f| f != p) {
+                        return false;
+                    }
+                    let t = line_of(p, *l);
+                    if step == 0 || *args {
+                        crate::bind::line_sets(&t, name)
+                    } else {
+                        crate::bind::calls_fn(&t, name)
+                    }
+                })
+                .collect();
+            for (lf, (p, at)) in crate::bind::enclosing_fns(root, name, &lines)
+                .into_iter()
+                .zip(&lines)
+            {
+                // A one-line function that sets it (`fn on(&mut self) { self.w = true; }`):
+                // the line defines the setter.
+                let (f, l) = match (lf.caller, lf.caller_line, lf.defines) {
+                    (_, _, Some(_)) => (name.rsplit("::").next().unwrap_or(name).to_string(), *at),
+                    (Some(f), Some(l), None) => (f, l),
+                    _ => continue,
+                };
+                let owner = crate::bind::impl_of(root, p, l);
+                let file = owner.is_none().then(|| p.clone());
+                // A free function counts only in its file: one with no test and no
+                // function of the walk (a bench, an example) credits nothing.
+                if file.as_ref().is_some_and(|x| !files.contains(x.as_str())) {
+                    continue;
+                }
+                if lf.caller_test
+                    || out.iter().any(|(x, _, y)| *x == f && *y == file)
+                    || out.len() >= SETTERS_MAX
+                {
+                    continue;
+                }
+                let (has_self, ps) = crate::bind::fn_params(root, p, l).unwrap_or_default();
+                // A method sets the word on its own object only: `self.config.w = ..`,
+                // `self.enable_io()`. `builder.w(..)` inside `matcher_rust(&self)` sets
+                // it on another value, and every caller of `matcher_rust` is no setter.
+                let bare = name.rsplit("::").next().unwrap_or(name);
+                if has_self && owner.is_some() {
+                    let t = line_of(p, *at);
+                    let on_self = if step == 0 {
+                        self_path_before(&t, bare)
+                    } else {
+                        t.contains(&format!("self.{bare}("))
+                            || t.contains(&format!("Self::{bare}("))
+                    };
+                    if !on_self {
+                        continue;
+                    }
+                }
+                // An associated function (`RegexMatcher::new`) is called by its type's
+                // name, which another crate's type can share (ripgrep's test-only
+                // `RegexMatcher` in `searcher/testutil.rs`): it too counts only where
+                // the walk is.
+                if !has_self && owner.is_some() && !files.contains(p.as_str()) {
+                    elsewhere += 1;
+                    continue;
+                }
+                // It takes the value as an argument when the setting reads a parameter
+                // (`self.config.multi_line = yes`); a constant (`.multi_line(true)`)
+                // makes every call a setting.
+                let t = line_of(p, *at);
+                let value = t.find(bare).map_or("", |i| &t[i + bare.len()..]);
+                let args = ps.iter().any(|q| crate::bind::names_word(value, q));
+                let f = match owner.as_deref() {
+                    Some(t) if !t.is_empty() && !has_self => format!("{t}::{f}"),
+                    _ => f,
+                };
+                if out.iter().any(|(x, _, y)| *x == f && *y == file) {
+                    continue;
+                }
+                out.push((f.clone(), args, file.clone()));
+                next.push((f, args, file));
+            }
+        }
+        // A word that many functions set (`path`) names fields of many types: their
+        // callers would credit every test. Only a value given to it directly counts.
+        if step == 0 && out.len() + elsewhere > SETTERS_DIRECT {
+            return vec![(w.to_string(), true, None)];
+        }
+        if next.is_empty() {
+            break;
+        }
+        round = next;
+    }
+    out
+}
+
+/// Whether `w` on `line` is reached through `self`: `self.config.w = ..`, `self.w(..)`.
+fn self_path_before(line: &str, w: &str) -> bool {
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    line.match_indices(w).any(|(i, _)| {
+        let before = &line[..i];
+        if !before.ends_with('.') || line[i + w.len()..].starts_with(word) {
+            return false;
+        }
+        let start = before
+            .rfind(|c: char| !(word(c) || c == '.'))
+            .map_or(0, |k| k + 1);
+        before[start..].starts_with("self.")
+    })
 }
 
 /// The guard rule of the walk, in its JSON answer.
@@ -4510,6 +4991,63 @@ mod tests {
         assert!(w("if fut_size > BOX_FUTURE_THRESHOLD").is_empty());
         assert!(w("unless self.binary_byte_offset.is_some()").is_empty());
         assert!(w("match &self.kind => Kind::MultiThread").is_empty());
+    }
+
+    #[test]
+    fn a_match_arm_on_a_project_variant_names_it() {
+        assert_eq!(
+            variant_of("match self => IoStack::Enabled(v)").as_deref(),
+            Some("IoStack::Enabled")
+        );
+        assert_eq!(
+            variant_of("match &self.kind => Kind::MultiThread").as_deref(),
+            Some("Kind::MultiThread")
+        );
+        assert_eq!(
+            variant_of("if let TimeDriver::Enabled { driver } = d").as_deref(),
+            Some("TimeDriver::Enabled")
+        );
+        assert_eq!(variant_of("match x => Poll::Ready(v)"), None);
+        assert_eq!(variant_of("match x => Some(v)"), None);
+        assert_eq!(variant_of("match x => A::B | A::C"), None);
+        assert_eq!(variant_of("unless x.is_none()"), None);
+    }
+
+    #[test]
+    fn a_forwarder_only_calls_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = "fn park(&mut self, h: &Handle) {\n    self.inner.park(h)\n}\n\
+            fn block_on(&self, f: F) -> F::Output {\n    let n = size_of::<F>();\n    if n > 9 {\n        self.block_on_inner(Box::pin(f))\n    } else {\n        self.block_on_inner(f)\n    }\n}\n\
+            fn deadline(&self, t: u64) -> u64 { self.to_tick(t + 1) }\n\
+            fn work(&self) {\n    self.log();\n    self.to_tick(1);\n}\n";
+        std::fs::write(dir.path().join("a.rs"), src).unwrap();
+        let r = dir.path();
+        assert!(forwards(r, "a.rs", 1, "park"));
+        assert!(forwards(r, "a.rs", 4, "block_on_inner"));
+        assert!(forwards(r, "a.rs", 12, "to_tick"));
+        assert!(!forwards(r, "a.rs", 13, "to_tick"), "it also logs");
+        assert!(!forwards(r, "a.rs", 1, "other"));
+    }
+
+    #[test]
+    fn a_method_sets_a_word_only_on_its_own_object() {
+        assert!(self_path_before(
+            "        self.config.line_terminator = Some(t);",
+            "line_terminator"
+        ));
+        assert!(self_path_before("        self.enable_io();", "enable_io"));
+        assert!(!self_path_before(
+            "    builder.line_terminator(Some(b'\\n'));",
+            "line_terminator"
+        ));
+        assert!(!self_path_before(
+            "    b.line_terminator(self.config.line_term);",
+            "line_terminator"
+        ));
+        assert!(!self_path_before(
+            "    self.line_terminator_x = 1;",
+            "line_terminator"
+        ));
     }
 
     #[test]

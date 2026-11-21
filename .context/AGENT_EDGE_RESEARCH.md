@@ -1396,3 +1396,76 @@ Same plan as round 8. A pooled from rounds 4 and 5. Cost is API-equivalent.
   list. The setter check made those lists shorter (`cross` 21, was 115), but
   `trim_ascii_prefix` (1620) still returns 70 for a key of 12. Haiku's score on the hard
   set is the walk's F1, so the next gain is in the walk: more guard kinds judged.
+
+### Round 10 changes — 2026-11-21, more guard kinds (walk10, Reflex 2.3.1 dev)
+Goal (from round 9): Haiku's hard-set answer is the walk list, so the walk must judge
+more guards itself.
+- **Parameter guards** (`if enabled`): `param_need` follows the parameter to what each
+  caller passes (`create_io_stack(cfg.enable_io)` → `enable_io`), up to `PARAM_DEPTH`=3
+  callers; call sites off the walk are found by name, at most `PARAM_SITES`=8.
+- **Variant guards** (`match self { TimeDriver::Enabled { driver, .. } => …}`):
+  `variant_need` reads where the variant is built (at most `VARIANT_BUILDS`=8 lines) and
+  takes the conditions around each build (`if enable` → the parameter → `enable_time`).
+  A build with no condition, or in a test, gives no need. Std types are skipped.
+- **Setter functions** (`setters_of`): free functions count only in their own file and
+  only in files on the walk; methods only when they act on `self` (`self.enable_io()`);
+  associated functions with no `self` are named with their type (`Builder::new`) and
+  count only in walk files (ripgrep's test-only `RegexMatcher::new` in
+  `searcher/testutil.rs` set `multi_line` for every printer test). Past
+  `SETTERS_DIRECT`=6 direct setters (counting the ones off the walk), only a direct
+  setting counts: `Config::default { path: true }` → `StandardBuilder::new` credited
+  every test with the sink's `path` (`is_line_dependent` 8 → 70 tests).
+- `line_sets`: a condition (`if self.multi_line(..)`) or `let m = self.w(..)` reads the
+  word, it does not set it; a one-line function's body after `{` is read.
+- **Forwarders cost no level** (`forwards`: every body line calls the callee, or is a
+  `let` / `if` / `match` / brace). tokio's typed path from `smoke` to `instant_to_tick`
+  is 11 calls. On a chain with a possible hop the forwarders cost a level again: untyped
+  `new` calls reach `Walk::new`, and free hops took `add_child_path` 41 → 153 tests.
+  Walk depth 12 instead was tried: `smoke` found, but 18 s and 28 KB (forwarders: 13–17 s).
+- Binder: a same-name function whose argument takes no closure no longer stops closure
+  parameter typing (`self.enter(|mut core, context| ..)` next to `Context::enter(&self,
+  core, f)`); a path through a `use std::…` import is std (`thread::sleep`); a `cfg` pair
+  of aliases (`type ProcessDriver = process::Driver` / `= SignalDriver`) is `This` when
+  either is the target's type. Variant fields (`Pick::Named`) and `Option<T>` fields type
+  their bindings; `take` keeps the type.
+
+Offline (32 questions, compiled keys), walk8 → walk10:
+
+| | walk recall | walk F1 | likely-first F1 | likely-first recall |
+| --- | --- | --- | --- | --- |
+| walk8 | 0.989 | 0.742 | 0.751 | 0.913 |
+| walk10 | 0.989 | **0.749** | **0.759** | 0.913 |
+
+Key tests lost: 0. `globals` 23 → 9 tests (F1 0.30 → 0.62; 15 left out, they set no
+`enable_io`), `instant_to_tick` 9 → 8 (F1 1.00). Worse: `async_trace_leaf` 23 → 28
+(F1 0.56 → 0.49); `cross`, `make_not_prefix`, `make_inexact` keep one more test.
+Not judged yet: `supports_color()` (writer type), `needs_match_granularity`, tests in
+`cfg(loom)` files (tokio's `cfg_loom!`: a plain `rfx refs instant_to_tick --tests`
+keeps 2 loom tests; the scorers count tests in files the test build never compiles
+neither way, `score_tests.py`).
+
+### Live round 10 — 2026-11-21, walk10 (more guard kinds), S only
+Same plan as rounds 8–9. A pooled from rounds 4 and 5. Cost is API-equivalent.
+
+| Model | Set | S cost vs pooled A | S acc (round 9) | pooled A acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard | 0.74× | 0.869 (0.908) | 0.859 |
+| Sonnet 5.5 | hard2 | 0.69× | 0.928 (0.953) | 0.949 |
+| Sonnet 5.5 | tokio | 0.67× | 0.961 (0.975) | 0.898 |
+| Sonnet 5.5 | all | **0.70×** | 0.920 (0.945) | 0.902 |
+| Haiku 5.5 | hard | 0.42× | **0.784** (0.709) | 0.912 |
+| Haiku 5.5 | hard2 | 0.32× | **0.912** (0.894) | 0.903 |
+| Haiku 5.5 | tokio | 0.48× | **0.904** (0.847) | 0.931 |
+| Haiku 5.5 | all | 0.43× | **0.867** (0.816) | 0.916 |
+
+- Haiku: best round on the tests sets (+0.051). tokio: `globals` 4/9 in 5 of 6 trials
+  (round 9: 1/9, 1/16, 4/52), `instant_to_tick` finds all 8 in 4 of 6 (round 9: 2 of 6).
+  Hard set: 1 session in 3 checks the guards itself (`cross` 13/13, `make_inexact`
+  10/10, `make_not_prefix` 6/6, `trim_ascii_prefix` 12/18); the other 2 still return
+  walk lists (`trim_ascii_prefix` 70 for a key of 12: `supports_color()` is not judged).
+- Sonnet: −0.025, still over A at 0.70× (meets D5's cost bar at higher accuracy). Most
+  of the drop is one `cross` answer: the walk kept all 13 key tests in 22, Sonnet read the
+  regex patterns itself and kept 3. `trim_line_terminator` 31 (round 9: 24–26). With 3
+  trials per set this is within run-to-run noise; no walk change caused it.
+- Next for Haiku's hard set: judge `supports_color()` (the writer type) and
+  `needs_match_granularity`; the walk list is its answer in 2 of 3 sessions.

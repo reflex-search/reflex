@@ -71,6 +71,12 @@ Open follow-ups (2026-11-10):
   met: all 3 hard-set sessions return walk lists, 0.709). Open for Haiku: judge more
   guards in the walk (a parameter set by the caller's argument, `if enabled`; a method on
   the writer type, `supports_color`; `needs_match_granularity`).
+  Round 10 (2026-11-21, walk10: parameter and variant guards, setter scoping, forwarders
+  cost no level, binder fixes; offline walk F1 0.742 → 0.749, recall 0.989 kept): Haiku
+  **0.867** vs 0.916 at 0.43× (best so far; tokio 0.904, hard 0.784: 2 of 3 hard-set
+  sessions still return walk lists); Sonnet 0.920 vs 0.902 at 0.70× (met on cost; one
+  `cross` answer under-filtered by hand). Open for Haiku: `supports_color()` (writer
+  type), `needs_match_granularity`, tests in `cfg(loom)` files.
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
   0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S
