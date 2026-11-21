@@ -1469,3 +1469,71 @@ Same plan as rounds 8–9. A pooled from rounds 4 and 5. Cost is API-equivalent.
   trials per set this is within run-to-run noise; no walk change caused it.
 - Next for Haiku's hard set: judge `supports_color()` (the writer type) and
   `needs_match_granularity`; the walk list is its answer in 2 of 3 sessions.
+
+### Round 11 changes — 2026-11-21, locals and filled collections (walk11, Reflex 2.3.1 dev)
+Goal (from round 10): judge ripgrep's color and match-granularity guards, so the walk
+list for `trim_ascii_prefix` is close to its key.
+- `supports_color()` itself is not judged: the writer type (`NoColor`, `Ansi`) is in
+  termcolor, outside the tree. The walk judges the guard's other part instead:
+  `unless !…supports_color() || spec.is_none()` needs `spec` on.
+- **A local read from the settings** (`let spec = self.config().colors.matched()`):
+  `bind::let_value` reads the last `let` of the local before the guard; the need is the
+  last field of the `self` chain (`colors`, set by `color_specs`). The last field, not
+  each: `self.config.colors` also reads `config`, which every build copies.
+- **A collection that must not be empty** (`else of if self.sunk.matches().is_empty()`,
+  `if !x.is_empty()`): `fill_need` finds the lines in the walk's files that fill it
+  (`matches.push(…)`, at most `FILL_SITES`=4) and takes their conditions (`if
+  !self.needs_match_granularity { return }` in `record_matches`). A field named like a
+  method of its file holds what the method returns: `bind::fn_tail` reads the method's
+  last expression with its `let`s put in, and `or_clauses` turns `(color && colored) ||
+  column || …` into clauses that each need one word (`colors or column or replacement or
+  per_match or only_matching or stats`). A part of an `&&` with no setting is left out
+  (the need is weaker); a truthy call names itself (`supports_color`, no setter, so its
+  clause is dropped). Naming the field instead (`wtr`) lost the one color test.
+- **Conditions around the nearest one** (`bind::guard_parts_outer`, at most 3) are
+  judged too, not shown: ripgrep's `sink` calls `sink_slow_multi_line` under `if
+  self.multi_line()`, inside `else of if …matches().is_empty()`.
+- `sets_word`: a default value (`ColorSpecs::default()`, `Default::default()`) and a
+  wrapped off value (`Arc::new(None)`) are off; a `let` of a local with the setting's
+  name sets nothing (`let stats = if self.config.stats { … }` in `Standard::sink`
+  credited every test with `stats`).
+
+Offline (33 questions, compiled keys):
+
+| | walk recall | walk F1 | likely-first F1 | likely-first recall |
+| --- | --- | --- | --- | --- |
+| walk10 | 0.989 | 0.749 | 0.759 | 0.913 |
+| rule A only (locals) | 0.989 | 0.769 | 0.778 | 0.913 |
+| walk11 (A + collections) | 0.989 | **0.781** | **0.790** | 0.913 |
+
+Key tests lost: 0; no other question changed. `trim_ascii_prefix` (key 12) 70 → 20
+tests (F1 0.29 → 0.75), `trim_line_terminator` (key 20) 70 → 27 (0.44 → 0.85),
+`sink_slow_multi_line` 26 → 19 (0.59 → 0.73). Left: the 8 extra `trim_ascii_prefix`
+tests set every setting, but their regex cannot match a line terminator, so
+`multi_line()` is false at run time (`multi_line_with_matcher`): not static.
+
+### Live round 11 — 2026-11-21, walk11 (locals and filled collections), S only
+Same plan as rounds 8–10. A pooled from rounds 4 and 5. Cost is API-equivalent.
+
+| Model | Set | S cost vs pooled A | S acc (round 10) | pooled A acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard | 0.79× | **0.908** (0.869) | 0.859 |
+| Sonnet 5.5 | hard2 | 0.50× | 0.938 (0.928) | 0.949 |
+| Sonnet 5.5 | tokio | 0.72× | **0.977** (0.961) | 0.898 |
+| Sonnet 5.5 | all | **0.68×** | **0.941** (0.920) | 0.902 |
+| Haiku 5.5 | hard | 0.23× | **0.826** (0.784) | 0.912 |
+| Haiku 5.5 | hard2 | 0.15× | 0.911 (0.912) | 0.903 |
+| Haiku 5.5 | tokio | 0.29× | 0.857 (0.904) | 0.931 |
+| Haiku 5.5 | all | **0.25×** | 0.865 (0.867) | 0.916 |
+
+- Haiku hard set: every session returns the walk lists, now close to the keys:
+  `trim_ascii_prefix` 12/20 in 3 of 3 (round 10: 12/70, 12/70, 12/18),
+  `trim_line_terminator` 20/27 in 3 of 3 (19/33, 20/70, 20/31), `sink_slow_multi_line`
+  11/19. Cost fell 0.43× → 0.25×: it checks less by hand.
+- Haiku tokio −0.047 is not the walk (no tokio question changed offline): one
+  `async_trace_leaf` answer 2/49 of 9, one `globals` 1/6 of 4, `waker_ref` 11/20 of 14
+  in 3 of 6 (round 10: 14/26 in 3). Run-to-run noise with 6 trials.
+- Sonnet: best round, +0.039 over A at 0.68× its cost (D5 met).
+- Haiku is still 0.051 under A overall, at a quarter of its cost. Its errors now are
+  walk precision (`async_trace_leaf` 9 in 19–52, `set_thread_id` 18 in 48–56,
+  `spawn_named` 2 in 15) and one-off misses on tokio.

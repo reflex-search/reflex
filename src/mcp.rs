@@ -3547,12 +3547,21 @@ fn set_words(g: &str) -> Vec<(String, bool, bool)> {
             if compares(p) {
                 return None;
             }
+            // A collection that must not be empty (`else of if x.matches().is_empty()`):
+            // what fills it is the setting (`unset_tests`).
             if negated {
                 let x = p
                     .strip_prefix('!')
-                    .or_else(|| p.strip_suffix(".is_none()"))?;
+                    .or_else(|| p.strip_suffix(".is_none()"))
+                    .or_else(|| p.strip_suffix(".is_empty()"))?;
                 last_name(x)
             } else {
+                if let Some(x) = p
+                    .strip_prefix('!')
+                    .and_then(|x| x.strip_suffix(".is_empty()"))
+                {
+                    return last_name(x);
+                }
                 if p.starts_with('!') || p.ends_with(".is_none()") {
                     return None;
                 }
@@ -3859,7 +3868,7 @@ fn walk_tests(
             if named != name {
                 down.insert(0, named.clone());
             }
-            let guards = crate::bind::guard_parts(
+            let guards = crate::bind::guard_parts_outer(
                 root,
                 &named,
                 &edges
@@ -3878,7 +3887,7 @@ fn walk_tests(
             } else {
                 vec![true; edges.len()]
             };
-            for ((e, g), helper) in edges.into_iter().zip(guards).zip(test_code) {
+            for ((e, (g, outer)), helper) in edges.into_iter().zip(guards).zip(test_code) {
                 let loc = format!("{}:{}", e.path, e.caller_line);
                 if e.caller_test {
                     let calls = test_calls
@@ -3909,7 +3918,9 @@ fn walk_tests(
                 calls_of.entry(loc.clone()).or_default().push(WalkCall {
                     callee: at.clone(),
                     use_line: e.line,
-                    guards: g.0.iter().chain(&g.1).cloned().collect(),
+                    // The conditions around the innermost one count too: they are
+                    // not shown (the row names the nearest), but a test must pass them.
+                    guards: g.0.iter().chain(&g.1).chain(&outer).cloned().collect(),
                 });
                 fn_at
                     .entry(loc.clone())
@@ -4308,6 +4319,13 @@ fn unset_tests(
         Some(out)
     };
     let mut variants: HashMap<String, Option<Vec<String>>> = HashMap::new();
+    // The files of the walk: setters and fillers in other files are not followed.
+    let files: HashSet<&str> = fn_at
+        .values()
+        .map(|(_, p, _)| p.as_str())
+        .chain(test_calls.keys().map(|(p, _)| p.as_str()))
+        .collect();
+    let mut filled: HashMap<String, Option<Vec<Vec<String>>>> = HashMap::new();
     // The words each call needs: (caller, call, [(any of these words, "FN LINE: GUARD")]).
     let mut words: BTreeSet<String> = BTreeSet::new();
     type Want<'a> = (&'a str, &'a WalkCall, Vec<(Vec<String>, String)>);
@@ -4325,6 +4343,26 @@ fn unset_tests(
                         continue;
                     }
                     let label = format!("{name} {gl}: {gt}");
+                    // A collection that must not be empty: what its fillers run under.
+                    if !alone
+                        && [format!("{w}().is_empty()"), format!("{w}.is_empty()")]
+                            .iter()
+                            .any(|x| gt.contains(x.as_str()))
+                    {
+                        let clauses = filled
+                            .entry(w.clone())
+                            .or_insert_with(|| fill_need(root, &w, rows, &files))
+                            .clone();
+                        // A clause with a word that is no setting is left out: dropping
+                        // the word would make the clause harder to pass.
+                        for c in clauses.into_iter().flatten() {
+                            if c.iter().all(|x| usable(x)) {
+                                words.extend(c.iter().cloned());
+                                need.push((c, label.clone()));
+                            }
+                        }
+                        continue;
+                    }
                     // A parameter (`if enabled`): what the callers pass.
                     if alone && let Some(r) = param_need((name, path, *line), &w, &mut params_of) {
                         if let Some(alts) = r {
@@ -4338,6 +4376,19 @@ fn unset_tests(
                             .get_or_insert_with(|| crate::bind::bound_names(root, path, *line))
                             .contains(&w)
                     {
+                        // A local read from the settings (`let spec =
+                        // self.config().colors.matched()`) needs the last field it
+                        // reads: `colors`, which `color_specs` sets.
+                        let fields: Vec<String> =
+                            crate::bind::let_value(root, path, *line, *gl, &w)
+                                .and_then(|v| self_field(&v))
+                                .filter(|x| usable(x))
+                                .into_iter()
+                                .collect();
+                        if !fields.is_empty() {
+                            words.extend(fields.iter().cloned());
+                            need.push((fields, label));
+                        }
                         continue;
                     }
                     // A call of a one-expression function needs what it reads: the
@@ -4376,12 +4427,6 @@ fn unset_tests(
         return HashMap::new();
     }
     let words: Vec<String> = words.into_iter().take(64).collect();
-    // The setters of each word, with whether they take an argument.
-    let files: HashSet<&str> = fn_at
-        .values()
-        .map(|(_, p, _)| p.as_str())
-        .chain(test_calls.keys().map(|(p, _)| p.as_str()))
-        .collect();
     let setters: Vec<Vec<crate::bind::Setter>> = words
         .iter()
         .map(|w| setters_of(root, w, rows, &files))
@@ -4497,6 +4542,209 @@ fn unset_tests(
         }
     }
     out
+}
+
+/// The last field a chain on `self` reads, when every step is a field or a call with
+/// no arguments: `self.config().colors.matched()` → `colors`. The last is the setting:
+/// `self.config.colors` reads `config` too, which every build copies.
+fn self_field(v: &str) -> Option<String> {
+    let rest = v.trim().trim_start_matches('&').strip_prefix("self.")?;
+    let mut out = None;
+    for step in rest.split('.') {
+        let name = step.strip_suffix("()").unwrap_or(step);
+        if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            return None;
+        }
+        if name.len() == step.len() {
+            out = Some(name.to_string());
+        }
+    }
+    out
+}
+
+/// `e` split on `op` outside brackets.
+fn split_top<'a>(e: &'a str, op: &str) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    let (mut depth, mut start) = (0i32, 0usize);
+    let b = e.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            _ if depth == 0 && e[i..].starts_with(op) => {
+                out.push(&e[start..i]);
+                i += op.len();
+                start = i;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.push(&e[start..]);
+    out
+}
+
+/// `(x)` → `x`, when the brackets hold all of it.
+fn unwrap_parens(e: &str) -> &str {
+    let e = e.trim();
+    if e.starts_with('(') && e.ends_with(')') && split_top(&e[1..e.len() - 1], ")").len() == 1 {
+        let inner = &e[1..e.len() - 1];
+        let mut depth = 0i32;
+        if inner.chars().all(|c| {
+            match c {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ => {}
+            }
+            depth >= 0
+        }) {
+            return unwrap_parens(inner);
+        }
+    }
+    e
+}
+
+/// The setting one part of a condition needs on: `self.config.column` → `column`,
+/// `!self.config.colors.matched().is_none()` → `colors`; None for a negation or a
+/// comparison.
+fn factor_word(f: &str) -> Option<String> {
+    let f = unwrap_parens(f);
+    if ["==", "!=", "<", ">"].iter().any(|o| f.contains(o)) {
+        return None;
+    }
+    // A presence test (`is_none`, `is_some`) needs the last field read; any other part
+    // needs its last name, as in `set_words`: `self.wtr.borrow().supports_color()` needs
+    // `supports_color`, which no test sets.
+    let presence = if let Some(x) = f.strip_prefix('!') {
+        Some(unwrap_parens(x).strip_suffix(".is_none()")?)
+    } else if f.ends_with(".is_none()") {
+        return None;
+    } else {
+        f.strip_suffix(".is_some()")
+    };
+    if let Some(base) = presence
+        && base.starts_with("self.")
+    {
+        return self_field(base);
+    }
+    let (w, alone, computed) = last_name(presence.unwrap_or(f))?;
+    (!alone && !computed).then_some(w)
+}
+
+/// Most clauses [`or_clauses`] makes.
+const OR_CLAUSES: usize = 8;
+
+/// What an `a || (b && c) || d` needs, as clauses that each need one of their words:
+/// `[a, b, d]` and `[a, c, d]`. A part of an `&&` with no setting is left out (the
+/// need is then weaker); a part of the `||` with none means it needs nothing (None).
+fn or_clauses(e: &str) -> Option<Vec<Vec<String>>> {
+    let terms = split_top(e, "||");
+    if terms.len() < 2 {
+        return None;
+    }
+    let mut cnf: Vec<Vec<String>> = vec![Vec::new()];
+    for t in terms {
+        let ws: Vec<String> = split_top(unwrap_parens(t), "&&")
+            .into_iter()
+            .filter_map(factor_word)
+            .collect();
+        if ws.is_empty() {
+            return None;
+        }
+        cnf = cnf
+            .iter()
+            .flat_map(|c| {
+                ws.iter().map(move |w| {
+                    let mut c = c.clone();
+                    if !c.contains(w) {
+                        c.push(w.clone());
+                    }
+                    c
+                })
+            })
+            .collect();
+        if cnf.len() > OR_CLAUSES {
+            return None;
+        }
+    }
+    Some(cnf)
+}
+
+/// Most lines that fill a collection [`fill_need`] reads.
+const FILL_SITES: usize = 4;
+
+/// What a collection that must not be empty needs (`else of if self.sunk.matches()
+/// .is_empty()`): the conditions of the lines in the walk's files that fill it
+/// (`matches.push(…)` in ripgrep's `record_matches`, under `if
+/// !self.needs_match_granularity { return }`). A field named like a method of its file
+/// (`needs_match_granularity`) holds what the method returns, so it needs what the
+/// method's `||` needs. None: no filler, or one with no condition.
+fn fill_need(
+    root: &Path,
+    w: &str,
+    rows: &dyn Fn(&str) -> Vec<(String, usize)>,
+    files: &std::collections::HashSet<&str>,
+) -> Option<Vec<Vec<String>>> {
+    let fills = [".push(", ".extend(", ".insert("].map(|f| format!("{w}{f}"));
+    let lines: Vec<(String, usize)> = rows(w)
+        .into_iter()
+        .filter(|(p, l)| {
+            files.contains(p.as_str())
+                && std::fs::read_to_string(root.join(p))
+                    .ok()
+                    .and_then(|s| {
+                        s.lines()
+                            .nth(l - 1)
+                            .map(|t| fills.iter().any(|f| t.contains(f.as_str())))
+                    })
+                    .unwrap_or(false)
+        })
+        .collect();
+    if lines.is_empty() || lines.len() > FILL_SITES {
+        return None;
+    }
+    // One filler or another: the clauses of each, joined pairwise.
+    let mut cnf: Option<Vec<Vec<String>>> = None;
+    for ((p, _), ((cond, exits), outer)) in lines
+        .iter()
+        .zip(crate::bind::guard_parts_outer(root, w, &lines))
+    {
+        let mut mine: Vec<Vec<String>> = Vec::new();
+        for (_, gt) in cond.iter().chain(&exits).chain(&outer) {
+            for (x, alone, computed) in set_words(gt) {
+                if alone || computed {
+                    continue;
+                }
+                match crate::bind::fn_tail(root, p, &x).and_then(|e| or_clauses(&e)) {
+                    Some(cs) => mine.extend(cs),
+                    None => mine.push(vec![x]),
+                }
+            }
+        }
+        if mine.is_empty() {
+            return None;
+        }
+        cnf = Some(match cnf {
+            None => mine,
+            Some(prev) => {
+                let mut out = Vec::new();
+                for a in &prev {
+                    for b in &mine {
+                        let mut c = a.clone();
+                        c.extend(b.iter().filter(|x| !a.contains(x)).cloned());
+                        out.push(c);
+                    }
+                }
+                if out.len() > OR_CLAUSES {
+                    return None;
+                }
+                out
+            }
+        });
+    }
+    cnf
 }
 
 /// A word that more functions than this set directly is followed no further.
@@ -4991,6 +5239,33 @@ mod tests {
         assert!(w("if fut_size > BOX_FUTURE_THRESHOLD").is_empty());
         assert!(w("unless self.binary_byte_offset.is_some()").is_empty());
         assert!(w("match &self.kind => Kind::MultiThread").is_empty());
+        // A collection that must not be empty: what fills it decides (`fill_need`).
+        assert_eq!(w("else of if self.sunk.matches().is_empty()"), ["matches"]);
+        assert_eq!(w("if !self.patterns.is_empty()"), ["patterns"]);
+    }
+
+    #[test]
+    fn an_or_needs_one_word_of_each_clause() {
+        let e = "((self.wtr.borrow().supports_color()) && (!self.config.colors.matched().is_none())) \
+                 || self.config.column || self.config.replacement.is_some() || self.config.stats";
+        assert_eq!(
+            or_clauses(e).unwrap(),
+            [
+                ["supports_color", "column", "replacement", "stats"],
+                ["colors", "column", "replacement", "stats"]
+            ]
+        );
+        // A part with no setting: the `||` needs nothing.
+        assert_eq!(or_clauses("self.config.column || !self.quiet"), None);
+        assert_eq!(or_clauses("self.config.column || n > 1"), None);
+        assert_eq!(or_clauses("self.config.column"), None);
+        assert_eq!(
+            self_field("self.config().colors.matched()").as_deref(),
+            Some("colors")
+        );
+        assert_eq!(self_field("self.wtr.borrow()").as_deref(), Some("wtr"));
+        assert_eq!(self_field("self.find(x).colors"), None);
+        assert_eq!(self_field("other.colors"), None);
     }
 
     #[test]

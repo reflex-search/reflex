@@ -77,6 +77,14 @@ Open follow-ups (2026-11-10):
   sessions still return walk lists); Sonnet 0.920 vs 0.902 at 0.70× (met on cost; one
   `cross` answer under-filtered by hand). Open for Haiku: `supports_color()` (writer
   type), `needs_match_granularity`, tests in `cfg(loom)` files.
+  Round 11 (2026-11-21, walk11: a local read from the settings needs its last field;
+  a collection that must not be empty needs what its filler runs under, a cached field
+  needs its method's `||`; outer conditions judged; default and wrapped-off values are
+  off; offline walk F1 0.749 → 0.781, recall 0.989 kept): Sonnet **0.941** vs 0.902 at
+  0.68× (best so far); Haiku 0.865 vs 0.916 at 0.25× (hard 0.826, was 0.784; tokio
+  0.857, was 0.904: noise, no tokio walk changed). Open for Haiku: walk precision on
+  tokio (`async_trace_leaf` 9 in 28, `set_thread_id` 18 in 48, `spawn_named` 2 in 15),
+  tests in `cfg(loom)` files.
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
   0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S

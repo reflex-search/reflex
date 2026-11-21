@@ -932,6 +932,7 @@ pub fn line_sets(line: &str, w: &str) -> bool {
     if t.starts_with("let ") && t.contains(&format!("= self.{w}(")) {
         return false;
     }
+
     let body = match line.find("fn ") {
         Some(i) => line[i..].split_once('{').map_or("", |(_, b)| b),
         None => line,
@@ -949,8 +950,14 @@ pub fn sets_word(body: &str, w: &str) -> bool {
     // The value is not off: not `None`, not `false`, not empty.
     let on = |v: &str| {
         let v = v.trim_start();
+        // A wrapper of an off value is off: `replacement: Arc::new(None)`.
+        let inner = ["Arc::new(", "Rc::new(", "Box::new("]
+            .iter()
+            .find_map(|w| v.strip_prefix(w))
+            .map_or(v, str::trim_start);
         let off = |k: &str| {
-            v.strip_prefix(k)
+            inner
+                .strip_prefix(k)
                 .is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
         };
         // A copy (`enable_io: self.enable_io`, `c.line_terminator = chir.line_terminator()`)
@@ -962,10 +969,22 @@ pub fn sets_word(body: &str, w: &str) -> bool {
             .trim()
             .trim_end_matches('(');
         let copy = head == w || head.ends_with(&format!(".{w}"));
-        !(v.is_empty() || v.starts_with(')') || off("None") || off("false") || copy)
+        // A default value is off: `colors: ColorSpecs::default()` in ripgrep's
+        // `Config::default` sets no color.
+        let default = head == "Default::default" || head.ends_with("::default");
+        !(v.is_empty() || v.starts_with(')') || off("None") || off("false") || copy || default)
     };
     body.match_indices(w).any(|(i, _)| {
         if (i > 0 && is_word(b[i - 1])) || b.get(i + w.len()).is_some_and(|&c| is_word(c)) {
+            return false;
+        }
+        // A local of that name is no setting: ripgrep's `Standard::sink` has
+        // `let stats = if self.config.stats { … }`.
+        let before = body[..i].trim_end();
+        let before = before.strip_suffix("mut").map_or(before, str::trim_end);
+        if before.ends_with("let")
+            && !before[..before.len() - 3].ends_with(|c: char| is_word(c as u8))
+        {
             return false;
         }
         let rest = &body[i + w.len()..];
@@ -983,10 +1002,8 @@ pub fn sets_word(body: &str, w: &str) -> bool {
     })
 }
 
-/// The expression that the function `name` of `path` is, when its body is one
-/// expression: `self.config().max_columns.map_or(false, |m| …)` for ripgrep's
-/// `exceeds_max_columns`. A guard that calls it needs what the expression needs.
-pub fn fn_expr(root: &Path, path: &str, name: &str) -> Option<String> {
+/// The body of the function `name` of `path`, on one line, without comments.
+fn fn_body(root: &Path, path: &str, name: &str) -> Option<String> {
     let src = std::fs::read_to_string(root.join(path)).ok()?;
     let head = format!("fn {name}");
     let at = src
@@ -1015,12 +1032,94 @@ pub fn fn_expr(root: &Path, path: &str, name: &str) -> Option<String> {
         .filter(|l| !l.is_empty())
         .collect::<Vec<_>>()
         .join(" ");
+    Some(body)
+}
+
+/// The value of the function `name` of `path` when its body is `let`s and then one
+/// expression, with each local replaced by its value: ripgrep's
+/// `needs_match_granularity` is `(self.wtr.borrow().supports_color() && …) ||
+/// self.config.column || …`.
+pub fn fn_tail(root: &Path, path: &str, name: &str) -> Option<String> {
+    let body = fn_body(root, path, name)?;
+    let mut parts: Vec<&str> = body.split(';').map(str::trim).collect();
+    let mut tail = parts.pop()?.to_string();
+    // Whole words: `self.config.per_match || …` is no `match`.
+    if tail.is_empty()
+        || tail.contains('{')
+        || ["match", "if", "return"]
+            .iter()
+            .any(|k| names_word(&tail, k))
+    {
+        return None;
+    }
+    for p in parts.iter().rev() {
+        let (pat, v) = p.strip_prefix("let ")?.split_once(" = ")?;
+        let local = pat.split(':').next()?.trim();
+        if !local.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            return None;
+        }
+        let mut out = String::new();
+        let mut rest = tail.as_str();
+        while let Some(i) = rest.find(local) {
+            let before = rest[..i].chars().last();
+            let after = rest[i + local.len()..].chars().next();
+            let word =
+                |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.');
+            out.push_str(&rest[..i]);
+            if word(before) || after.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                out.push_str(local);
+            } else {
+                out.push_str(&format!("({})", v.trim()));
+            }
+            rest = &rest[i + local.len()..];
+        }
+        out.push_str(rest);
+        tail = out;
+    }
+    Some(tail)
+}
+
+/// The expression that the function `name` of `path` is, when its body is one
+/// expression: `self.config().max_columns.map_or(false, |m| …)` for ripgrep's
+/// `exceeds_max_columns`. A guard that calls it needs what the expression needs.
+pub fn fn_expr(root: &Path, path: &str, name: &str) -> Option<String> {
+    let body = fn_body(root, path, name)?;
     let one = !body.is_empty()
         && !body.contains(';')
         && !body.starts_with("let ")
         && !body.contains("match ")
         && !body.contains("if ");
     one.then_some(body)
+}
+
+/// The value of the last `let name = …;` of the function on `path:from` before line
+/// `until`: `self.config().colors.matched()` for ripgrep's `let spec = …` in
+/// `write_colored_line`. A guard on the local (`spec.is_none()`) needs what it reads.
+pub fn let_value(root: &Path, path: &str, from: usize, until: usize, name: &str) -> Option<String> {
+    let src = std::fs::read_to_string(root.join(path)).ok()?;
+    let rows: Vec<&str> = src.lines().collect();
+    let mut out = None;
+    let mut i = from;
+    while i < until.min(rows.len() + 1) {
+        let t = rows[i - 1].trim();
+        let rest = t
+            .strip_prefix("let ")
+            .map(|r| r.strip_prefix("mut ").unwrap_or(r))
+            .and_then(|r| r.strip_prefix(name))
+            .filter(|r| r.starts_with([' ', ':', '=']));
+        if let Some(r) = rest.and_then(|r| r.split_once('=')).map(|(_, v)| v) {
+            let mut v = r.trim().to_string();
+            let mut j = i;
+            while !v.ends_with(';') && j < until.min(rows.len()) {
+                v.push_str(rows[j].trim());
+                j += 1;
+            }
+            out = v.strip_suffix(';').map(str::to_string);
+            i = j;
+        }
+        i += 1;
+    }
+    out
 }
 
 /// The parameters of the function named on `path:line`, in order and without `self`,
@@ -1316,25 +1415,42 @@ pub type GuardParts = (Option<Guard>, Vec<Guard>);
 
 /// [`GuardParts`] for each line.
 pub fn guard_parts(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<GuardParts> {
+    guard_parts_outer(root, name, lines)
+        .into_iter()
+        .map(|(g, _)| g)
+        .collect()
+}
+
+/// Most conditions around the innermost one that [`guard_parts_outer`] keeps.
+const OUTER_GUARDS: usize = 3;
+
+/// [`GuardParts`] for each line, with the conditions around the innermost one (nearest
+/// first): ripgrep's `sink` calls `sink_slow_multi_line` under `if self.multi_line()`,
+/// inside `else of if self.sunk.matches().is_empty()`.
+pub fn guard_parts_outer(
+    root: &Path,
+    name: &str,
+    lines: &[(String, usize)],
+) -> Vec<(GuardParts, Vec<Guard>)> {
     let mut parser = Parser::new();
     if parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
         .is_err()
     {
-        return vec![(None, Vec::new()); lines.len()];
+        return vec![Default::default(); lines.len()];
     }
     let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
     lines
         .iter()
         .map(|(p, line)| {
             if !p.ends_with(".rs") {
-                return (None, Vec::new());
+                return Default::default();
             }
             let entry = parsed.entry(p.clone()).or_insert_with(|| {
                 let src = std::fs::read_to_string(root.join(p)).ok()?;
                 parse_flat(&mut parser, src)
             });
-            let at = |entry: &Option<(String, Tree)>| -> Option<GuardParts> {
+            let at = |entry: &Option<(String, Tree)>| -> Option<(GuardParts, Vec<Guard>)> {
                 let (src, tree) = entry.as_ref()?;
                 let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
                 let row = src.split('\n').nth(line - 1)?;
@@ -1349,7 +1465,7 @@ pub fn guard_parts(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<Gu
         .collect()
 }
 
-fn guard_of(n: Node, src: &str) -> GuardParts {
+fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
     let flat = |x: Node| -> String {
         let t = text(x, src)
             .split_whitespace()
@@ -1364,13 +1480,16 @@ fn guard_of(n: Node, src: &str) -> GuardParts {
     // The innermost condition around the line, then the early exits before it.
     let mut cond: Option<Guard> = None;
     let mut exits: Vec<Guard> = Vec::new();
+    let mut outer: Vec<Guard> = Vec::new();
     let mut prev = n;
     let mut cur = n.parent();
     while let Some(c) = cur {
         let row = c.start_position().row + 1;
         match c.kind() {
             "function_item" => break,
-            "if_expression" | "while_expression" if cond.is_none() => {
+            "if_expression" | "while_expression"
+                if cond.is_none() || outer.len() < OUTER_GUARDS =>
+            {
                 if let Some(cn) = c.child_by_field_name("condition")
                     && cn != prev
                 {
@@ -1384,10 +1503,15 @@ fn guard_of(n: Node, src: &str) -> GuardParts {
                     } else {
                         ""
                     };
-                    cond = Some((
+                    let g = (
                         cn.start_position().row + 1,
                         format!("{els}{kw} {}", flat(cn)),
-                    ));
+                    );
+                    if cond.is_none() {
+                        cond = Some(g);
+                    } else {
+                        outer.push(g);
+                    }
                 }
             }
             "match_arm" if cond.is_none() => {
@@ -1431,7 +1555,7 @@ fn guard_of(n: Node, src: &str) -> GuardParts {
         prev = c;
         cur = c.parent();
     }
-    (cond, exits)
+    ((cond, exits), outer)
 }
 
 /// Early exits kept per line: ripgrep's `InnerLiterals::new` has 3 before its call.
@@ -4730,6 +4854,48 @@ mod tests {\n\
     }
 
     #[test]
+    fn a_local_and_a_function_tail_read_their_values() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("a.rs"),
+            "impl P {
+    fn write_colored_line(&self) {
+        let spec = self.config().colors
+            .matched();
+        if spec.is_none() {
+            return;
+        }
+    }
+    fn needs(&self) -> bool {
+        let color = self.wtr.supports_color();
+        // Coloring needs each match.
+        (color && self.colored)
+        || self.config.column
+    }
+    fn one(&self) -> bool { self.config.column || self.per_match }
+}
+",
+        )
+        .unwrap();
+        let root = dir.path();
+        assert_eq!(
+            let_value(root, "a.rs", 2, 5, "spec").as_deref(),
+            Some("self.config().colors.matched()")
+        );
+        assert_eq!(let_value(root, "a.rs", 2, 3, "spec"), None);
+        assert_eq!(let_value(root, "a.rs", 2, 5, "spe"), None);
+        assert_eq!(
+            fn_tail(root, "a.rs", "needs").as_deref(),
+            Some("((self.wtr.supports_color()) && self.colored) || self.config.column")
+        );
+        assert_eq!(
+            fn_tail(root, "a.rs", "one").as_deref(),
+            Some("self.config.column || self.per_match")
+        );
+        assert_eq!(fn_tail(root, "a.rs", "write_colored_line"), None);
+    }
+
+    #[test]
     fn a_setting_is_set_by_a_value_that_is_not_off() {
         assert!(sets_word(
             "b.line_terminator(Some(b'\\n'))",
@@ -4750,9 +4916,30 @@ mod tests {\n\
         assert!(!sets_word("b.multi_line(false)", "multi_line"));
         assert!(!sets_word("if self.multi_line() {", "multi_line"));
         assert!(!sets_word("StandardSink { path: None }", "path"));
+        // A default value is off: ripgrep's `Config::default` sets no color.
+        assert!(!sets_word("colors: ColorSpecs::default(),", "colors"));
+        assert!(!sets_word("Cfg { colors: Default::default() }", "colors"));
+        assert!(!sets_word("replacement: Arc::new(None),", "replacement"));
+        assert!(sets_word(
+            "self.config.replacement = Arc::new(replacement);",
+            "replacement"
+        ));
+        assert!(sets_word(
+            ".color_specs(ColorSpecs::default_with_color())",
+            "color_specs"
+        ));
         assert!(!sets_word("if c.term == x {", "term"));
         assert!(!sets_word("x.terminal(Some(1))", "term"));
         assert!(!sets_word("match t { term => 1 }", "term"));
+        assert!(!line_sets(
+            "        let stats = if self.config.stats { Some(Stats::new()) } else { None };",
+            "stats"
+        ));
+        assert!(!line_sets(
+            "        let mut stats: Stats = Stats::new();",
+            "stats"
+        ));
+        assert!(sets_word("let outlet = 1; c.stats = true;", "stats"));
         // A condition calls a getter of that name; a one-line function's body sets it.
         assert!(!line_sets(
             "        if self.multi_line(searcher) {",

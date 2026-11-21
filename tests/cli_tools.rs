@@ -681,6 +681,100 @@ fn refs_tests_judges_variant_and_parameter_guards() {
     );
 }
 
+/// Two more guard kinds (ripgrep's printer): a local read from the settings (`let spec =
+/// self.config.colors; if spec.is_none() { return }`) needs that field; a collection
+/// that must not be empty (`if !self.matches.is_empty()`) needs what its filler runs
+/// under (`if !self.needs { return }`), and a field named like a method (`needs`) needs
+/// what the method's `||` needs. A condition around the nearest one counts too.
+#[test]
+fn refs_tests_judges_locals_and_filled_collections() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "pub struct Config { colors: Option<u8>, column: bool, stats: bool }\n\
+         pub struct Printer { config: Config, matches: Vec<u8>, needs: bool }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         impl Printer {\n\
+         \x20   pub fn new() -> Printer {\n\
+         \x20       let config = Config { colors: None, column: false, stats: false };\n\
+         \x20       Printer { config, matches: Vec::new(), needs: false }\n\
+         \x20   }\n\
+         \x20   pub fn colors(&mut self, c: u8) -> &mut Printer { self.config.colors = Some(c); self }\n\
+         \x20   pub fn column(&mut self, yes: bool) -> &mut Printer { self.config.column = yes; self }\n\
+         \x20   pub fn stats(&mut self, yes: bool) -> &mut Printer { self.config.stats = yes; self }\n\
+         \x20   fn needs(&self) -> bool {\n\
+         \x20       let colored = !self.config.colors.is_none();\n\
+         \x20       colored || self.config.column\n\
+         \x20   }\n\
+         \x20   fn record(&mut self) {\n\
+         \x20       if !self.needs {\n\
+         \x20           return;\n\
+         \x20       }\n\
+         \x20       self.matches.push(1);\n\
+         \x20   }\n\
+         \x20   pub fn print(&mut self) -> u32 {\n\
+         \x20       self.needs = self.needs();\n\
+         \x20       self.record();\n\
+         \x20       if !self.matches.is_empty() {\n\
+         \x20           if self.config.stats {\n\
+         \x20               return leaf();\n\
+         \x20           }\n\
+         \x20       }\n\
+         \x20       0\n\
+         \x20   }\n\
+         \x20   pub fn paint(&self) -> u32 {\n\
+         \x20       let spec = self.config.colors;\n\
+         \x20       if spec.is_none() {\n\
+         \x20           return 0;\n\
+         \x20       }\n\
+         \x20       leaf()\n\
+         \x20   }\n\
+         }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn plain() { Printer::new().print(); }\n\
+         \x20   #[test]\n\
+         \x20   fn stats() { Printer::new().stats(true).print(); }\n\
+         \x20   #[test]\n\
+         \x20   fn column_stats() { Printer::new().column(true).stats(true).print(); }\n\
+         \x20   #[test]\n\
+         \x20   fn paint_plain() { Printer::new().paint(); }\n\
+         \x20   #[test]\n\
+         \x20   fn paint_color() { Printer::new().colors(1).paint(); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:3", "--tests"],
+    );
+    let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r[1].as_str().unwrap())
+        .collect();
+    assert_eq!(kept, ["column_stats", "paint_color"], "{walk}");
+    assert_eq!(walk["unset_count"], 3, "{walk}");
+    let needs: Vec<&str> = walk["unset"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| u["needs"].as_str().unwrap())
+        .collect();
+    assert!(needs.contains(&"colors or column"), "{walk}");
+    assert!(needs.contains(&"colors"), "{walk}");
+}
+
 /// The setter check: a guard that needs a setting on (`unless c.term.is_none()`) leaves
 /// out the tests that never set it, or set it to `None`; a function above the guard
 /// that sets it before its call keeps its tests.
