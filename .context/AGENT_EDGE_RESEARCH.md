@@ -1630,3 +1630,66 @@ The 3 questions: 77 tests (14 of 15 in the key) → 78 (15 of 15); the 16 summar
 of other kinds stay out ("stats or CountMatches"). No question of the 88 loses a key
 test now.
 
+## Fresh held-out sets 2 and 3 — 2026-11-22, offline, frozen walk1 / walk11 / walk13 / walk14 (2.3.1 dev)
+
+Why: the first held-out sets are used (the `replace` and `stats` causes were read from
+them). Keys come from test runs only (`tests_keys_hard.py`, now `--repo`).
+
+How:
+- **Candidates**, as for the hard ripgrep sets: non-test `fn`s, not in a trait impl,
+  with a caller outside tests and at most 2 mentions in test code. ripgrep 733 (430 new
+  probed), tokio 1,664 (450 probed), delta 378 (all probed). Probes take ~5 s each.
+- **Pick**: 5–40 key tests, sha1 order of `path:line`, no name used in
+  `tests_keys.json` or the first held-out sets. ripgrep 87, tokio 53, delta 71.
+- **Repeats**: ripgrep's 87 questions have 49 distinct key sets (one group of 14
+  functions shares one set), tokio 53 → 27, delta 71 → 46. Kept: at most 2 questions per
+  key set; a group goes whole to one set; groups go to set 2 and set 3 in turn.
+- **Set 2** (`tasks/tests_holdout2.json`, 77: ripgrep 32, tokio 17, delta 28) is for
+  checks. **Set 3** (`tasks/tests_holdout3.json`, 78: 32 / 17 / 29) is sealed: score it
+  only for a final check.
+- **delta** (`dandavison/delta` 0.21.2, `c3962af`, 35k lines, 551 unit tests in
+  `--bins`) is a new corpus. Config-driven, a different author. Its libgit2 build needs
+  zlib headers (repos.md).
+- Checks: every key test line is a test `fn` named in the run's test names (3,167
+  lines, 0 bad); two delta keys read by hand (`write_boxed_with_underline` ←
+  `test_commit_style_box_ul`, `hunk_removes_and_adds_lines` ← the side-by-side tests).
+
+Key script fixes found on delta (`tests_keys.py`):
+- `#[rstest]` makes a test (`TEST_ATTR`), and an attribute block can be longer than 6
+  lines (`is_test_fn`: many `#[case]` lines).
+- An rstest test name has case segments after the fn (`…::test_diff_real_files::
+  case_1::args_1_vec___`): the fn is the last segment that names a test fn.
+- Same test name in two files (`ansi::tests::test_truncate_str` in `ansi/mod.rs` and
+  `ansi/console_tests.rs`): the file whose module path starts the name wins. Where the
+  old rule gave an answer, the new rule gives the same one (ripgrep 35, tokio 77, delta
+  3 names with 2+ test fns checked). 203 delta probes had failed as "unlocated"; 0 now.
+- ripgrep keeps 52 "unlocated" probes: tests made by a macro (`glob::tests::any1`).
+- `compiled_files` reads cargo's new layout too (`debug/build/<pkg>/<hash>/out/*.d`).
+  ripgrep gains only `build.rs`, `build/probe.rs`; tokio unchanged.
+
+Reflex bug found: walk11–walk13 panic on delta's `parse_command_line`
+(`src/utils/process.rs:236`): `last_name` sliced at `rfind(..) + 1`, inside a `…`
+(3 bytes). The whole `find_references` call failed. Walk14 fixes it; no crash on any of
+the 378 delta functions. The scorer counts a crash as an empty answer.
+
+Set 2 results (walk recall / walk F1 / likely-first F1; key tests left out by `unset`):
+
+| build | ripgrep 32 | tokio 17 | delta 28 |
+| --- | --- | --- | --- |
+| walk1 | 0.930 / 0.418 / 0.418 | 0.745 / 0.529 / 0.529 | 0.730 / 0.142 / 0.142 |
+| walk11 | 0.906 / 0.566 / 0.473; 10 lost | 0.815 / 0.549 / 0.592 | 0.771 / 0.137 / 0.153 (1 crash) |
+| walk13 | 0.938 / 0.598 / 0.485; 0 lost | same as walk11 | same as walk11 |
+| walk14 | 0.938 / 0.598 / 0.485 | 0.815 / 0.549 / 0.592 | **0.806 / 0.144 / 0.161** |
+
+Findings:
+- **ripgrep carries over**: walk1 → walk14 F1 0.418 → 0.598, recall up too. The
+  walk12–13 fixes hold on new questions (walk11 lost 10 key tests, walk13 none).
+- **tokio**: recall 0.745 → 0.815, F1 +0.020. `likely` helps (0.592 > 0.549).
+- **delta is the weak case.** Median walk list 201 tests for a median 12 in the key; 23
+  of 28 lists are over 3× the key. Recall 0.806. The rules add little there (F1 0.142 →
+  0.144). Not yet read why (the set is for checks; read causes on set 2 only, then
+  confirm on set 3).
+- `likely` is below the walk on ripgrep (0.485 < 0.598): the `likely` regression of
+  walk8–11 holds on new questions.
+- `#[rstest]` fns are not tests to the binder (`bind::is_test_fn`, "do not count"):
+  0 key tests in set 2, 5 of 522 in set 3.

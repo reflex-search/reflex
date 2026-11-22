@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Harder `tests` questions for ripgrep (session `ripgrep-session-tests-hard`):
+"""Harder `tests` questions (session `ripgrep-session-tests-hard`, held-out sets):
 functions that the tests reach only through other functions.
 
 The round 2 set (tests_keys.py) was easy: 6 of 8 had 1-3 tests, most calling the
 function directly, and every arm scored 1.000. Here every rule is tool-independent:
-- candidates: non-test `fn`s under crates/ (not in a trait impl, not `const`), with at
+- candidates: non-test `fn`s under the repo's scope (not in a trait impl, not `const`), with at
   least one caller outside tests and at most 2 mentions in test code (plain text);
 - keys: the test run (`tests_keys.probe`), not any arm's tool;
 - pick: 5-40 key tests, one question per name, the first 8 in sha1 order of `path:line`.
 
-  tests_keys_hard.py probe --out tasks/tests_hard_probes.json [--max-probes 150]
+  tests_keys_hard.py probe --out tasks/tests_hard_probes.json [--max-probes 150] [--repo tokio]
   tests_keys_hard.py pick --out tasks/tests_hard_probes.json [--set 2]  # writes the session into tasks/tests_keys.json
+  tests_keys_hard.py pick --out PROBES --repo R --holdout OUT --count 30 --exclude USED.json ...
+      # a held-out set: the first 30 picks whose name no USED file has (tests_keys.json
+      # sessions or a flat held-out list), as a flat list [{repo, name, where, tests, test_names}]
 """
 import argparse, hashlib, json, os, re, signal, sys
 from pathlib import Path
@@ -18,6 +21,7 @@ from pathlib import Path
 import compiler_keys as ck
 import rust_code
 import tests_keys as tk
+from score_at import SCOPES
 
 REPO = "ripgrep"
 TREE = ck.KEYS_WORK / REPO
@@ -27,7 +31,7 @@ FN = re.compile(r"^(\s*)(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:async\s+)?(?:un
 def scan():
     """Per file: lines, code mask starts, test fn spans, test-module start line."""
     files = {}
-    for f in sorted((TREE / "crates").rglob("*.rs")):
+    for f in sorted((TREE / SCOPES[REPO]).rglob("*.rs")):
         rel = os.path.relpath(f, TREE)
         src = f.read_text(errors="replace")
         lines = src.split("\n")
@@ -38,12 +42,12 @@ def scan():
             off += len(l) + 1
         test_mod = len(lines) + 1
         for i, l in enumerate(lines):
-            if re.match(r"\s*#\[cfg\(test\)\]", l) and i + 1 < len(lines) and re.match(r"\s*(pub\s+)?mod\s+\w+", lines[i + 1]):
+            if re.match(r"\s*#\[cfg\((?:all\()?test\b", l) and i + 1 < len(lines) and re.match(r"\s*(pub\s+)?mod\s+\w+", lines[i + 1]):
                 test_mod = min(test_mod, i + 1)
         spans = []  # (start, end) 1-based of test fns
         for i, l in enumerate(lines):
             m = FN.match(l)
-            if m and any(tk.TEST_ATTR.search(lines[k]) for k in range(max(0, i - 6), i)):
+            if m and tk.is_test_fn(lines, i):
                 ind = m.group(1)
                 end = next((j for j in range(i + 1, len(lines)) if lines[j] == ind + "}"), i)
                 spans.append((i + 1, end + 1))
@@ -77,10 +81,41 @@ def body_names(files, loc, name):
     return any(w.search(info["lines"][k - 1]) for k in range(span[0] + 1, span[1] + 1))
 
 
-def pick(work: Path, n: int) -> None:
-    """Question set `n`: picks 8(n-1)+1 .. 8n. Set 2 is a holdout for set 1."""
+def used_names(paths: list[str]) -> set[tuple[str, str]]:
+    """(repo, name) of every question in these files: tests_keys.json-style sessions or
+    flat held-out lists."""
+    out = set()
+    for p in paths:
+        d = json.loads(Path(p).read_text())
+        if isinstance(d, dict):
+            out |= {(s["repo"], st["key"]["name"]) for s in d["sessions"] for st in s["steps"]}
+        else:
+            out |= {(x["repo"], x["name"]) for x in d}
+    return out
+
+
+def ordered(work: Path) -> list[dict]:
     done = [x for x in json.loads(work.read_text()) if x.get("tests") and 5 <= len(x["tests"]) <= 40]
     done.sort(key=lambda x: hashlib.sha1(x["where"].encode()).hexdigest())
+    return done
+
+
+def pick_holdout(work: Path, out: Path, count: int, exclude: list[str]) -> None:
+    used, seen, picks = used_names(exclude), set(), []
+    for x in ordered(work):
+        if (REPO, x["name"]) in used or x["name"] in seen:
+            continue
+        seen.add(x["name"])
+        picks.append({"repo": REPO, **{k: x[k] for k in ("name", "where", "tests", "test_names")}})
+        if len(picks) == count:
+            break
+    out.write_text(json.dumps(picks, indent=1) + "\n")
+    print(f"{REPO}: {len(picks)} questions -> {out}")
+
+
+def pick(work: Path, n: int) -> None:
+    """Question set `n`: picks 8(n-1)+1 .. 8n. Set 2 is a holdout for set 1."""
+    done = ordered(work)
     seen, steps = set(), []
     for x in done:
         if x["name"] in seen:
@@ -106,7 +141,15 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-probes", type=int, default=150)
     ap.add_argument("--set", type=int, default=1, help="pick: question set (2 = holdout)")
+    ap.add_argument("--repo", default="ripgrep", choices=sorted(tk.TEST_ARGS))
+    ap.add_argument("--holdout", help="pick: write a flat held-out list here")
+    ap.add_argument("--count", type=int, default=30, help="pick --holdout: questions")
+    ap.add_argument("--exclude", nargs="*", default=[], help="pick --holdout: files of used questions")
     args = ap.parse_args()
+    global REPO, TREE
+    REPO, TREE = args.repo, ck.KEYS_WORK / args.repo
+    if args.cmd == "pick" and args.holdout:
+        return pick_holdout(Path(args.out), Path(args.holdout), args.count, args.exclude)
     if args.cmd == "pick":
         return pick(Path(args.out), args.set)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))

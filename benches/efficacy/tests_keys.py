@@ -37,11 +37,35 @@ TEST_ARGS = {
     "reflex": ["--lib", "--bins"],
     "ripgrep": ["--workspace", "--lib", "--bins"],
     "tokio": ["-p", "tokio", "--lib", "--features", "full"],
+    "delta": ["--bins"],
 }
 RUNNING = re.compile(r"^\s*Running unittests \S+ \((\S+)\)")
 HEADER = re.compile(r"^---- (\S+) stdout ----$")
-# An attribute that makes the next fn a test: #[test], #[tokio::test], #[crate::test], ...
-TEST_ATTR = re.compile(r"#\[\s*(?:[\w:]+::)?test\b")
+# An attribute that makes the next fn a test: #[test], #[tokio::test], #[crate::test],
+# #[rstest] (delta: one fn, a test per `#[case]`), ...
+TEST_ATTR = re.compile(r"#\[\s*(?:[\w:]+::)?(?:rs)?test\b")
+
+
+def is_test_fn(lines: list[str], i: int) -> bool:
+    """A test attribute in the attribute block above line index `i` (the `fn` line):
+    the 6 lines above, or more while the lines are attributes or comments (an
+    rstest fn can carry many `#[case(...)]` lines)."""
+    for k in range(i - 1, max(-1, i - 60), -1):
+        t = lines[k].strip()
+        if TEST_ATTR.search(t):
+            return True
+        if k < i - 6 and not t.startswith(("#", "//", ")", "]")):
+            return False
+    return False
+
+
+def module_of(path: str, crate_dir: str) -> list[str]:
+    """Module path of a file under its crate root: `src/ansi/console_tests.rs` ->
+    [ansi, console_tests]; `mod.rs`, `lib.rs` and `main.rs` add nothing."""
+    parts = list(Path(os.path.relpath(path, crate_dir)).with_suffix("").parts)
+    if parts and parts[-1] in ("mod", "lib", "main"):
+        parts.pop()
+    return parts
 
 
 def target_dirs(repo: str, tree: Path) -> dict[str, str]:
@@ -97,19 +121,27 @@ def test_fns(tree: Path, crate_dir: str) -> dict[str, list[tuple[str, int]]]:
             m = re.match(r"\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)", l)
             if not m or not mask[starts[i] + l.index("fn")]:
                 continue
-            if any(TEST_ATTR.search(lines[k]) for k in range(max(0, i - 6), i)):
+            if is_test_fn(lines, i):
                 out.setdefault(m.group(1), []).append((rel, i + 1))
     return out
 
 
-def locate(name: str, cands: list[tuple[str, int]]) -> tuple[str, int] | None:
-    """The `fn` line of test `a::b::tests::name`: the candidate whose path holds the
-    most module segments; None on a tie."""
+def locate(name: str, cands: list[tuple[str, int]], crate_dir: str = ".") -> tuple[str, int] | None:
+    """The `fn` line of test `a::b::tests::name`: the candidate whose file's module
+    path starts the name (the longest such path), else whose path holds the most
+    module segments; None on a tie."""
     segs = name.split("::")[:-1]
     if not cands:
         return None
     if len(cands) == 1:
         return cands[0]
+    fit = [c for c in cands if segs[:len(module_of(c[0], crate_dir))] == module_of(c[0], crate_dir)]
+    if fit:
+        best = max(len(module_of(c[0], crate_dir)) for c in fit)
+        fit = [c for c in fit if len(module_of(c[0], crate_dir)) == best]
+        if len(fit) == 1:
+            return fit[0]
+        cands = fit
 
     def score(c):
         parts = set(Path(c[0]).with_suffix("").parts)
@@ -147,7 +179,11 @@ def probe(repo: str, tree: Path, name: str, where: str) -> dict | None:
         d = root
         if d not in cache:
             cache[d] = test_fns(tree, d)
-        loc = locate(tname, cache[d].get(tname.rsplit("::", 1)[-1], []))
+        # rstest: `…::test_x::case_1::args_1_vec___` -> the fn is the last segment that
+        # names a test fn; the segments after it name the case.
+        segs = tname.split("::")
+        j = next((j for j in range(len(segs) - 1, -1, -1) if segs[j] in cache[d]), len(segs) - 1)
+        loc = locate("::".join(segs[:j + 1]), cache[d].get(segs[j], []), d)
         if loc is None:
             return {"name": name, "where": where, "unlocated": tname}
         tests.append(f"{loc[0]}:{loc[1]}")

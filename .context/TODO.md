@@ -92,7 +92,14 @@ Open follow-ups (2026-11-10):
   recall 0.892 → 0.944, F1 0.598 → 0.611; tuned set unchanged). Walk13: a field
   built from `let w = if COND {…} else { None }` needs what COND needs (the 3 `stats`
   losses; no key test lost on the 88 questions). Open: `likely` regressions since
-  walk8. Needs a fresh held-out set after.
+  walk8.
+  Fresh held-out sets (2026-11-22, AGENT_EDGE_RESEARCH.md "Fresh held-out sets 2 and
+  3"): set 2 = 77 questions (ripgrep 32, tokio 17, delta 28) for checks; set 3 = 78,
+  sealed until a final check. delta (`dandavison/delta` 0.21.2) is a new corpus no rule
+  was tuned on. Walk14 on set 2: ripgrep recall 0.938 / F1 0.598, tokio 0.815 / 0.549,
+  **delta 0.806 / 0.144** (median 201 tests listed for 12 right). Walk14 fixed a panic
+  on a `…` in a guard (`last_name`). Open: delta precision; `#[rstest]` tests are not
+  tests to the binder (`bind::is_test_fn`; 5 key tests in set 3).
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
   0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S

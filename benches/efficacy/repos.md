@@ -19,6 +19,7 @@ recipe. Every `repo_sha` in `tasks/*.yaml` MUST match a SHA below.
 | `reflex`  | this repository         | `main`@bump    | `d2935f48f5abea2a76b479040a23478155be9bb0` | Rust, mid-size; the codebase we own — ground truth manually verifiable. Thin-slice repo. |
 | `ripgrep` | `BurntSushi/ripgrep`    | `14.1.1`       | `4649aa9700619f94cf9c66876e9549d83420e16c` | Rust, small/medium, well-understood multi-crate workspace; trigram-friendly. |
 | `tokio`   | `tokio-rs/tokio`        | `tokio-1.46.1` | `ab3ff69cf2258a8c696b2dca89a2cef4ff114c1c` | Rust, medium, async; non-trivial symbol graph — stresses dependency/symbol resolution. |
+| `delta`   | `dandavison/delta`      | `0.21.2`       | `c3962afd01ec627fdadff6422a46e88c72b9f3b4` | Rust, small (35k lines, 551 unit tests), config-driven. Held-out corpus for the `--tests` walk only (2026-11-22): no rule was tuned on it. |
 
 ### Notes on the `reflex` pin
 
@@ -46,6 +47,11 @@ git -C corpus/ripgrep checkout 4649aa9700619f94cf9c66876e9549d83420e16c
 # tokio @ 1.46.1
 git clone --filter=blob:none https://github.com/tokio-rs/tokio.git corpus/tokio
 git -C corpus/tokio checkout ab3ff69cf2258a8c696b2dca89a2cef4ff114c1c
+
+# delta @ 0.21.2 (tests walk held-out only). Its libgit2 build needs zlib headers:
+# on NixOS export C_INCLUDE_PATH / LIBRARY_PATH from `nix build nixpkgs#zlib.dev nixpkgs#zlib`.
+git clone --filter=blob:none https://github.com/dandavison/delta.git corpus/delta
+git -C corpus/delta checkout c3962afd01ec627fdadff6422a46e88c72b9f3b4
 ```
 
 For the `reflex` repo, the corpus checkout is this repository itself at `d2935f4`; the

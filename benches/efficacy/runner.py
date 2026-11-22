@@ -45,6 +45,7 @@ CORPUS_REPOS: dict[str, Path] = {
     "reflex": CORPUS_DIR / "reflex",
     "ripgrep": CORPUS_DIR / "ripgrep",
     "tokio": CORPUS_DIR / "tokio",
+    "delta": CORPUS_DIR / "delta",
 }
 
 # Search-specific tool names for metrics extraction (used here for verification).

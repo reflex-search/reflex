@@ -1,0 +1,6825 @@
+[
+ {
+  "name": "set_permissions",
+  "where": "tokio/src/fs/mocks.rs:32",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 3
+ },
+ {
+  "name": "assign_permits",
+  "where": "tokio/src/sync/batch_semaphore.rs:551",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/sync/tests/semaphore_batch.rs:159",
+   "tokio/src/sync/tests/semaphore_batch.rs:200",
+   "tokio/src/sync/tests/semaphore_batch.rs:213",
+   "tokio/src/sync/tests/semaphore_batch.rs:247",
+   "tokio/src/sync/tests/semaphore_batch.rs:263",
+   "tokio/src/sync/tests/semaphore_batch.rs:301",
+   "tokio/src/sync/tests/semaphore_batch.rs:57",
+   "tokio/src/sync/tests/semaphore_batch.rs:81"
+  ],
+  "test_names": [
+   "sync::tests::semaphore_batch::cancel_acquire_releases_permits",
+   "sync::tests::semaphore_batch::close_semaphore_notifies_permit1",
+   "sync::tests::semaphore_batch::close_semaphore_notifies_permit2",
+   "sync::tests::semaphore_batch::poll_acquire_many_unavailable",
+   "sync::tests::semaphore_batch::poll_acquire_one_unavailable",
+   "sync::tests::semaphore_batch::poll_acquire_one_zero_permits",
+   "sync::tests::semaphore_batch::release_permits_at_drop",
+   "sync::tests::semaphore_batch::update_permits_many_times"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "bind",
+  "where": "tokio/src/net/unix/listener.rs:76",
+  "callers": 19,
+  "test_mentions": 1,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "into_nonblocking_fd",
+  "where": "tokio/src/net/unix/pipe.rs:740",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "clone_arc_raw",
+  "where": "tokio/src/util/wake.rs:66",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "try_write",
+  "where": "tokio/src/sync/rwlock.rs:972",
+  "callers": 18,
+  "test_mentions": 0,
+  "same_name_defs": 13,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "same_channel",
+  "where": "tokio/src/sync/mpsc/unbounded.rs:654",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "new_timeout",
+  "where": "tokio/src/time/sleep.rs:250",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "strong_count",
+  "where": "tokio/src/sync/mpsc/chan.rs:544",
+  "callers": 12,
+  "test_mentions": 2,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "num_permits",
+  "where": "tokio/src/sync/semaphore.rs:1185",
+  "callers": 21,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "capacity",
+  "where": "tokio/src/io/read_buf.rs:58",
+  "callers": 35,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:13",
+   "tokio/src/fs/file/tests.rs:154",
+   "tokio/src/fs/file/tests.rs:232",
+   "tokio/src/fs/file/tests.rs:39",
+   "tokio/src/fs/file/tests.rs:412",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:496",
+   "tokio/src/fs/file/tests.rs:572",
+   "tokio/src/fs/file/tests.rs:610",
+   "tokio/src/fs/file/tests.rs:63",
+   "tokio/src/fs/file/tests.rs:644",
+   "tokio/src/fs/file/tests.rs:904",
+   "tokio/src/fs/file/tests.rs:99"
+  ],
+  "test_names": [
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::incomplete_read_followed_by_flush",
+   "fs::file::tests::incomplete_read_followed_by_write",
+   "fs::file::tests::open_read",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::read_err",
+   "fs::file::tests::read_err_then_read_success",
+   "fs::file::tests::read_twice_before_dispatch",
+   "fs::file::tests::read_with_bigger_buf",
+   "fs::file::tests::read_with_buffer_larger_than_max",
+   "fs::file::tests::read_with_smaller_buf",
+   "fs::file::tests::write_read_flush_err",
+   "fs::file::tests::write_read_write_err"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "get_ref",
+  "where": "tokio/src/io/async_fd.rs:1167",
+  "callers": 22,
+  "test_mentions": 0,
+  "same_name_defs": 10,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "from_pair",
+  "where": "tokio/src/util/rand.rs:52",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_recv",
+  "where": "tokio/src/signal/windows.rs:127",
+  "callers": 25,
+  "test_mentions": 1,
+  "same_name_defs": 14,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "notify_for_tracing",
+  "where": "tokio/src/runtime/task/mod.rs:456",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "transition_to_shutdown",
+  "where": "tokio/src/runtime/task/state.rs:337",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "capacity",
+  "where": "tokio/src/sync/mpsc/bounded.rs:1529",
+  "callers": 35,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "injection_queue_depth",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker/metrics.rs:4",
+  "callers": 8,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "set_uring_state",
+  "where": "tokio/src/runtime/io/driver/uring.rs:195",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "take_error",
+  "where": "tokio/src/net/unix/listener.rs:181",
+  "callers": 15,
+  "test_mentions": 0,
+  "same_name_defs": 6,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "peek",
+  "where": "tokio/src/net/tcp/split.rs:137",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "for_each",
+  "where": "tokio/src/util/idle_notified_set.rs:235",
+  "callers": 17,
+  "test_mentions": 0,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "with_current",
+  "where": "tokio/src/runtime/context/current.rs:37",
+  "callers": 15,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/coop/mod.rs:433",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::coop::test::budgeting",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "expect_current_thread",
+  "where": "tokio/src/runtime/scheduler/mod.rs:238",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "try_read_buf",
+  "where": "tokio/src/net/windows/named_pipe.rs:1391",
+  "callers": 12,
+  "test_mentions": 0,
+  "same_name_defs": 9,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "scheduler_metrics",
+  "where": "tokio/src/runtime/scheduler/current_thread/mod.rs:591",
+  "callers": 14,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "incr_overflow_count",
+  "where": "tokio/src/runtime/scheduler/multi_thread/stats.rs:134",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:90"
+  ],
+  "test_names": [
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "new_unstable",
+  "where": "tokio/src/runtime/metrics/batch.rs:77",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_recv",
+  "where": "tokio/src/sync/mpsc/bounded.rs:644",
+  "callers": 25,
+  "test_mentions": 1,
+  "same_name_defs": 14,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "local_addr",
+  "where": "tokio/src/net/unix/split.rs:184",
+  "callers": 29,
+  "test_mentions": 0,
+  "same_name_defs": 15,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_write_vectored",
+  "where": "tokio/src/io/join.rs:106",
+  "callers": 46,
+  "test_mentions": 0,
+  "same_name_defs": 30,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "finish_string_read",
+  "where": "tokio/src/io/util/read_line.rs:56",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "expose_provenance",
+  "where": "tokio/src/util/ptr_expose.rs:30",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_flush",
+  "where": "tokio/src/fs/file.rs:961",
+  "callers": 62,
+  "test_mentions": 0,
+  "same_name_defs": 37,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:196",
+   "tokio/src/fs/file/tests.rs:221",
+   "tokio/src/fs/file/tests.rs:372",
+   "tokio/src/fs/file/tests.rs:412",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:496",
+   "tokio/src/fs/file/tests.rs:536",
+   "tokio/src/fs/file/tests.rs:644",
+   "tokio/src/fs/file/tests.rs:710",
+   "tokio/src/fs/file/tests.rs:742",
+   "tokio/src/fs/file/tests.rs:773",
+   "tokio/src/fs/file/tests.rs:806",
+   "tokio/src/fs/file/tests.rs:837",
+   "tokio/src/fs/file/tests.rs:870",
+   "tokio/src/fs/file/tests.rs:886",
+   "tokio/src/fs/file/tests.rs:904"
+  ],
+  "test_names": [
+   "fs::file::tests::flush_while_idle",
+   "fs::file::tests::incomplete_flush_followed_by_write",
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::incomplete_read_followed_by_flush",
+   "fs::file::tests::incomplete_read_followed_by_write",
+   "fs::file::tests::open_set_len_err",
+   "fs::file::tests::open_set_len_ok",
+   "fs::file::tests::open_write",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::sync_all_err_ordered_after_write",
+   "fs::file::tests::sync_all_ordered_after_write",
+   "fs::file::tests::sync_data_err_ordered_after_write",
+   "fs::file::tests::sync_data_ordered_after_write",
+   "fs::file::tests::write_read_flush_err",
+   "fs::file::tests::write_seek_flush_err",
+   "fs::file::tests::write_twice_before_dispatch"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_write",
+  "where": "tokio/src/io/async_write.rs:230",
+  "callers": 67,
+  "test_mentions": 0,
+  "same_name_defs": 38,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "park_timeout",
+  "where": "tokio/src/runtime/park.rs:66",
+  "callers": 34,
+  "test_mentions": 0,
+  "same_name_defs": 13,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "is_closed",
+  "where": "tokio/src/runtime/scheduler/inject/shared.rs:42",
+  "callers": 65,
+  "test_mentions": 0,
+  "same_name_defs": 22,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "reuseaddr",
+  "where": "tokio/src/net/tcp/socket.rs:250",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "addr_of_values",
+  "where": "tokio/src/sync/mpsc/block.rs:88",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1
+ },
+ {
+  "name": "try_transmute",
+  "where": "tokio/src/util/typeid.rs:9",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "same_channel",
+  "where": "tokio/src/sync/broadcast.rs:1218",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "atomic_inc_num_notify_waiters_calls",
+  "where": "tokio/src/sync/notify.rs:436",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/orphan.rs:255",
+   "tokio/src/process/unix/orphan.rs:297",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/signal/registry.rs:233",
+   "tokio/src/signal/registry.rs:240",
+   "tokio/src/signal/registry.rs:246",
+   "tokio/src/sync/broadcast.rs:1729",
+   "tokio/src/sync/broadcast.rs:1752",
+   "tokio/src/sync/tests/notify.rs:105"
+  ],
+  "test_names": [
+   "process::imp::orphan::test::does_not_register_signal_if_queue_empty",
+   "process::imp::orphan::test::no_reap_if_no_signal_received",
+   "signal::registry::tests::broadcast_returns_if_at_least_one_event_fired",
+   "signal::registry::tests::record_invalid_event_does_nothing",
+   "signal::registry::tests::register_panics_on_invalid_input",
+   "signal::registry::tests::smoke",
+   "sync::broadcast::tests::receiver_count_on_channel_constructor",
+   "sync::broadcast::tests::receiver_count_on_sender_constructor",
+   "sync::tests::notify::watch_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "for_each",
+  "where": "tokio/src/util/linked_list.rs:312",
+  "callers": 17,
+  "test_mentions": 0,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "next_remote_task",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker.rs:1114",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "local_addr",
+  "where": "tokio/src/net/unix/stream.rs:914",
+  "callers": 29,
+  "test_mentions": 0,
+  "same_name_defs": 15,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "fastrand",
+  "where": "tokio/src/util/rand.rs:83",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "create",
+  "where": "tokio/src/fs/dir_builder.rs:91",
+  "callers": 8,
+  "test_mentions": 2,
+  "same_name_defs": 6,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "transition_worker_to_searching",
+  "where": "tokio/src/runtime/scheduler/multi_thread/idle.rs:104",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "into_raw",
+  "where": "tokio/src/runtime/task/mod.rs:488",
+  "callers": 11,
+  "test_mentions": 1,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::task_combinations::test_combinations",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "to_mio",
+  "where": "tokio/src/io/interest.rs:206",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "ref_dec",
+  "where": "tokio/src/runtime/task/state.rs:631",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "into_inner",
+  "where": "tokio/src/sync/rwlock.rs:1083",
+  "callers": 48,
+  "test_mentions": 2,
+  "same_name_defs": 17,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "clear_ready",
+  "where": "tokio/src/io/async_fd.rs:969",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "schedule_task",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker.rs:1055",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "is_parked",
+  "where": "tokio/src/runtime/scheduler/multi_thread/idle.rs:148",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "strong_count",
+  "where": "tokio/src/sync/mpsc/chan.rs:141",
+  "callers": 12,
+  "test_mentions": 2,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_write_ready",
+  "where": "tokio/src/net/unix/pipe.rs:596",
+  "callers": 19,
+  "test_mentions": 0,
+  "same_name_defs": 7,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "blocking_task",
+  "where": "tokio/src/util/trace.rs:175",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "check_socket_for_blocking",
+  "where": "tokio/src/util/blocking_check.rs:7",
+  "callers": 14,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_write_vectored",
+  "where": "tokio/src/net/tcp/stream.rs:980",
+  "callers": 12,
+  "test_mentions": 0,
+  "same_name_defs": 9,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "panic_result_to_join_error",
+  "where": "tokio/src/runtime/task/harness.rs:509",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "set_linger",
+  "where": "tokio/src/net/tcp/socket.rs:419",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "async_io",
+  "where": "tokio/src/net/windows/named_pipe.rs:881",
+  "callers": 34,
+  "test_mentions": 0,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "clear_ready_matching",
+  "where": "tokio/src/io/async_fd.rs:1058",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_io",
+  "where": "tokio/src/io/async_fd.rs:902",
+  "callers": 62,
+  "test_mentions": 0,
+  "same_name_defs": 10,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "project",
+  "where": "tokio/src/sync/notify.rs:916",
+  "callers": 92,
+  "test_mentions": 1,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:10",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/sync/tests/notify.rs:50",
+   "tokio/src/sync/tests/notify.rs:88",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::notify_clones_waker_before_lock",
+   "sync::tests::notify::notify_simple",
+   "sync::tests::notify::notify_waiters_handles_panicking_waker",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "wake_join",
+  "where": "tokio/src/runtime/task/core.rs:549",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "deregister_source",
+  "where": "tokio/src/runtime/io/driver.rs:263",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "insert",
+  "where": "tokio/src/task/join_set.rs:264",
+  "callers": 21,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "num_idle_threads",
+  "where": "tokio/src/runtime/blocking/pool.rs:486",
+  "callers": 10,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "read_from",
+  "where": "tokio/src/io/blocking.rs:241",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:13",
+   "tokio/src/fs/file/tests.rs:154",
+   "tokio/src/fs/file/tests.rs:232",
+   "tokio/src/fs/file/tests.rs:39",
+   "tokio/src/fs/file/tests.rs:412",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:496",
+   "tokio/src/fs/file/tests.rs:572",
+   "tokio/src/fs/file/tests.rs:610",
+   "tokio/src/fs/file/tests.rs:63",
+   "tokio/src/fs/file/tests.rs:644",
+   "tokio/src/fs/file/tests.rs:904",
+   "tokio/src/fs/file/tests.rs:99"
+  ],
+  "test_names": [
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::incomplete_read_followed_by_flush",
+   "fs::file::tests::incomplete_read_followed_by_write",
+   "fs::file::tests::open_read",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::read_err",
+   "fs::file::tests::read_err_then_read_success",
+   "fs::file::tests::read_twice_before_dispatch",
+   "fs::file::tests::read_with_bigger_buf",
+   "fs::file::tests::read_with_buffer_larger_than_max",
+   "fs::file::tests::read_with_smaller_buf",
+   "fs::file::tests::write_read_flush_err",
+   "fs::file::tests::write_read_write_err"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "spawn_local_on",
+  "where": "tokio/src/task/builder.rs:157",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "num_idle_blocking_threads",
+  "where": "tokio/src/runtime/metrics/runtime.rs:299",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "mark_pending",
+  "where": "tokio/src/runtime/time/entry.rs:171",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237"
+  ],
+  "test_names": [
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "weak_count",
+  "where": "tokio/src/sync/mpsc/bounded.rs:1586",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "std_child",
+  "where": "tokio/src/process/unix/mod.rs:156",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "internal_interval_at",
+  "where": "tokio/src/time/interval.rs:114",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "as_usize",
+  "where": "tokio/src/io/ready.rs:234",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "hooks",
+  "where": "tokio/src/runtime/scheduler/mod.rs:173",
+  "callers": 14,
+  "test_mentions": 2,
+  "same_name_defs": 6,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "read_line",
+  "where": "tokio/src/io/util/read_line.rs:33",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "incr_steal_count",
+  "where": "tokio/src/runtime/scheduler/multi_thread/stats.rs:126",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219"
+  ],
+  "test_names": [
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "notify_parked_remote",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker.rs:1153",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "is_join_interested",
+  "where": "tokio/src/runtime/task/state.rs:602",
+  "callers": 8,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:32",
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/queue.rs:90",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::queue::fits_256_one_at_a_time",
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2",
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "unsync_load",
+  "where": "tokio/src/loom/std/atomic_usize.rs:28",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::task_combinations::test_combinations",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "fastrand_n",
+  "where": "tokio/src/util/rand.rs:76",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "into_inner",
+  "where": "tokio/src/io/util/lines.rs:89",
+  "callers": 48,
+  "test_mentions": 2,
+  "same_name_defs": 17,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "downgrade",
+  "where": "tokio/src/sync/broadcast.rs:702",
+  "callers": 8,
+  "test_mentions": 2,
+  "same_name_defs": 6,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "peek",
+  "where": "tokio/src/net/tcp/split_owned.rs:192",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "num_workers",
+  "where": "tokio/src/runtime/scheduler/multi_thread/handle/metrics.rs:9",
+  "callers": 15,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "shutdown_std",
+  "where": "tokio/src/net/tcp/stream.rs:1120",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "header",
+  "where": "tokio/src/runtime/task/mod.rs:416",
+  "callers": 83,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:32",
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/queue.rs:90",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::queue::fits_256_one_at_a_time",
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2",
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "tick",
+  "where": "tokio/src/task/local.rs:727",
+  "callers": 45,
+  "test_mentions": 2,
+  "same_name_defs": 4,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "inner_mut",
+  "where": "tokio/src/process/unix/reap.rs:55",
+  "callers": 8,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/process/unix/reap.rs:211",
+   "tokio/src/process/unix/reap.rs:250",
+   "tokio/src/process/unix/reap.rs:264",
+   "tokio/src/process/unix/reap.rs:283"
+  ],
+  "test_names": [
+   "process::imp::reap::test::drop_enqueues_orphan_if_wait_fails",
+   "process::imp::reap::test::drop_reaps_if_possible",
+   "process::imp::reap::test::kill",
+   "process::imp::reap::test::reaper"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "fire",
+  "where": "tokio/src/runtime/time/entry.rs:684",
+  "callers": 6,
+  "test_mentions": 2,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73"
+  ],
+  "test_names": [
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "try_read_buf",
+  "where": "tokio/src/net/unix/split_owned.rs:200",
+  "callers": 12,
+  "test_mentions": 0,
+  "same_name_defs": 9,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_recv_from",
+  "where": "tokio/src/net/unix/datagram/socket.rs:1347",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "inner_seek",
+  "where": "tokio/src/fs/mocks.rs:27",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1
+ },
+ {
+  "name": "same_channel",
+  "where": "tokio/src/sync/watch.rs:1381",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "max_blocking_threads",
+  "where": "tokio/src/runtime/builder.rs:446",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "has_tasks",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker.rs:916",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "clear_readiness",
+  "where": "tokio/src/runtime/io/scheduled_io.rs:359",
+  "callers": 16,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "remove_op",
+  "where": "tokio/src/runtime/io/driver/uring.rs:132",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_write_vectored",
+  "where": "tokio/src/io/async_write.rs:238",
+  "callers": 46,
+  "test_mentions": 0,
+  "same_name_defs": 30,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_finished",
+  "where": "tokio/src/runtime/task/join.rs:251",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "current_task_id",
+  "where": "tokio/src/runtime/context.rs:158",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "num_blocking_threads",
+  "where": "tokio/src/runtime/scheduler/multi_thread/handle/metrics.rs:32",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "read_exact",
+  "where": "tokio/src/io/util/read_exact.rs:16",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "unpark",
+  "where": "tokio/src/runtime/park.rs:55",
+  "callers": 35,
+  "test_mentions": 0,
+  "same_name_defs": 11,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "build_child",
+  "where": "tokio/src/process/windows.rs:69",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "connect",
+  "where": "tokio/src/net/unix/datagram/socket.rs:607",
+  "callers": 13,
+  "test_mentions": 0,
+  "same_name_defs": 7,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "start_trace_request",
+  "where": "tokio/src/runtime/scheduler/multi_thread/trace.rs:31",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "unpark",
+  "where": "tokio/src/runtime/scheduler/multi_thread/park.rs:63",
+  "callers": 35,
+  "test_mentions": 0,
+  "same_name_defs": 11,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "is_closed",
+  "where": "tokio/src/sync/batch_semaphore.rs:262",
+  "callers": 65,
+  "test_mentions": 0,
+  "same_name_defs": 22,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "pop_next",
+  "where": "tokio/src/util/idle_notified_set.rs:299",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "pin_as_deref_mut",
+  "where": "tokio/src/util/mod.rs:109",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "unpark",
+  "where": "tokio/src/runtime/driver.rs:78",
+  "callers": 35,
+  "test_mentions": 0,
+  "same_name_defs": 11,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "close_channel",
+  "where": "tokio/src/sync/broadcast.rs:905",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/sync/broadcast.rs:1729",
+   "tokio/src/sync/broadcast.rs:1752"
+  ],
+  "test_names": [
+   "sync::broadcast::tests::receiver_count_on_channel_constructor",
+   "sync::broadcast::tests::receiver_count_on_sender_constructor"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "process_group",
+  "where": "tokio/src/process/mod.rs:790",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "new_with_interest_and_handle",
+  "where": "tokio/src/io/poll_evented.rs:115",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "stdio",
+  "where": "tokio/src/process/windows.rs:237",
+  "callers": 10,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_closed",
+  "where": "tokio/src/sync/oneshot.rs:793",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "unpack",
+  "where": "tokio/src/runtime/scheduler/multi_thread/queue.rs:584",
+  "callers": 36,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:32",
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/queue.rs:90",
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::queue::fits_256_one_at_a_time",
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2",
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_accept",
+  "where": "tokio/src/net/tcp/listener.rs:178",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "nodelay",
+  "where": "tokio/src/net/tcp/socket.rs:474",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "remove_dir_all",
+  "where": "tokio/src/fs/remove_dir_all.rs:11",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "new_closed",
+  "where": "tokio/src/sync/batch_semaphore.rs:197",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "as_raw",
+  "where": "tokio/src/runtime/task/mod.rs:412",
+  "callers": 17,
+  "test_mentions": 0,
+  "same_name_defs": 11,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "spawn_on",
+  "where": "tokio/src/task/join_set.rs:151",
+  "callers": 3,
+  "test_mentions": 1,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 1
+ },
+ {
+  "name": "into_std",
+  "where": "tokio/src/net/udp.rs:256",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 9,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "queue_depth",
+  "where": "tokio/src/runtime/blocking/pool.rs:46",
+  "callers": 13,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "write_all",
+  "where": "tokio/src/io/util/write_all.rs:23",
+  "callers": 5,
+  "test_mentions": 2,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter"
+  ],
+  "direct": 2
+ },
+ {
+  "name": "spawned_tasks_count",
+  "where": "tokio/src/runtime/metrics/runtime.rs:367",
+  "callers": 8,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "take_deferred",
+  "where": "tokio/src/runtime/scheduler/defer.rs:39",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "multicast_ttl_v4",
+  "where": "tokio/src/net/udp.rs:1922",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_readiness",
+  "where": "tokio/src/runtime/io/scheduled_io.rs:305",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "leave_multicast_v4",
+  "where": "tokio/src/net/udp.rs:2116",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "end_processing_scheduled_tasks",
+  "where": "tokio/src/runtime/scheduler/multi_thread/stats.rs:92",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "blocking_queue_depth",
+  "where": "tokio/src/runtime/scheduler/multi_thread/handle/metrics.rs:51",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "next_expiration_time",
+  "where": "tokio/src/runtime/time/wheel/mod.rs:196",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/signal/registry.rs:181"
+  ],
+  "test_names": [
+   "signal::registry::tests::smoke"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "transition_worker_from_searching",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker.rs:1178",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_join_next_with_id",
+  "where": "tokio/src/task/join_set.rs:542",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_write",
+  "where": "tokio/src/io/blocking.rs:109",
+  "callers": 67,
+  "test_mentions": 0,
+  "same_name_defs": 38,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_io",
+  "where": "tokio/src/net/unix/datagram/socket.rs:1388",
+  "callers": 62,
+  "test_mentions": 0,
+  "same_name_defs": 10,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "ready_mut",
+  "where": "tokio/src/io/async_fd.rs:685",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "set_join_waker",
+  "where": "tokio/src/runtime/task/harness.rs:464",
+  "callers": 8,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_write_ready",
+  "where": "tokio/src/net/windows/named_pipe.rs:1485",
+  "callers": 19,
+  "test_mentions": 0,
+  "same_name_defs": 7,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "recv_buffer_size",
+  "where": "tokio/src/net/tcp/socket.rs:407",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "incr_ready_count_by",
+  "where": "tokio/src/runtime/metrics/io.rs:22",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "put_slice",
+  "where": "tokio/src/io/read_buf.rs:250",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:13",
+   "tokio/src/fs/file/tests.rs:154",
+   "tokio/src/fs/file/tests.rs:232",
+   "tokio/src/fs/file/tests.rs:39",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:63",
+   "tokio/src/fs/file/tests.rs:904",
+   "tokio/src/fs/file/tests.rs:99"
+  ],
+  "test_names": [
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::open_read",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::read_err_then_read_success",
+   "fs::file::tests::read_twice_before_dispatch",
+   "fs::file::tests::read_with_bigger_buf",
+   "fs::file::tests::read_with_buffer_larger_than_max",
+   "fs::file::tests::read_with_smaller_buf"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "clear_ready",
+  "where": "tokio/src/io/async_fd.rs:1193",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "sync_data",
+  "where": "tokio/src/fs/mocks.rs:35",
+  "callers": 2,
+  "test_mentions": 2,
+  "same_name_defs": 2
+ },
+ {
+  "name": "spawn_local_on",
+  "where": "tokio/src/task/join_set.rs:195",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "writable",
+  "where": "tokio/src/net/windows/named_pipe.rs:1452",
+  "callers": 15,
+  "test_mentions": 0,
+  "same_name_defs": 12,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "into_mapped",
+  "where": "tokio/src/sync/rwlock/write_guard.rs:335",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "blocking_spawner",
+  "where": "tokio/src/runtime/scheduler/mod.rs:97",
+  "callers": 24,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_read_ready",
+  "where": "tokio/src/net/unix/pipe.rs:1096",
+  "callers": 23,
+  "test_mentions": 0,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "inc_queue_depth",
+  "where": "tokio/src/runtime/blocking/pool.rs:67",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "buffer",
+  "where": "tokio/src/io/util/buf_writer.rs:113",
+  "callers": 73,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "spawn_named",
+  "where": "tokio/src/runtime/handle.rs:332",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "into_task",
+  "where": "tokio/src/runtime/task/mod.rs:521",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:32",
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/queue.rs:90"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::queue::fits_256_one_at_a_time",
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "seed",
+  "where": "tokio/src/loom/mocked.rs:71",
+  "callers": 15,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "out_buffer_size",
+  "where": "tokio/src/net/windows/named_pipe.rs:2234",
+  "callers": 8,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_finished",
+  "where": "tokio/src/runtime/task/abort.rs:63",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "addr",
+  "where": "tokio/src/runtime/dump.rs:83",
+  "callers": 110,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_read_output",
+  "where": "tokio/src/runtime/task/raw.rs:272",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "launch",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker.rs:455",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "read_dir",
+  "where": "tokio/src/fs/read_dir.rs:32",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "should_notify_others",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker.rs:920",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "try_write_vectored",
+  "where": "tokio/src/net/tcp/split_owned.rs:437",
+  "callers": 12,
+  "test_mentions": 0,
+  "same_name_defs": 9,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "true_when",
+  "where": "tokio/src/runtime/time/entry.rs:423",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73"
+  ],
+  "test_names": [
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "next_timeout",
+  "where": "tokio/src/time/interval.rs:341",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "num_cpus",
+  "where": "tokio/src/loom/std/mod.rs:113",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "metadata",
+  "where": "tokio/src/fs/metadata.rs:43",
+  "callers": 8,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "bind",
+  "where": "tokio/src/runtime/task/list.rs:258",
+  "callers": 19,
+  "test_mentions": 1,
+  "same_name_defs": 8,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "drop_reference",
+  "where": "tokio/src/runtime/task/harness.rs:143",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:32",
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/queue.rs:90",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::queue::fits_256_one_at_a_time",
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2",
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "blocking_task",
+  "where": "tokio/src/util/trace.rs:89",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_shutdown",
+  "where": "tokio/src/time/error.rs:63",
+  "callers": 47,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "bind_addr",
+  "where": "tokio/src/net/tcp/listener.rs:121",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "apply_read_buf",
+  "where": "tokio/src/io/util/vec_with_initialized.rs:96",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_with_current",
+  "where": "tokio/src/runtime/task/trace/mod.rs:81",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "addr_of_pointers",
+  "where": "tokio/src/runtime/time/entry.rs:379",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 6
+ },
+ {
+  "name": "ref_inc",
+  "where": "tokio/src/runtime/task/raw.rs:295",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "take_data",
+  "where": "tokio/src/runtime/driver/op.rs:60",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "access_inbound",
+  "where": "tokio/src/net/windows/named_pipe.rs:1884",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "push_remote_task",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker.rs:1124",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "linger",
+  "where": "tokio/src/net/tcp/stream.rs:1193",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "store_release",
+  "where": "tokio/src/sync/notify.rs:282",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/sync/tests/notify.rs:50",
+   "tokio/src/sync/tests/notify.rs:88",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::notify_simple",
+   "sync::tests::notify::notify_waiters_handles_panicking_waker",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "local_addr",
+  "where": "tokio/src/net/tcp/stream.rs:297",
+  "callers": 29,
+  "test_mentions": 0,
+  "same_name_defs": 15,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "load_next",
+  "where": "tokio/src/sync/mpsc/block.rs:285",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_write_vectored",
+  "where": "tokio/src/io/poll_evented.rs:266",
+  "callers": 46,
+  "test_mentions": 0,
+  "same_name_defs": 30,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_elapsed",
+  "where": "tokio/src/time/sleep.rs:318",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "recv_buf",
+  "where": "tokio/src/net/unix/datagram/socket.rs:1043",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "unset_join_waker",
+  "where": "tokio/src/runtime/task/state.rs:618",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:32",
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/queue.rs:90",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::queue::fits_256_one_at_a_time",
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2",
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "write_dac",
+  "where": "tokio/src/net/windows/named_pipe.rs:2132",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "next_local_task",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker.rs:860",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "bind_device",
+  "where": "tokio/src/net/udp.rs:2087",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "elapsed",
+  "where": "tokio/src/runtime/time/wheel/mod.rs:65",
+  "callers": 30,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181"
+  ],
+  "test_names": [
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "start_seek",
+  "where": "tokio/src/io/async_seek.rs:80",
+  "callers": 18,
+  "test_mentions": 0,
+  "same_name_defs": 9,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "args",
+  "where": "tokio/src/process/mod.rs:406",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "from_raw_handle",
+  "where": "tokio/src/net/windows/named_pipe.rs:127",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "thread_stack_size",
+  "where": "tokio/src/runtime/builder.rs:519",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "into_inner",
+  "where": "tokio/src/io/util/buf_stream.rs:76",
+  "callers": 48,
+  "test_mentions": 2,
+  "same_name_defs": 17,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "writable",
+  "where": "tokio/src/net/tcp/split_owned.rs:399",
+  "callers": 15,
+  "test_mentions": 0,
+  "same_name_defs": 12,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "initialized",
+  "where": "tokio/src/io/read_buf.rs:92",
+  "callers": 33,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "worker_metrics",
+  "where": "tokio/src/runtime/scheduler/multi_thread/handle/metrics.rs:21",
+  "callers": 51,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "transition_to_notified_for_tracing",
+  "where": "tokio/src/runtime/task/state.rs:286",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_write",
+  "where": "tokio/src/io/poll_evented.rs:236",
+  "callers": 67,
+  "test_mentions": 0,
+  "same_name_defs": 38,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_write",
+  "where": "tokio/src/net/windows/named_pipe.rs:748",
+  "callers": 18,
+  "test_mentions": 0,
+  "same_name_defs": 13,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "write_all_buf",
+  "where": "tokio/src/io/util/write_all_buf.rs:25",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_recv_buf",
+  "where": "tokio/src/net/udp.rs:940",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_tx_closed",
+  "where": "tokio/src/sync/mpsc/block.rs:416",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "cancel_op",
+  "where": "tokio/src/runtime/io/driver/uring.rs:276",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "trace_owned",
+  "where": "tokio/src/runtime/task/trace/mod.rs:334",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "inc_num_maintenance",
+  "where": "tokio/src/runtime/scheduler/multi_thread/counters.rs:54",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "downgrade_map",
+  "where": "tokio/src/sync/rwlock/owned_write_guard.rs:135",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "get_mut",
+  "where": "tokio/src/loom/std/parking_lot.rs:73",
+  "callers": 42,
+  "test_mentions": 2,
+  "same_name_defs": 13,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "upgrade",
+  "where": "tokio/src/util/as_ref.rs:20",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "add_entry",
+  "where": "tokio/src/runtime/time/wheel/level.rs:122",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237"
+  ],
+  "test_names": [
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "complete_inflight",
+  "where": "tokio/src/fs/file.rs:943",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:742",
+   "tokio/src/fs/file/tests.rs:773",
+   "tokio/src/fs/file/tests.rs:806",
+   "tokio/src/fs/file/tests.rs:837",
+   "tokio/src/fs/file/tests.rs:870",
+   "tokio/src/fs/file/tests.rs:886",
+   "tokio/src/fs/file/tests.rs:904"
+  ],
+  "test_names": [
+   "fs::file::tests::open_set_len_err",
+   "fs::file::tests::open_set_len_ok",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::sync_all_err_ordered_after_write",
+   "fs::file::tests::sync_all_ordered_after_write",
+   "fs::file::tests::sync_data_err_ordered_after_write",
+   "fs::file::tests::sync_data_ordered_after_write"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "unpack",
+  "where": "tokio/src/util/bit.rs:40",
+  "callers": 36,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "from_mio",
+  "where": "tokio/src/net/unix/pipe.rs:866",
+  "callers": 8,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "canonicalize",
+  "where": "tokio/src/fs/canonicalize.rs:46",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "push_task",
+  "where": "tokio/src/runtime/scheduler/current_thread/mod.rs:339",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "get_ref",
+  "where": "tokio/src/time/timeout.rs:175",
+  "callers": 22,
+  "test_mentions": 0,
+  "same_name_defs": 10,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "about_to_park",
+  "where": "tokio/src/runtime/metrics/batch.rs:172",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "set_tx_task",
+  "where": "tokio/src/sync/oneshot.rs:1531",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_read_io",
+  "where": "tokio/src/runtime/io/registration.rs:122",
+  "callers": 8,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "worker_local_queue_depth",
+  "where": "tokio/src/runtime/scheduler/current_thread/mod.rs:595",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "make_future",
+  "where": "tokio/src/signal/mod.rs:74",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "dec_fd_count",
+  "where": "tokio/src/runtime/metrics/io.rs:18",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "from_file_unchecked",
+  "where": "tokio/src/net/unix/pipe.rs:970",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "replace",
+  "where": "tokio/src/util/rc_cell.rs:47",
+  "callers": 23,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "symlink_metadata",
+  "where": "tokio/src/fs/symlink_metadata.rs:12",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_send_to",
+  "where": "tokio/src/net/unix/datagram/socket.rs:732",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "get_ref",
+  "where": "tokio/src/io/async_fd.rs:1352",
+  "callers": 22,
+  "test_mentions": 0,
+  "same_name_defs": 10,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_write_vectored",
+  "where": "tokio/src/net/windows/named_pipe.rs:1599",
+  "callers": 12,
+  "test_mentions": 0,
+  "same_name_defs": 9,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "from_parts",
+  "where": "tokio/src/runtime/runtime.rs:130",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "reset_woken",
+  "where": "tokio/src/runtime/scheduler/current_thread/mod.rs:571",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "get_inner",
+  "where": "tokio/src/io/async_fd.rs:1362",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "end_processing_scheduled_tasks",
+  "where": "tokio/src/runtime/metrics/batch.rs:197",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "try_into_panic",
+  "where": "tokio/src/runtime/task/error.rs:116",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "addr_of_header",
+  "where": "tokio/src/sync/mpsc/block.rs:84",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1
+ },
+ {
+  "name": "set_closed",
+  "where": "tokio/src/sync/oneshot.rs:1524",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:304",
+   "tokio/src/fs/file/tests.rs:496",
+   "tokio/src/fs/file/tests.rs:610",
+   "tokio/src/fs/file/tests.rs:644",
+   "tokio/src/fs/file/tests.rs:678",
+   "tokio/src/fs/file/tests.rs:710",
+   "tokio/src/fs/file/tests.rs:960",
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "fs::file::tests::busy_file_seek_error",
+   "fs::file::tests::incomplete_read_followed_by_flush",
+   "fs::file::tests::write_read_flush_err",
+   "fs::file::tests::write_read_write_err",
+   "fs::file::tests::write_seek_flush_err",
+   "fs::file::tests::write_seek_write_err",
+   "fs::file::tests::write_with_buffer_larger_than_max",
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_fill_buf",
+  "where": "tokio/src/io/async_buf_read.rs:90",
+  "callers": 26,
+  "test_mentions": 0,
+  "same_name_defs": 13,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "transition_to_join_handle_dropped",
+  "where": "tokio/src/runtime/task/state.rs:384",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:32",
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/queue.rs:90",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::queue::fits_256_one_at_a_time",
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2",
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "copy_from_bufs",
+  "where": "tokio/src/io/blocking.rs:289",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "signal_enable",
+  "where": "tokio/src/signal/unix.rs:268",
+  "callers": 1,
+  "test_mentions": 2,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/orphan.rs:297",
+   "tokio/src/process/unix/orphan.rs:319",
+   "tokio/src/signal/unix.rs:521",
+   "tokio/src/signal/unix.rs:526"
+  ],
+  "test_names": [
+   "process::imp::orphan::test::does_not_register_signal_if_queue_empty",
+   "process::imp::orphan::test::does_nothing_if_signal_could_not_be_registered",
+   "signal::unix::tests::signal_enable_error_on_forbidden_input",
+   "signal::unix::tests::signal_enable_error_on_invalid_input"
+  ],
+  "direct": 2
+ },
+ {
+  "name": "into_owned_handle",
+  "where": "tokio/src/process/mod.rs:1696",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_write_vectored",
+  "where": "tokio/src/io/async_write.rs:203",
+  "callers": 41,
+  "test_mentions": 0,
+  "same_name_defs": 26,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_read",
+  "where": "tokio/src/net/tcp/split_owned.rs:264",
+  "callers": 19,
+  "test_mentions": 0,
+  "same_name_defs": 13,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "park_thread_timeout",
+  "where": "tokio/src/runtime/time/mod.rs:218",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/signal/registry.rs:181"
+  ],
+  "test_names": [
+   "signal::registry::tests::smoke"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "split",
+  "where": "tokio/src/net/tcp/stream.rs:1276",
+  "callers": 24,
+  "test_mentions": 1,
+  "same_name_defs": 9,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "set_rx_task",
+  "where": "tokio/src/sync/oneshot.rs:1510",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:13",
+   "tokio/src/fs/file/tests.rs:154",
+   "tokio/src/fs/file/tests.rs:232",
+   "tokio/src/fs/file/tests.rs:304",
+   "tokio/src/fs/file/tests.rs:372",
+   "tokio/src/fs/file/tests.rs:39",
+   "tokio/src/fs/file/tests.rs:412",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:496",
+   "tokio/src/fs/file/tests.rs:536",
+   "tokio/src/fs/file/tests.rs:572",
+   "tokio/src/fs/file/tests.rs:610",
+   "tokio/src/fs/file/tests.rs:63",
+   "tokio/src/fs/file/tests.rs:644",
+   "tokio/src/fs/file/tests.rs:678",
+   "tokio/src/fs/file/tests.rs:710",
+   "tokio/src/fs/file/tests.rs:742",
+   "tokio/src/fs/file/tests.rs:773",
+   "tokio/src/fs/file/tests.rs:806",
+   "tokio/src/fs/file/tests.rs:837",
+   "tokio/src/fs/file/tests.rs:870",
+   "tokio/src/fs/file/tests.rs:886",
+   "tokio/src/fs/file/tests.rs:904",
+   "tokio/src/fs/file/tests.rs:99",
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "fs::file::tests::incomplete_flush_followed_by_write",
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::incomplete_read_followed_by_flush",
+   "fs::file::tests::incomplete_read_followed_by_write",
+   "fs::file::tests::open_read",
+   "fs::file::tests::open_set_len_err",
+   "fs::file::tests::open_set_len_ok",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::read_err",
+   "fs::file::tests::read_err_then_read_success",
+   "fs::file::tests::read_twice_before_dispatch",
+   "fs::file::tests::read_with_bigger_buf",
+   "fs::file::tests::read_with_buffer_larger_than_max",
+   "fs::file::tests::read_with_smaller_buf",
+   "fs::file::tests::sync_all_err_ordered_after_write",
+   "fs::file::tests::sync_all_ordered_after_write",
+   "fs::file::tests::sync_data_err_ordered_after_write",
+   "fs::file::tests::sync_data_ordered_after_write",
+   "fs::file::tests::write_read_flush_err",
+   "fs::file::tests::write_read_write_err",
+   "fs::file::tests::write_seek_flush_err",
+   "fs::file::tests::write_seek_write_err",
+   "fs::file::tests::write_twice_before_dispatch",
+   "fs::file::tests::write_with_buffer_larger_than_max",
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "from_owned_fd",
+  "where": "tokio/src/net/unix/pipe.rs:915",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "into_inner",
+  "where": "tokio/src/io/util/take.rs:73",
+  "callers": 48,
+  "test_mentions": 2,
+  "same_name_defs": 17,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "create_process_driver",
+  "where": "tokio/src/runtime/driver.rs:270",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "inner_write",
+  "where": "tokio/src/fs/mocks.rs:28",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1
+ },
+ {
+  "name": "get_pin_mut",
+  "where": "tokio/src/io/util/buf_stream.rs:69",
+  "callers": 26,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "create_clock",
+  "where": "tokio/src/runtime/driver.rs:338",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "reset",
+  "where": "tokio/src/runtime/time/entry.rs:571",
+  "callers": 11,
+  "test_mentions": 1,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73"
+  ],
+  "test_names": [
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer"
+  ],
+  "direct": 1
+ },
+ {
+  "name": "write_owner",
+  "where": "tokio/src/net/windows/named_pipe.rs:2142",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "bind_inner",
+  "where": "tokio/src/runtime/task/list.rs:128",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "set_scheduler",
+  "where": "tokio/src/runtime/context.rs:175",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "with_unconstrained",
+  "where": "tokio/src/task/coop/mod.rs:139",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_priority",
+  "where": "tokio/src/io/ready.rs:190",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "park_timeout",
+  "where": "tokio/src/runtime/io/driver.rs:140",
+  "callers": 34,
+  "test_mentions": 0,
+  "same_name_defs": 13,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_read_vectored",
+  "where": "tokio/src/net/windows/named_pipe.rs:534",
+  "callers": 12,
+  "test_mentions": 0,
+  "same_name_defs": 9,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "create",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker.rs:237",
+  "callers": 8,
+  "test_mentions": 2,
+  "same_name_defs": 6,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "async_io",
+  "where": "tokio/src/net/windows/named_pipe.rs:1670",
+  "callers": 34,
+  "test_mentions": 0,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_recv_many",
+  "where": "tokio/src/sync/mpsc/unbounded.rs:503",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "symlink_dir",
+  "where": "tokio/src/fs/symlink_dir.rs:14",
+  "callers": 1,
+  "test_mentions": 2,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "async_op",
+  "where": "tokio/src/util/trace.rs:114",
+  "callers": 13,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "read_link",
+  "where": "tokio/src/fs/read_link.rs:9",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "registration",
+  "where": "tokio/src/io/poll_evented.rs:129",
+  "callers": 157,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_recv_from",
+  "where": "tokio/src/net/unix/datagram/socket.rs:1179",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "async_io",
+  "where": "tokio/src/runtime/io/registration.rs:214",
+  "callers": 34,
+  "test_mentions": 0,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "incr_steal_count",
+  "where": "tokio/src/runtime/metrics/batch.rs:254",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_recv",
+  "where": "tokio/src/net/unix/datagram/socket.rs:1285",
+  "callers": 25,
+  "test_mentions": 1,
+  "same_name_defs": 14,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "set_multicast_loop_v6",
+  "where": "tokio/src/net/udp.rs:1955",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_init",
+  "where": "tokio/src/runtime/io/driver/uring.rs:65",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "get_peer_cred",
+  "where": "tokio/src/net/unix/ucred.rs:184",
+  "callers": 14,
+  "test_mentions": 0,
+  "same_name_defs": 7,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "wake_rx",
+  "where": "tokio/src/sync/mpsc/chan.rs:185",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_write_vectored_priv",
+  "where": "tokio/src/net/unix/stream.rs:1064",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "peek",
+  "where": "tokio/src/net/udp.rs:1556",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "rename",
+  "where": "tokio/src/fs/rename.rs:12",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "open",
+  "where": "tokio/src/fs/file.rs:152",
+  "callers": 11,
+  "test_mentions": 2,
+  "same_name_defs": 6,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "split_owned",
+  "where": "tokio/src/net/tcp/split_owned.rs:59",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_closed",
+  "where": "tokio/src/sync/mpsc/unbounded.rs:638",
+  "callers": 65,
+  "test_mentions": 0,
+  "same_name_defs": 22,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_readable",
+  "where": "tokio/src/io/ready.rs:127",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "wake_by_ref_arc_raw",
+  "where": "tokio/src/util/wake.rs:77",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "set_recv_buffer_size",
+  "where": "tokio/src/net/tcp/socket.rs:380",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "local_addr",
+  "where": "tokio/src/net/unix/split_owned.rs:359",
+  "callers": 29,
+  "test_mentions": 0,
+  "same_name_defs": 15,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "as_inner",
+  "where": "tokio/src/fs/read_dir.rs:354",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "strong_count",
+  "where": "tokio/src/sync/mpsc/unbounded.rs:705",
+  "callers": 12,
+  "test_mentions": 2,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "get_pin_mut",
+  "where": "tokio/src/io/util/buf_reader.rs:73",
+  "callers": 26,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:960"
+  ],
+  "test_names": [
+   "fs::file::tests::busy_file_seek_error"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "try_pop_notified",
+  "where": "tokio/src/util/idle_notified_set.rs:208",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_advancing_head",
+  "where": "tokio/src/sync/mpsc/list.rs:305",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_unnamed",
+  "where": "tokio/src/net/unix/socketaddr.rs:18",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "pre_exec",
+  "where": "tokio/src/process/mod.rs:749",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "downgrade",
+  "where": "tokio/src/sync/mpsc/chan.rs:149",
+  "callers": 8,
+  "test_mentions": 2,
+  "same_name_defs": 6,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "bind_addr",
+  "where": "tokio/src/net/udp.rs:169",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "advance",
+  "where": "tokio/src/time/clock.rs:297",
+  "callers": 18,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "waker_vtable",
+  "where": "tokio/src/util/wake.rs:57",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "owned_id",
+  "where": "tokio/src/runtime/scheduler/current_thread/mod.rs:623",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "set_queue_depth",
+  "where": "tokio/src/runtime/metrics/worker.rs:75",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "bind",
+  "where": "tokio/src/net/tcp/listener.rs:101",
+  "callers": 19,
+  "test_mentions": 1,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "upgrade",
+  "where": "tokio/src/sync/mpsc/unbounded.rs:700",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "pop_local",
+  "where": "tokio/src/task/local.rs:783",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "as_usize",
+  "where": "tokio/src/sync/oneshot.rs:1545",
+  "callers": 6,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:13",
+   "tokio/src/fs/file/tests.rs:154",
+   "tokio/src/fs/file/tests.rs:196",
+   "tokio/src/fs/file/tests.rs:232",
+   "tokio/src/fs/file/tests.rs:304",
+   "tokio/src/fs/file/tests.rs:372",
+   "tokio/src/fs/file/tests.rs:39",
+   "tokio/src/fs/file/tests.rs:412",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:496",
+   "tokio/src/fs/file/tests.rs:536",
+   "tokio/src/fs/file/tests.rs:572",
+   "tokio/src/fs/file/tests.rs:592",
+   "tokio/src/fs/file/tests.rs:610",
+   "tokio/src/fs/file/tests.rs:63",
+   "tokio/src/fs/file/tests.rs:644",
+   "tokio/src/fs/file/tests.rs:678",
+   "tokio/src/fs/file/tests.rs:710",
+   "tokio/src/fs/file/tests.rs:742",
+   "tokio/src/fs/file/tests.rs:773",
+   "tokio/src/fs/file/tests.rs:806",
+   "tokio/src/fs/file/tests.rs:837",
+   "tokio/src/fs/file/tests.rs:870",
+   "tokio/src/fs/file/tests.rs:886",
+   "tokio/src/fs/file/tests.rs:904",
+   "tokio/src/fs/file/tests.rs:960",
+   "tokio/src/fs/file/tests.rs:99",
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "fs::file::tests::busy_file_seek_error",
+   "fs::file::tests::incomplete_flush_followed_by_write",
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::incomplete_read_followed_by_flush",
+   "fs::file::tests::incomplete_read_followed_by_write",
+   "fs::file::tests::open_read",
+   "fs::file::tests::open_set_len_err",
+   "fs::file::tests::open_set_len_ok",
+   "fs::file::tests::open_write",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::read_err",
+   "fs::file::tests::read_err_then_read_success",
+   "fs::file::tests::read_twice_before_dispatch",
+   "fs::file::tests::read_with_bigger_buf",
+   "fs::file::tests::read_with_buffer_larger_than_max",
+   "fs::file::tests::read_with_smaller_buf",
+   "fs::file::tests::sync_all_err_ordered_after_write",
+   "fs::file::tests::sync_all_ordered_after_write",
+   "fs::file::tests::sync_data_err_ordered_after_write",
+   "fs::file::tests::sync_data_ordered_after_write",
+   "fs::file::tests::write_read_flush_err",
+   "fs::file::tests::write_read_write_err",
+   "fs::file::tests::write_seek_flush_err",
+   "fs::file::tests::write_seek_write_err",
+   "fs::file::tests::write_twice_before_dispatch",
+   "fs::file::tests::write_with_buffer_larger_than_max",
+   "fs::file::tests::write_write_err",
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "same_channel",
+  "where": "tokio/src/sync/watch.rs:878",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 8,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "open_with_security_attributes_raw",
+  "where": "tokio/src/net/windows/named_pipe.rs:2530",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "create_signal_driver",
+  "where": "tokio/src/runtime/driver.rs:237",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "try_wait",
+  "where": "tokio/src/process/mod.rs:1413",
+  "callers": 18,
+  "test_mentions": 1,
+  "same_name_defs": 7,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "create_time_driver",
+  "where": "tokio/src/runtime/driver.rs:294",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "readable",
+  "where": "tokio/src/net/unix/pipe.rs:1064",
+  "callers": 15,
+  "test_mentions": 0,
+  "same_name_defs": 12,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "set_ready",
+  "where": "tokio/src/sync/mpsc/block.rs:258",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "push_overflow",
+  "where": "tokio/src/runtime/scheduler/multi_thread/queue.rs:257",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:90"
+  ],
+  "test_names": [
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "owned_is_empty",
+  "where": "tokio/src/task/local.rs:1195",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "incr_steal_operations",
+  "where": "tokio/src/runtime/metrics/batch.rs:265",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "reclaim",
+  "where": "tokio/src/sync/mpsc/block.rs:228",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "with_current_collector",
+  "where": "tokio/src/runtime/task/trace/mod.rs:95",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "get_new_task",
+  "where": "tokio/src/runtime/task/harness.rs:413",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "park_timeout",
+  "where": "tokio/src/runtime/park.rs:128",
+  "callers": 34,
+  "test_mentions": 0,
+  "same_name_defs": 13,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "inc_remote_schedule_count",
+  "where": "tokio/src/runtime/metrics/mock.rs:14",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "trace_leaf",
+  "where": "tokio/src/runtime/task/trace/mod.rs:158",
+  "callers": 43,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_io",
+  "where": "tokio/src/net/windows/named_pipe.rs:848",
+  "callers": 62,
+  "test_mentions": 0,
+  "same_name_defs": 10,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_shutdown",
+  "where": "tokio/src/io/async_write.rs:254",
+  "callers": 50,
+  "test_mentions": 0,
+  "same_name_defs": 36,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "into_owned_handle",
+  "where": "tokio/src/process/mod.rs:1672",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_elapsed",
+  "where": "tokio/src/runtime/time/entry.rs:509",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "changed_impl",
+  "where": "tokio/src/sync/watch.rs:911",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105"
+  ],
+  "test_names": [
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "try_current",
+  "where": "tokio/src/runtime/handle.rs:150",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "downgrade",
+  "where": "tokio/src/sync/rwlock/owned_write_guard.rs:359",
+  "callers": 8,
+  "test_mentions": 2,
+  "same_name_defs": 6,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "inc_budget_forced_yield_count",
+  "where": "tokio/src/runtime/metrics/scheduler.rs:32",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "incr_ready_count_by",
+  "where": "tokio/src/runtime/io/metrics.rs:14",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_read_vectored",
+  "where": "tokio/src/net/unix/split.rs:174",
+  "callers": 12,
+  "test_mentions": 0,
+  "same_name_defs": 9,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "build_current_thread_runtime",
+  "where": "tokio/src/runtime/builder.rs:1424",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "into_inner",
+  "where": "tokio/src/sync/mpsc/error.rs:41",
+  "callers": 48,
+  "test_mentions": 2,
+  "same_name_defs": 17,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "assert_owner",
+  "where": "tokio/src/task/local.rs:1203",
+  "callers": 8,
+  "test_mentions": 1,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "copy_buf",
+  "where": "tokio/src/io/util/copy_buf.rs:60",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "set_prev",
+  "where": "tokio/src/util/linked_list.rs:442",
+  "callers": 12,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/broadcast.rs:1729",
+   "tokio/src/sync/broadcast.rs:1752",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/sync/tests/notify.rs:50",
+   "tokio/src/sync/tests/notify.rs:88",
+   "tokio/src/sync/tests/semaphore_batch.rs:159",
+   "tokio/src/sync/tests/semaphore_batch.rs:200",
+   "tokio/src/sync/tests/semaphore_batch.rs:213",
+   "tokio/src/sync/tests/semaphore_batch.rs:247",
+   "tokio/src/sync/tests/semaphore_batch.rs:263",
+   "tokio/src/sync/tests/semaphore_batch.rs:301",
+   "tokio/src/sync/tests/semaphore_batch.rs:57",
+   "tokio/src/sync/tests/semaphore_batch.rs:81",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501",
+   "tokio/src/util/linked_list.rs:550",
+   "tokio/src/util/linked_list.rs:570",
+   "tokio/src/util/linked_list.rs:592"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "signal::registry::tests::smoke",
+   "sync::broadcast::tests::receiver_count_on_channel_constructor",
+   "sync::broadcast::tests::receiver_count_on_sender_constructor",
+   "sync::tests::notify::notify_simple",
+   "sync::tests::notify::notify_waiters_handles_panicking_waker",
+   "sync::tests::notify::watch_test",
+   "sync::tests::semaphore_batch::cancel_acquire_releases_permits",
+   "sync::tests::semaphore_batch::close_semaphore_notifies_permit1",
+   "sync::tests::semaphore_batch::close_semaphore_notifies_permit2",
+   "sync::tests::semaphore_batch::poll_acquire_many_unavailable",
+   "sync::tests::semaphore_batch::poll_acquire_one_unavailable",
+   "sync::tests::semaphore_batch::poll_acquire_one_zero_permits",
+   "sync::tests::semaphore_batch::release_permits_at_drop",
+   "sync::tests::semaphore_batch::update_permits_many_times",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test",
+   "util::linked_list::tests::push_and_drain",
+   "util::linked_list::tests::push_pop_push_pop",
+   "util::linked_list::tests::remove_by_address"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "try_read_buf",
+  "where": "tokio/src/net/windows/named_pipe.rs:599",
+  "callers": 12,
+  "test_mentions": 0,
+  "same_name_defs": 9,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "slice_to_uninit_mut",
+  "where": "tokio/src/io/read_buf.rs:314",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:13",
+   "tokio/src/fs/file/tests.rs:154",
+   "tokio/src/fs/file/tests.rs:232",
+   "tokio/src/fs/file/tests.rs:39",
+   "tokio/src/fs/file/tests.rs:412",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:496",
+   "tokio/src/fs/file/tests.rs:572",
+   "tokio/src/fs/file/tests.rs:610",
+   "tokio/src/fs/file/tests.rs:63",
+   "tokio/src/fs/file/tests.rs:644",
+   "tokio/src/fs/file/tests.rs:904",
+   "tokio/src/fs/file/tests.rs:99"
+  ],
+  "test_names": [
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::incomplete_read_followed_by_flush",
+   "fs::file::tests::incomplete_read_followed_by_write",
+   "fs::file::tests::open_read",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::read_err",
+   "fs::file::tests::read_err_then_read_success",
+   "fs::file::tests::read_twice_before_dispatch",
+   "fs::file::tests::read_with_bigger_buf",
+   "fs::file::tests::read_with_buffer_larger_than_max",
+   "fs::file::tests::read_with_smaller_buf",
+   "fs::file::tests::write_read_flush_err",
+   "fs::file::tests::write_read_write_err"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "will_wake",
+  "where": "tokio/src/sync/oneshot.rs:407",
+  "callers": 12,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:39",
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "fs::file::tests::read_twice_before_dispatch",
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "root",
+  "where": "tokio/src/runtime/dump.rs:279",
+  "callers": 14,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "num_idle_blocking_threads",
+  "where": "tokio/src/runtime/scheduler/current_thread/mod.rs:603",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_ready",
+  "where": "tokio/src/runtime/io/registration.rs:144",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "make_fixed_size",
+  "where": "tokio/src/runtime/scheduler/multi_thread/queue.rs:77",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1
+ },
+ {
+  "name": "sync_when",
+  "where": "tokio/src/runtime/time/entry.rs:406",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73"
+  ],
+  "test_names": [
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "shutdown_timeout",
+  "where": "tokio/src/runtime/runtime.rs:429",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "retain_ready",
+  "where": "tokio/src/io/async_fd.rs:1078",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_time_histogram_bucket_count",
+  "where": "tokio/src/runtime/metrics/runtime.rs:937",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "clone_value",
+  "where": "tokio/src/sync/broadcast.rs:1704",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "extend_expiration",
+  "where": "tokio/src/runtime/time/entry.rs:438",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73"
+  ],
+  "test_names": [
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "park_timeout",
+  "where": "tokio/src/runtime/driver.rs:316",
+  "callers": 34,
+  "test_mentions": 0,
+  "same_name_defs": 13,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "drop_join_handle_slow",
+  "where": "tokio/src/runtime/task/raw.rs:277",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:32",
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/queue.rs:90",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::queue::fits_256_one_at_a_time",
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2",
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "get_pin_mut",
+  "where": "tokio/src/io/util/take.rs:68",
+  "callers": 26,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "local_addr",
+  "where": "tokio/src/net/udp.rs:297",
+  "callers": 29,
+  "test_mentions": 0,
+  "same_name_defs": 15,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_send",
+  "where": "tokio/src/net/unix/datagram/socket.rs:1256",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "enable_io",
+  "where": "tokio/src/runtime/builder.rs:1532",
+  "callers": 7,
+  "test_mentions": 1,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "is_closed",
+  "where": "tokio/src/sync/oneshot.rs:746",
+  "callers": 65,
+  "test_mentions": 0,
+  "same_name_defs": 22,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "incr_steal_operations",
+  "where": "tokio/src/runtime/scheduler/multi_thread/stats.rs:130",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219"
+  ],
+  "test_names": [
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "new_unsplit",
+  "where": "tokio/src/io/util/mem.rs:222",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "send_if_modified",
+  "where": "tokio/src/sync/watch.rs:1099",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/orphan.rs:255",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/signal/registry.rs:246",
+   "tokio/src/sync/tests/notify.rs:105"
+  ],
+  "test_names": [
+   "process::imp::orphan::test::no_reap_if_no_signal_received",
+   "signal::registry::tests::broadcast_returns_if_at_least_one_event_fired",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "clone_waker",
+  "where": "tokio/src/runtime/task/waker.rs:67",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "peek",
+  "where": "tokio/src/net/tcp/stream.rs:1103",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "num_alive_tasks",
+  "where": "tokio/src/runtime/metrics/runtime.rs:70",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "into_owned_fd",
+  "where": "tokio/src/process/unix/mod.rs:278",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "global_init",
+  "where": "tokio/src/signal/windows/sys.rs:105",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "take_slot",
+  "where": "tokio/src/runtime/time/wheel/level.rs:143",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237"
+  ],
+  "test_names": [
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "into_inner",
+  "where": "tokio/src/sync/mutex.rs:786",
+  "callers": 48,
+  "test_mentions": 2,
+  "same_name_defs": 17,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "is_pipe",
+  "where": "tokio/src/net/unix/pipe.rs:1369",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "clear_wakers",
+  "where": "tokio/src/runtime/io/scheduled_io.rs:366",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "try_pop",
+  "where": "tokio/src/sync/mpsc/list.rs:290",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "slice_assume_init_mut",
+  "where": "tokio/src/io/read_buf.rs:324",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "dump",
+  "where": "tokio/src/runtime/scheduler/current_thread/mod.rs:516",
+  "callers": 15,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "inc_num_idle_threads",
+  "where": "tokio/src/runtime/blocking/pool.rs:59",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "take_local_queue",
+  "where": "tokio/src/task/local.rs:1178",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "nonstatic_typeid",
+  "where": "tokio/src/util/typeid.rs:20",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "park_yield",
+  "where": "tokio/src/runtime/scheduler/current_thread/mod.rs:411",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "dec_num_unparked",
+  "where": "tokio/src/runtime/scheduler/multi_thread/idle.rs:189",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "convert_address",
+  "where": "tokio/src/net/tcp/socket.rs:799",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_io",
+  "where": "tokio/src/io/async_fd.rs:1336",
+  "callers": 62,
+  "test_mentions": 0,
+  "same_name_defs": 10,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "mutex",
+  "where": "tokio/src/sync/mutex.rs:1140",
+  "callers": 18,
+  "test_mentions": 2,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_push",
+  "where": "tokio/src/sync/mpsc/block.rs:313",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "assert_lifo_enabled_is_correct",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker.rs:689",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "addr_of_pointers",
+  "where": "tokio/src/runtime/io/scheduled_io.rs:142",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 6
+ },
+ {
+  "name": "with_interest",
+  "where": "tokio/src/io/async_fd.rs:243",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "dec_fd_count",
+  "where": "tokio/src/runtime/io/metrics.rs:13",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "unset_tx_task",
+  "where": "tokio/src/sync/oneshot.rs:1536",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "incr_fd_count",
+  "where": "tokio/src/runtime/io/metrics.rs:12",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "recursive",
+  "where": "tokio/src/fs/dir_builder.rs:52",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_recv_ready",
+  "where": "tokio/src/net/udp.rs:744",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "downcast_ref_sync",
+  "where": "tokio/src/util/sync_wrapper.rs:32",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "get_mut",
+  "where": "tokio/src/sync/mutex.rs:718",
+  "callers": 42,
+  "test_mentions": 2,
+  "same_name_defs": 13,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:13",
+   "tokio/src/fs/file/tests.rs:154",
+   "tokio/src/fs/file/tests.rs:196",
+   "tokio/src/fs/file/tests.rs:221",
+   "tokio/src/fs/file/tests.rs:232",
+   "tokio/src/fs/file/tests.rs:304",
+   "tokio/src/fs/file/tests.rs:372",
+   "tokio/src/fs/file/tests.rs:39",
+   "tokio/src/fs/file/tests.rs:412",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:496",
+   "tokio/src/fs/file/tests.rs:536",
+   "tokio/src/fs/file/tests.rs:572",
+   "tokio/src/fs/file/tests.rs:592",
+   "tokio/src/fs/file/tests.rs:610",
+   "tokio/src/fs/file/tests.rs:63",
+   "tokio/src/fs/file/tests.rs:644",
+   "tokio/src/fs/file/tests.rs:678",
+   "tokio/src/fs/file/tests.rs:710",
+   "tokio/src/fs/file/tests.rs:742",
+   "tokio/src/fs/file/tests.rs:773",
+   "tokio/src/fs/file/tests.rs:806",
+   "tokio/src/fs/file/tests.rs:837",
+   "tokio/src/fs/file/tests.rs:904",
+   "tokio/src/fs/file/tests.rs:960",
+   "tokio/src/fs/file/tests.rs:99"
+  ],
+  "test_names": [
+   "fs::file::tests::busy_file_seek_error",
+   "fs::file::tests::flush_while_idle",
+   "fs::file::tests::incomplete_flush_followed_by_write",
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::incomplete_read_followed_by_flush",
+   "fs::file::tests::incomplete_read_followed_by_write",
+   "fs::file::tests::open_read",
+   "fs::file::tests::open_write",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::read_err",
+   "fs::file::tests::read_err_then_read_success",
+   "fs::file::tests::read_twice_before_dispatch",
+   "fs::file::tests::read_with_bigger_buf",
+   "fs::file::tests::read_with_buffer_larger_than_max",
+   "fs::file::tests::read_with_smaller_buf",
+   "fs::file::tests::sync_all_err_ordered_after_write",
+   "fs::file::tests::sync_all_ordered_after_write",
+   "fs::file::tests::sync_data_err_ordered_after_write",
+   "fs::file::tests::sync_data_ordered_after_write",
+   "fs::file::tests::write_read_flush_err",
+   "fs::file::tests::write_read_write_err",
+   "fs::file::tests::write_seek_flush_err",
+   "fs::file::tests::write_seek_write_err",
+   "fs::file::tests::write_twice_before_dispatch",
+   "fs::file::tests::write_with_buffer_larger_than_max",
+   "fs::file::tests::write_write_err"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_write_vectored",
+  "where": "tokio/src/io/async_write.rs:195",
+  "callers": 46,
+  "test_mentions": 0,
+  "same_name_defs": 30,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "forget",
+  "where": "tokio/src/sync/semaphore.rs:989",
+  "callers": 16,
+  "test_mentions": 1,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "check_and_init",
+  "where": "tokio/src/runtime/io/driver/uring.rs:200",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "enable_all",
+  "where": "tokio/src/runtime/builder.rs:334",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "open",
+  "where": "tokio/src/fs/mocks.rs:30",
+  "callers": 11,
+  "test_mentions": 2,
+  "same_name_defs": 6
+ },
+ {
+  "name": "num_workers",
+  "where": "tokio/src/runtime/scheduler/mod.rs:183",
+  "callers": 15,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "worker_local_queue_depth",
+  "where": "tokio/src/runtime/scheduler/multi_thread/worker/metrics.rs:11",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "reunite",
+  "where": "tokio/src/net/tcp/split_owned.rs:71",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 6,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "waker_ref",
+  "where": "tokio/src/util/wake.rs:35",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "retain_ready",
+  "where": "tokio/src/io/async_fd.rs:1302",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "poll_accept",
+  "where": "tokio/src/net/unix/listener.rs:211",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "inc_local_schedule_count",
+  "where": "tokio/src/runtime/metrics/batch.rs:243",
+  "callers": 5,
+  "test_mentions": 0,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "blocking_recv",
+  "where": "tokio/src/sync/mpsc/unbounded.rs:318",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "grow",
+  "where": "tokio/src/sync/mpsc/block.rs:347",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "has_changed",
+  "where": "tokio/src/sync/watch.rs:669",
+  "callers": 12,
+  "test_mentions": 2,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "notify_should_wakeup",
+  "where": "tokio/src/runtime/scheduler/multi_thread/idle.rs:153",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_read_internal",
+  "where": "tokio/src/io/util/mem.rs:248",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "set_thread_id",
+  "where": "tokio/src/runtime/metrics/worker.rs:79",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "open",
+  "where": "tokio/src/process/unix/pidfd_reaper.rs:31",
+  "callers": 11,
+  "test_mentions": 2,
+  "same_name_defs": 6,
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "gen_shared_list_size",
+  "where": "tokio/src/runtime/task/list.rs:228",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "is_unconstrained",
+  "where": "tokio/src/task/coop/mod.rs:377",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:13",
+   "tokio/src/fs/file/tests.rs:154",
+   "tokio/src/fs/file/tests.rs:196",
+   "tokio/src/fs/file/tests.rs:232",
+   "tokio/src/fs/file/tests.rs:304",
+   "tokio/src/fs/file/tests.rs:372",
+   "tokio/src/fs/file/tests.rs:39",
+   "tokio/src/fs/file/tests.rs:412",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:496",
+   "tokio/src/fs/file/tests.rs:536",
+   "tokio/src/fs/file/tests.rs:572",
+   "tokio/src/fs/file/tests.rs:592",
+   "tokio/src/fs/file/tests.rs:610",
+   "tokio/src/fs/file/tests.rs:63",
+   "tokio/src/fs/file/tests.rs:644",
+   "tokio/src/fs/file/tests.rs:678",
+   "tokio/src/fs/file/tests.rs:710",
+   "tokio/src/fs/file/tests.rs:742",
+   "tokio/src/fs/file/tests.rs:773",
+   "tokio/src/fs/file/tests.rs:806",
+   "tokio/src/fs/file/tests.rs:837",
+   "tokio/src/fs/file/tests.rs:870",
+   "tokio/src/fs/file/tests.rs:886",
+   "tokio/src/fs/file/tests.rs:904",
+   "tokio/src/fs/file/tests.rs:99",
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/mod.rs:1818",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/sync/tests/semaphore_batch.rs:10",
+   "tokio/src/sync/tests/semaphore_batch.rs:159",
+   "tokio/src/sync/tests/semaphore_batch.rs:186",
+   "tokio/src/sync/tests/semaphore_batch.rs:20",
+   "tokio/src/sync/tests/semaphore_batch.rs:200",
+   "tokio/src/sync/tests/semaphore_batch.rs:213",
+   "tokio/src/sync/tests/semaphore_batch.rs:247",
+   "tokio/src/sync/tests/semaphore_batch.rs:263",
+   "tokio/src/sync/tests/semaphore_batch.rs:301",
+   "tokio/src/sync/tests/semaphore_batch.rs:57",
+   "tokio/src/sync/tests/semaphore_batch.rs:81",
+   "tokio/src/task/coop/mod.rs:433",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "fs::file::tests::incomplete_flush_followed_by_write",
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::incomplete_read_followed_by_flush",
+   "fs::file::tests::incomplete_read_followed_by_write",
+   "fs::file::tests::open_read",
+   "fs::file::tests::open_set_len_err",
+   "fs::file::tests::open_set_len_ok",
+   "fs::file::tests::open_write",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::read_err",
+   "fs::file::tests::read_err_then_read_success",
+   "fs::file::tests::read_twice_before_dispatch",
+   "fs::file::tests::read_with_bigger_buf",
+   "fs::file::tests::read_with_buffer_larger_than_max",
+   "fs::file::tests::read_with_smaller_buf",
+   "fs::file::tests::sync_all_err_ordered_after_write",
+   "fs::file::tests::sync_all_ordered_after_write",
+   "fs::file::tests::sync_data_err_ordered_after_write",
+   "fs::file::tests::sync_data_ordered_after_write",
+   "fs::file::tests::write_read_flush_err",
+   "fs::file::tests::write_read_write_err",
+   "fs::file::tests::write_seek_flush_err",
+   "fs::file::tests::write_seek_write_err",
+   "fs::file::tests::write_twice_before_dispatch",
+   "fs::file::tests::write_with_buffer_larger_than_max",
+   "fs::file::tests::write_write_err",
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "process::test::no_kill_if_reaped",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "sync::tests::semaphore_batch::cancel_acquire_releases_permits",
+   "sync::tests::semaphore_batch::close_semaphore_notifies_permit1",
+   "sync::tests::semaphore_batch::close_semaphore_notifies_permit2",
+   "sync::tests::semaphore_batch::close_semaphore_prevents_acquire",
+   "sync::tests::semaphore_batch::poll_acquire_many_available",
+   "sync::tests::semaphore_batch::poll_acquire_many_unavailable",
+   "sync::tests::semaphore_batch::poll_acquire_one_available",
+   "sync::tests::semaphore_batch::poll_acquire_one_unavailable",
+   "sync::tests::semaphore_batch::poll_acquire_one_zero_permits",
+   "sync::tests::semaphore_batch::release_permits_at_drop",
+   "sync::tests::semaphore_batch::update_permits_many_times",
+   "task::coop::test::budgeting",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "access_system_security",
+  "where": "tokio/src/net/windows/named_pipe.rs:2152",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "park_condvar",
+  "where": "tokio/src/runtime/scheduler/multi_thread/park.rs:133",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "bytes",
+  "where": "tokio/src/io/blocking.rs:233",
+  "callers": 55,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/fs/file/tests.rs:13",
+   "tokio/src/fs/file/tests.rs:154",
+   "tokio/src/fs/file/tests.rs:232",
+   "tokio/src/fs/file/tests.rs:39",
+   "tokio/src/fs/file/tests.rs:412",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:496",
+   "tokio/src/fs/file/tests.rs:63",
+   "tokio/src/fs/file/tests.rs:904",
+   "tokio/src/fs/file/tests.rs:99"
+  ],
+  "test_names": [
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::incomplete_read_followed_by_flush",
+   "fs::file::tests::incomplete_read_followed_by_write",
+   "fs::file::tests::open_read",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::read_err_then_read_success",
+   "fs::file::tests::read_twice_before_dispatch",
+   "fs::file::tests::read_with_bigger_buf",
+   "fs::file::tests::read_with_buffer_larger_than_max",
+   "fs::file::tests::read_with_smaller_buf"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "limit",
+  "where": "tokio/src/io/util/take.rs:37",
+  "callers": 25,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "unparked",
+  "where": "tokio/src/runtime/scheduler/multi_thread/stats.rs:77",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_send_to",
+  "where": "tokio/src/net/unix/datagram/socket.rs:1219",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "reader",
+  "where": "tokio/src/io/join.rs:43",
+  "callers": 114,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "can_auto_advance",
+  "where": "tokio/src/time/clock.rs:292",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/signal/registry.rs:181"
+  ],
+  "test_names": [
+   "signal::registry::tests::smoke"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "assert_owner",
+  "where": "tokio/src/runtime/task/list.rs:153",
+  "callers": 8,
+  "test_mentions": 1,
+  "same_name_defs": 3,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "send_buffer_size",
+  "where": "tokio/src/net/tcp/socket.rs:373",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "drop_join_handle_fast",
+  "where": "tokio/src/runtime/task/state.rs:359",
+  "callers": 1,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:32",
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/queue.rs:90",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::queue::fits_256_one_at_a_time",
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2",
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "info",
+  "where": "tokio/src/net/windows/named_pipe.rs:156",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "readable",
+  "where": "tokio/src/net/unix/split_owned.rs:149",
+  "callers": 15,
+  "test_mentions": 0,
+  "same_name_defs": 12,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "disable_lifo_slot",
+  "where": "tokio/src/runtime/builder.rs:1145",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "skip_drop",
+  "where": "tokio/src/sync/mutex.rs:1292",
+  "callers": 35,
+  "test_mentions": 0,
+  "same_name_defs": 10,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "ring_mut",
+  "where": "tokio/src/runtime/io/driver/uring.rs:56",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "set_current",
+  "where": "tokio/src/runtime/context/current.rs:49",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "spawn_local_named",
+  "where": "tokio/src/runtime/handle.rs:353",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "skip_drop",
+  "where": "tokio/src/sync/rwlock/write_guard_mapped.rs:36",
+  "callers": 35,
+  "test_mentions": 0,
+  "same_name_defs": 10,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "addr_of_pointers",
+  "where": "tokio/src/sync/notify.rs:251",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 6
+ },
+ {
+  "name": "unpark",
+  "where": "tokio/src/runtime/park.rs:178",
+  "callers": 35,
+  "test_mentions": 0,
+  "same_name_defs": 11,
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "has_changed",
+  "where": "tokio/src/sync/watch.rs:240",
+  "callers": 12,
+  "test_mentions": 2,
+  "same_name_defs": 2,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "move_to_new_list",
+  "where": "tokio/src/util/idle_notified_set.rs:349",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "into_read_buf_parts",
+  "where": "tokio/src/io/util/vec_with_initialized.rs:136",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "ref_dec",
+  "where": "tokio/src/runtime/task/state.rs:499",
+  "callers": 9,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:32",
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/queue.rs:90",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::queue::fits_256_one_at_a_time",
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2",
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "next_generator",
+  "where": "tokio/src/util/rand/rt.rs:42",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "deadline_to_tick",
+  "where": "tokio/src/runtime/time/source.rs:17",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73"
+  ],
+  "test_names": [
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "new_task",
+  "where": "tokio/src/runtime/task/mod.rs:328",
+  "callers": 4,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [
+   "tokio/src/runtime/tests/inject.rs:26",
+   "tokio/src/runtime/tests/inject.rs:4",
+   "tokio/src/runtime/tests/inject.rs:42",
+   "tokio/src/runtime/tests/queue.rs:116",
+   "tokio/src/runtime/tests/queue.rs:156",
+   "tokio/src/runtime/tests/queue.rs:219",
+   "tokio/src/runtime/tests/queue.rs:32",
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/queue.rs:90",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::inject::pop_n_drains_on_drop",
+   "runtime::tests::inject::push_and_pop",
+   "runtime::tests::inject::push_batch_and_pop",
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::queue::fits_256_one_at_a_time",
+   "runtime::tests::queue::overflow",
+   "runtime::tests::queue::steal_batch",
+   "runtime::tests::queue::stress1",
+   "runtime::tests::queue::stress2",
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "poll_peek",
+  "where": "tokio/src/net/udp.rs:1603",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 4,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "from_raw_handle",
+  "where": "tokio/src/net/windows/named_pipe.rs:1000",
+  "callers": 11,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "get_peer_cred",
+  "where": "tokio/src/net/unix/ucred.rs:325",
+  "callers": 14,
+  "test_mentions": 0,
+  "same_name_defs": 7,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "empty",
+  "where": "tokio/src/io/util/empty.rs:62",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "try_new_with_handle_and_interest",
+  "where": "tokio/src/io/async_fd.rs:305",
+  "callers": 2,
+  "test_mentions": 0,
+  "same_name_defs": 1,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ },
+ {
+  "name": "mark_pending",
+  "where": "tokio/src/runtime/time/entry.rs:659",
+  "callers": 3,
+  "test_mentions": 0,
+  "same_name_defs": 2,
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237"
+  ],
+  "test_names": [
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted"
+  ],
+  "direct": 0
+ },
+ {
+  "name": "worker_local_queue_depth",
+  "where": "tokio/src/runtime/scheduler/multi_thread/handle/metrics.rs:47",
+  "callers": 7,
+  "test_mentions": 0,
+  "same_name_defs": 5,
+  "tests": [],
+  "test_names": [],
+  "direct": 0
+ }
+]
