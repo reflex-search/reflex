@@ -1693,3 +1693,42 @@ Findings:
   walk8–11 holds on new questions.
 - `#[rstest]` fns are not tests to the binder (`bind::is_test_fn`, "do not count"):
   0 key tests in set 2, 5 of 522 in set 3.
+
+### delta's settings in text — 2026-11-22, offline, frozen walk14 / walk15–18 (2.3.1 dev)
+
+Cause of delta's long lists, read on set 2: delta's tests set options as text, not as
+fields. A test passes `"--side-by-side"` to `make_config_from_args`, or a git config
+string `"side-by-side = true"`. `sets_word` saw neither, so `side_by_side` was "not a
+setting" (0 of 204 tests set it) and its guard was dropped. Every test then passed.
+
+Rules added (`bind.rs`):
+- `flag_sets`: `--w-w` (clap's flag for field `w_w`) sets `w_w`, unless an off value
+  follows (`--w=false`) or it is `--no-w`. A 2+ word key first in a string or on its
+  line (`"side-by-side = true"`) sets it too, unless its value is off.
+- `built_flag_sets`: a test that builds its flags at run time (`format!("--{feature}")`)
+  sets each flag its file names as a string (`"color-only"` in `BUILTIN_FEATURES`).
+- `walk_tests` binds one level past `WALK_DEPTH` and records the calls of tests already
+  listed. `test_word_diff` calls `with_input` (on level 8) and `with_args`. Only the
+  `with_args` path was seen, and it needs `map_styles`, so 3 key tests were left out.
+
+Set 2 delta (walk recall / walk F1 / likely-first F1; key tests left out by `unset`):
+
+| build | delta 28 |
+| --- | --- |
+| walk14 | 0.806 / 0.144 / 0.161; 0 lost |
+| walk15: `flag_sets` | 0.794 / 0.182 / 0.195; 4 lost |
+| walk16: + level 9 that also lists its tests | 0.854 / 0.177 / 0.191; 0 lost |
+| walk17: + level 9 for calls only | 0.804 / 0.181 / 0.195; 1 lost |
+| walk18: + `built_flag_sets` | **0.806 / 0.177 / 0.187; 0 lost** |
+
+Tuned, old held-out ripgrep and tokio, and set 2 ripgrep and tokio: walk18 = walk14,
+0 lost. Example: `hunk_removes_and_adds_lines` 204 tests listed → 36.
+
+Tried and not kept: walk16 (list level 9's tests). Recall rose (tuned 0.989 → 1.000,
+old tokio 0.873 → 0.922, delta 0.806 → 0.854), but most new tests were wrong: ripgrep's
+`matched_dir_entry` 20 → 41 tests, tuned F1 0.781 → 0.762. A deeper walk needs its own
+precision first.
+
+Still open on delta: most lists are over 3× the key. One more cause seen: an enum
+setting set by a string (`decoration_style` from `"box ul"`), not yet read.
+

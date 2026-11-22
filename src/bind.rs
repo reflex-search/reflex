@@ -872,11 +872,16 @@ pub fn bodies_set(
                 .join("\n"),
             _ => body.to_string(),
         };
+        // Flags built at run time (`format!("--{feature}")`): the file's strings name them.
+        let file = (body.contains("\"--{"))
+            .then(|| here.and_then(|p| std::fs::read_to_string(root.join(p)).ok()))
+            .flatten();
         words
             .iter()
             .enumerate()
             .map(|(i, w)| {
                 sets_word(&body, w)
+                    || file.as_deref().is_some_and(|f| built_flag_sets(f, w))
                     || setters.get(i).is_some_and(|s| {
                         s.iter().any(|(f, args, file)| {
                             if file.as_ref().is_some_and(|x| Some(x) != here) {
@@ -940,11 +945,77 @@ pub fn line_sets(line: &str, w: &str) -> bool {
     sets_word(body, w)
 }
 
+/// Whether `body` turns setting `w` on in text: a command-line flag (`"--side-by-side"`;
+/// clap names the flag of field `side_by_side` so) or, for a name of 2+ words, a config
+/// key at the start of a string or line (`"side-by-side = true"`). delta's tests set their
+/// options so. An off value (`--w=false`, `w = off`) and `--no-w` set nothing.
+fn flag_sets(body: &str, w: &str) -> bool {
+    if w.len() < 3
+        || !w
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+    {
+        return false;
+    }
+    let k = w.replace('_', "-");
+    let b = body.as_bytes();
+    let key_char = |c: u8| c.is_ascii_alphanumeric() || c == b'-' || c == b'_';
+    let on = |rest: &str| {
+        let r = rest.trim_start_matches([' ', '\t']);
+        let Some(v) = r.strip_prefix('=') else {
+            return true;
+        };
+        let v = v.trim_start_matches([' ', '\t']);
+        let v: String = v.chars().take_while(|c| c.is_alphanumeric()).collect();
+        !v.is_empty() && !["false", "no", "off", "0"].contains(&v.to_ascii_lowercase().as_str())
+    };
+    body.match_indices(k.as_str()).any(|(i, _)| {
+        let end = i + k.len();
+        if b.get(end).is_some_and(|&c| key_char(c)) {
+            return false;
+        }
+        let rest = &body[end..];
+        let before = &body[..i];
+        if let Some(pre) = before.strip_suffix("--") {
+            return !pre.as_bytes().last().is_some_and(|&c| key_char(c)) && on(rest);
+        }
+        // A config key: first in a string or on its line.
+        k.contains('-')
+            && (before.ends_with('"')
+                || before
+                    .rsplit('\n')
+                    .next()
+                    .is_some_and(|l| l.trim().is_empty()))
+            && (rest.starts_with('"')
+                || rest.starts_with('\n')
+                || rest.trim_start().starts_with('='))
+            && on(rest)
+    })
+}
+
+/// Whether a file whose test builds its flags at run time (`format!("--{feature}")` over
+/// `BUILTIN_FEATURES`) can set `w`: the file has the string `"k"`, `k` being the flag of
+/// `w` (`"color-only"` for `color_only`). delta's
+/// `every_builtin_feature_gives_the_same_output_however_it_is_turned_on` sets so.
+fn built_flag_sets(file: &str, w: &str) -> bool {
+    if w.len() < 3
+        || !w
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+    {
+        return false;
+    }
+    file.contains(&format!("\"{}\"", w.replace('_', "-")))
+}
+
 /// Whether `body` gives `w` a value that is not `None` or `false`: an argument
 /// (`.w(true)`, not the getter `.w()`), a field or a parameter (`w: v`), an assignment
 /// (`w = v`). A guard reads a setting that is off by default (`line_terminator`): a test
 /// that never sets it does not pass the guard.
 pub fn sets_word(body: &str, w: &str) -> bool {
+    if flag_sets(body, w) {
+        return true;
+    }
     let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let b = body.as_bytes();
     // The value is not off: not `None`, not `false`, not empty.
@@ -4989,6 +5060,52 @@ mod tests {\n\
         // `_` is not a variant: the arms cannot be read.
         assert_eq!(true_variants(root, "a.rs", "quit_early"), None);
         assert_eq!(true_variants(root, "a.rs", "name"), None);
+    }
+
+    #[test]
+    fn a_flag_or_config_key_in_text_sets_a_setting() {
+        // delta's tests pass command-line flags and git config text.
+        assert!(sets_word(
+            r#"make_config_from_args(&["--side-by-side", "--width", "40"])"#,
+            "side_by_side"
+        ));
+        assert!(sets_word(
+            r#"("side-by-side = true", true),"#,
+            "side_by_side"
+        ));
+        assert!(sets_word(
+            "let c = r#\"\n[delta]\n    side-by-side = on\n\"#;",
+            "side_by_side"
+        ));
+        assert!(sets_word(r#"args(&["--navigate"])"#, "navigate"));
+        assert!(sets_word(
+            r#"args(&["--line-numbers=true"])"#,
+            "line_numbers"
+        ));
+        // Off, another flag, or plain prose: not set.
+        assert!(!sets_word(
+            r#"args(&["--no-side-by-side"])"#,
+            "side_by_side"
+        ));
+        assert!(!sets_word(
+            r#"args(&["--side-by-side=false"])"#,
+            "side_by_side"
+        ));
+        assert!(!sets_word(
+            r#"("side-by-side = off", false),"#,
+            "side_by_side"
+        ));
+        assert!(!sets_word(
+            r#"args(&["--side-by-side-width"])"#,
+            "side_by_side"
+        ));
+        assert!(!sets_word(r#""navigate""#, "navigate"));
+        assert!(!sets_word(r#"msg("a side-by-side view")"#, "side_by_side"));
+        // A flag built at run time: the file's strings name it.
+        let file = "const F: [&str; 2] = [\"color-only\", \"navigate\"];";
+        assert!(built_flag_sets(file, "color_only"));
+        assert!(built_flag_sets(file, "navigate"));
+        assert!(!built_flag_sets(file, "side_by_side"));
     }
 
     #[test]

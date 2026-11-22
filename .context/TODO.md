@@ -98,8 +98,11 @@ Open follow-ups (2026-11-10):
   sealed until a final check. delta (`dandavison/delta` 0.21.2) is a new corpus no rule
   was tuned on. Walk14 on set 2: ripgrep recall 0.938 / F1 0.598, tokio 0.815 / 0.549,
   **delta 0.806 / 0.144** (median 201 tests listed for 12 right). Walk14 fixed a panic
-  on a `…` in a guard (`last_name`). Open: delta precision; `#[rstest]` tests are not
-  tests to the binder (`bind::is_test_fn`; 5 key tests in set 3).
+  on a `…` in a guard (`last_name`). Walk18 (2026-11-22, "delta's settings in text"):
+  flags and config keys in strings set a setting; delta 0.806 / 0.177, 0 key tests
+  lost; other sets unchanged. Open: delta precision (most lists still 3× the key;
+  enum settings set by a string, `"box ul"`); `#[rstest]` tests are not tests to the
+  binder (`bind::is_test_fn`; 5 key tests in set 3).
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
   0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S

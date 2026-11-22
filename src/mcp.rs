@@ -3720,7 +3720,14 @@ fn walk_tests(
     // ripgrep, untyped `new` calls reach `Walk::new`, and free hops over
     // `build` → `build_many` took `add_child_path` from 41 to 153 tests (2026-11-21).
     let mut doubtful: HashSet<String> = HashSet::new();
-    for depth in 0..WALK_DEPTH {
+    // One level past [`WALK_DEPTH`] records the calls of tests already listed, for
+    // `unset_tests`, and walks no further. Without it a test seen on only some of its
+    // paths is judged on those: delta's `test_word_diff` calls `with_input` (depth 8)
+    // and `with_args`; only the `with_args` path, which needs `map_styles`, was seen.
+    // It lists no new tests: listing them took ripgrep's `matched_dir_entry` from 20
+    // to 41 tests, most wrong (2026-11-22).
+    for depth in 0..=WALK_DEPTH {
+        let last = depth == WALK_DEPTH;
         let mut next = Vec::new();
         let mut level = std::mem::take(&mut frontier);
         while let Some((name, at)) = level.pop() {
@@ -3865,7 +3872,7 @@ fn walk_tests(
             }
             // Tests calling it directly are listed, not walked, so they do not count.
             let hub = edges.iter().filter(|e| !e.caller_test).count() > HUB_USES;
-            if hub && !hopped_again {
+            if hub && !hopped_again && !last {
                 hubs.push(json!({
                     "fn": name,
                     "at": at,
@@ -3913,6 +3920,9 @@ fn walk_tests(
                     if !calls.contains(&at) {
                         calls.push(at.clone());
                     }
+                    if last {
+                        continue;
+                    }
                     if seen_tests.insert(loc) {
                         tests.entry(e.path.clone()).or_default().push(json!([
                             e.caller_line,
@@ -3929,7 +3939,7 @@ fn walk_tests(
                     }
                     continue;
                 }
-                if !helper {
+                if !helper || last {
                     continue;
                 }
                 calls_of.entry(loc.clone()).or_default().push(WalkCall {
