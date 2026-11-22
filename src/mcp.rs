@@ -3622,6 +3622,7 @@ const WALK_POSSIBLE_FOLLOW: usize = 24;
 const WALK_POSSIBLE_ROWS: usize = 40;
 
 /// One call of a function on the walk.
+#[derive(Clone)]
 struct WalkEdge {
     caller: String,
     caller_line: usize,
@@ -3675,7 +3676,11 @@ fn walk_tests(
     let target = at.to_string();
     let mut seen: HashSet<String> = HashSet::from([format!("{at_path}:{at_line}")]);
     let mut seen_tests: HashSet<String> = HashSet::new();
-    let mut hopped: HashSet<String> = HashSet::new();
+    // The callers of each hopped type, kept for its other trait methods: each method is
+    // a path (ripgrep's `matched` and `context` both call `replace`; a second hop
+    // skipped gave `matched` no callers, and the setting check judged `context`'s guard
+    // alone: held-out check, 2026-11-22).
+    let mut hopped: HashMap<String, Vec<WalkEdge>> = HashMap::new();
     let mut frontier = vec![(pattern.to_string(), at.to_string())];
     let mut definition = Value::Null;
     let mut functions = Vec::new();
@@ -3726,7 +3731,9 @@ fn walk_tests(
                 }
                 Err(e) => return Err(e),
             };
-            if depth == 0 {
+            // The target only: forwarders taken at its level (`free_hops`) are bound
+            // here too, and named `replace` as the definition of `leaf`.
+            if at == target {
                 definition = definition_of(&binding.target, pattern);
             }
             let mut named = name.clone();
@@ -3811,21 +3818,29 @@ fn walk_tests(
             // Called only through its trait (a method of `impl Trait for Type` with no
             // direct use): go on from the functions that name the type. Before the
             // possible lines: those are the trait's other callers (`sink.matched(…)`).
+            // A type hopped before: the same callers, so its functions are not walked
+            // again (`seen`), but the calls record this method's path (`calls_of`).
+            let mut hopped_again = false;
             if edges.is_empty()
                 && let (Some(tr), Some(ty)) = (&t.trait_impl, &t.impl_type)
-                && hopped.insert(ty.clone())
             {
-                let tl = rows_of(ty)?;
-                for ((p, l), f) in tl.iter().zip(crate::bind::enclosing_fns(root, ty, &tl)) {
-                    if let (Some(c), Some(cl), None) = (f.caller, f.caller_line, f.defines) {
-                        edges.push(WalkEdge {
-                            caller: c,
-                            caller_line: cl,
-                            caller_test: f.caller_test,
-                            path: p.clone(),
-                            line: *l,
-                        });
+                if let Some(known) = hopped.get(ty) {
+                    edges = known.clone();
+                    hopped_again = true;
+                } else {
+                    let tl = rows_of(ty)?;
+                    for ((p, l), f) in tl.iter().zip(crate::bind::enclosing_fns(root, ty, &tl)) {
+                        if let (Some(c), Some(cl), None) = (f.caller, f.caller_line, f.defines) {
+                            edges.push(WalkEdge {
+                                caller: c,
+                                caller_line: cl,
+                                caller_test: f.caller_test,
+                                path: p.clone(),
+                                line: *l,
+                            });
+                        }
                     }
+                    hopped.insert(ty.clone(), edges.clone());
                 }
                 via = Some(format!("{name} is in impl {tr} for {ty}"));
                 named = ty.clone();
@@ -3848,7 +3863,7 @@ fn walk_tests(
             }
             // Tests calling it directly are listed, not walked, so they do not count.
             let hub = edges.iter().filter(|e| !e.caller_test).count() > HUB_USES;
-            if hub {
+            if hub && !hopped_again {
                 hubs.push(json!({
                     "fn": name,
                     "at": at,

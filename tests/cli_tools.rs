@@ -775,6 +775,70 @@ fn refs_tests_judges_locals_and_filled_collections() {
     assert!(needs.contains(&"colors"), "{walk}");
 }
 
+/// Two methods of one trait impl that call the same function: each is a path. ripgrep's
+/// `StandardSink::replace` is called by `matched` (no guard) and by `context` (`if
+/// searcher.invert_match()`); the walk hopped the type once, gave `matched` no callers,
+/// and left out every test that never sets `invert_match` (held-out check, 2026-11-22).
+#[test]
+fn refs_tests_counts_every_trait_method_of_a_hopped_type() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "pub trait Sink { fn matched(&mut self) -> u32; fn context(&mut self) -> u32; }\n\
+         pub struct Config { invert: bool }\n\
+         pub struct Std { config: Config }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         impl Std {\n\
+         \x20   pub fn new() -> Std { Std { config: Config { invert: false } } }\n\
+         \x20   pub fn invert(&mut self, yes: bool) -> &mut Std { self.config.invert = yes; self }\n\
+         \x20   fn replace(&mut self) -> u32 { leaf() }\n\
+         }\n\
+         impl Sink for Std {\n\
+         \x20   fn matched(&mut self) -> u32 {\n\
+         \x20       let n = self.replace();\n\
+         \x20       n + 1\n\
+         \x20   }\n\
+         \x20   fn context(&mut self) -> u32 {\n\
+         \x20       if self.config.invert {\n\
+         \x20           return self.replace();\n\
+         \x20       }\n\
+         \x20       0\n\
+         \x20   }\n\
+         }\n\
+         pub fn search<S: Sink>(s: &mut S) -> u32 { s.matched() + s.context() }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn plain() { search(&mut Std::new()); }\n\
+         \x20   #[test]\n\
+         \x20   fn inverted() { search(Std::new().invert(true)); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:4", "--tests"],
+    );
+    let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r[1].as_str().unwrap())
+        .collect();
+    assert_eq!(kept, ["plain", "inverted"], "{walk}");
+    assert!(walk.get("unset").is_none(), "{walk}");
+    // The target, not a forwarder taken at its level (`replace`).
+    assert_eq!(walk["definition"]["line"], 4, "{walk}");
+}
+
 /// The setter check: a guard that needs a setting on (`unless c.term.is_none()`) leaves
 /// out the tests that never set it, or set it to `None`; a function above the guard
 /// that sets it before its call keeps its tests.

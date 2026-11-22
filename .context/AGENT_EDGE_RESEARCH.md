@@ -1581,3 +1581,25 @@ Findings:
 These held-out sets are now used (the `replace` cause was read from them). The next
 check needs new probes.
 
+### Walk12 — 2026-11-22, two fixes from the held-out check (2.3.1 dev)
+
+- **Every trait method of a hopped type is a path.** The walk hopped a type once
+  (`hopped: HashSet`); a second method of the same impl (`matched` after `context`)
+  got no callers. Now the type's callers are kept (`hopped: HashMap<type, edges>`) and
+  given to each method: no function is walked twice (`seen`), but `calls_of` records
+  each path. Test: `refs_tests_counts_every_trait_method_of_a_hopped_type`.
+- **`definition` is the target's.** Forwarders taken at depth 0 (`free_hops`) were bound
+  at depth 0 too and overwrote it (`leaf` showed `replace`). `likely` takes words from
+  `definition.impl`, so this also fed it a wrong type.
+
+| set | walk11 recall / F1 / likely-first F1 / likely-first recall | walk12 |
+| --- | --- | --- |
+| tuned 33 | 0.989 / 0.781 / 0.790 / 0.913 | same |
+| ripgrep held-out 39 | 0.892 / 0.598 / 0.541 / 0.702 | **0.944** / **0.611** / **0.554** / **0.753** |
+| tokio held-out 16 | 0.873 / 0.463 / 0.539 / 0.735 | 0.873 / 0.463 / **0.555** / **0.793** |
+
+Changed questions: `allocate`, `replace_with_captures_in_context` 6 tests (0 of 10 in
+the key) → 70 (10 of 10; F1 0.00 → 0.25); tokio `new_unnamed` likely 1 → none, F1
+0.13 → 0.38. Still lost on held-out: 1 key test each on `add_bytes_printed`,
+`add_searches`, `add_elapsed` (`stats`).
+
