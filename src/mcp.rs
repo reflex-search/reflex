@@ -3596,9 +3596,11 @@ fn last_name(x: &str) -> Option<(String, bool, bool)> {
         args = !x[open + 1..x.len() - 1].trim().is_empty();
         x = &x[..open];
     }
+    // The byte after the last non-name char: that char can be wider than one byte (`…`).
     let start = x
-        .rfind(|c: char| !(c.is_alphanumeric() || c == '_'))
-        .map_or(0, |i| i + 1);
+        .char_indices()
+        .rfind(|&(_, c)| !(c.is_alphanumeric() || c == '_'))
+        .map_or(0, |(i, c)| i + c.len_utf8());
     let w = &x[start..];
     (!w.is_empty() && !w.starts_with(|c: char| c.is_ascii_digit()))
         .then(|| (w.to_string(), start == 0, args))
@@ -5300,6 +5302,20 @@ mod tests {
 
     fn call_server(input: &str) -> String {
         call_server_with_structural(input, true)
+    }
+
+    #[test]
+    fn last_name_takes_the_name_after_a_wide_char() {
+        // delta's `process.rs` has `…` in a guard; a byte slice inside it panicked.
+        assert_eq!(
+            last_name("x…args"),
+            Some(("args".to_string(), false, false))
+        );
+        assert_eq!(last_name("…len(a)"), Some(("len".to_string(), false, true)));
+        assert_eq!(
+            last_name("self.flag"),
+            Some(("flag".to_string(), false, false))
+        );
     }
 
     fn call_server_with_structural(input: &str, enable_structural: bool) -> String {
