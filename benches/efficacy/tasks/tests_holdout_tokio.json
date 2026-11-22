@@ -1,0 +1,340 @@
+[
+ {
+  "repo": "tokio",
+  "name": "is_panic",
+  "where": "tokio/src/runtime/task/error.rs:60",
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "deregister",
+  "where": "tokio/src/runtime/io/registration.rs:99",
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "as_usize",
+  "where": "tokio/src/io/ready.rs:234",
+  "tests": [
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281"
+  ],
+  "test_names": [
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "increment",
+  "where": "tokio/src/util/metric_atomics.rs:74",
+  "tests": [
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "runtime::tests::task_combinations::test_combinations",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "util::idle_notified_set::tests::join_set_test"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "push_back",
+  "where": "tokio/src/runtime/scheduler/multi_thread/queue.rs:143",
+  "tests": [
+   "tokio/src/runtime/tests/queue.rs:52",
+   "tokio/src/runtime/tests/queue.rs:69",
+   "tokio/src/runtime/tests/task_combinations.rs:69"
+  ],
+  "test_names": [
+   "runtime::tests::queue::fits_256_all_at_once",
+   "runtime::tests::queue::fits_256_all_in_chunks",
+   "runtime::tests::task_combinations::test_combinations"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "put_slice",
+  "where": "tokio/src/io/read_buf.rs:250",
+  "tests": [
+   "tokio/src/fs/file/tests.rs:13",
+   "tokio/src/fs/file/tests.rs:154",
+   "tokio/src/fs/file/tests.rs:232",
+   "tokio/src/fs/file/tests.rs:39",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:63",
+   "tokio/src/fs/file/tests.rs:904",
+   "tokio/src/fs/file/tests.rs:99"
+  ],
+  "test_names": [
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::open_read",
+   "fs::file::tests::partial_read_set_len_ok",
+   "fs::file::tests::read_err_then_read_success",
+   "fs::file::tests::read_twice_before_dispatch",
+   "fs::file::tests::read_with_bigger_buf",
+   "fs::file::tests::read_with_buffer_larger_than_max",
+   "fs::file::tests::read_with_smaller_buf"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "into_waker",
+  "where": "tokio/src/runtime/park.rs:295",
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "from_histogram",
+  "where": "tokio/src/runtime/metrics/histogram.rs:207",
+  "tests": [
+   "tokio/src/runtime/metrics/histogram.rs:314",
+   "tokio/src/runtime/metrics/histogram.rs:371",
+   "tokio/src/runtime/metrics/histogram.rs:460",
+   "tokio/src/runtime/metrics/histogram.rs:516",
+   "tokio/src/runtime/metrics/histogram.rs:590"
+  ],
+  "test_names": [
+   "runtime::metrics::histogram::test::inc_by_more_than_one",
+   "runtime::metrics::histogram::test::linear_scale_resolution_1",
+   "runtime::metrics::histogram::test::linear_scale_resolution_100",
+   "runtime::metrics::histogram::test::log_scale_resolution_1",
+   "runtime::metrics::histogram::test::log_scale_resolution_2"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "next_expiration",
+  "where": "tokio/src/runtime/time/wheel/level.rs:51",
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73",
+   "tokio/src/signal/registry.rs:181"
+  ],
+  "test_names": [
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "with_value_and_context",
+  "where": "tokio/src/util/idle_notified_set.rs:403",
+  "tests": [
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "util::idle_notified_set::tests::join_set_test"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "write_to",
+  "where": "tokio/src/io/blocking.rs:270",
+  "tests": [
+   "tokio/src/fs/file/tests.rs:196",
+   "tokio/src/fs/file/tests.rs:304",
+   "tokio/src/fs/file/tests.rs:372",
+   "tokio/src/fs/file/tests.rs:412",
+   "tokio/src/fs/file/tests.rs:452",
+   "tokio/src/fs/file/tests.rs:496",
+   "tokio/src/fs/file/tests.rs:536",
+   "tokio/src/fs/file/tests.rs:592",
+   "tokio/src/fs/file/tests.rs:610",
+   "tokio/src/fs/file/tests.rs:644",
+   "tokio/src/fs/file/tests.rs:678",
+   "tokio/src/fs/file/tests.rs:710",
+   "tokio/src/fs/file/tests.rs:742",
+   "tokio/src/fs/file/tests.rs:773",
+   "tokio/src/fs/file/tests.rs:806",
+   "tokio/src/fs/file/tests.rs:837",
+   "tokio/src/fs/file/tests.rs:960"
+  ],
+  "test_names": [
+   "fs::file::tests::busy_file_seek_error",
+   "fs::file::tests::incomplete_flush_followed_by_write",
+   "fs::file::tests::incomplete_partial_read_followed_by_write",
+   "fs::file::tests::incomplete_read_followed_by_flush",
+   "fs::file::tests::incomplete_read_followed_by_write",
+   "fs::file::tests::open_write",
+   "fs::file::tests::sync_all_err_ordered_after_write",
+   "fs::file::tests::sync_all_ordered_after_write",
+   "fs::file::tests::sync_data_err_ordered_after_write",
+   "fs::file::tests::sync_data_ordered_after_write",
+   "fs::file::tests::write_read_flush_err",
+   "fs::file::tests::write_read_write_err",
+   "fs::file::tests::write_seek_flush_err",
+   "fs::file::tests::write_seek_write_err",
+   "fs::file::tests::write_twice_before_dispatch",
+   "fs::file::tests::write_with_buffer_larger_than_max",
+   "fs::file::tests::write_write_err"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "start_paused",
+  "where": "tokio/src/runtime/builder.rs:1599",
+  "tests": [
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:202",
+   "tokio/src/runtime/time/tests/mod.rs:237",
+   "tokio/src/runtime/time/tests/mod.rs:259",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/runtime/time/tests/mod.rs:73"
+  ],
+  "test_names": [
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::drop_timer",
+   "runtime::time::tests::instant_to_tick_max",
+   "runtime::time::tests::poll_process_levels",
+   "runtime::time::tests::poll_process_levels_targeted",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "value_to_bucket",
+  "where": "tokio/src/runtime/metrics/histogram/h2_histogram.rs:80",
+  "tests": [
+   "tokio/src/runtime/metrics/histogram/h2_histogram.rs:362",
+   "tokio/src/runtime/metrics/histogram/h2_histogram.rs:424",
+   "tokio/src/runtime/metrics/histogram/h2_histogram.rs:457",
+   "tokio/src/runtime/metrics/histogram/h2_histogram.rs:499"
+  ],
+  "test_names": [
+   "runtime::metrics::histogram::h2_histogram::test::bucket_computation_spot_check",
+   "runtime::metrics::histogram::h2_histogram::test::bucket_offset",
+   "runtime::metrics::histogram::h2_histogram::test::bucket_ranges_are_correct",
+   "runtime::metrics::histogram::h2_histogram::test::proptests::proptest_log_histogram_invariants"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "register_listener",
+  "where": "tokio/src/signal/registry.rs:128",
+  "tests": [
+   "tokio/src/process/unix/orphan.rs:297"
+  ],
+  "test_names": [
+   "process::imp::orphan::test::does_not_register_signal_if_queue_empty"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "try_acquire_owned",
+  "where": "tokio/src/sync/semaphore.rs:876",
+  "tests": [
+   "tokio/src/sync/tests/semaphore_batch.rs:263"
+  ],
+  "test_names": [
+   "sync::tests::semaphore_batch::release_permits_at_drop"
+  ]
+ },
+ {
+  "repo": "tokio",
+  "name": "new_unnamed",
+  "where": "tokio/src/util/trace.rs:35",
+  "tests": [
+   "tokio/src/io/stdio_common.rs:181",
+   "tokio/src/io/stdio_common.rs:195",
+   "tokio/src/process/unix/pidfd_reaper.rs:261",
+   "tokio/src/process/unix/pidfd_reaper.rs:281",
+   "tokio/src/process/unix/pidfd_reaper.rs:303",
+   "tokio/src/runtime/tests/task_combinations.rs:69",
+   "tokio/src/runtime/time/tests/mod.rs:107",
+   "tokio/src/runtime/time/tests/mod.rs:140",
+   "tokio/src/runtime/time/tests/mod.rs:44",
+   "tokio/src/signal/registry.rs:181",
+   "tokio/src/sync/tests/notify.rs:105",
+   "tokio/src/task/local.rs:1253",
+   "tokio/src/task/local.rs:1275",
+   "tokio/src/util/idle_notified_set.rs:501"
+  ],
+  "test_names": [
+   "io::stdio_common::tests::test_pseudo_text",
+   "io::stdio_common::tests::test_splitter",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_drop",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_kill",
+   "process::imp::pidfd_reaper::test::test_pidfd_reaper_poll",
+   "runtime::tests::task_combinations::test_combinations",
+   "runtime::time::tests::change_waker",
+   "runtime::time::tests::reset_future",
+   "runtime::time::tests::single_timer",
+   "signal::registry::tests::smoke",
+   "sync::tests::notify::watch_test",
+   "task::local::tests::local_current_thread_scheduler",
+   "task::local::tests::wakes_to_local_queue",
+   "util::idle_notified_set::tests::join_set_test"
+  ]
+ }
+]

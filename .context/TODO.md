@@ -85,6 +85,11 @@ Open follow-ups (2026-11-10):
   0.857, was 0.904: noise, no tokio walk changed). Open for Haiku: walk precision on
   tokio (`async_trace_leaf` 9 in 28, `set_thread_id` 18 in 48, `spawn_named` 2 in 15),
   tests in `cfg(loom)` files.
+  Held-out check (2026-11-22, 39 ripgrep + 16 tokio new questions): walk8's setter
+  check carries over (F1 0.496 → 0.595); rounds 10–11 barely do (+0.003 / +0.023);
+  walk11 drops 23 key tests on 5 held-out questions. **Fix first:** a function with
+  several callers (`replace` ← `matched`, `context`) is judged on one path only.
+  Then `likely` regressions and `stats` single losses. Needs a fresh held-out set after.
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
   0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S

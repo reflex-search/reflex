@@ -1537,3 +1537,47 @@ Same plan as rounds 8–10. A pooled from rounds 4 and 5. Cost is API-equivalent
 - Haiku is still 0.051 under A overall, at a quarter of its cost. Its errors now are
   walk precision (`async_trace_leaf` 9 in 19–52, `set_thread_id` 18 in 48–56,
   `spawn_named` 2 in 15) and one-off misses on tokio.
+
+## Held-out check of the walk rounds — 2026-11-22, offline, frozen walk1–walk11 (2.3.1 dev)
+
+Why: rounds 8–11 were tuned on the same 33 questions they were scored on
+(`MULTI_LANGUAGE_PLAN.md`, risk "overfitting"). New questions, keys from test runs only:
+- ripgrep: 39 (`tasks/tests_holdout_ripgrep.json`): every `tests_hard_probes.json`
+  pick after sets 1–2 (5–40 key tests, sha1 order), less `quit_byte` (easy set).
+- tokio: 16 (`tasks/tests_holdout_tokio.json`): `tests_keys.py --per-repo 24`, the 16
+  after the 8 used; 7 have 5+ key tests, 9 have 1–4.
+
+| build | tuned 33: recall / F1 | ripgrep held-out: recall / F1 / likely-first F1 | tokio held-out: recall / F1 |
+| --- | --- | --- | --- |
+| walk1 | — | 0.880 / 0.477 / 0.477 | 0.790 / 0.445 |
+| walk5 | — | **0.931** / 0.496 / 0.517 | 0.852 / 0.440 |
+| walk8 | 0.989 / 0.742 | 0.901 / 0.595 / **0.576** | 0.852 / 0.440 |
+| walk9 | — | 0.901 / 0.595 / 0.576 | 0.852 / 0.440 |
+| walk10 | 0.989 / 0.749 | 0.897 / 0.581 / 0.536 | **0.873** / **0.463** |
+| walk11 | 0.989 / **0.781** | 0.892 / **0.598** / 0.541 | 0.873 / 0.463 |
+
+Findings:
+- **The setter check (walk8) carries over**: ripgrep held-out F1 0.496 → 0.595. Most of
+  it is the regex-crate questions (`union` 115 → 22 tests, `enforce_literal_len`,
+  `is_poisonous`, `has_poisonous_literal`, `match_by_line_fast_invert` 134 → 11).
+- **Rounds 10–11 mostly fit the tuned set**: tuned F1 +0.039, ripgrep held-out +0.003,
+  tokio +0.023. Walk11's rules fire on 2 held-out questions (`write_colored_matches`
+  70 → 27, `start_color_match` 70 → 27), not on tokio.
+- **"No key test lost" did not hold out.** Walk11 drops 23 key tests on 5 questions:
+  `allocate` and `replace_with_captures_in_context` lose all 10 (since walk10);
+  `add_bytes_printed`, `add_searches`, `add_elapsed` lose 1 each (walk11, `stats`).
+  Cause of the 10s: `StandardSink::replace` has two callers, `matched` (no guard) and
+  `context` (`if searcher.invert_match()`). The walk keeps one path,
+  `context → replace`, so the setting check judges only that guard and leaves out 64
+  tests, 10 of them in the key. A function with several callers must count each path.
+- **Recall was lower than the tuned set says**: 0.89 ripgrep, 0.87 tokio (tuned 0.989).
+  Misses in every build: `from_entry_os` 0/13, `absolute_base` 0/29 (the walk finds 1
+  test), `value_to_bucket` 0/4.
+- **`likely` got worse after walk8** (ripgrep likely-first recall 0.759 → 0.702,
+  tokio `new_unnamed` 1.00 → 0.07, `file_type` 1.00 → 0.07 in walk10).
+- Absolute level: held-out F1 ~0.60 (ripgrep), ~0.46 (tokio) vs 0.78 tuned. The live
+  numbers of rounds 8–11 were on tuned questions; they overstate the held-out case.
+
+These held-out sets are now used (the `replace` cause was read from them). The next
+check needs new probes.
+
