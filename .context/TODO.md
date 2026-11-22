@@ -89,9 +89,10 @@ Open follow-ups (2026-11-10):
   check carries over (F1 0.496 → 0.595); rounds 10–11 barely do (+0.003 / +0.023);
   walk11 drops 23 key tests on 5 held-out questions. Walk12 (2026-11-22) fixed the
   worst: a second trait method of a hopped type had no callers (ripgrep held-out
-  recall 0.892 → 0.944, F1 0.598 → 0.611; tuned set unchanged). Open: `likely`
-  regressions since walk8, `stats` single losses (3 key tests). Needs a fresh
-  held-out set after.
+  recall 0.892 → 0.944, F1 0.598 → 0.611; tuned set unchanged). Walk13: a field
+  built from `let w = if COND {…} else { None }` needs what COND needs (the 3 `stats`
+  losses; no key test lost on the 88 questions). Open: `likely` regressions since
+  walk8. Needs a fresh held-out set after.
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
   0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S
