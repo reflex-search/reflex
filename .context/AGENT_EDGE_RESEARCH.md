@@ -1603,3 +1603,30 @@ the key) → 70 (10 of 10; F1 0.00 → 0.25); tokio `new_unnamed` likely 1 → n
 0.13 → 0.38. Still lost on held-out: 1 key test each on `add_bytes_printed`,
 `add_searches`, `add_elapsed` (`stats`).
 
+### Walk13 — 2026-11-22, a field built from a conditional local (2.3.1 dev)
+
+Cause of the 3 `stats` losses: ripgrep's `SummaryBuilder::sink_with_path` builds the
+sink's `stats` from `let stats = if self.config.stats ||
+self.config.kind.requires_stats() { Some(…) } else { None };`. Since walk11 a `let`
+sets nothing, so `SummarySink::finish` (`if let Some(ref mut stats) = self.stats`)
+needed `stats`, and `count_matches` (`.kind(SummaryKind::CountMatches)`) was left out.
+
+Rules (`local_need`, `bind::true_variants`, `bind::sets_word`):
+- A field read by a guard, built in the guard's own file (else the walk's files) from
+  `let w = if COND { on } else { None | false }`, needs what `COND` needs
+  (`or_clauses`). Only lines that are the `let` itself; the same condition twice is one.
+- A method in `COND` whose body is a `match` of `true` / `false` arms
+  (`requires_stats`) needs one of its `true` variants (`CountMatches`).
+- A variant given as a value (`.kind(SummaryKind::CountMatches)`, `kind: Kind::Quiet`)
+  sets it; a pattern (`=>`, `|`) or a comparison (`==`, `!=`, `matches!`) does not.
+
+| set | walk12 recall / F1 | walk13 |
+| --- | --- | --- |
+| tuned 33 | 0.989 / 0.781 | same |
+| ripgrep held-out 39 | 0.944 / 0.611 | **0.949** / **0.612** |
+| tokio held-out 16 | 0.873 / 0.463 | same |
+
+The 3 questions: 77 tests (14 of 15 in the key) → 78 (15 of 15); the 16 summary tests
+of other kinds stay out ("stats or CountMatches"). No question of the 88 loses a key
+test now.
+

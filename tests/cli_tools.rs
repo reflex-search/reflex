@@ -839,6 +839,85 @@ fn refs_tests_counts_every_trait_method_of_a_hopped_type() {
     assert_eq!(walk["definition"]["line"], 4, "{walk}");
 }
 
+/// A field built from a conditional local needs what the condition needs: ripgrep's
+/// `let stats = if self.config.stats || self.config.kind.requires_stats() { … }` is on
+/// for `stats(true)` or for `SummaryKind::CountMatches` (`requires_stats` is true for
+/// it alone). Held-out check, 2026-11-22: `count_matches` was left out as "needs stats".
+#[test]
+fn refs_tests_judges_a_field_built_from_a_conditional_local() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "pub struct Stats { n: u32 }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         pub enum Kind { Count, CountMatches }\n\
+         impl Kind {\n\
+         \x20   fn requires_stats(&self) -> bool {\n\
+         \x20       match *self {\n\
+         \x20           Kind::CountMatches => true,\n\
+         \x20           Kind::Count => false,\n\
+         \x20       }\n\
+         \x20   }\n\
+         }\n\
+         pub struct Config { kind: Kind, stats: bool }\n\
+         pub struct Builder { config: Config }\n\
+         pub struct Sink { stats: Option<Stats> }\n\
+         impl Builder {\n\
+         \x20   pub fn new() -> Builder { Builder { config: Config { kind: Kind::Count, stats: false } } }\n\
+         \x20   pub fn kind(&mut self, k: Kind) -> &mut Builder { self.config.kind = k; self }\n\
+         \x20   pub fn stats(&mut self, yes: bool) -> &mut Builder { self.config.stats = yes; self }\n\
+         \x20   pub fn sink(&self) -> Sink {\n\
+         \x20       let stats = if self.config.stats || self.config.kind.requires_stats() {\n\
+         \x20           Some(Stats { n: 0 })\n\
+         \x20       } else {\n\
+         \x20           None\n\
+         \x20       };\n\
+         \x20       Sink { stats }\n\
+         \x20   }\n\
+         }\n\
+         impl Sink {\n\
+         \x20   pub fn finish(&mut self) -> u32 {\n\
+         \x20       if let Some(ref mut stats) = self.stats {\n\
+         \x20           stats.n += 1;\n\
+         \x20           return leaf();\n\
+         \x20       }\n\
+         \x20       0\n\
+         \x20   }\n\
+         }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn plain() { Builder::new().sink().finish(); }\n\
+         \x20   #[test]\n\
+         \x20   fn with_stats() { Builder::new().stats(true).sink().finish(); }\n\
+         \x20   #[test]\n\
+         \x20   fn count_matches() { Builder::new().kind(Kind::CountMatches).sink().finish(); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:2", "--tests"],
+    );
+    let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r[1].as_str().unwrap())
+        .collect();
+    assert_eq!(kept, ["with_stats", "count_matches"], "{walk}");
+    assert_eq!(walk["unset_count"], 1, "{walk}");
+    assert_eq!(walk["unset"][0]["needs"], "stats or CountMatches", "{walk}");
+}
+
 /// The setter check: a guard that needs a setting on (`unless c.term.is_none()`) leaves
 /// out the tests that never set it, or set it to `None`; a function above the guard
 /// that sets it before its call keeps its tests.

@@ -988,6 +988,24 @@ pub fn sets_word(body: &str, w: &str) -> bool {
             return false;
         }
         let rest = &body[i + w.len()..];
+        // A variant given as a value (`.kind(SummaryKind::CountMatches)`): not a pattern
+        // (`V =>`, `A | V`), not a comparison (`k == V`, `matches!(k, V)`).
+        if w.starts_with(|c: char| c.is_ascii_uppercase()) && body[..i].ends_with("::") {
+            let start = body[..i]
+                .rfind(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
+                .map_or(0, |k| k + 1);
+            let pre = body[..start].trim_end();
+            let r = rest.trim_start();
+            let pattern = r.starts_with("=>") || r.starts_with('|') || pre.ends_with('|');
+            let in_matches = body[..start].rfind("matches!(").is_some_and(|k| {
+                let inside = &body[k..start];
+                inside.matches('(').count() > inside.matches(')').count()
+            });
+            let compared = pre.ends_with("==") || pre.ends_with("!=") || in_matches;
+            if !pattern && !compared && !r.starts_with("::") {
+                return true;
+            }
+        }
         if let Some(a) = rest.strip_prefix('(') {
             return on(a);
         }
@@ -1000,6 +1018,44 @@ pub fn sets_word(body: &str, w: &str) -> bool {
         }
         false
     })
+}
+
+/// The variants for which the method `name` of `path` is true, when its body is a
+/// `match` whose every arm is `true` or `false`: ripgrep's `SummaryKind::requires_stats`
+/// is true for `CountMatches` only. A condition `kind.requires_stats()` needs one of them.
+pub fn true_variants(root: &Path, path: &str, name: &str) -> Option<Vec<String>> {
+    let body = fn_body(root, path, name)?;
+    let arms = body.split_once("match ")?.1.split_once('{')?.1;
+    let arms = arms
+        .trim_end()
+        .trim_end_matches('}')
+        .trim_end()
+        .trim_end_matches('}');
+    let mut out = Vec::new();
+    for arm in arms.split(',') {
+        let arm = arm.trim();
+        if arm.is_empty() {
+            continue;
+        }
+        let (pat, v) = arm.split_once("=>")?;
+        let on = match v.trim() {
+            "true" => true,
+            "false" => false,
+            _ => return None,
+        };
+        for alt in pat.split('|') {
+            let alt = alt.trim().rsplit("::").next()?.trim();
+            if !alt.starts_with(|c: char| c.is_ascii_uppercase())
+                || !alt.chars().all(|c| c.is_alphanumeric() || c == '_')
+            {
+                return None;
+            }
+            if on {
+                out.push(alt.to_string());
+            }
+        }
+    }
+    (!out.is_empty()).then_some(out)
 }
 
 /// The body of the function `name` of `path`, on one line, without comments.
@@ -4896,6 +4952,46 @@ mod tests {\n\
     }
 
     #[test]
+    fn a_match_of_true_and_false_names_its_true_variants() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("a.rs"),
+            "impl SummaryKind {
+    fn requires_stats(&self) -> bool {
+        use self::SummaryKind::*;
+
+        match *self {
+            CountMatches => true,
+            Count | PathWithMatch | Quiet => false,
+        }
+    }
+    fn quit_early(&self) -> bool {
+        match *self {
+            SummaryKind::PathWithMatch | SummaryKind::Quiet => true,
+            _ => false,
+        }
+    }
+    fn name(&self) -> &str {
+        match *self {
+            Count => \"count\",
+            _ => \"other\",
+        }
+    }
+}
+",
+        )
+        .unwrap();
+        let root = dir.path();
+        assert_eq!(
+            true_variants(root, "a.rs", "requires_stats"),
+            Some(vec!["CountMatches".to_string()])
+        );
+        // `_` is not a variant: the arms cannot be read.
+        assert_eq!(true_variants(root, "a.rs", "quit_early"), None);
+        assert_eq!(true_variants(root, "a.rs", "name"), None);
+    }
+
+    #[test]
     fn a_setting_is_set_by_a_value_that_is_not_off() {
         assert!(sets_word(
             "b.line_terminator(Some(b'\\n'))",
@@ -4940,6 +5036,20 @@ mod tests {\n\
             "stats"
         ));
         assert!(sets_word("let outlet = 1; c.stats = true;", "stats"));
+        // A variant given as a value sets it; a pattern or a comparison does not.
+        assert!(sets_word(
+            ".kind(SummaryKind::CountMatches).build_no_color(vec![])",
+            "CountMatches"
+        ));
+        assert!(sets_word("Cfg { kind: Kind::Quiet }", "Quiet"));
+        assert!(!sets_word("match k { Kind::Quiet => 1, _ => 0 }", "Quiet"));
+        assert!(!sets_word(
+            "match k { Kind::Count | Kind::Quiet => 1 }",
+            "Quiet"
+        ));
+        assert!(!sets_word("if self.kind == Kind::Quiet {", "Quiet"));
+        assert!(!sets_word("matches!(self.kind, Kind::Quiet)", "Quiet"));
+        assert!(!sets_word("Quiet => true,", "Quiet"));
         // A condition calls a getter of that name; a one-line function's body sets it.
         assert!(!line_sets(
             "        if self.multi_line(searcher) {",

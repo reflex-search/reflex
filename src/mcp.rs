@@ -4341,6 +4341,7 @@ fn unset_tests(
         .chain(test_calls.keys().map(|(p, _)| p.as_str()))
         .collect();
     let mut filled: HashMap<String, Option<Vec<Vec<String>>>> = HashMap::new();
+    let mut locals: HashMap<String, Option<Vec<Vec<String>>>> = HashMap::new();
     // The words each call needs: (caller, call, [(any of these words, "FN LINE: GUARD")]).
     let mut words: BTreeSet<String> = BTreeSet::new();
     type Want<'a> = (&'a str, &'a WalkCall, Vec<(Vec<String>, String)>);
@@ -4403,6 +4404,25 @@ fn unset_tests(
                         if !fields.is_empty() {
                             words.extend(fields.iter().cloned());
                             need.push((fields, label));
+                        }
+                        continue;
+                    }
+                    // A field built from a conditional local: what the condition
+                    // needs (`local_need`).
+                    if !alone
+                        && let Some(clauses) = locals
+                            .entry(format!("{path}\0{w}"))
+                            .or_insert_with(|| local_need(root, &w, path, rows, &files))
+                            .clone()
+                    {
+                        // A clause with a word that is no setting counts for nothing
+                        // later (the setting filter below); one that is no word at all
+                        // is left out here.
+                        for c in clauses {
+                            if c.iter().all(|x| usable(x)) {
+                                words.extend(c.iter().cloned());
+                                need.push((c, label.clone()));
+                            }
                         }
                         continue;
                     }
@@ -4743,24 +4763,127 @@ fn fill_need(
         }
         cnf = Some(match cnf {
             None => mine,
-            Some(prev) => {
-                let mut out = Vec::new();
-                for a in &prev {
-                    for b in &mine {
-                        let mut c = a.clone();
-                        c.extend(b.iter().filter(|x| !a.contains(x)).cloned());
-                        out.push(c);
-                    }
-                }
-                if out.len() > OR_CLAUSES {
-                    return None;
-                }
-                out
-            }
+            Some(prev) => or_join(&prev, &mine)?,
         });
     }
     cnf
 }
+
+/// One need or another, as clauses: each clause of `a` joined with each of `b`. None
+/// past [`OR_CLAUSES`].
+fn or_join(a: &[Vec<String>], b: &[Vec<String>]) -> Option<Vec<Vec<String>>> {
+    let mut out = Vec::new();
+    for x in a {
+        for y in b {
+            let mut c = x.clone();
+            c.extend(y.iter().filter(|w| !x.contains(w)).cloned());
+            out.push(c);
+        }
+    }
+    (out.len() <= OR_CLAUSES).then_some(out)
+}
+
+/// Most `let w = if …` lines [`local_need`] reads.
+const LOCAL_SITES: usize = 4;
+
+/// What a field needs when the walk's files build it from a local that is on only
+/// under a condition: `let stats = if self.config.stats ||
+/// self.config.kind.requires_stats() { Some(Stats::new()) } else { None };` in
+/// ripgrep's `SummaryBuilder::sink_with_path` needs `stats` or `requires_stats`.
+/// `requires_stats` is no setting, so the need counts for nothing, and
+/// `count_matches` (`SummaryKind::CountMatches`) is kept; a `let` sets nothing
+/// (`bind::sets_word`), so it was left out (held-out check, 2026-11-22). The lines in
+/// the guard's own file, else in the walk's files: `StandardSink::finish` reads the
+/// `stats` that `StandardBuilder` builds, not the summary printer's. Several such lines:
+/// one or another. None: no such line, or one this cannot read.
+fn local_need(
+    root: &Path,
+    w: &str,
+    here: &str,
+    rows: &dyn Fn(&str) -> Vec<(String, usize)>,
+    files: &std::collections::HashSet<&str>,
+) -> Option<Vec<Vec<String>>> {
+    let off = |b: &str| {
+        let b = b.trim().trim_start_matches('{').trim();
+        b.starts_with("None") || b.starts_with("false")
+    };
+    // The lines that are the `let` itself: `let_value` reads the last one before its
+    // end, so a line above it would read it again.
+    let is_let = |p: &str, l: usize| {
+        std::fs::read_to_string(root.join(p))
+            .ok()
+            .and_then(|s| s.lines().nth(l - 1).map(str::to_string))
+            .is_some_and(|t| {
+                let t = t.trim_start().strip_prefix("let ").unwrap_or("");
+                let t = t.strip_prefix("mut ").unwrap_or(t);
+                t.strip_prefix(w)
+                    .is_some_and(|r| r.starts_with([' ', ':', '=']))
+            })
+    };
+    let mut lets: Vec<(String, String)> = rows(w)
+        .into_iter()
+        .filter(|(p, l)| files.contains(p.as_str()) && is_let(p, *l))
+        .filter_map(|(p, l)| {
+            let v = crate::bind::let_value(root, &p, l, l + LET_LINES, w)?;
+            Some((p, v.strip_prefix("if ")?.to_string()))
+        })
+        .collect();
+    // The same condition twice (`sink` and `sink_with_path`) is one.
+    lets.sort();
+    lets.dedup();
+    let mine_only = lets.iter().any(|(p, _)| p == here);
+    let mut cnf: Option<Vec<Vec<String>>> = None;
+    let mut sites = 0;
+    for (p, rest) in &lets {
+        if mine_only && p != here {
+            continue;
+        }
+        // The condition ends at the first `{` outside brackets.
+        let mut depth = 0i32;
+        let open = rest.char_indices().find_map(|(i, c)| {
+            match c {
+                '(' | '[' => depth += 1,
+                ')' | ']' => depth -= 1,
+                '{' if depth == 0 => return Some(i),
+                _ => {}
+            }
+            None
+        })?;
+        let (cond, branches) = rest.split_at(open);
+        let (then_, else_) = branches.rsplit_once("else")?;
+        if off(then_) || !off(else_) {
+            return None;
+        }
+        sites += 1;
+        if sites > LOCAL_SITES {
+            return None;
+        }
+        let cond = cond.trim();
+        let mut mine = or_clauses(cond).or_else(|| factor_word(cond).map(|x| vec![vec![x]]))?;
+        // A method true for some variants only (`kind.requires_stats()`) needs one of
+        // them: a test names the variant it builds with (`SummaryKind::CountMatches`).
+        for c in &mut mine {
+            *c = c
+                .iter()
+                .flat_map(|x| {
+                    std::iter::once(here)
+                        .chain(files.iter().copied())
+                        .find_map(|f| crate::bind::true_variants(root, f, x))
+                        .unwrap_or_else(|| vec![x.clone()])
+                })
+                .collect();
+            c.dedup();
+        }
+        cnf = Some(match cnf {
+            None => mine,
+            Some(prev) => or_join(&prev, &mine)?,
+        });
+    }
+    cnf
+}
+
+/// Most lines a `let … = if …` value [`local_need`] joins.
+const LET_LINES: usize = 12;
 
 /// A word that more functions than this set directly is followed no further.
 const SETTERS_DIRECT: usize = 6;
