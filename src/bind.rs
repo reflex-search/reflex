@@ -880,6 +880,11 @@ pub fn bodies_set(
             .iter()
             .enumerate()
             .map(|(i, w)| {
+                // A string the code maps to a variant (`"box ul"`): the test names it,
+                // alone or with other words in one string (`"blue box ul"`).
+                if let Some(s) = w.strip_prefix('"').and_then(|w| w.strip_suffix('"')) {
+                    return names_in_string(&body, s);
+                }
                 sets_word(&body, w)
                     || file.as_deref().is_some_and(|f| built_flag_sets(f, w))
                     || setters.get(i).is_some_and(|s| {
@@ -895,6 +900,19 @@ pub fn bodies_set(
                     })
             })
             .collect()
+    })
+}
+
+/// Whether a string literal in `body` holds `s` between quotes or spaces: `"box ul"`
+/// and `"blue box ul"` hold `box ul`; `"box ulx"` does not.
+pub fn names_in_string(body: &str, s: &str) -> bool {
+    body.match_indices(s).any(|(i, _)| {
+        body[..i].ends_with(['"', ' '])
+            && body[i + s.len()..].starts_with(['"', ' '])
+            && body[..i]
+                .rsplit('\n')
+                .next()
+                .is_some_and(|l| l.contains('"'))
     })
 }
 
@@ -5060,6 +5078,14 @@ mod tests {\n\
         // `_` is not a variant: the arms cannot be read.
         assert_eq!(true_variants(root, "a.rs", "quit_early"), None);
         assert_eq!(true_variants(root, "a.rs", "name"), None);
+    }
+
+    #[test]
+    fn a_string_holds_its_words_between_quotes_or_spaces() {
+        assert!(names_in_string(r#"f(&["--x", "box ul"])"#, "box ul"));
+        assert!(names_in_string(r#"f(&["--x", "blue box ul"])"#, "box ul"));
+        assert!(!names_in_string(r#"f(&["blue box ulx"])"#, "box ul"));
+        assert!(!names_in_string("let box ul = 1;", "box ul"));
     }
 
     #[test]

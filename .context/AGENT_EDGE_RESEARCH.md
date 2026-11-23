@@ -1719,7 +1719,8 @@ Set 2 delta (walk recall / walk F1 / likely-first F1; key tests left out by `uns
 | walk15: `flag_sets` | 0.794 / 0.182 / 0.195; 4 lost |
 | walk16: + level 9 that also lists its tests | 0.854 / 0.177 / 0.191; 0 lost |
 | walk17: + level 9 for calls only | 0.804 / 0.181 / 0.195; 1 lost |
-| walk18: + `built_flag_sets` | **0.806 / 0.177 / 0.187; 0 lost** |
+| walk18: + `built_flag_sets` | 0.806 / 0.177 / 0.187; 0 lost |
+| walk20: + a variant's string (`variant_strings`) | **0.806 / 0.226 / 0.236; 0 lost** |
 
 Tuned, old held-out ripgrep and tokio, and set 2 ripgrep and tokio: walk18 = walk14,
 0 lost. Example: `hunk_removes_and_adds_lines` 204 tests listed → 36.
@@ -1729,6 +1730,15 @@ old tokio 0.873 → 0.922, delta 0.806 → 0.854), but most new tests were wrong
 `matched_dir_entry` 20 → 41 tests, tuned F1 0.781 → 0.762. A deeper walk needs its own
 precision first.
 
-Still open on delta: most lists are over 3× the key. One more cause seen: an enum
-setting set by a string (`decoration_style` from `"box ul"`), not yet read.
+Walk20 (2026-11-22): `match decoration_style => DecorationStyle::BoxWithUnderline`
+had no need, because both builds of the variant are match arms
+(`bits if bits == BOX | UL => …`), which `variant_need` skips. When a variant has no
+other build, the need is the string the code writes on one line with it, outside the
+tests (`BoxWithUnderline(style) => (style, "box ul")`). A test sets it when one of its
+strings holds the words between quotes or spaces (`"blue box ul"`). It is no need
+when the string is also a `default_value`. `write_boxed_with_underline` 194 tests
+listed → 6 (5 key), `write_boxed_with_horizontal_whisker` 88 → 2. Only these 2 of the
+183 questions changed; the other sets are byte-identical.
+
+Still open on delta: most lists are over 3× the key.
 

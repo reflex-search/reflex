@@ -100,8 +100,9 @@ Open follow-ups (2026-11-10):
   **delta 0.806 / 0.144** (median 201 tests listed for 12 right). Walk14 fixed a panic
   on a `…` in a guard (`last_name`). Walk18 (2026-11-22, "delta's settings in text"):
   flags and config keys in strings set a setting; delta 0.806 / 0.177, 0 key tests
-  lost; other sets unchanged. Open: delta precision (most lists still 3× the key;
-  enum settings set by a string, `"box ul"`); `#[rstest]` tests are not tests to the
+  lost; other sets unchanged. Walk20 (2026-11-22): a variant built only in match arms
+  is set by the string the code spells it with (`"box ul"`); delta F1 0.226, 0 lost,
+  other sets unchanged. Open: delta precision (most lists still 3× the key); `#[rstest]` tests are not tests to the
   binder (`bind::is_test_fn`; 5 key tests in set 3).
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall

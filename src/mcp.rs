@@ -4298,6 +4298,41 @@ fn unset_tests(
     // (`if enabled { IoStack::Enabled(..) }`). A construction with no such condition
     // (`new_multi_thread` builds `Kind::MultiThread`) needs nothing, so neither does
     // the arm: the functions that call it can be many levels above the test.
+    // A variant built only in match arms (`bits if bits == BOX | UL => BoxWithUnderline`)
+    // is set by the string the code spells it with on one line, outside the tests:
+    // `BoxWithUnderline(style) => (style, "box ul")`. A test needs that string; it is no
+    // need when it is also a default (`default_value = "box"`): delta, 2026-11-22.
+    let variant_strings = |var: &str| -> Option<Vec<String>> {
+        let text = |p: &str, l: usize| {
+            std::fs::read_to_string(root.join(p))
+                .ok()
+                .and_then(|s| s.lines().nth(l.wrapping_sub(1)).map(str::to_string))
+                .unwrap_or_default()
+        };
+        let lines = rows(var);
+        let fns = crate::bind::enclosing_fns(root, var, &lines);
+        let mut out = Vec::new();
+        for ((p, l), lf) in lines.iter().zip(fns) {
+            let t = text(p, *l);
+            if lf.caller_test || !t.contains("=>") || !crate::bind::names_word(&t, var) {
+                continue;
+            }
+            let lits: Vec<&str> = t.split('"').skip(1).step_by(2).collect();
+            let [lit] = lits[..] else { continue };
+            if lit.len() >= 3
+                && lit
+                    .bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b" -_".contains(&c))
+            {
+                out.push(format!("\"{lit}\""));
+            }
+        }
+        out.sort();
+        out.dedup();
+        let defaults = rows("default_value");
+        let default = |q: &str| defaults.iter().any(|(p, l)| text(p, *l).contains(q));
+        (!out.is_empty() && !out.iter().any(|q| default(q))).then_some(out)
+    };
     let variant_need = |v: &str,
                         params_of: &mut HashMap<String, Option<(bool, Vec<String>)>>|
      -> Option<Vec<String>> {
@@ -4316,7 +4351,10 @@ fn unset_tests(
                     && !t.trim_start().starts_with('|')
             })
             .collect();
-        if lines.is_empty() || lines.len() > VARIANT_BUILDS {
+        if lines.is_empty() {
+            return variant_strings(var);
+        }
+        if lines.len() > VARIANT_BUILDS {
             return None;
         }
         let parts = crate::bind::guard_parts(root, var, &lines);
@@ -4476,7 +4514,13 @@ fn unset_tests(
     let words: Vec<String> = words.into_iter().take(64).collect();
     let setters: Vec<Vec<crate::bind::Setter>> = words
         .iter()
-        .map(|w| setters_of(root, w, rows, &files))
+        .map(|w| {
+            if w.starts_with('"') {
+                Vec::new()
+            } else {
+                setters_of(root, w, rows, &files)
+            }
+        })
         .collect();
     let mask = |sets: &[bool]| {
         sets.iter()
