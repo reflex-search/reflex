@@ -1762,3 +1762,31 @@ Changed questions: `config_max_line_length` 227 → 38 tests (34 key),
 
 Still open on delta: most lists are over 3× the key.
 
+### The `likely` regression — 2026-11-22, offline, frozen walk23 / walk24 (2.3.1 dev)
+
+`likely` (the tests whose body names the target, its type or a guard word) was worse
+than the walk list on ripgrep: set 2 likely-first F1 0.492 vs walk F1 0.605. Per
+question, `likely` hurt when the walk list was already short (22–45 tests) and `likely`
+named 1–6 tests: `build_global` 45 tests, F1 0.85 → 0.00; `extract_untagged`,
+`union`, `choose`, `file_type`: 1 test each. It helped on long lists (78–205 tests:
+`add_bytes_printed`, `quit_byte`, `read_from`, delta's `write_hunk_header_raw`).
+
+Rules simulated on the walk23 rows (likely-first F1; tuned / old ripgrep / old tokio /
+set 2 ripgrep / set 2 tokio / set 2 delta):
+
+| rule | F1 |
+| --- | --- |
+| `likely` past 20 tests (walk23) | 0.790 / 0.557 / 0.554 / 0.492 / 0.592 / 0.248 |
+| past 40 | 0.809 / 0.631 / 0.483 / 0.579 / 0.592 / 0.275 |
+| **past 50 (= past 60)** | **0.822 / 0.648 / 0.483 / 0.605 / 0.592 / 0.275** |
+| 3+ marked tests | 0.809 / 0.646 / 0.554 / 0.569 / 0.592 / 0.238 |
+| past 50, or under 30 tests with no `unset` and 3+ marked | 0.822 / 0.648 / 0.554 / 0.605 / 0.592 / 0.275 |
+| never | 0.780 / 0.615 / 0.463 / 0.604 / 0.550 / 0.262 |
+
+Kept: past 50 (`WALK_LIKELY_MIN`). The last rule is best on every set, but its extra
+clause fits 2 old tokio questions (`push_back` 16 tests, `from_histogram` 25); not kept.
+
+Walk24 measured: tuned 0.822 (recall 0.913 → 0.963), old ripgrep 0.648 (0.753 → 0.918),
+old tokio 0.526 (was 0.555), set 2 ripgrep 0.605 (0.735 → 0.906), tokio 0.592 same,
+delta 0.276 (0.570 → 0.612). Walk F1 and recall unchanged, 0 lost. Set 3 checks it.
+

@@ -91,8 +91,9 @@ Open follow-ups (2026-11-10):
   worst: a second trait method of a hopped type had no callers (ripgrep held-out
   recall 0.892 → 0.944, F1 0.598 → 0.611; tuned set unchanged). Walk13: a field
   built from `let w = if COND {…} else { None }` needs what COND needs (the 3 `stats`
-  losses; no key test lost on the 88 questions). Open: `likely` regressions since
-  walk8.
+  losses; no key test lost on the 88 questions). `likely` regression fixed in walk24
+  (2026-11-22): `likely` only past 50 walk tests (was 20); likely-first F1 set 2
+  ripgrep 0.492 → 0.605, delta 0.248 → 0.276, old tokio 0.555 → 0.526.
   Fresh held-out sets (2026-11-22, AGENT_EDGE_RESEARCH.md "Fresh held-out sets 2 and
   3"): set 2 = 77 questions (ripgrep 32, tokio 17, delta 28) for checks; set 3 = 78,
   sealed until a final check. delta (`dandavison/delta` 0.21.2) is a new corpus no rule

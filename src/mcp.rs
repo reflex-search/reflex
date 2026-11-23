@@ -3434,8 +3434,14 @@ const WALK_FUNCTIONS: usize = 300;
 /// callers lead to the `SearcherTester` tests. Without a stop,
 /// a tokio walk reached every runtime test and Haiku 5.5 gave up (2026-11-13).
 const HUB_USES: usize = 40;
-/// A walk that reaches more tests than this marks the likely ones (`likely`).
-const WALK_LIKELY_MIN: usize = 20;
+/// A walk that reaches more tests than this marks the likely ones (`likely`). Under it
+/// the walk list is the better answer: `likely` named 1–6 tests of a 22–45 test list
+/// and missed most of the key (ripgrep `build_global` 45 tests, F1 0.85 → 0.00 with
+/// `likely`). Offline likely-first F1 at 20 → 50 (2026-11-22): tuned 0.790 → 0.822,
+/// ripgrep held-out 0.557 → 0.648, set 2 ripgrep 0.492 → 0.605, delta 0.248 → 0.275,
+/// set 2 tokio 0.592 same; old tokio held-out 0.554 → 0.483 (`push_back`, 16 tests, and
+/// `from_histogram`, 25, lose a right shortlist). The same from 50 to 60.
+const WALK_LIKELY_MIN: usize = 50;
 /// Words of a guard that say nothing about what a test sets up.
 const GUARD_STOP_WORDS: &[&str] = &[
     "self", "Some", "None", "let", "match", "else", "while", "true", "false", "unwrap", "is_some",
