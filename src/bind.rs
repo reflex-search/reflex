@@ -889,7 +889,10 @@ pub fn bodies_set(
                     || file.as_deref().is_some_and(|f| built_flag_sets(f, w))
                     || setters.get(i).is_some_and(|s| {
                         s.iter().any(|(f, args, file)| {
-                            if file.as_ref().is_some_and(|x| Some(x) != here) {
+                            // A flag string (`"-s"`, from `short_flag`): the test passes it.
+                            if f.starts_with('"') {
+                                body.contains(f.as_str())
+                            } else if file.as_ref().is_some_and(|x| Some(x) != here) {
                                 false
                             } else if *args {
                                 sets_word(&body, f)
@@ -1057,7 +1060,14 @@ pub fn sets_word(body: &str, w: &str) -> bool {
             .unwrap_or("")
             .trim()
             .trim_end_matches('(');
-        let copy = head == w || head.ends_with(&format!(".{w}"));
+        // A value computed from the setting itself passes it on too (`||` could turn it
+        // on): delta's `opt.computed.side_by_side = side_by_side_is_active(opt.side_by_side,
+        // …)` and `side_by_side: opt.computed.side_by_side && !is_word_diff()`.
+        let derived = !head.contains("||")
+            && head
+                .match_indices(&format!(".{w}"))
+                .any(|(k, _)| names_word(&head[k + 1..], w));
+        let copy = head == w || head.ends_with(&format!(".{w}")) || derived;
         // A default value is off: `colors: ColorSpecs::default()` in ripgrep's
         // `Config::default` sets no color.
         let default = head == "Default::default" || head.ends_with("::default");
@@ -1100,13 +1110,60 @@ pub fn sets_word(body: &str, w: &str) -> bool {
         }
         let r = rest.trim_start();
         if let Some(v) = r.strip_prefix(':') {
-            return !v.starts_with(':') && on(v);
+            return !v.starts_with(':') && !type_like(v) && on(v);
         }
         if let Some(v) = r.strip_prefix('=') {
             return !v.starts_with(['=', '>']) && on(v);
         }
         false
     })
+}
+
+/// Whether `line` declares `w` with a type, as a parameter or a field: `path: &Path,`,
+/// `pub side_by_side: bool,`.
+pub fn declares(line: &str, w: &str) -> bool {
+    let t = line.trim_start();
+    let t = t.strip_prefix("pub ").unwrap_or(t);
+    let t = t.strip_prefix("mut ").unwrap_or(t);
+    t.strip_prefix(w)
+        .and_then(|r| r.trim_start().strip_prefix(':'))
+        .is_some_and(|v| !v.starts_with(':') && type_like(v))
+}
+
+/// Whether the text after `w:` is a type, so the line declares `w` (a parameter in a
+/// signature over several lines, a struct field): `bool,`, `&str)`, `Option<usize>,`.
+/// `SideBySide::On(..)`, `self.w` and `&self.w` are values.
+fn type_like(v: &str) -> bool {
+    let h = v.trim_start();
+    if let Some(r) = h.strip_prefix('&') {
+        let r = r.trim_start();
+        let r = if r.starts_with('\'') {
+            r.split_once(' ').map_or("", |(_, x)| x)
+        } else {
+            r
+        };
+        let r = r.strip_prefix("mut ").unwrap_or(r);
+        return r.starts_with('[') || type_like(r);
+    }
+    if h.starts_with("impl ") || h.starts_with("dyn ") {
+        return true;
+    }
+    let head = h
+        .split([',', ')', '\n', '{', '=', ';'])
+        .next()
+        .unwrap_or("")
+        .trim();
+    let name = head.split('<').next().unwrap_or("");
+    const PRIM: &[&str] = &[
+        "bool", "char", "str", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32",
+        "i64", "i128", "isize", "f32", "f64",
+    ];
+    PRIM.contains(&name)
+        || (name.starts_with(|c: char| c.is_ascii_uppercase())
+            && name.chars().nth(1).is_some_and(|c| c.is_ascii_lowercase())
+            && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+            && !head.contains("::")
+            && !head.contains('('))
 }
 
 /// The variants for which the method `name` of `path` is true, when its body is a
@@ -5078,6 +5135,30 @@ mod tests {\n\
         // `_` is not a variant: the arms cannot be read.
         assert_eq!(true_variants(root, "a.rs", "quit_early"), None);
         assert_eq!(true_variants(root, "a.rs", "name"), None);
+    }
+
+    #[test]
+    fn a_value_computed_from_the_setting_itself_sets_nothing() {
+        let w = "side_by_side";
+        assert!(!sets_word(
+            "opt.computed.side_by_side =\n        side_by_side_is_active(opt.side_by_side, opt.computed.side_by_side_width);",
+            w
+        ));
+        assert!(!sets_word(
+            "side_by_side: opt.computed.side_by_side && !handlers::hunk::is_word_diff(),",
+            w
+        ));
+        assert!(sets_word("side_by_side: opt.side_by_side || opt.wide,", w));
+        // A parameter or a field declared, not given a value.
+        assert!(!sets_word("    side_by_side: bool,", w));
+        assert!(!sets_word("    side_by_side: &'a mut Option<usize>,", w));
+        assert!(!sets_word("    side_by_side: Option<SideBySide>,", w));
+        assert!(sets_word("side_by_side: SideBySide::On(scope),", w));
+        assert!(sets_word("side_by_side: &self.wide,", w));
+        assert!(sets_word(
+            "opt.computed.side_by_side = is_wide(opt.width);",
+            w
+        ));
     }
 
     #[test]

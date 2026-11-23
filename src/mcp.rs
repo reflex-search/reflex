@@ -4518,7 +4518,9 @@ fn unset_tests(
             if w.starts_with('"') {
                 Vec::new()
             } else {
-                setters_of(root, w, rows, &files)
+                let mut s = setters_of(root, w, rows, &files);
+                s.extend(short_flag(root, w, rows).map(|c| (format!("\"-{c}\""), false, None)));
+                s
             }
         })
         .collect();
@@ -5024,6 +5026,12 @@ fn setters_of(
                         return false;
                     }
                     let t = line_of(p, *l);
+                    // A parameter or field declared (`path: &Path,`) sets nothing, but
+                    // says the word is common: it counts toward `SETTERS_DIRECT`.
+                    if step == 0 && files.contains(p.as_str()) && crate::bind::declares(&t, name) {
+                        elsewhere += 1;
+                        return false;
+                    }
                     if step == 0 || *args {
                         crate::bind::line_sets(&t, name)
                     } else {
@@ -5108,6 +5116,40 @@ fn setters_of(
         round = next;
     }
     out
+}
+
+/// The short flag clap gives the field `w` (`#[arg(short = 's', long = "side-by-side")]`
+/// above `pub side_by_side: SideBySide`). A test that passes `"-s"` sets `w`: delta's
+/// `test_diff_header_relative_paths`.
+fn short_flag(root: &Path, w: &str, rows: &dyn Fn(&str) -> Vec<(String, usize)>) -> Option<char> {
+    for (p, l) in rows(w) {
+        let Ok(text) = std::fs::read_to_string(root.join(&p)) else {
+            continue;
+        };
+        let lines: Vec<&str> = text.lines().collect();
+        if !lines
+            .get(l.wrapping_sub(1))
+            .is_some_and(|t| crate::bind::declares(t, w))
+        {
+            continue;
+        }
+        // The attribute lines right above the field, up to the previous item.
+        for t in lines[..l - 1].iter().rev().take(20) {
+            let t = t.trim();
+            if t.is_empty() || (t.ends_with(',') && t.starts_with("pub ")) || t.ends_with(';') {
+                break;
+            }
+            if let Some(r) = t.split_once("short = '").map(|(_, r)| r) {
+                let mut cs = r.chars();
+                if let (Some(c), Some('\'')) = (cs.next(), cs.next())
+                    && c.is_ascii_alphanumeric()
+                {
+                    return Some(c);
+                }
+            }
+        }
+    }
+    None
 }
 
 /// Whether `w` on `line` is reached through `self`: `self.config.w = ..`, `self.w(..)`.

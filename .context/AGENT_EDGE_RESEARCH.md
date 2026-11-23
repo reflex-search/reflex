@@ -1720,7 +1720,9 @@ Set 2 delta (walk recall / walk F1 / likely-first F1; key tests left out by `uns
 | walk16: + level 9 that also lists its tests | 0.854 / 0.177 / 0.191; 0 lost |
 | walk17: + level 9 for calls only | 0.804 / 0.181 / 0.195; 1 lost |
 | walk18: + `built_flag_sets` | 0.806 / 0.177 / 0.187; 0 lost |
-| walk20: + a variant's string (`variant_strings`) | **0.806 / 0.226 / 0.236; 0 lost** |
+| walk20: + a variant's string (`variant_strings`) | 0.806 / 0.226 / 0.236; 0 lost |
+| walk21: + derived values, declarations | 0.805 / 0.262 / 0.249; 1 lost (and ripgrep worse) |
+| walk22: + declarations count as common, short flags | **0.806 / 0.262 / 0.248; 0 lost** |
 
 Tuned, old held-out ripgrep and tokio, and set 2 ripgrep and tokio: walk18 = walk14,
 0 lost. Example: `hunk_removes_and_adds_lines` 204 tests listed → 36.
@@ -1739,6 +1741,24 @@ strings holds the words between quotes or spaces (`"blue box ul"`). It is no nee
 when the string is also a `default_value`. `write_boxed_with_underline` 194 tests
 listed → 6 (5 key), `write_boxed_with_horizontal_whisker` 88 → 2. Only these 2 of the
 183 questions changed; the other sets are byte-identical.
+
+Walk22 (2026-11-22): `if opt.computed.side_by_side` left out no test, because every
+path "set" `side_by_side` three wrong ways:
+- `set_options` assigns `opt.computed.side_by_side = side_by_side_is_active(opt.side_by_side, …)`
+  and `Config::from` writes `side_by_side: opt.computed.side_by_side && !is_word_diff()`.
+  A value that reads `.w` itself (with no `||`) passes the setting on; it sets nothing.
+- `paint_minus_and_plus_lines` has the parameter `side_by_side: bool,` on its own line.
+  `w: <type>` (`type_like`: a primitive, `&…`, `impl`/`dyn`, `Foo<…>`) declares `w`; it
+  is no value.
+- Short flags: `test_diff_header_relative_paths` passes `"-s"`. `short_flag` reads
+  `#[arg(short = 's', …)]` above the field; a test naming `"-s"` sets the word.
+Walk21 (the first two rules alone) lost ripgrep's `path` need (`from_path` 22 → 88
+tests): the parameter lines had pushed `path` past `SETTERS_DIRECT` (6), the cut for a
+word that many types share. Without them, `Config::default` (`path: true`) credited
+every test. Declarations now count toward that cut without being setters (`declares`).
+Changed questions: `config_max_line_length` 227 → 38 tests (34 key),
+`wrap_minusplus_block` 194 → 34, ripgrep's `write_path`, `start_hyperlink` and
+`end_hyperlink` 18 → 14 (F1 0.62 → 0.73). No other question changed.
 
 Still open on delta: most lists are over 3× the key.
 
