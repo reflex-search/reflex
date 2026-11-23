@@ -107,7 +107,12 @@ Open follow-ups (2026-11-10):
   a declaration (`side_by_side: bool,`) and short clap flags (`"-s"`); delta F1 0.262,
   ripgrep set 2 0.605, 0 lost anywhere. Open: delta precision (most lists still 3× the
   key). `#[rstest]` functions are tests since walk23 (2026-11-22; set 2 unchanged, 5 key
-  tests in set 3 to confirm at the final check).
+  tests in set 3 to confirm at the final check). Set 3 final check (2026-11-23, `c279652`,
+  AGENT_EDGE_RESEARCH.md "Set 3 final check"): walk14 → walk24 delta walk F1 0.277 → 0.396,
+  likely-first ripgrep 0.545 → 0.642, tokio unchanged; set 3 is now used. Open: `unset`
+  drops 3 key tests (`ansi_term_color_equality_key`, need `map_styles`) when the walk
+  stopped at depth before an unguarded path; `set_unified_format` loses 5 to a setting a
+  delta feature turns on (`side-by-side` → `line-numbers`).
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
   0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S

@@ -1790,3 +1790,45 @@ Walk24 measured: tuned 0.822 (recall 0.913 → 0.963), old ripgrep 0.648 (0.753 
 old tokio 0.526 (was 0.555), set 2 ripgrep 0.605 (0.735 → 0.906), tokio 0.592 same,
 delta 0.276 (0.570 → 0.612). Walk F1 and recall unchanged, 0 lost. Set 3 checks it.
 
+
+## Set 3 final check — 2026-11-23, offline, frozen walk14 / walk22 / walk23 / walk24 (2.3.1 dev, `c279652`)
+
+Set 3 (`tasks/tests_holdout3.json`, 78 questions: ripgrep 32, tokio 17, delta 29) was
+sealed until now. It is now used: a cause below was read from it. It is no longer a
+clean held-out set.
+
+| corpus | build | walk recall | walk F1 | likely-first F1 | likely-first recall |
+| --- | --- | --- | --- | --- | --- |
+| ripgrep | walk14 | 0.903 | 0.602 | 0.545 | 0.697 |
+| ripgrep | walk24 | 0.903 | 0.602 | 0.642 | 0.852 |
+| tokio | walk14 | 0.790 | 0.515 | 0.489 | 0.671 |
+| tokio | walk24 | 0.790 | 0.515 | 0.489 | 0.671 |
+| delta | walk14 | 0.810 | 0.277 | 0.246 | 0.496 |
+| delta | walk22 | 0.800 | 0.387 | 0.323 | 0.555 |
+| delta | walk23 | 0.817 | 0.396 | 0.332 | 0.573 |
+| delta | walk24 | 0.817 | 0.396 | 0.398 | 0.652 |
+
+- The walk20–24 rules carry over: delta walk F1 0.277 → 0.396 (set 2: 0.144 → 0.262).
+  9 delta questions fall from ~200 tests to 34–37 (`has_long_lines` F1 0.25 → 0.86,
+  `paint_minus_and_plus_lines` 0.28 → 0.94, `look_ahead_at_hunk` 0.07 → 0.32).
+- `likely` past 50 (walk24) carries over: ripgrep likely-first F1 0.545 → 0.642; 6
+  ripgrep walks of 22–41 tests lose a bad `likely` (`sink_slow` 0.34 → 0.84). Delta
+  0.332 → 0.398. Tokio: no change.
+- `#[rstest]` (walk23): the key test is `test_diff_real_files`
+  (`src/subcommands/diff.rs:134`) in 5 questions. Walk23 lists it in 3
+  (`hostname`, `handle_help_and_version`, `from_args_and_git_config`). The other 2
+  (`parse_first_style`, `ansi_term_color_equality`) stop at `WALK_DEPTH` (8) before
+  `run_app`.
+- **New key-test loss (walk18+)**: `ansi_term_color_equality_key` (`src/style.rs:327`)
+  loses 3 of 10 key tests (`src/handlers/hunk.rs:283, 301, 342`) to `unset` need
+  `map_styles` (`parse_styles_map 45: if let Some(styles_map_str) = &opt.map_styles`).
+  The target has a second, unguarded path: `paint::parse_style_sections`
+  (`src/paint.rs:857`, `styles_map` is `unwrap_or(&empty_map)`) ←
+  `update_diff_style_sections` ← `paint_zero_line` … ← the test. The walk stops at
+  depth (`stopped: "depth"`) before that path reaches any test, so every test it does
+  reach comes through `parse_styles_map`. Cause: `unset` trusts the paths the walk saw
+  when the walk was cut. Walk14 had no `map_styles` unset here (listed all 227).
+- **Old loss (walk14 and earlier)**: `set_unified_format` (`src/features/line_numbers.rs:213`)
+  loses 5 key tests to need `line_numbers` (`new 84: if config.line_numbers`). The tests
+  turn on side-by-side; delta's `side-by-side` feature turns `line-numbers` on. The walk
+  does not see a setting turned on by a feature.
