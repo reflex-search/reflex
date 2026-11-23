@@ -756,7 +756,8 @@ pub(crate) fn is_test_fn(func: Node, src: &str) -> bool {
                     .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
                     .next()
                     .unwrap_or("");
-                if path.rsplit("::").next() == Some("test") {
+                // `#[rstest]` makes a test of each `#[case]` (delta's `subcommands/diff.rs`).
+                if matches!(path.rsplit("::").next(), Some("test" | "rstest")) {
                     return true;
                 }
             }
@@ -5033,9 +5034,12 @@ mod tests {\n\
     async fn t2() { super::go(6); }\n\
     #[test_case(1)]\n\
     fn t3() { super::go(7); }\n\
+    #[rstest]\n\
+    #[case(1)]\n\
+    fn t4(#[case] n: u8) { super::go(n); }\n\
 }\n";
         let root = tree(&[CARGO, ("src/lib.rs", src)]);
-        let lines: Vec<(String, usize)> = [4, 6, 9, 12, 13, 18, 21, 23]
+        let lines: Vec<(String, usize)> = [4, 6, 9, 12, 13, 18, 21, 23, 26]
             .iter()
             .map(|l| ("src/lib.rs".to_string(), *l))
             .collect();
@@ -5045,7 +5049,7 @@ mod tests {\n\
             .collect();
         assert_eq!(
             tests,
-            vec![false, false, false, false, false, true, true, false]
+            vec![false, false, false, false, false, true, true, false, true]
         );
         let g = guards(root.path(), "go", &lines);
         assert_eq!(g[0], Some((3, "if c".to_string())));

@@ -105,8 +105,8 @@ Open follow-ups (2026-11-10):
   other sets unchanged. Walk22 (2026-11-22): a value derived from the setting itself,
   a declaration (`side_by_side: bool,`) and short clap flags (`"-s"`); delta F1 0.262,
   ripgrep set 2 0.605, 0 lost anywhere. Open: delta precision (most lists still 3× the
-  key); `#[rstest]` tests are not tests to the
-  binder (`bind::is_test_fn`; 5 key tests in set 3).
+  key). `#[rstest]` functions are tests since walk23 (2026-11-22; set 2 unchanged, 5 key
+  tests in set 3 to confirm at the final check).
   with a trait hop and guard lines; test-marked `in` tags; `rfx refs SETTER --tests`
   for the tests that turn a guard on. Built 2026-11-16 (`feat/tests-walk`): offline recall
   0.973, F1 0.659 (was 0.615 / 0.564), largest answer 13.4 KB. Live round 1: Sonnet S
