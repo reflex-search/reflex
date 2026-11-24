@@ -140,8 +140,12 @@ Open follow-ups (2026-11-10):
   tests keys (runtime probe, 40 questions per corpus) and callers keys (Go/TS type
   checker; Python runtime, a lower bound); gate passed (52 key tests run alone all ran
   X, 15 non-key tests did not). Baseline today: `--at` errors and `--tests` finds 0
-  tests on these corpora. Next: step 1 (the neutral model, Rust only, no change in
-  results).
+  tests on these corpora. Step 1 done (2026-11-24, `277e54a`): `src/bind/`
+  (model, Rust spec, walk); 938 Rust runs byte-identical, time ±0.3 %. Step 2 done
+  (2026-11-24, `852aa10`): L1 (`in`, `in_test`, `--tests`) in 12 more languages
+  (`src/bind/table.rs`; not Swift, Vue, Svelte); direct key tests found fzf 70/70,
+  hono 117/118, click 67/67. The guard rules move behind the spec in step 3. Next:
+  step 3 (Go L2, then L3).
 
 ---
 
