@@ -133,6 +133,15 @@ Open follow-ups (2026-11-10):
   `LSP`, even nudged: L ≈ A. On tokio `explain` / `impact` (2026-11-11) L made 0 LSP
   calls again: L ≈ A, S 1.10× A, accuracy 1.000 in all arms. Still unmeasured: Opus, more than 1 trial. Results:
   `.context/AGENT_EDGE_RESEARCH.md`.
+- [ ] **Multi-language binder and tests walk** (`.context/MULTI_LANGUAGE_PLAN.md`,
+  approved 2026-11-23): one engine, a spec per language; levels L1 (`in` / `in_test`),
+  L2 (`--at`), L3 (the tests walk). Step 0 done (2026-11-23, 2.3.1 dev): corpora fzf
+  (Go), hono (TypeScript), click (Python) pinned; `benches/efficacy/ml_keys.py` writes
+  tests keys (runtime probe, 40 questions per corpus) and callers keys (Go/TS type
+  checker; Python runtime, a lower bound); gate passed (52 key tests run alone all ran
+  X, 15 non-key tests did not). Baseline today: `--at` errors and `--tests` finds 0
+  tests on these corpora. Next: step 1 (the neutral model, Rust only, no change in
+  results).
 
 ---
 

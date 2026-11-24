@@ -11,6 +11,10 @@ recipe. Every `repo_sha` in `tasks/*.yaml` MUST match a SHA below.
 > original REF-178 "4–6 polyglot repos" wording. A polyglot/large-monorepo expansion
 > (for a genuine cross-*language* category) remains a possible follow-up but is not in
 > the locked scope.
+>
+> **Multi-language keys (2026-11-23).** `fzf` (Go), `hono` (TypeScript) and `click`
+> (Python) are added for `.context/MULTI_LANGUAGE_PLAN.md`: offline keys for the binder
+> and the tests walk in those languages. The Rust sessions are unchanged.
 
 ## Pinned repositories
 
@@ -20,6 +24,9 @@ recipe. Every `repo_sha` in `tasks/*.yaml` MUST match a SHA below.
 | `ripgrep` | `BurntSushi/ripgrep`    | `14.1.1`       | `4649aa9700619f94cf9c66876e9549d83420e16c` | Rust, small/medium, well-understood multi-crate workspace; trigram-friendly. |
 | `tokio`   | `tokio-rs/tokio`        | `tokio-1.46.1` | `ab3ff69cf2258a8c696b2dca89a2cef4ff114c1c` | Rust, medium, async; non-trivial symbol graph — stresses dependency/symbol resolution. |
 | `delta`   | `dandavison/delta`      | `0.21.2`       | `c3962afd01ec627fdadff6422a46e88c72b9f3b4` | Rust, small (35k lines, 551 unit tests), config-driven. Held-out corpus for the `--tests` walk only (2026-11-22): no rule was tuned on it. |
+| `fzf`     | `junegunn/fzf`          | `v0.75.0`      | `c7bf2b8eea25952dd257a466c0afa72faae206fb` | Go, 27k lines, 294 unit tests (3.7 s), option-driven like delta. Multi-language keys (`ml_keys.py`, 2026-11-23). |
+| `hono`    | `honojs/hono`           | `v4.13.21`     | `9075031ea46533ae3b6e5b6c11f8333d67a7d6c2` | TypeScript, 27k lines, 5,137 vitest tests (11 s; `src/`). Multi-language keys. |
+| `click`   | `pallets/click`         | `8.5.1`        | `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` | Python, 12.7k lines, 2,434 pytest tests (4.8 s; `tests/`). Multi-language keys. |
 
 ### Notes on the `reflex` pin
 
@@ -52,6 +59,16 @@ git -C corpus/tokio checkout ab3ff69cf2258a8c696b2dca89a2cef4ff114c1c
 # on NixOS export C_INCLUDE_PATH / LIBRARY_PATH from `nix build nixpkgs#zlib.dev nixpkgs#zlib`.
 git clone --filter=blob:none https://github.com/dandavison/delta.git corpus/delta
 git -C corpus/delta checkout c3962afd01ec627fdadff6422a46e88c72b9f3b4
+
+# Multi-language keys (.context/MULTI_LANGUAGE_PLAN.md step 0). The key work copies in
+# $COMPILER_KEYS_WORK need the dependencies: `pnpm install --frozen-lockfile` (hono),
+# `uv venv .venv && uv pip install -p .venv -e . pytest` (click).
+git clone --filter=blob:none https://github.com/junegunn/fzf.git corpus/fzf
+git -C corpus/fzf checkout c7bf2b8eea25952dd257a466c0afa72faae206fb
+git clone --filter=blob:none https://github.com/honojs/hono.git corpus/hono
+git -C corpus/hono checkout 9075031ea46533ae3b6e5b6c11f8333d67a7d6c2
+git clone --filter=blob:none https://github.com/pallets/click.git corpus/click
+git -C corpus/click checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
 ```
 
 For the `reflex` repo, the corpus checkout is this repository itself at `d2935f4`; the

@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Tests answer keys for Go, TypeScript and Python corpora, from a test run
+(step 0 of .context/MULTI_LANGUAGE_PLAN.md). The Rust keys come from tests_keys.py.
+
+The trick is the one tests_keys.py uses. Put a marker at the start of one function's
+body in a scratch copy of the corpus, run the unit tests, and read which tests ran it.
+So the key is "every test that runs this function", through any call chain. No arm's
+own tool (Reflex, a language server, grep) writes it. The marker goes where each
+language's own parser says the body starts (ml/godefs.go, ml/tsdefs.cjs, Python `ast`).
+
+How each runner names the test that ran the marker:
+- Go: `println` writes to the test's output; `go test -json -parallel 1` names the
+  running test on each output line. A subtest counts as its top-level `TestX`.
+- TypeScript (vitest): the marker appends the running task (`__vitest_worker__.current`:
+  its file, its line with `--includeTaskLocation`, its full name) to a file.
+- Python (pytest): the marker appends `PYTEST_CURRENT_TEST` to a file. A fixture's
+  setup counts for its test.
+
+A test is keyed by the line of its definition: `func TestX`, the `it(`/`test(` call,
+the `def test_x`. A test that cannot be located drops the question, as in
+tests_keys.py. Candidates follow session_bench.candidates: a name defined once in the
+scope, with 5-30 whole-word occurrences in 2+ files.
+
+  ml_keys.py tests --repos fzf hono click --per-repo 12 --out tasks/ml_tests_keys.json
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import collections
+import hashlib
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).parent.resolve()
+KEYS_WORK = Path(os.environ.get("COMPILER_KEYS_WORK", "/scratch/cache/compiler-keys"))
+MARK = "@@REFLEX_TESTS_PROBE@@"
+HOT_MARKS = 2_000_000
+
+# scope: where the probed functions live; count: where their occurrences are counted
+# (the tests too, when they sit outside the scope); test: the test command.
+REPOS = {
+    "fzf": {"lang": "go", "scope": "src", "count": ["src"],
+            "test": ["go", "test", "-count=1", "-json", "-parallel", "1", "./src/..."]},
+    "hono": {"lang": "ts", "scope": "src", "count": ["src"], "tsconfig": "tsconfig.spec.json",
+             "test": ["node_modules/.bin/vp", "test", "--run", "--project", "main", "src"]},
+    "click": {"lang": "python", "scope": "src/click", "count": ["src", "tests"],
+              "test": [".venv/bin/pytest", "-q", "-p", "no:cacheprovider", "-p", "no:randomly"]},
+}
+RG_TYPE = {"go": "go", "ts": "ts", "python": "py"}
+
+
+# ---------------------------------------------------------------------------
+# definitions: {file (relative), name, recv, line, end, body}
+# ---------------------------------------------------------------------------
+
+def py_defs(tree: Path, scope: str) -> list[dict]:
+    """Functions and methods; `body` is the line the marker goes on (the first
+    statement after the docstring) and `indent` its column. One-line bodies are left
+    out."""
+    out = []
+    for f in sorted((tree / scope).rglob("*.py")):
+        src = f.read_text()
+        mod = ast.parse(src)
+
+        def visit(node, owner):
+            for ch in ast.iter_child_nodes(node):
+                if isinstance(ch, ast.ClassDef):
+                    visit(ch, ch.name)
+                elif isinstance(ch, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    body = ch.body
+                    first = body[0]
+                    doc = (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
+                           and isinstance(first.value.value, str))
+                    if first.lineno == ch.lineno:
+                        pass
+                    elif doc and len(body) == 1:
+                        out.append(dict(file=str(f.relative_to(tree)), name=ch.name, recv=owner,
+                                        line=ch.lineno, end=ch.end_lineno,
+                                        body=first.end_lineno + 1, indent=first.col_offset))
+                    else:
+                        st = body[1] if doc else first
+                        out.append(dict(file=str(f.relative_to(tree)), name=ch.name, recv=owner,
+                                        line=ch.lineno, end=ch.end_lineno,
+                                        body=st.lineno, indent=st.col_offset))
+                    visit(ch, owner)
+                else:
+                    visit(ch, owner)
+
+        visit(mod, "")
+    return out
+
+
+def defs(repo: str, tree: Path) -> list[dict]:
+    r = REPOS[repo]
+    if r["lang"] == "python":
+        return py_defs(tree, r["scope"])
+    if r["lang"] == "go":
+        cmd = ["go", "run", str(HERE / "ml" / "godefs.go"), str(tree / r["scope"])]
+    else:
+        cmd = ["node", str(HERE / "ml" / "tsdefs.cjs"), str(tree / "node_modules" / "typescript"),
+               str(tree / r["scope"])]
+    rows = [json.loads(l) for l in subprocess.run(cmd, capture_output=True, text=True,
+                                                  check=True).stdout.splitlines()]
+    for d in rows:
+        d["file"] = os.path.relpath(d["file"], tree)
+    return rows
+
+
+def candidates(repo: str, tree: Path) -> list[dict]:
+    """Definitions whose name is defined once in the scope and has 5-30 whole-word
+    occurrences in 2+ files of the language under `count`, in a stable (hash) order."""
+    r = REPOS[repo]
+    ds = defs(repo, tree)
+    by_name = collections.Counter(d["name"] for d in ds)
+    out = []
+    for d in ds:
+        if by_name[d["name"]] != 1 or len(d["name"]) < 4 or d["name"] in ("constructor", "init"):
+            continue
+        hits = subprocess.run(["rg", "--no-heading", "-n", "-w", "-t", RG_TYPE[r["lang"]], d["name"],
+                               *r["count"]], cwd=tree, capture_output=True, text=True).stdout.splitlines()
+        files = {h.split(":", 1)[0] for h in hits}
+        if 5 <= len(hits) <= 30 and len(files) >= 2:
+            out.append((hashlib.sha1(d["name"].encode()).hexdigest(), d))
+    out.sort(key=lambda o: o[0])
+    return [o[1] for o in out]
+
+
+# ---------------------------------------------------------------------------
+# markers
+# ---------------------------------------------------------------------------
+
+def with_marker(lang: str, src: bytes, d: dict, markfile: str) -> bytes:
+    if lang == "go":
+        b = d["body"]
+        assert src[b - 1:b] == b"{", (d, src[b - 1:b])
+        return src[:b] + f' println("{MARK}");'.encode() + src[b:]
+    if lang == "ts":
+        u = src.decode().encode("utf-16-le")
+        b = d["body"] * 2
+        assert u[b - 2:b].decode("utf-16-le") == "{", d
+        # One line per test (a hot function would write millions).
+        # vitest's running task (`--includeTaskLocation` gives it its line): the name
+        # alone is not enough, a file can hold two tests of the same name.
+        m = ("{ const __rfx = (globalThis as any).__vitest_worker__?.current; "
+             "const __rfx_k = JSON.stringify([__rfx?.file?.filepath, __rfx?.location?.line, "
+             "__rfx?.type, __rfx?.fullName]); "
+             "const __rfx_s = ((globalThis as any).__rfx_seen ??= new Set()); "
+             "if (!__rfx_s.has(__rfx_k)) { __rfx_s.add(__rfx_k); "
+             "(globalThis as any).process?.getBuiltinModule?.('fs')?.appendFileSync("
+             f"{json.dumps(markfile)}, __rfx_k + '\\n') }} }}")
+        return (u[:b].decode("utf-16-le") + m + u[b:].decode("utf-16-le")).encode()
+    lines = src.decode().split("\n")
+    what = '__import__("os").environ.get("PYTEST_CURRENT_TEST", "?")'
+    if d.get("callers"):
+        # The frame that called this function: "file:line:function".
+        what = ('(lambda f: f"{f.f_code.co_filename}:{f.f_lineno}:{f.f_code.co_name}")'
+                '(__import__("sys")._getframe(1))')
+    # One line per value (a hot function would write millions); os.open leaves no
+    # unclosed file object (click's pytest settings make that warning an error).
+    m = (" " * d["indent"] + '(lambda s, k, os: k in s or (s.add(k), (lambda fd: (os.write(fd, (k + "\\n")'
+         f'.encode()), os.close(fd)))(os.open({markfile!r}, os.O_WRONLY | os.O_APPEND | os.O_CREAT))))'
+         f'(__import__("builtins").__dict__.setdefault("_rfx_seen", set()), {what}, __import__("os"))')
+    lines.insert(d["body"] - 1, m)
+    return "\n".join(lines).encode()
+
+
+# ---------------------------------------------------------------------------
+# runs: the set of raw test ids that ran the marker, or None (the run failed)
+# ---------------------------------------------------------------------------
+
+def run(repo: str, tree: Path, markfile: str) -> tuple[set[str] | None, str, dict]:
+    r = REPOS[repo]
+    cmd = list(r["test"])
+    if "/" in cmd[0]:
+        cmd[0] = str(tree / cmd[0])
+    if r["lang"] == "ts":
+        cmd += ["--includeTaskLocation"]
+    # The output is read line by line and only its tail is kept: a Go marker in a hot
+    # function prints millions of lines (2026-11-23: 42 GB held in memory). Past
+    # HOT_MARKS marker lines the run stops; such a function is not a question.
+    reached, failed, marks_seen, tail = set(), False, 0, collections.deque(maxlen=200)
+    t0 = time.time()
+    proc = subprocess.Popen(cmd, cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, errors="replace")
+    try:
+        for l in proc.stdout:
+            if r["lang"] != "go" or MARK not in l:
+                tail.append(l)
+            if time.time() - t0 > 900:
+                return None, "timeout", {}
+            if r["lang"] != "go":
+                continue
+            if "[build failed]" in l or "[setup failed]" in l:
+                failed = True
+            if MARK not in l:
+                continue
+            marks_seen += 1
+            if marks_seen > HOT_MARKS:
+                return None, "hot", {}
+            try:
+                e = json.loads(l)
+            except ValueError:
+                continue
+            if e.get("Test"):
+                reached.add(e["Package"] + " " + e["Test"].split("/")[0])
+        proc.wait()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    raw = "".join(tail)
+    if r["lang"] == "go":
+        return (None if failed or proc.returncode else reached), raw, {}
+    if proc.returncode:
+        return None, raw, {}
+    # split("\n"), not splitlines(): a test name can hold U+2028.
+    marks = Path(markfile).read_text().split("\n")[:-1] if Path(markfile).exists() else []
+    if r["lang"] == "ts":
+        reached = set()
+        for m in marks:
+            p, line, kind, n = json.loads(m)
+            reached.add("\0".join([p or "", str(line or ""), kind or "", n or ""]))
+        return reached, raw, {}
+    return {re.sub(r" \((?:setup|call|teardown)\)$", "", m) for m in marks if m != "?"}, raw, {}
+
+
+def go_packages(tree: Path) -> dict[str, str]:
+    out = subprocess.run(["go", "list", "-f", "{{.ImportPath}} {{.Dir}}", "./..."], cwd=tree,
+                         capture_output=True, text=True, check=True).stdout
+    return {l.split(" ", 1)[0]: os.path.relpath(l.split(" ", 1)[1], tree) for l in out.splitlines()}
+
+
+def locate(repo: str, tree: Path, tid: str, locs: dict, cache: dict) -> str | None:
+    """`path:line` of the definition of the test that `tid` names, or None."""
+    lang = REPOS[repo]["lang"]
+    if lang == "go":
+        pkg, name = tid.split(" ", 1)
+        if "pkgs" not in cache:
+            cache["pkgs"] = go_packages(tree)
+        d = cache["pkgs"].get(pkg)
+        if d is None:
+            return None
+        hits = []
+        for f in sorted((tree / d).glob("*_test.go")):
+            for i, l in enumerate(f.read_text().split("\n")):
+                if re.match(rf"func {re.escape(name)}\(", l):
+                    hits.append(f"{os.path.relpath(f, tree)}:{i + 1}")
+        return hits[0] if len(hits) == 1 else None
+    if lang == "ts":
+        # A suite hook (`beforeAll`) runs with the suite as its task: no test to name.
+        path, line, kind, _ = tid.split("\0")
+        if kind != "test" or not path or not line:
+            return None
+        return f"{os.path.relpath(path, tree)}:{line}"
+    # python: tests/test_x.py::Class::test_name[params]
+    # A parametrize id can hold `::` itself: drop the `[...]` part first.
+    parts = re.sub(r"\[.*\]$", "", tid).split("::")
+    path, chain = parts[0], parts[1:]
+    f = tree / path
+    if not f.exists() or not chain:
+        return None
+    node = ast.parse(f.read_text())
+    for i, nm in enumerate(chain):
+        kids = [c for c in ast.iter_child_nodes(node)
+                if isinstance(c, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and c.name == nm]
+        if len(kids) != 1:
+            return None
+        node = kids[0]
+    return f"{path}:{node.lineno}"
+
+
+def probe(repo: str, tree: Path, d: dict) -> dict:
+    """The tests key of definition `d`, or a dict with `skip` saying why there is none."""
+    lang = REPOS[repo]["lang"]
+    f = tree / d["file"]
+    src = f.read_bytes()
+    where = f"{d['file']}:{d['line']}"
+    base = {"name": d["name"], "where": where, "recv": d["recv"], "lang": lang}
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+        markfile = os.path.join(tmp, "marks")
+        f.write_bytes(with_marker(lang, src, d, markfile))
+        t0 = time.time()
+        try:
+            reached, raw, locs = run(repo, tree, markfile)
+        finally:
+            f.write_bytes(src)
+        secs = round(time.time() - t0)
+    if reached is None:
+        why = raw if raw in ("hot", "timeout") else "run failed"
+        return {**base, "skip": why, "seconds": secs, "tail": raw[-2000:]}
+    if not reached:
+        return {**base, "skip": "no test", "seconds": secs}
+    tests, cache = set(), {}
+    for tid in sorted(reached):
+        loc = locate(repo, tree, tid, locs, cache)
+        if loc is None:
+            return {**base, "skip": "unlocated", "unlocated": tid.replace("\0", " :: "), "seconds": secs}
+        tests.add(loc)
+    names = sorted(t.replace("\0", " :: ") for t in reached)
+    return {**base, "tests": sorted(tests), "test_names": names, "seconds": secs}
+
+
+def checker_uses(repo: str, tree: Path) -> dict[str, list[dict]]:
+    """`path:line` of each definition -> every use the type checker resolves to it
+    (ml/gouses, ml/tsuses.cjs): [{file, line, caller}]."""
+    r = REPOS[repo]
+    if r["lang"] == "go":
+        cmd, cwd = ["go", "run", ".", str(tree), r["scope"]], HERE / "ml" / "gouses"
+    else:
+        cmd, cwd = ["node", str(HERE / "ml" / "tsuses.cjs"), str(tree / "node_modules" / "typescript"),
+                    str(tree / r["tsconfig"]), str(tree / r["scope"])], tree
+    out = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=True).stdout
+    rows = [json.loads(l) for l in out.splitlines()]
+    return {f"{d['file']}:{d['line']}": d["uses"] or [] for d in rows}
+
+
+def callers_key(repo: str, tree: Path, d: dict, uses: dict | None) -> dict:
+    """The callers key of definition `d`: `sites` (the lines that use it, in the
+    `count` dirs) and `callers` (the named functions around them). Go and TypeScript:
+    from the type checker. Python: the callers the test run reaches (a lower bound)."""
+    r = REPOS[repo]
+    where = f"{d['file']}:{d['line']}"
+    base = {"name": d["name"], "where": where, "recv": d["recv"], "lang": r["lang"]}
+    inside = lambda f: any(f == c or f.startswith(c + "/") for c in r["count"])
+    if r["lang"] != "python":
+        us = [u for u in uses.get(where, []) if inside(u["file"])]
+        return {**base, "source": "checker", "sites": sorted({f"{u['file']}:{u['line']}" for u in us}),
+                "callers": sorted({u["caller"] for u in us if u["caller"]})}
+    f = tree / d["file"]
+    src = f.read_bytes()
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+        markfile = os.path.join(tmp, "marks")
+        f.write_bytes(with_marker("python", src, {**d, "callers": True}, markfile))
+        try:
+            proc = subprocess.run([str(tree / r["test"][0]), *r["test"][1:]], cwd=tree,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900)
+        finally:
+            f.write_bytes(src)
+        if proc.returncode:
+            return {**base, "skip": "run failed", "tail": proc.stdout[-2000:]}
+        marks = Path(markfile).read_text().split("\n")[:-1] if Path(markfile).exists() else []
+    sites, callers = set(), set()
+    for m in marks:
+        path, line, fn = m.rsplit(":", 2)
+        p = os.path.relpath(path, tree)
+        if p == d["file"] and int(line) > d["body"]:
+            line = str(int(line) - 1)  # below the marker line, which the probe added
+        if not p.startswith("..") and inside(p):
+            sites.add(f"{p}:{line}")
+            if fn not in ("<module>", "<lambda>", "<listcomp>", "<genexpr>"):
+                callers.add(fn)
+    return {**base, "source": "runtime", **split_dynamic(tree, d["name"], sites, callers)}
+
+
+def split_dynamic(tree: Path, name: str, sites: set, callers: set) -> dict:
+    """A runtime caller line that does not name the function (`callback(*args)`, a `for`
+    over a generator, `__del__` from the collector) is a real call no static reader
+    can see: it goes to `dynamic_sites`, out of the key, like the checker keys."""
+    word = re.compile(rf"\b{re.escape(name)}\b")
+    keep, dyn = [], []
+    for s in sorted(sites):
+        p, n = s.rsplit(":", 1)
+        text = (tree / p).read_text().split("\n")[int(n) - 1]
+        (keep if word.search(text) else dyn).append(s)
+    return {"sites": keep, "dynamic_sites": dyn, "callers": sorted(callers),
+            "note": "lower bound: only the callers the tests run"}
+
+
+def clean(tree: Path) -> None:
+    dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=tree,
+                           capture_output=True, text=True).stdout.strip()
+    if dirty:
+        sys.exit(f"{tree} has edits (a stopped probe?): restore with git checkout first\n{dirty}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("what", choices=["tests", "callers", "candidates"])
+    ap.add_argument("--repos", nargs="+", default=list(REPOS))
+    ap.add_argument("--per-repo", type=int, default=12)
+    ap.add_argument("--max-tests", type=int, default=20)
+    ap.add_argument("--max-probes", type=int, default=60, help="stop a repo after this many")
+    ap.add_argument("--out")
+    args = ap.parse_args()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    if args.what == "candidates":
+        for repo in args.repos:
+            c = candidates(repo, KEYS_WORK / repo)
+            print(repo, len(c), [f"{d['name']}@{d['file']}:{d['line']}" for d in c[:10]])
+        return
+    out_path = Path(args.out)
+    if args.what == "callers":
+        # Every candidate gets a key; a scorer picks the ones with 1-25 sites.
+        done = json.loads(out_path.read_text()) if out_path.exists() else {"keys": []}
+        for repo in args.repos:
+            tree = KEYS_WORK / repo
+            clean(tree)
+            have = {k["where"] for k in done["keys"] if k["repo"] == repo}
+            uses = None if REPOS[repo]["lang"] == "python" else checker_uses(repo, tree)
+            for d in candidates(repo, tree)[:args.max_probes]:
+                if f"{d['file']}:{d['line']}" in have:
+                    continue
+                k = {"repo": repo, **callers_key(repo, tree, d, uses)}
+                done["keys"].append(k)
+                print(repo, k["name"], k["where"], "->", k.get("skip") or f"{len(k['sites'])} sites",
+                      flush=True)
+                out_path.write_text(json.dumps(done, indent=1) + "\n")
+        return
+    done = json.loads(out_path.read_text()) if out_path.exists() else {"sessions": [], "probes": []}
+    for repo in args.repos:
+        tree = KEYS_WORK / repo
+        clean(tree)
+        probes = [p for p in done["probes"] if p["repo"] == repo]
+        # A probe that failed to locate a test is tried again (the locator may be fixed).
+        probes = [p for p in probes if p.get("skip") != "unlocated"]
+        tried = {p["name"] for p in probes}
+        keep = lambda p: "tests" in p and 1 <= len(p["tests"]) <= args.max_tests
+        n = 0
+        for d in candidates(repo, tree):
+            if sum(map(keep, probes)) >= args.per_repo or n >= args.max_probes:
+                break
+            if d["name"] in tried:
+                continue
+            n += 1
+            k = {"repo": repo, **probe(repo, tree, d)}
+            probes.append(k)
+            print(repo, k["name"], k["where"], "->",
+                  k.get("skip", "") + (" " + k.get("unlocated", "") if k.get("unlocated") else "")
+                  if "skip" in k else f"{len(k['tests'])} tests in {k['seconds']}s", flush=True)
+            done["probes"] = [p for p in done["probes"] if p["repo"] != repo] + probes
+            steps = [{"kind": "tests", "key": p, "expected": p["tests"]} for p in probes if keep(p)]
+            done["sessions"] = [s for s in done["sessions"] if s["repo"] != repo] + [
+                {"id": f"{repo}-session-tests", "repo": repo, "kind": "tests", "steps": steps}]
+            out_path.write_text(json.dumps(done, indent=1) + "\n")
+        print(f"{repo}: {sum(map(keep, probes))} questions -> {out_path}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

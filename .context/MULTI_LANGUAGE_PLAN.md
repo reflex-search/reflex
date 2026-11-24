@@ -1,6 +1,6 @@
-# Multi-language binder and tests walk — plan (2026-11-21, proposed)
+# Multi-language binder and tests walk — plan (2026-11-21, approved 2026-11-23)
 
-Status: **proposed, waiting for approval.** No code is changed by this plan yet.
+Status: **approved; step 0 done (2026-11-23); step 1 next.** See "Step 0 log" at the end.
 
 ## Why
 
@@ -190,3 +190,83 @@ and no port ships without a measured win.
    language.
 3. Order: L1 everywhere, then Go, TypeScript, Python, then the rest.
 4. Corpora: one per language from the candidates above, picked in step 0.
+
+## Step 0 log (2026-11-23, Reflex 2.3.1 dev)
+
+### Corpora (pinned in `benches/efficacy/repos.md`)
+
+Chosen by test-suite speed (the probe runs the whole suite once per question) and size:
+
+| Language | Corpus | Source lines | Tests | Suite time | Why |
+| --- | --- | --- | --- | --- | --- |
+| Go | `junegunn/fzf` v0.75.0 | 27,283 | 294 | 3.7 s | Option-driven CLI, like delta; mid-size |
+| TypeScript | `honojs/hono` v4.13.21 | 26,797 | 5,137 | 11 s | Classes, options objects, colocated `src/**/*.test.ts` |
+| Python | `pallets/click` 8.5.1 | 12,706 | 2,434 | 4.8 s | `Context` settings, many guards |
+
+Rejected: cobra (6.9k lines) and gin (8.1k lines) are too small for a deep walk; zod
+needs the `nub` package manager and its test setup throws on any console output;
+marked's tests are Markdown spec files run by one runner (no distinct test functions);
+date-fns is flat (each function has its own test file); httpx's suite ran past 10
+minutes. hono's `build/` tests (5 failures without a build) are outside the `src` scope.
+
+### Keys (`benches/efficacy/ml_keys.py`)
+
+- **Tests keys** (`ml_keys.py tests`): the runtime probe. The marker goes where the
+  language's own parser says the body starts (`ml/godefs.go` with `go/ast`,
+  `ml/tsdefs.cjs` with the corpus's TypeScript, Python `ast`), never where Reflex says.
+  - Go: `println` marker; `go test -json -parallel 1` names the running test; subtests
+    count as their top-level `TestX`.
+  - TypeScript: the marker appends vitest's `expect.getState()` test path and name to a
+    file (`globalThis[Symbol.for('$$jest-matchers-object')]`,
+    `process.getBuiltinModule('fs')`); the JSON reporter with `--includeTaskLocation`
+    gives the `it(` line.
+  - Python: the marker appends `PYTEST_CURRENT_TEST` to a file, with `with open(...)`
+    after the docstring (click's pytest settings make an unclosed file an error).
+- **Callers keys** (`ml_keys.py callers`): changed from the plan. Adding a parameter and
+  reading the errors does not work in Go: a package that fails to compile stops every
+  package that imports it, so their callers are never reported. Instead the type
+  checker resolves every identifier: Go `golang.org/x/tools/go/packages` + `go/types`
+  (`ml/gouses`), TypeScript the checker API on `tsconfig.spec.json` (`ml/tsuses.cjs`).
+  Same answer as the compiler errors, one pass per corpus, no edits. Import and export
+  specifiers are left out (as Rust `use` lines). Python: the marker writes its caller
+  frame during the test run; that key is a lower bound (only the callers tests reach).
+- Hand check of callers keys (5 per language, vs `rg -w`): every `rg`-only line in fzf
+  and hono was a comment, a string, an import/export list or a different same-name
+  local (`restart` closure in fzf `core.go`). No key-only line.
+- **Hot functions (2026-11-23).** The first full run held 42 GB: fzf's
+  `Chars.IsBytes` is called millions of times, a Go `println` marker printed on every
+  call, and the script read the whole `go test -json` output into memory. Fixed: the
+  output is read line by line (only a 200-line tail is kept) and past 2,000,000 marker
+  lines the run stops and the probe is recorded as `hot` (5 s, 162 MB peak on the same
+  probe). The TypeScript and Python markers now write each test once (a `Set` on
+  `globalThis` / `builtins`); the keys of 3 re-run probes were identical.
+
+### Results (2026-11-23)
+
+Tests keys (`benches/efficacy/tasks/ml_tests_keys.json`): 40 questions per corpus, each
+reached by 1-20 tests (the Rust rule). Every probe is kept in `probes`, hubs too, so
+another set can be cut without a test run.
+
+| Corpus | Probes | Questions | Median tests | Probes over 20 tests | Dropped |
+| --- | --- | --- | --- | --- | --- |
+| fzf | 63 | 40 | 3 | 1 | 20 no test, 2 hot |
+| hono | 80 | 40 | 5 | 31 | 9 unlocated |
+| click | 63 | 40 | 5 | 17 | 5 no test, 1 unlocated |
+
+- hono unlocated: tests made by a helper in a shared case file (the router suites;
+  vitest gives no line in the test file) and code that runs when a test file loads
+  (the task is the file's suite). Both drop the question, as a test made by a macro
+  does in Rust.
+- Callers keys (`tasks/ml_callers_keys.json`): every candidate; 1-25 sites: fzf 151 of
+  156, hono 144 of 159, click 60 of 78. click: 5 keys had runtime callers whose line
+  does not name the function (a callback, a `for` over a generator, `__del__`,
+  `fileno` from `input()`); they go to `dynamic_sites`, out of the key. A first run
+  put same-file sites 1 line low (the marker adds a line); fixed.
+- **Gate (test alone, `ml/check_tests_keys.py`):** 5 questions per corpus; each key
+  test (up to 4 per question, 52 in all) run alone with the marker printed it; 1
+  non-key test of the same file per question (15) did not. Notes: vitest is run by
+  `file:line` (an `it.each` line runs all its cases; one hono test fails alone because
+  it depends on the test before it, which does not change what it runs).
+- Baseline on these corpora (2.3.1 dev): `rfx refs X` works (plain text binding);
+  `--at` fails ("only Rust definitions can be bound for now"); `--tests` finds 0 tests
+  (no Go/TS/Python row is marked `in_test`).
