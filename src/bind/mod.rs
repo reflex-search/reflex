@@ -1,0 +1,142 @@
+//! The binder and the `tests` walk: one engine, one spec per language
+//! (`.context/MULTI_LANGUAGE_PLAN.md`).
+//!
+//! - [`model`]: what every spec answers in the same shape (verdicts, the definition
+//!   at `at`, the function a line is in, guards).
+//! - [`Spec`]: what one language provides, by level. L1: the function and the test a
+//!   line is in. L2: `--at` (which lines use one definition). L3: the `tests` walk
+//!   with guards and settings.
+//! - `rust`: the Rust spec, the first one (every level).
+//! - `walk`: the `tests` walk, on top of a spec.
+//!
+//! The front ends call the functions of this module; they pick the spec from each
+//! file's language.
+
+mod model;
+mod rust;
+pub(crate) mod walk;
+
+use anyhow::{Result, bail};
+use std::path::Path;
+
+use crate::models::Language;
+
+pub use model::*;
+// The L3 rules of the walk. They read Rust source and Rust guard text, and the walk
+// calls them directly: they move behind the spec when a second language reaches L3
+// (plan step 3, Go), so that two languages shape that part of the trait.
+pub use rust::{
+    bodies_set, bound_names, call_args, calls_fn, declares, fn_expr, fn_params, fn_tail,
+    guard_parts, guard_parts_outer, guards, impl_of, let_value, line_sets, names_in_string,
+    names_word, sets_word, true_variants,
+};
+
+/// What one language gives the binder and the walk. A language implements the levels
+/// it has; the defaults say "not for this language".
+pub trait Spec: Sync {
+    /// The language of the files this spec reads.
+    fn language(&self) -> Language;
+
+    /// L1: for each line (all of this spec's language), the function it is in, whether
+    /// that function is a test, and whether the line defines a function named `name`.
+    fn enclosing_fns(&self, root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<LineFn>;
+
+    /// L1: whether each line is test code that is not itself a test function (a test
+    /// helper): the walk goes on past a hub through these.
+    fn in_test_code(&self, root: &Path, lines: &[(String, usize)]) -> Vec<bool>;
+
+    /// L1: whether the body of the function named on each line mentions one of
+    /// `words` as a whole identifier.
+    fn bodies_name(&self, root: &Path, lines: &[(String, usize)], words: &[String]) -> Vec<bool>;
+
+    /// L2: sort `lines` (code lines that name `name`) by what they refer to, for the
+    /// function `name` defined at `at` (`path:line`).
+    fn bind(
+        &self,
+        _root: &Path,
+        at: &str,
+        _name: &str,
+        _lines: &[(String, usize)],
+        _type_defs: &dyn Fn(&str) -> Vec<(String, usize)>,
+    ) -> Result<Binding> {
+        let (at_path, _) = parse_at(at)?;
+        bail!("at: only Rust definitions can be bound for now ({at_path})")
+    }
+
+    /// L2: a regex for the lines that define a type named `t` (`type_defs` of
+    /// [`Spec::bind`]); None when the language has no such lines.
+    fn type_def_pattern(&self, _t: &str) -> Option<String> {
+        None
+    }
+
+    /// L3: the `tests` walk runs on this language.
+    fn walks(&self) -> bool {
+        false
+    }
+}
+
+/// The spec for a file, by its language; None when the language has none yet.
+pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
+    match Language::from_path(Path::new(path)) {
+        Language::Rust => Some(&rust::RUST),
+        _ => None,
+    }
+}
+
+/// Run `f` once per spec on that spec's lines, and put each answer back in input
+/// order. Lines with no spec get `T::default()`.
+fn by_spec<T: Clone + Default>(
+    lines: &[(String, usize)],
+    f: impl Fn(&dyn Spec, &[(String, usize)]) -> Vec<T>,
+) -> Vec<T> {
+    let mut out = vec![T::default(); lines.len()];
+    let mut groups: Vec<(&'static dyn Spec, Vec<usize>)> = Vec::new();
+    for (i, (p, _)) in lines.iter().enumerate() {
+        let Some(s) = spec_for(p) else { continue };
+        match groups
+            .iter_mut()
+            .find(|(g, _)| g.language() == s.language())
+        {
+            Some((_, idx)) => idx.push(i),
+            None => groups.push((s, vec![i])),
+        }
+    }
+    for (s, idx) in groups {
+        let mine: Vec<(String, usize)> = idx.iter().map(|&i| lines[i].clone()).collect();
+        for (i, v) in idx.into_iter().zip(f(s, &mine)) {
+            out[i] = v;
+        }
+    }
+    out
+}
+
+/// [`LineFn`] for each line (default: no spec for its language, or the file cannot be
+/// read).
+pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<LineFn> {
+    by_spec(lines, |s, l| s.enclosing_fns(root, name, l))
+}
+
+/// [`Spec::in_test_code`] for each line (false: no spec).
+pub fn in_test_code(root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
+    by_spec(lines, |s, l| s.in_test_code(root, l))
+}
+
+/// [`Spec::bodies_name`] for each line (false: no spec).
+pub fn bodies_name(root: &Path, lines: &[(String, usize)], words: &[String]) -> Vec<bool> {
+    by_spec(lines, |s, l| s.bodies_name(root, l, words))
+}
+
+/// [`Spec::bind`], by the spec of the file at `at`.
+pub fn bind(
+    root: &Path,
+    at: &str,
+    name: &str,
+    lines: &[(String, usize)],
+    type_defs: &dyn Fn(&str) -> Vec<(String, usize)>,
+) -> Result<Binding> {
+    let (at_path, _) = parse_at(at)?;
+    match spec_for(&at_path) {
+        Some(s) => s.bind(root, at, name, lines, type_defs),
+        None => bail!("at: only Rust definitions can be bound for now ({at_path})"),
+    }
+}

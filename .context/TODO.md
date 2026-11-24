@@ -22,7 +22,7 @@ trimming) and absorbs backlog §2.
 
 Open follow-ups (2026-11-10):
 - [ ] `rfx refs X --at path:line` (MCP `find_references` `at`, hidden): built
-  (`src/bind.rs`, Rust only), scored offline: site F1 0.989 tuning, 0.953 and 0.951 on
+  (`src/bind/`, Rust only), scored offline: site F1 0.989 tuning, 0.953 and 0.951 on
   two blind held-out sets (0.663 / 0.734 without `--at`). In the skill and the SessionStart hook. Live
   (2026-11-11): agents never pass `--at`; what moved cost was `[in f]` on every use and
   the `definitions` list (`d1ae6dc`). tokio explain, 3 vs 3 trials: S 0.82× A's cost,

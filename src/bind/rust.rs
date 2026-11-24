@@ -20,63 +20,57 @@
 //! Rust only. Measured on compiler answer keys: `.context/AGENT_EDGE_RESEARCH.md`.
 
 use anyhow::{Result, bail};
-use serde::Serialize;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use tree_sitter::{Node, Parser, Tree};
 
-/// What one line that names `X` refers to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Verdict {
-    Other,
-    Possible,
-    This,
-}
+use super::model::*;
 
-/// A function (or trait method declaration) named `X`.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Def {
-    pub path: String,
-    pub line: usize,
-    /// The `impl` block's type, or the trait's name for a method declared in a trait.
-    pub impl_type: Option<String>,
-    /// In a trait, or in an `impl Trait for Type` block.
-    pub in_trait: bool,
-    /// The trait of an `impl Trait for Type` block (`Sink` for `impl Sink for JSONSink`).
-    pub trait_impl: Option<String>,
-    pub has_self: bool,
-    /// Not in an `impl` or a trait.
-    pub free: bool,
-    pub krate: String,
-    pub module: Vec<String>,
-    first_row: usize,
-    last_row: usize,
-}
+/// The Rust spec: every level.
+pub(crate) struct RustSpec;
 
-/// One line and what it refers to.
-#[derive(Clone, Debug, Serialize)]
-pub struct BoundLine {
-    pub path: String,
-    pub line: usize,
-    pub verdict: Verdict,
-    /// The function the use is in.
-    pub caller: Option<String>,
-    /// The line of that function's name (`[in f:LINE]`): the next `--at` when an
-    /// agent walks callers up. None for a `macro_rules!` body.
-    pub caller_line: Option<usize>,
-    /// The caller is a test function (`#[test]`, `#[tokio::test]`, `#[x::test]`).
-    pub caller_test: bool,
-    /// A `use` line: it names the function but does not call it.
-    pub import: bool,
-}
+pub(crate) static RUST: RustSpec = RustSpec;
 
-pub struct Binding {
-    pub target: Def,
-    /// Every input line except the target's own definition line, in input order.
-    pub lines: Vec<BoundLine>,
+impl super::Spec for RustSpec {
+    fn language(&self) -> crate::models::Language {
+        crate::models::Language::Rust
+    }
+
+    fn enclosing_fns(&self, root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<LineFn> {
+        enclosing_fns(root, name, lines)
+    }
+
+    fn in_test_code(&self, root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
+        in_test_code(root, lines)
+    }
+
+    fn bodies_name(&self, root: &Path, lines: &[(String, usize)], words: &[String]) -> Vec<bool> {
+        bodies_name(root, lines, words)
+    }
+
+    fn bind(
+        &self,
+        root: &Path,
+        at: &str,
+        name: &str,
+        lines: &[(String, usize)],
+        type_defs: &dyn Fn(&str) -> Vec<(String, usize)>,
+    ) -> Result<Binding> {
+        bind(root, at, name, lines, type_defs)
+    }
+
+    fn type_def_pattern(&self, t: &str) -> Option<String> {
+        Some(format!(
+            r"\b(struct|enum|union|type|trait)\s+{}\b",
+            regex::escape(t)
+        ))
+    }
+
+    fn walks(&self) -> bool {
+        true
+    }
 }
 
 struct File {
@@ -101,19 +95,6 @@ enum Origin {
     External,
     /// This workspace, or not known.
     Local,
-}
-
-/// Parse `path:line`.
-pub fn parse_at(at: &str) -> Result<(String, usize)> {
-    let Some((path, line)) = at.rsplit_once(':') else {
-        bail!("at: expected path:line, got {at:?}");
-    };
-    let line: usize = line
-        .trim()
-        .parse()
-        .map_err(|_| anyhow::anyhow!("at: expected path:line, got {at:?}"))?;
-    let path = path.trim().trim_start_matches("./").to_string();
-    Ok((path, line))
 }
 
 /// Sort `lines` (code lines that name `name`, relative paths) by what they refer to,
@@ -318,21 +299,6 @@ fn exported(
                     .is_none_or(|l| l.starts_with("pub "))
             })
         })
-}
-
-/// What plain `rfx refs X` knows of one line, from the Rust syntax tree.
-#[derive(Clone, Debug, Default)]
-pub struct LineFn {
-    /// The function the line's first `name` is in (`[in f]`).
-    pub caller: Option<String>,
-    /// The line of that function's name. None for a macro.
-    pub caller_line: Option<usize>,
-    /// The caller is a test function (`#[test]`, `#[tokio::test]`, `#[x::test]`).
-    pub caller_test: bool,
-    /// The line defines a function named `name`: `Some("Method")` in an `impl` or a
-    /// trait, else `Some("Function")`. It sees definitions inside item-level macros
-    /// (`cfg_rt! { … }`), which the symbol cache misses.
-    pub defines: Option<&'static str>,
 }
 
 /// [`LineFn`] for each line (default: not Rust, or the file cannot be read).
@@ -919,11 +885,6 @@ pub fn names_in_string(body: &str, s: &str) -> bool {
                 .is_some_and(|l| l.contains('"'))
     })
 }
-
-/// A function that sets a word: its name (`Runtime::new` for an associated function
-/// with no `self`, which calls name with its type), whether it takes an argument, and
-/// its file when it is a free function (a call counts only in that file).
-pub type Setter = (String, bool, Option<String>);
 
 /// Whether `body` calls the function `f` (`f(`, `.f(`, `X::f(`), not defines it.
 pub fn calls_fn(body: &str, f: &str) -> bool {
@@ -1591,11 +1552,6 @@ fn cfg_test(item: Node, src: &str) -> bool {
     false
 }
 
-/// The condition a line runs under, inside its function: the innermost `if` or
-/// `while` condition, `match` arm, or left side of `&&` / `||` around the first
-/// whole-word `name` on the line. `(line of the construct, its source line trimmed)`.
-pub type Guard = (usize, String);
-
 /// [`Guard`] for each line (None: no condition, not Rust, or the file cannot be read):
 /// the condition around the line, then the early exits before it (`L: TEXT; L2: TEXT2`).
 pub fn guards(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<Option<Guard>> {
@@ -1611,10 +1567,6 @@ pub fn guards(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<Option<
         })
         .collect()
 }
-
-/// For each line: the condition around it, and the early exits before it (nearest
-/// first, at most [`EXIT_GUARDS`]).
-pub type GuardParts = (Option<Guard>, Vec<Guard>);
 
 /// [`GuardParts`] for each line.
 pub fn guard_parts(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<GuardParts> {

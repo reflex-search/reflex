@@ -270,3 +270,24 @@ another set can be cut without a test run.
 - Baseline on these corpora (2.3.1 dev): `rfx refs X` works (plain text binding);
   `--at` fails ("only Rust definitions can be bound for now"); `--tests` finds 0 tests
   (no Go/TS/Python row is marked `in_test`).
+
+## Step 1: the neutral model (2026-11-24, 2.3.1 dev) — done
+
+- `src/bind.rs` is now `src/bind/`: `model.rs` (verdicts, `Def`, `Binding`, `LineFn`,
+  guards: the shapes every spec answers in), `rust.rs` (the Rust spec, every level),
+  `walk.rs` (the tests walk, moved out of `src/mcp.rs`, ~1,870 lines) and `mod.rs`
+  (the `Spec` trait, `spec_for(path)`, and dispatchers that group lines by language).
+- `Spec` methods by level. L1: `enclosing_fns`, `in_test_code`, `bodies_name`. L2:
+  `bind`, `type_def_pattern`. L3: `walks`. The defaults say "not for this language"
+  (`bind` keeps today's error text).
+- **Scope change:** the guard rules (`guards`, `guard_parts`, `sets_word`, `line_sets`
+  …) did not move behind the trait. They read Rust source and Rust guard text; the walk
+  calls them directly, re-exported from `bind`. They move behind the spec in step 3, so
+  that Go and Rust shape that part of the trait together, not Rust alone.
+- **Gate (byte-for-byte).** 938 runs: every Rust question of the offline sets (tests
+  keys 2–3 and holdouts on ripgrep, tokio, delta: `--at --tests` in JSON and text;
+  `--at` keys of sessions.json and both at-holdouts: `--at` JSON, plain `refs`, `--tests`
+  with no `--at`). Old binary = walk28 (same source as d45f62c), new = the refactor.
+  **0 of 938 differ.** All tests pass (1,555, 0 failed). Walk time in the parallel
+  gate run: 4,119.9 s → 3,911.1 s (−5.1 %, rough). The offline scores are therefore
+  unchanged by construction.
