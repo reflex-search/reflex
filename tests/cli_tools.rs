@@ -992,3 +992,81 @@ fn refs_tests_leaves_out_tests_that_never_set_what_a_guard_needs() {
         "{text}"
     );
 }
+
+#[test]
+fn refs_tests_keeps_a_test_that_can_reach_the_target_past_the_depth() {
+    // `never` and `left` set no `term`, so the short path through `inner` stops them.
+    // `never` also calls `p{n}`, and `p{n}` … `p1` reach `leaf` with no guard: the walk
+    // lists nothing past `WALK_DEPTH`, but must keep `never`. At 10 calls the levels
+    // past the depth find `never`; at 14 they are cut too, and any test may reach the
+    // cut function. `q10` … `q1` also reach `leaf`, but nothing calls `q10`: `left`
+    // stays out at 10.
+    for (n, left_kept) in [(10, false), (14, true)] {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+        let mut chain = String::new();
+        for f in ["p", "q"] {
+            let m = if f == "p" { n } else { 10 };
+            for i in 1..=m {
+                let callee = if i == 1 {
+                    "leaf".to_string()
+                } else {
+                    format!("{f}{}", i - 1)
+                };
+                chain.push_str(&format!(
+                    "pub fn {f}{i}() -> u32 {{\n    println!(\"{i}\");\n    {callee}()\n}}\n"
+                ));
+            }
+        }
+        std::fs::write(
+            root.join("src/a.rs"),
+            format!(
+                "#[derive(Default)]\n\
+                 pub struct Cfg {{ pub term: Option<u8> }}\n\
+                 pub fn leaf() -> u32 {{ 1 }}\n\
+                 pub fn inner(c: &Cfg) -> u32 {{\n\
+                 \x20   if c.term.is_none() {{\n\
+                 \x20       return 0;\n\
+                 \x20   }}\n\
+                 \x20   leaf()\n\
+                 }}\n\
+                 pub fn run(c: Cfg) -> u32 {{ inner(&c) }}\n\
+                 {chain}\
+                 #[cfg(test)]\n\
+                 mod tests {{\n\
+                 \x20   use super::*;\n\
+                 \x20   #[test]\n\
+                 \x20   fn sets() {{ run(Cfg {{ term: Some(1) }}); }}\n\
+                 \x20   #[test]\n\
+                 \x20   fn never() {{ run(Cfg::default()); p{n}(); }}\n\
+                 \x20   #[test]\n\
+                 \x20   fn left() {{ run(Cfg::default()); }}\n\
+                 }}\n"
+            ),
+        )
+        .unwrap();
+        let out = rfx(root, &["index", "--quiet"]);
+        assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+        let walk = json_out(
+            root,
+            &["refs", "leaf", "--json", "--at", "src/a.rs:3", "--tests"],
+        );
+        assert_eq!(walk["stopped"], "depth", "{n}: {walk}");
+        let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r[1].as_str().unwrap())
+            .collect();
+        let want: &[&str] = if left_kept {
+            &["sets", "never", "left"]
+        } else {
+            &["sets", "never"]
+        };
+        assert_eq!(kept, want, "{n}: {walk}");
+    }
+}

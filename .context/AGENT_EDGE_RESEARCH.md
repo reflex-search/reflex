@@ -1832,3 +1832,26 @@ clean held-out set.
   loses 5 key tests to need `line_numbers` (`new 84: if config.line_numbers`). The tests
   turn on side-by-side; delta's `side-by-side` feature turns `line-numbers` on. The walk
   does not see a setting turned on by a feature.
+
+### The depth fix (walk25–walk28) — 2026-11-23, offline, 2.3.1 dev
+
+Cause (above): `unset` judged a test only on the paths the walk saw, and a walk cut at
+`WALK_DEPTH` hides paths. Walk14 already looked one level past the depth for the calls of
+listed tests; `ansi_term_color_equality_key` is one call further down.
+
+| build | rule | result |
+| --- | --- | --- |
+| walk25 | every function cut at the last level is one more start for every test | fixed (10/10), but F1 tuned 0.781 → 0.742, set 2 ripgrep 0.605 → 0.568: ripgrep's cut `search_path` / `search_reader` (`crates/core/search.rs`) are binary code no test reaches (`is_line_dependent` 8 → 70 tests) |
+| walk26 | 4 more levels (`WALK_SHADOW_DEPTH`, ≤ 300 functions) record calls, guards and test calls, list nothing; only what is still cut is a start | ripgrep back to walk24; set 2 tokio F1 0.549 → 0.521: `fire` kept 10 tests through cut `Handle::spawn_blocking`, reached by a possible hop (`shutdown` by name) |
+| walk27 | a function on a possible-hop path is never cut | tokio 0.527: the extra levels still took possible hops (`fire` 8 → 15 tests) |
+| walk28 | the extra levels take only sure calls | **kept** |
+
+Walk28 vs walk24: every set the same (tuned, old ripgrep, old tokio, set 2 ripgrep /
+tokio, set 3 ripgrep / tokio), except delta: set 3 recall 0.817 → 0.828 (F1 0.396 →
+0.395), `ansi_term_color_equality_key` 7/10 → 10/10 key tests (92 → 206 tests listed);
+set 2 `ansi_term_style_equality_key` 201 → 206 tests. 0 key tests lost on any set.
+Test: `refs_tests_keeps_a_test_that_can_reach_the_target_past_the_depth` (a 10-call
+path found by the extra levels, a 14-call path cut, a path no test calls).
+Time (set 3, one run each, sequential): delta 29 questions 75.8 s → 87.1 s (median
+2.69 → 2.84 s, max 5.09 → 6.02 s); tokio 17 questions 397.8 s → 426.7 s (median 13.08 →
+13.22 s). +7–15 %.

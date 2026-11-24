@@ -3364,6 +3364,10 @@ fn definition_of(t: &crate::bind::Def, pattern: &str) -> Value {
 const WALK_DEPTH: usize = 8;
 /// Most forwarders (`forwards`) a `tests` walk takes without a level.
 const WALK_FREE_HOPS: usize = 64;
+/// Levels past [`WALK_DEPTH`] that record calls for `unset_tests` and list nothing.
+const WALK_SHADOW_DEPTH: usize = 4;
+/// Most functions those levels take; the rest are cut (any test may reach them).
+const WALK_SHADOW_FUNCTIONS: usize = 300;
 /// Most lines of a forwarder's body.
 const FORWARD_LINES: usize = 12;
 
@@ -3720,20 +3724,30 @@ fn walk_tests(
     let mut fn_at: HashMap<String, (String, String, usize)> = HashMap::new();
     // Each test → every function on the walk it calls.
     let mut test_calls: BTreeMap<(String, usize), Vec<String>> = BTreeMap::new();
+    // Functions with callers the walk did not follow (past the depth or the function
+    // limit): any test can reach them, so `unset_tests` starts every test there too.
+    // delta's `ansi_term_color_equality_key` lost 3 key tests to `map_styles`: only
+    // its `parse_styles_map` path reached a test; the `parse_style_sections` path,
+    // which needs no setting, was cut at depth (set 3, 2026-11-23).
+    let mut cut: HashSet<String> = HashSet::new();
     // Forwarders taken at the level of their callee (`free_hops`).
     let mut free_hops = 0usize;
     // Functions on a chain with a possible hop: their forwarders cost a level. In
     // ripgrep, untyped `new` calls reach `Walk::new`, and free hops over
     // `build` → `build_many` took `add_child_path` from 41 to 153 tests (2026-11-21).
     let mut doubtful: HashSet<String> = HashSet::new();
-    // One level past [`WALK_DEPTH`] records the calls of tests already listed, for
-    // `unset_tests`, and walks no further. Without it a test seen on only some of its
-    // paths is judged on those: delta's `test_word_diff` calls `with_input` (depth 8)
-    // and `with_args`; only the `with_args` path, which needs `map_styles`, was seen.
-    // It lists no new tests: listing them took ripgrep's `matched_dir_entry` from 20
-    // to 41 tests, most wrong (2026-11-22).
-    for depth in 0..=WALK_DEPTH {
-        let last = depth == WALK_DEPTH;
+    // Past [`WALK_DEPTH`], [`WALK_SHADOW_DEPTH`] more levels record calls, guards and
+    // the calls of tests, for `unset_tests`, and list nothing. Without them a test seen
+    // on only some of its paths is judged on those: delta's `test_word_diff` calls
+    // `with_input` (depth 8) and `with_args`; only the `with_args` path, which needs
+    // `map_styles`, was seen. They list no new tests: listing them took ripgrep's
+    // `matched_dir_entry` from 20 to 41 tests, most wrong (2026-11-22). One level was
+    // not enough for `ansi_term_color_equality_key`, one call further down (set 3,
+    // 2026-11-23). A function still cut after them goes to `cut`.
+    let mut shadow_seen = 0usize;
+    for depth in 0..=WALK_DEPTH + WALK_SHADOW_DEPTH {
+        let last = depth >= WALK_DEPTH;
+        let end = depth == WALK_DEPTH + WALK_SHADOW_DEPTH;
         let mut next = Vec::new();
         let mut level = std::mem::take(&mut frontier);
         while let Some((name, at)) = level.pop() {
@@ -3741,7 +3755,9 @@ fn walk_tests(
             let binding = match crate::bind::bind(root, &at, &name, &lines, &type_defs) {
                 Ok(b) => b,
                 Err(e) if depth > 0 => {
-                    warnings.push(format!("{name} at {at}: {e}"));
+                    if depth <= WALK_DEPTH {
+                        warnings.push(format!("{name} at {at}: {e}"));
+                    }
                     continue;
                 }
                 Err(e) => return Err(e),
@@ -3780,6 +3796,9 @@ fn walk_tests(
                                 path: l.path.clone(),
                                 line: l.line,
                             });
+                        }
+                        if depth > WALK_DEPTH {
+                            continue;
                         }
                         possible_count += 1;
                         if possible.len() < WALK_POSSIBLE_ROWS {
@@ -3945,7 +3964,21 @@ fn walk_tests(
                     }
                     continue;
                 }
-                if !helper || last {
+                if !helper {
+                    continue;
+                }
+                // A path with a possible hop is a guess. Past the depth the walk takes
+                // only sure calls, and a guess is never cut: as a cut end,
+                // `spawn_blocking` (reached through `shutdown` by name) kept 10 more
+                // tests on tokio's `fire`, none right; as a path, 8 → 15 tests.
+                let doubt = maybe_hop || doubtful.contains(&at);
+                if last && doubt {
+                    continue;
+                }
+                if end {
+                    if !doubt {
+                        cut.insert(at.clone());
+                    }
                     continue;
                 }
                 calls_of.entry(loc.clone()).or_default().push(WalkCall {
@@ -3961,8 +3994,26 @@ fn walk_tests(
                 if seen.contains(&loc) {
                     continue;
                 }
+                if last {
+                    if shadow_seen >= WALK_SHADOW_FUNCTIONS {
+                        if !doubt {
+                            cut.insert(loc);
+                        }
+                        continue;
+                    }
+                    shadow_seen += 1;
+                    seen.insert(loc.clone());
+                    if doubt {
+                        doubtful.insert(loc.clone());
+                    }
+                    next.push((e.caller, loc));
+                    continue;
+                }
                 if seen.len() > WALK_FUNCTIONS {
                     stopped = Some("functions");
+                    if !doubt {
+                        cut.insert(loc.clone());
+                    }
                     continue;
                 }
                 seen.insert(loc.clone());
@@ -4001,7 +4052,6 @@ fn walk_tests(
                 // A forwarder (`fn park(&mut self, h: &Handle) { self.inner.park(h) }`)
                 // costs no level: tokio's typed path from `smoke` to `instant_to_tick`
                 // is 11 calls, 4 of them forwarders (2026-11-21).
-                let doubt = maybe_hop || doubtful.contains(&at);
                 if doubt {
                     doubtful.insert(loc.clone());
                 }
@@ -4029,7 +4079,7 @@ fn walk_tests(
     }
     // Tests that pass no path's guards: each needs a setting they never set.
     let rows = |w: &str| rows_of(w).unwrap_or_default();
-    let unset = unset_tests(root, &target, &calls_of, &fn_at, &test_calls, &rows);
+    let unset = unset_tests(root, &target, &calls_of, &fn_at, &test_calls, &cut, &rows);
     let mut unset_out: BTreeMap<(String, String), BTreeMap<String, Vec<usize>>> = BTreeMap::new();
     if !unset.is_empty() {
         for (path, rows) in tests.iter_mut() {
@@ -4188,6 +4238,7 @@ fn unset_tests(
     calls_of: &std::collections::HashMap<String, Vec<WalkCall>>,
     fn_at: &std::collections::HashMap<String, (String, String, usize)>,
     test_calls: &std::collections::BTreeMap<(String, usize), Vec<String>>,
+    cut: &std::collections::HashSet<String>,
     rows: &dyn Fn(&str) -> Vec<(String, usize)>,
 ) -> std::collections::HashMap<(String, usize), Unset> {
     use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
@@ -4597,10 +4648,13 @@ fn unset_tests(
     // every guard, else the first guard that stopped one.
     let mut memo: HashMap<(&str, u64), Option<Unset>> = HashMap::new();
     let mut out = HashMap::new();
+    // Sorted, so the guard named first does not depend on hash order.
+    let mut cut: Vec<&String> = cut.iter().collect();
+    cut.sort();
     for ((t, calls), have) in tests.iter().zip(test_calls.values()).zip(test_masks) {
         let mut why: Option<Unset> = None;
         let mut runs = false;
-        for start in calls {
+        for start in calls.iter().chain(cut.iter().copied()) {
             let r = memo.entry((start.as_str(), have)).or_insert_with(|| {
                 let mut first: Option<Unset> = None;
                 let mut seen: HashSet<(&str, u64)> = HashSet::new();
