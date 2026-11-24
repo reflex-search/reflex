@@ -291,3 +291,40 @@ another set can be cut without a test run.
   **0 of 938 differ.** All tests pass (1,555, 0 failed). Walk time in the parallel
   gate run: 4,119.9 s → 3,911.1 s (−5.1 %, rough). The offline scores are therefore
   unchanged by construction.
+- **Time gate (sequential, 2026-11-24).** walk28 and the step 2 binary (step 1 + L1
+  tables) in turns on each set 3 question: delta 29 questions 93.9 s → 94.1 s (+0.3 %),
+  tokio 17 questions 490.1 s → 489.0 s (−0.2 %). Within +10 %.
+
+## Step 2: L1 for every language with a grammar (2026-11-24, 2.3.1 dev) — done
+
+- `src/bind/table.rs`: one table per language (function node kinds, anonymous function
+  kinds, call kinds, a test rule) for Go, Python, TypeScript, JavaScript, Java, Kotlin,
+  C#, PHP, Ruby, C, C++ and Zig. Not yet: Swift (no grammar), Vue and Svelte.
+- Test rules: Go `Test/Benchmark/Fuzz/Example` in `_test.go`; Python `test*` in
+  `test_*.py` / `*_test.py`, in a `Test*` or `TestCase` class; JS/TS `it` / `test` /
+  `specify` calls (member and call chains: `it.each(...)(...)`, named by their string);
+  Java/Kotlin `@Test`-style annotations; C# `[Test]`, `[Fact]`, `[TestMethod]` …; PHP
+  `test*` methods, `@test`, `#[Test]`; Ruby `def test_*` and blocks in test files;
+  C/C++ `TEST`, `TEST_F`, `TEST_CASE` …; Zig `test` declarations.
+- A function nested in a test is part of the test (a click command defined in the
+  test, a React component inside `it(...)`): first score without it, click direct
+  recall 0.743, hono 0.881.
+- `in_test_code` (test helpers, for the walk): a test file name
+  (`roles::is_test_file_name`) or a `tests` / `test` / `__tests__` / `spec` / `testing`
+  directory.
+- `defines` stays None outside Rust: the `definitions` hint is unchanged.
+- **Gate (`benches/efficacy/score_l1.py`, offline).** `rfx refs X --tests --json` on
+  the 40 tests-key questions per corpus. "Direct" = key tests whose body names X in
+  code (comments and docstrings dropped):
+
+  | Corpus | Direct key tests found | Listed tests in the key |
+  | --- | --- | --- |
+  | fzf (Go) | 70 of 70 | 70 of 74 (0.946) |
+  | hono (TS) | 117 of 118 | 117 of 141 (0.830) |
+  | click (Python) | 67 of 67 | 67 of 81 (0.827) |
+
+  The hono miss: vitest puts a `test.each` case on the line of the template, not the
+  call. The listed tests outside the key use another function of the same name
+  (`open`, `digest`, `write_text`): that is L2 (`--at`), not L1.
+- Rust unchanged: the 938-run byte gate again with the L1 binary, 0 differ. All tests
+  pass (1,561, 0 failed).

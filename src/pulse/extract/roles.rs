@@ -129,7 +129,7 @@ pub fn classify(path: &str) -> FileRole {
     }
 }
 
-fn is_test_file_name(name: &str) -> bool {
+pub(crate) fn is_test_file_name(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or(name);
     name.ends_with("_test.go")
         || name.ends_with("_test.py")

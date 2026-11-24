@@ -7,6 +7,7 @@
 //!   line is in. L2: `--at` (which lines use one definition). L3: the `tests` walk
 //!   with guards and settings.
 //! - `rust`: the Rust spec, the first one (every level).
+//! - `table`: L1 for the other languages with a grammar, from a table per language.
 //! - `walk`: the `tests` walk, on top of a spec.
 //!
 //! The front ends call the functions of this module; they pick the spec from each
@@ -14,6 +15,7 @@
 
 mod model;
 mod rust;
+mod table;
 pub(crate) mod walk;
 
 use anyhow::{Result, bail};
@@ -79,6 +81,18 @@ pub trait Spec: Sync {
 pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
     match Language::from_path(Path::new(path)) {
         Language::Rust => Some(&rust::RUST),
+        Language::Go => Some(&table::GO),
+        Language::Python => Some(&table::PYTHON),
+        Language::TypeScript => Some(&table::TYPESCRIPT),
+        Language::JavaScript => Some(&table::JAVASCRIPT),
+        Language::Java => Some(&table::JAVA),
+        Language::Kotlin => Some(&table::KOTLIN),
+        Language::CSharp => Some(&table::CSHARP),
+        Language::PHP => Some(&table::PHP),
+        Language::Ruby => Some(&table::RUBY),
+        Language::C => Some(&table::C),
+        Language::Cpp => Some(&table::CPP),
+        Language::Zig => Some(&table::ZIG),
         _ => None,
     }
 }
