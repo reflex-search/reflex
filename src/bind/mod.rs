@@ -7,7 +7,8 @@
 //!   line is in. L2: `--at` (which lines use one definition). L3: the `tests` walk
 //!   with guards and settings.
 //! - `rust`: the Rust spec, the first one (every level).
-//! - `go`: the Go spec (L1 from its table, L2).
+//! - `go`: the Go spec (L1 from its table, L2, L3).
+//! - `ts`: the TypeScript / JavaScript spec (L1 from its table, L2, L3).
 //! - `table`: L1 for the other languages with a grammar, from a table per language.
 //! - `walk`: the `tests` walk, on top of a spec.
 //!
@@ -18,6 +19,7 @@ mod go;
 mod model;
 mod rust;
 mod table;
+mod ts;
 pub(crate) mod walk;
 
 use anyhow::{Result, bail};
@@ -65,7 +67,9 @@ pub trait Spec: Sync {
         _type_defs: &dyn Fn(&str) -> Vec<(String, usize)>,
     ) -> Result<Binding> {
         let (at_path, _) = parse_at(at)?;
-        bail!("at: only Rust and Go definitions can be bound for now ({at_path})")
+        bail!(
+            "at: only Rust, Go, TypeScript and JavaScript definitions can be bound for now ({at_path})"
+        )
     }
 
     /// L2 is built for this language: `bind` works, and several same-name definitions
@@ -97,6 +101,19 @@ pub trait Spec: Sync {
         vec![Default::default(); lines.len()]
     }
 
+    /// L3: the tests a use of `name` in setup code serves, as (name, line): a use no function
+    /// holds that runs for tests it is not in (TypeScript: `describe` level, a
+    /// `beforeEach` hook). The walk takes each as a caller of that line.
+    fn setup_tests(
+        &self,
+        _root: &Path,
+        _name: &str,
+        _path: &str,
+        _line: usize,
+    ) -> Vec<(String, usize)> {
+        Vec::new()
+    }
+
     /// L3: the names the function defined at `path:line` binds (parameters, locals): a
     /// guard word that is one of them is not a setting a test makes.
     fn bound_names(&self, _root: &Path, _path: &str, _line: usize) -> HashSet<String> {
@@ -116,8 +133,8 @@ pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
         Language::Rust => Some(&rust::RUST),
         Language::Go => Some(&go::GO),
         Language::Python => Some(&table::PYTHON),
-        Language::TypeScript => Some(&table::TYPESCRIPT),
-        Language::JavaScript => Some(&table::JAVASCRIPT),
+        Language::TypeScript => Some(&ts::TYPESCRIPT),
+        Language::JavaScript => Some(&ts::JAVASCRIPT),
         Language::Java => Some(&table::JAVA),
         Language::Kotlin => Some(&table::KOTLIN),
         Language::CSharp => Some(&table::CSHARP),
@@ -184,6 +201,8 @@ pub fn bind(
     let (at_path, _) = parse_at(at)?;
     match spec_for(&at_path) {
         Some(s) => s.bind(root, at, name, lines, type_defs),
-        None => bail!("at: only Rust and Go definitions can be bound for now ({at_path})"),
+        None => bail!(
+            "at: only Rust, Go, TypeScript and JavaScript definitions can be bound for now ({at_path})"
+        ),
     }
 }

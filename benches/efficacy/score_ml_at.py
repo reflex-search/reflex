@@ -11,6 +11,9 @@ resolves to that one definition):
   +poss    `--at` references plus its `possible` lines
   callers  `--at`: the `in` of each reference, against the key's `callers`
 
+TypeScript `callers` counts library lines only (not `*.test.ts` / `*.spec.ts`): there
+the key and `in` both name the function around the line.
+
 Go: lines in files the default build ignores (`//go:build tcell`, `_windows.go`) are
 don't-care: the checker never loaded them, so the key is silent there, and a key
 defined in one is dropped (`go list`'s IgnoredGoFiles).
@@ -27,12 +30,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import statistics
 import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": "src"}
+TS_TEST = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
 
 
 def f1(got: set, want: set) -> float:
@@ -99,9 +104,17 @@ def main() -> None:
         else:
             got = dc({loc(r) for r in at.get("references", []) if not r.get("import")}) - {k["where"]}
             pos = dc({loc(r) for r in at.get("possible", [])})
-            callers = {r["in"] for r in at.get("references", []) if r.get("in")}
+            if k["lang"] == "ts":
+                # Library lines only: the key names an `it(…)` callback by nothing and a
+                # component defined in a test by its own name; `in` names both by the test.
+                lib = lambda s: not TS_TEST.search(s.rsplit(":", 1)[0])
+                callers = {r["in"] for r in at.get("references", []) if r.get("in") and lib(loc(r))}
+                want_callers = {c for s, c in k.get("site_callers", {}).items() if c and lib(s)}
+            else:
+                callers = {r["in"] for r in at.get("references", []) if r.get("in")}
+                want_callers = set(k["callers"])
             row = dict(k=k, plain=f1(plain_sites, want), at=f1(got, want), poss=f1(got | pos, want),
-                       callers=f1(callers, set(k["callers"])), got=got, pos=pos)
+                       callers=f1(callers, want_callers), got=got, pos=pos)
         rows.append(row)
         if args.verbose and (row["at"] < 1.0 or "error" in row):
             extra = sorted(row["got"] - want)[:5]

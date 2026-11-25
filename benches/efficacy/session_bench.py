@@ -71,7 +71,10 @@ import rust_code
 HERE = Path(__file__).resolve().parent
 SESSIONS_JSON = HERE / "tasks" / "sessions.json"
 WORK = Path(os.environ.get("SESSION_BENCH_WORK", "/scratch/cache/session-bench"))
-SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "src", "gin": "."}
+SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "src", "gin": ".",
+          "hono": "src"}
+# A TypeScript test: an `it(…)` / `test(…)` call (`it.each(t)("x", fn)`, `test.skip(…)`).
+TS_TEST_START = re.compile(r"^\s*(it|test|specify)\b[\w.]*\s*[(`]")
 # Where `run` writes transcripts; set SESSION_BENCH_RESULTS to run two waves at once.
 RESULTS = Path(os.environ.get("SESSION_BENCH_RESULTS", runner.RESULTS_DIR / "sessions"))
 
@@ -509,6 +512,7 @@ def tests_prompt(key: dict, scope: str) -> str:
     kinds = {
         "rust": "(`#[test]`, `#[tokio::test]` and the like) by the line of its `fn`",
         "go": "(`func TestX(t *testing.T)`; a subtest counts as its `TestX`) by the line of its `func`",
+        "ts": "(an `it(…)` or `test(…)` call; an `it.each(…)` counts once) by the line of that call",
     }[key.get("lang", "rust")]
     return (f"I plan to change the function `{key['name']}` defined at `{key['where']}`. Which "
             f"unit tests under {where} run it, directly or through other functions? List each "
@@ -516,11 +520,14 @@ def tests_prompt(key: dict, scope: str) -> str:
             f"{FORMAT_LIST}")
 
 
-def generate_tests(keys: list[str] | None = None, per: int = 8, half: str = "all") -> None:
+def generate_tests(keys: list[str] | None = None, per: int = 8, half: str = "all",
+                   repos: list[str] | None = None, max_tests: int = 0, sessions: int = 1) -> None:
     """Add (or replace) the `tests` sessions ("find the tests for a change") from
     tasks/tests_keys.json (tests_keys.py: a test run, not any arm's tool), or from the
     multi-language keys (`--keys tasks/ml_tests_keys.json`, ml_keys.py): the first `per`
-    probes of each repo with tests, of one `half` (score_ml_at.half)."""
+    probes of each repo with tests, of one `half` (score_ml_at.half). `repos` limits the
+    repos; `max_tests` > 0 drops probes with more key tests (an agent cannot list 784
+    tests: hono's `dispatch`); `sessions` > 1 adds `-2`, `-3` … with the next probes."""
     data = json.loads(SESSIONS_JSON.read_text())
     new = []
     if not keys:
@@ -534,12 +541,19 @@ def generate_tests(keys: list[str] | None = None, per: int = 8, half: str = "all
         from score_ml_at import half as half_of
         by_repo: dict[str, list[dict]] = collections.defaultdict(list)
         for k in json.loads(Path(path).read_text())["probes"]:
-            if k.get("tests") and k["repo"] in SCOPES and (half == "all" or half_of(k["where"]) == half):
+            if (k.get("tests") and k["repo"] in SCOPES and (half == "all" or half_of(k["where"]) == half)
+                    and (not repos or k["repo"] in repos)
+                    and (max_tests <= 0 or len(k["tests"]) <= max_tests)):
                 by_repo[k["repo"]].append(k)
         for repo, ks in by_repo.items():
-            steps = [{"kind": "tests", "prompt": tests_prompt(k, SCOPES[repo]),
-                      "expected": k["tests"], "key": k} for k in ks[:per]]
-            new.append({"id": f"{repo}-session-tests", "repo": repo, "kind": "tests", "steps": steps})
+            for i in range(sessions):
+                part = ks[i * per:(i + 1) * per]
+                if not part:
+                    break
+                steps = [{"kind": "tests", "prompt": tests_prompt(k, SCOPES[repo]),
+                          "expected": k["tests"], "key": k} for k in part]
+                sid = f"{repo}-session-tests" + (f"-{i + 1}" if i else "")
+                new.append({"id": sid, "repo": repo, "kind": "tests", "steps": steps})
     ids = {s["id"] for s in new}
     data["sessions"] = [s for s in data["sessions"] if s["id"] not in ids] + new
     SESSIONS_JSON.write_text(json.dumps(data, indent=1) + "\n")
@@ -553,6 +567,8 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
     import compiler_keys as ck
     want = set(step["expected"])
     go = step.get("key", {}).get("lang") == "go"
+    if step.get("key", {}).get("lang") == "ts":
+        return grade_ts_tests(want, ans, tree)
     if go:
         # Files the default Go build ignores (`//go:build tcell`) never run.
         from score_ml_at import go_ignored
@@ -587,6 +603,43 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
                 n = k
                 break
         got.add(f"{path}:{n}")
+    if not want and not got:
+        return 1.0
+    tp = len(want & got)
+    return 0.0 if tp == 0 else 2 * tp / (len(got) + len(want))
+
+
+def grade_ts_tests(want: set[str], ans, tree: Path) -> float:
+    """F1 for a TypeScript tests question. A test is its `it(…)` / `test(…)` call, at
+    the line where its last call's arguments open (vitest's line: `it.each(t)` is on
+    its `)("x", fn)` line). An answered line inside a test, or on the first line of its
+    call, counts as that test."""
+    files: dict[str, list[str]] = {}
+    got = set()
+    for a in ans if isinstance(ans, list) else []:
+        loc = norm_loc(a)
+        if ":" not in loc:
+            continue
+        path, line = loc.rsplit(":", 1)
+        if path not in files:
+            try:
+                files[path] = (tree / path).read_text(errors="replace").split("\n")
+            except OSError:
+                files[path] = []
+        lines, n = files[path], int(line)
+        if f"{path}:{n}" in want or not lines:
+            got.add(f"{path}:{n}")
+            continue
+        # The test call at or above the line (tests do not nest).
+        k = next((k for k in range(min(n, len(lines)), max(0, n - 400), -1)
+                  if TS_TEST_START.match(lines[k - 1])), None)
+        if k is None:
+            got.add(f"{path}:{n}")
+            continue
+        # Its key line: the first key line from the call's start, before the next test.
+        hit = next((j for j in range(k, min(k + 16, len(lines) + 1))
+                    if f"{path}:{j}" in want and not (j > k and TS_TEST_START.match(lines[j - 1]))), None)
+        got.add(f"{path}:{hit or k}")
     if not want and not got:
         return 1.0
     tp = len(want & got)
@@ -731,6 +784,8 @@ def arm_env(cfg: dict, rfx: Path) -> dict:
     """The agent's environment. A CLI arm (S) gets the target rfx first on PATH, so
     its Bash calls run the build under test, not an installed release."""
     env = dict(os.environ)
+    for d in cfg.get("path_prepend", []):
+        env["PATH"] = f"{d}{os.pathsep}{env.get('PATH', '')}"
     if cfg.get("cli_rfx"):
         env["PATH"] = f"{rfx.parent}{os.pathsep}{env.get('PATH', '')}"
     return env
@@ -968,6 +1023,9 @@ def main() -> None:
     gt.add_argument("--keys", nargs="*", help="multi-language keys (ml_keys.py tests)")
     gt.add_argument("--per", type=int, default=8)
     gt.add_argument("--half", default="all", choices=["tune", "held", "all"])
+    gt.add_argument("--repos", nargs="*", default=[])
+    gt.add_argument("--max-tests", type=int, default=0)
+    gt.add_argument("--sessions", type=int, default=1)
     w = sub.add_parser("generate-impact-wide")
     w.add_argument("--repos", nargs="+", default=list(SCOPES))
     w.add_argument("--n", type=int, default=8)
@@ -986,7 +1044,7 @@ def main() -> None:
     s = sub.add_parser("score")
     s.add_argument("--results", default=str(runner.RESULTS_DIR))
     args = p.parse_args()
-    {"generate": lambda: generate(), "generate-compiled": lambda: generate_compiled(args.repos), "generate-tests": lambda: generate_tests(args.keys, args.per, args.half),
+    {"generate": lambda: generate(), "generate-compiled": lambda: generate_compiled(args.repos), "generate-tests": lambda: generate_tests(args.keys, args.per, args.half, args.repos or None, args.max_tests, args.sessions),
      "generate-impact-wide": lambda: generate_impact_wide(args.repos, args.n, args.skip, args.keys), "run": lambda: run(args), "score": lambda: score(args)}[args.cmd]()
 
 

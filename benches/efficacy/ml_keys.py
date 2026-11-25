@@ -337,7 +337,8 @@ def callers_key(repo: str, tree: Path, d: dict, uses: dict | None) -> dict:
     if r["lang"] != "python":
         us = [u for u in uses.get(where, []) if inside(u["file"])]
         return {**base, "source": "checker", "sites": sorted({f"{u['file']}:{u['line']}" for u in us}),
-                "callers": sorted({u["caller"] for u in us if u["caller"]})}
+                "callers": sorted({u["caller"] for u in us if u["caller"]}),
+                "site_callers": {f"{u['file']}:{u['line']}": u["caller"] for u in us}}
     f = tree / d["file"]
     src = f.read_bytes()
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:

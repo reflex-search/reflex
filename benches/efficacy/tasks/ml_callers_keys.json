@@ -3440,7 +3440,16 @@
     "src/types.test.ts:3787",
     "src/types.test.ts:3798"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/helper/testing/index.test.ts:7": "",
+    "src/helper/testing/index.test.ts:16": "",
+    "src/helper/testing/index.test.ts:24": "",
+    "src/helper/testing/index.test.ts:32": "",
+    "src/helper/testing/index.test.ts:40": "",
+    "src/types.test.ts:3787": "",
+    "src/types.test.ts:3798": ""
+   }
   },
   {
    "repo": "hono",
@@ -3477,7 +3486,32 @@
    "callers": [
     "applyProps",
     "attributeToBuffer"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/base.ts:189": "attributeToBuffer",
+    "src/jsx/dom/render.ts:206": "applyProps",
+    "src/jsx/utils.test.ts:176": "",
+    "src/jsx/utils.test.ts:213": "",
+    "src/jsx/utils.test.ts:224": "",
+    "src/jsx/utils.test.ts:230": "",
+    "src/jsx/utils.test.ts:236": "",
+    "src/jsx/utils.test.ts:241": "",
+    "src/jsx/utils.test.ts:251": "",
+    "src/jsx/utils.test.ts:260": "",
+    "src/jsx/utils.test.ts:268": "",
+    "src/jsx/utils.test.ts:278": "",
+    "src/jsx/utils.test.ts:288": "",
+    "src/jsx/utils.test.ts:294": "",
+    "src/jsx/utils.test.ts:312": "",
+    "src/jsx/utils.test.ts:324": "",
+    "src/jsx/utils.test.ts:330": "",
+    "src/jsx/utils.test.ts:331": "",
+    "src/jsx/utils.test.ts:337": "",
+    "src/jsx/utils.test.ts:344": "",
+    "src/jsx/utils.test.ts:350": "",
+    "src/jsx/utils.test.ts:354": "",
+    "src/jsx/utils.test.ts:361": ""
+   }
   },
   {
    "repo": "hono",
@@ -3487,7 +3521,8 @@
    "lang": "ts",
    "source": "checker",
    "sites": [],
-   "callers": []
+   "callers": [],
+   "site_callers": {}
   },
   {
    "repo": "hono",
@@ -3499,7 +3534,10 @@
    "sites": [
     "src/hono-base.ts:206"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/hono-base.ts:206": ""
+   }
   },
   {
    "repo": "hono",
@@ -3515,7 +3553,11 @@
    "callers": [
     "compose",
     "dispatch"
-   ]
+   ],
+   "site_callers": {
+    "src/compose.ts:23": "compose",
+    "src/compose.ts:51": "dispatch"
+   }
   },
   {
    "repo": "hono",
@@ -3552,7 +3594,25 @@
     "useOptimistic",
     "useReducer",
     "useTransition"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/hooks/index.test.tsx:176": "App",
+    "src/jsx/dom/hooks/index.test.tsx:225": "App",
+    "src/jsx/dom/hooks/index.test.tsx:254": "App",
+    "src/jsx/dom/hooks/index.test.tsx:295": "App",
+    "src/jsx/dom/hooks/index.ts:70": "useOptimistic",
+    "src/jsx/dom/hooks/index.ts:96": "useActionState",
+    "src/jsx/dom/index.test.tsx:3083": "Counter",
+    "src/jsx/dom/index.test.tsx:3108": "Counter",
+    "src/jsx/dom/index.test.tsx:3137": "Counter",
+    "src/jsx/dom/index.ts:132": "",
+    "src/jsx/dom/intrinsic-element/components.ts:127": "documentMetadataTag",
+    "src/jsx/dom/intrinsic-element/components.ts:333": "form",
+    "src/jsx/dom/intrinsic-element/components.ts:404": "formActionableElement",
+    "src/jsx/hooks/index.ts:137": "useTransition",
+    "src/jsx/hooks/index.ts:250": "useReducer",
+    "src/jsx/index.ts:89": ""
+   }
   },
   {
    "repo": "hono",
@@ -3570,7 +3630,12 @@
     "ErrorBoundary",
     "Suspense",
     "childrenToString"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/components.ts:23": "childrenToString",
+    "src/jsx/components.ts:115": "ErrorBoundary",
+    "src/jsx/streaming.ts:83": "Suspense"
+   }
   },
   {
    "repo": "hono",
@@ -3592,7 +3657,15 @@
     "getPath",
     "tryDecodeURI",
     "tryDecodeURIComponent"
-   ]
+   ],
+   "site_callers": {
+    "src/utils/mount.ts:97": "createMountedRequest",
+    "src/utils/url.ts:104": "tryDecodeURI",
+    "src/utils/url.ts:130": "getPath",
+    "src/utils/url.ts:136": "getPath",
+    "src/utils/url.ts:137": "getPath",
+    "src/utils/url.ts:238": "tryDecodeURIComponent"
+   }
   },
   {
    "repo": "hono",
@@ -3610,7 +3683,13 @@
    "callers": [
     "search",
     "splitRoutingPath"
-   ]
+   ],
+   "site_callers": {
+    "src/router/trie-router/node.ts:93": "search",
+    "src/utils/url.test.ts:17": "",
+    "src/utils/url.test.ts:20": "",
+    "src/utils/url.ts:19": "splitRoutingPath"
+   }
   },
   {
    "repo": "hono",
@@ -3620,7 +3699,8 @@
    "lang": "ts",
    "source": "checker",
    "sites": [],
-   "callers": []
+   "callers": [],
+   "site_callers": {}
   },
   {
    "repo": "hono",
@@ -3637,7 +3717,13 @@
    ],
    "callers": [
     "getContent"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/cloudflare-workers/serve-static.ts:29": "getContent",
+    "src/adapter/cloudflare-workers/utils.test.ts:24": "",
+    "src/adapter/cloudflare-workers/utils.test.ts:26": "",
+    "src/adapter/cloudflare-workers/utils.test.ts:29": ""
+   }
   },
   {
    "repo": "hono",
@@ -3655,7 +3741,12 @@
     "createContext",
     "getCurrentStore",
     "runWithRenderContext"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/context.ts:70": "getCurrentStore",
+    "src/jsx/context.ts:168": "runWithRenderContext",
+    "src/jsx/context.ts:229": "createContext"
+   }
   },
   {
    "repo": "hono",
@@ -3670,7 +3761,11 @@
    ],
    "callers": [
     "serveStatic"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/serve-static/index.ts:55": "serveStatic",
+    "src/middleware/serve-static/path.test.ts:45": ""
+   }
   },
   {
    "repo": "hono",
@@ -3694,9 +3789,6 @@
     "src/jsx/dom/index.test.tsx:574",
     "src/jsx/dom/index.test.tsx:582",
     "src/jsx/dom/index.ts:131",
-    "src/jsx/hooks/index.ts:320",
-    "src/jsx/hooks/index.ts:321",
-    "src/jsx/hooks/index.ts:322",
     "src/jsx/hooks/index.ts:418",
     "src/jsx/hooks/index.ts:420",
     "src/jsx/index.ts:88"
@@ -3707,9 +3799,27 @@
     "Form",
     "Parent",
     "useActionState",
-    "useRef",
     "useSyncExternalStore"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/hooks/index.ts:93": "useActionState",
+    "src/jsx/dom/index.test.tsx:574": "App",
+    "src/jsx/dom/index.test.tsx:582": "",
+    "src/jsx/dom/index.test.tsx:1790": "Counter",
+    "src/jsx/dom/index.test.tsx:2666": "",
+    "src/jsx/dom/index.test.tsx:2673": "",
+    "src/jsx/dom/index.test.tsx:2678": "",
+    "src/jsx/dom/index.test.tsx:2701": "Form",
+    "src/jsx/dom/index.test.tsx:2702": "Form",
+    "src/jsx/dom/index.test.tsx:2741": "App",
+    "src/jsx/dom/index.test.tsx:2810": "Parent",
+    "src/jsx/dom/index.test.tsx:2910": "Parent",
+    "src/jsx/dom/index.test.tsx:3024": "Parent",
+    "src/jsx/dom/index.ts:131": "",
+    "src/jsx/hooks/index.ts:418": "useSyncExternalStore",
+    "src/jsx/hooks/index.ts:420": "useSyncExternalStore",
+    "src/jsx/index.ts:88": ""
+   }
   },
   {
    "repo": "hono",
@@ -3731,7 +3841,15 @@
     "detectFromHeader",
     "detectFromPath",
     "detectFromQuery"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/language/index.test.ts:250": "",
+    "src/middleware/language/index.test.ts:261": "",
+    "src/middleware/language/language.ts:139": "detectFromQuery",
+    "src/middleware/language/language.ts:147": "detectFromCookie",
+    "src/middleware/language/language.ts:167": "detectFromHeader",
+    "src/middleware/language/language.ts:185": "detectFromPath"
+   }
   },
   {
    "repo": "hono",
@@ -3746,7 +3864,11 @@
    ],
    "callers": [
     "etag"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/etag/digest.test.ts:17": "",
+    "src/middleware/etag/index.ts:104": "etag"
+   }
   },
   {
    "repo": "hono",
@@ -3755,8 +3877,61 @@
    "recv": "SSEStreamingApi",
    "lang": "ts",
    "source": "checker",
-   "sites": [],
-   "callers": []
+   "sites": [
+    "src/helper/streaming/sse.test.tsx:113",
+    "src/helper/streaming/sse.test.tsx:137",
+    "src/helper/streaming/sse.test.tsx:159",
+    "src/helper/streaming/sse.test.tsx:191",
+    "src/helper/streaming/sse.test.tsx:209",
+    "src/helper/streaming/sse.test.tsx:228",
+    "src/helper/streaming/sse.test.tsx:23",
+    "src/helper/streaming/sse.test.tsx:253",
+    "src/helper/streaming/sse.test.tsx:278",
+    "src/helper/streaming/sse.test.tsx:303",
+    "src/helper/streaming/sse.test.tsx:331",
+    "src/helper/streaming/sse.test.tsx:373",
+    "src/helper/streaming/sse.test.tsx:403",
+    "src/helper/streaming/sse.test.tsx:422",
+    "src/helper/streaming/sse.test.tsx:441",
+    "src/helper/streaming/sse.test.tsx:463",
+    "src/helper/streaming/sse.test.tsx:483",
+    "src/helper/streaming/sse.test.tsx:503",
+    "src/helper/streaming/sse.test.tsx:523",
+    "src/helper/streaming/sse.test.tsx:540",
+    "src/helper/streaming/sse.test.tsx:62",
+    "src/helper/streaming/sse.test.tsx:94",
+    "src/helper/streaming/sse.ts:59",
+    "src/middleware/compress/index.test.ts:89"
+   ],
+   "callers": [
+    "run"
+   ],
+   "site_callers": {
+    "src/helper/streaming/sse.test.tsx:23": "",
+    "src/helper/streaming/sse.test.tsx:62": "",
+    "src/helper/streaming/sse.test.tsx:94": "",
+    "src/helper/streaming/sse.test.tsx:113": "",
+    "src/helper/streaming/sse.test.tsx:137": "",
+    "src/helper/streaming/sse.test.tsx:159": "",
+    "src/helper/streaming/sse.test.tsx:191": "",
+    "src/helper/streaming/sse.test.tsx:209": "",
+    "src/helper/streaming/sse.test.tsx:228": "",
+    "src/helper/streaming/sse.test.tsx:253": "",
+    "src/helper/streaming/sse.test.tsx:278": "",
+    "src/helper/streaming/sse.test.tsx:303": "",
+    "src/helper/streaming/sse.test.tsx:331": "",
+    "src/helper/streaming/sse.test.tsx:373": "",
+    "src/helper/streaming/sse.test.tsx:403": "",
+    "src/helper/streaming/sse.test.tsx:422": "",
+    "src/helper/streaming/sse.test.tsx:441": "",
+    "src/helper/streaming/sse.test.tsx:463": "",
+    "src/helper/streaming/sse.test.tsx:483": "",
+    "src/helper/streaming/sse.test.tsx:503": "",
+    "src/helper/streaming/sse.test.tsx:523": "",
+    "src/helper/streaming/sse.test.tsx:540": "",
+    "src/helper/streaming/sse.ts:59": "run",
+    "src/middleware/compress/index.test.ts:89": ""
+   }
   },
   {
    "repo": "hono",
@@ -3774,7 +3949,14 @@
    ],
    "callers": [
     "toString"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/css/index.test.tsx:18": "toString",
+    "src/jsx/dom/index.test.tsx:3202": "",
+    "src/jsx/dom/index.test.tsx:3206": "",
+    "src/jsx/dom/index.ts:157": "",
+    "src/jsx/index.ts:80": ""
+   }
   },
   {
    "repo": "hono",
@@ -3807,7 +3989,25 @@
     "jwk",
     "jwt",
     "validator"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/cloudflare-pages/handler.test.ts:97": "",
+    "src/helper/cookie/index.test.ts:19": "",
+    "src/helper/cookie/index.test.ts:20": "",
+    "src/helper/cookie/index.test.ts:36": "",
+    "src/helper/cookie/index.test.ts:140": "",
+    "src/helper/cookie/index.test.ts:216": "",
+    "src/helper/cookie/index.test.ts:225": "",
+    "src/helper/cookie/index.ts:142": "deleteCookie",
+    "src/middleware/jwk/jwk.ts:101": "jwk",
+    "src/middleware/jwk/jwk.ts:115": "jwk",
+    "src/middleware/jwk/jwk.ts:117": "jwk",
+    "src/middleware/jwt/jwt.ts:101": "jwt",
+    "src/middleware/jwt/jwt.ts:115": "jwt",
+    "src/middleware/jwt/jwt.ts:117": "jwt",
+    "src/middleware/language/language.ts:146": "detectFromCookie",
+    "src/validator/validator.ts:159": "validator"
+   }
   },
   {
    "repo": "hono",
@@ -3823,7 +4023,12 @@
    ],
    "callers": [
     "generateDigest"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/etag/digest.ts:46": "generateDigest",
+    "src/middleware/etag/digest.ts:78": "generateDigest",
+    "src/middleware/etag/digest.ts:85": "generateDigest"
+   }
   },
   {
    "repo": "hono",
@@ -3838,7 +4043,13 @@
     "src/jsx/hooks/dom.test.tsx:631",
     "src/jsx/index.ts:103"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/jsx/dom/index.ts:146": "",
+    "src/jsx/hooks/dom.test.tsx:622": "",
+    "src/jsx/hooks/dom.test.tsx:631": "",
+    "src/jsx/index.ts:103": ""
+   }
   },
   {
    "repo": "hono",
@@ -3856,7 +4067,13 @@
    "callers": [
     "getColorEnabledAsync",
     "showRoutes"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/dev/index.ts:40": "showRoutes",
+    "src/utils/color.test.ts:6": "",
+    "src/utils/color.test.ts:21": "",
+    "src/utils/color.ts:53": "getColorEnabledAsync"
+   }
   },
   {
    "repo": "hono",
@@ -3878,7 +4095,17 @@
    "callers": [
     "buildMatcher",
     "registerStaticRule"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/ip-restriction/index.ts:65": "registerStaticRule",
+    "src/middleware/ip-restriction/index.ts:104": "buildMatcher",
+    "src/middleware/ip-restriction/index.ts:132": "buildMatcher",
+    "src/utils/ipaddr.test.ts:68": "",
+    "src/utils/ipaddr.test.ts:69": "",
+    "src/utils/ipaddr.test.ts:71": "",
+    "src/utils/ipaddr.test.ts:77": "",
+    "src/utils/ipaddr.test.ts:90": ""
+   }
   },
   {
    "repo": "hono",
@@ -3892,7 +4119,12 @@
     "src/preset/quick.test.ts:7",
     "src/preset/tiny.test.ts:7"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/helper/dev/index.test.ts:179": "",
+    "src/preset/quick.test.ts:7": "",
+    "src/preset/tiny.test.ts:7": ""
+   }
   },
   {
    "repo": "hono",
@@ -3913,7 +4145,14 @@
     "BindingsBar",
     "RequestUrl",
     "VariableFoo"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/jsx-renderer/index.test.tsx:10": "RequestUrl",
+    "src/middleware/jsx-renderer/index.test.tsx:241": "AsyncComponent",
+    "src/middleware/jsx-renderer/index.test.tsx:311": "AsyncComponent",
+    "src/middleware/jsx-renderer/index.test.tsx:384": "VariableFoo",
+    "src/middleware/jsx-renderer/index.test.tsx:390": "BindingsBar"
+   }
   },
   {
    "repo": "hono",
@@ -3923,7 +4162,8 @@
    "lang": "ts",
    "source": "checker",
    "sites": [],
-   "callers": []
+   "callers": [],
+   "site_callers": {}
   },
   {
    "repo": "hono",
@@ -3940,7 +4180,13 @@
    ],
    "callers": [
     "App"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/index.ts:136": "",
+    "src/jsx/hooks/dom.test.tsx:329": "App",
+    "src/jsx/hooks/dom.test.tsx:372": "App",
+    "src/jsx/index.ts:96": ""
+   }
   },
   {
    "repo": "hono",
@@ -3958,7 +4204,14 @@
    ],
    "callers": [
     "hydrateRoot"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/client.test.tsx:30": "",
+    "src/jsx/dom/client.test.tsx:43": "",
+    "src/jsx/dom/client.test.tsx:59": "",
+    "src/jsx/dom/client.ts:81": "hydrateRoot",
+    "src/jsx/dom/client.ts:87": ""
+   }
   },
   {
    "repo": "hono",
@@ -3980,7 +4233,17 @@
    "callers": [
     "timing",
     "wrapTime"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/timing/index.test.ts:20": "",
+    "src/middleware/timing/index.test.ts:112": "",
+    "src/middleware/timing/index.test.ts:125": "",
+    "src/middleware/timing/index.test.ts:256": "",
+    "src/middleware/timing/index.test.ts:277": "",
+    "src/middleware/timing/index.test.ts:407": "",
+    "src/middleware/timing/timing.ts:96": "timing",
+    "src/middleware/timing/timing.ts:256": "wrapTime"
+   }
   },
   {
    "repo": "hono",
@@ -3994,7 +4257,12 @@
     "src/utils/crypto.test.ts:17",
     "src/utils/crypto.test.ts:18"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/utils/crypto.test.ts:16": "",
+    "src/utils/crypto.test.ts:17": "",
+    "src/utils/crypto.test.ts:18": ""
+   }
   },
   {
    "repo": "hono",
@@ -4011,7 +4279,15 @@
     "src/utils/url.test.ts:245",
     "src/utils/url.test.ts:246"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/hono-base.ts:192": "",
+    "src/utils/url.test.ts:233": "",
+    "src/utils/url.test.ts:235": "",
+    "src/utils/url.test.ts:240": "",
+    "src/utils/url.test.ts:245": "",
+    "src/utils/url.test.ts:246": ""
+   }
   },
   {
    "repo": "hono",
@@ -4035,7 +4311,20 @@
    ],
    "callers": [
     "endTime"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/timing/index.test.ts:41": "",
+    "src/middleware/timing/index.test.ts:154": "",
+    "src/middleware/timing/index.test.ts:276": "",
+    "src/middleware/timing/index.test.ts:297": "",
+    "src/middleware/timing/index.test.ts:314": "",
+    "src/middleware/timing/index.test.ts:325": "",
+    "src/middleware/timing/index.test.ts:336": "",
+    "src/middleware/timing/index.test.ts:362": "",
+    "src/middleware/timing/index.test.ts:377": "",
+    "src/middleware/timing/index.test.ts:392": "",
+    "src/middleware/timing/timing.ts:228": "endTime"
+   }
   },
   {
    "repo": "hono",
@@ -4056,7 +4345,15 @@
     "documentMetadataTag",
     "form",
     "formActionableElement"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/intrinsic-element/components.test.tsx:1303": "",
+    "src/jsx/dom/intrinsic-element/components.test.tsx:1317": "",
+    "src/jsx/dom/intrinsic-element/components.test.tsx:1332": "",
+    "src/jsx/dom/intrinsic-element/components.ts:190": "documentMetadataTag",
+    "src/jsx/dom/intrinsic-element/components.ts:360": "form",
+    "src/jsx/dom/intrinsic-element/components.ts:411": "formActionableElement"
+   }
   },
   {
    "repo": "hono",
@@ -4072,7 +4369,12 @@
    ],
    "callers": [
     "SubApp"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/index.ts:147": "",
+    "src/jsx/hooks/dom.test.tsx:643": "SubApp",
+    "src/jsx/index.ts:104": ""
+   }
   },
   {
    "repo": "hono",
@@ -4088,7 +4390,11 @@
    "callers": [
     "buildStyleString",
     "toString"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/css/common.ts:199": "buildStyleString",
+    "src/jsx/dom/css.test.tsx:135": "toString"
+   }
   },
   {
    "repo": "hono",
@@ -4105,7 +4411,13 @@
    ],
    "callers": [
     "App"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/hooks/index.test.tsx:253": "App",
+    "src/jsx/dom/hooks/index.test.tsx:294": "App",
+    "src/jsx/dom/index.ts:151": "",
+    "src/jsx/index.ts:107": ""
+   }
   },
   {
    "repo": "hono",
@@ -4124,7 +4436,15 @@
    ],
    "callers": [
     "match"
-   ]
+   ],
+   "site_callers": {
+    "src/router/reg-exp-router/prepared-router.test.ts:35": "match",
+    "src/router/reg-exp-router/prepared-router.test.ts:79": "",
+    "src/router/reg-exp-router/prepared-router.test.ts:100": "",
+    "src/router/reg-exp-router/prepared-router.test.ts:116": "",
+    "src/router/reg-exp-router/prepared-router.test.ts:129": "",
+    "src/router/reg-exp-router/prepared-router.test.ts:152": ""
+   }
   },
   {
    "repo": "hono",
@@ -4139,7 +4459,11 @@
    ],
    "callers": [
     "route"
-   ]
+   ],
+   "site_callers": {
+    "src/hono-base.ts:208": "",
+    "src/hono-base.ts:241": "route"
+   }
   },
   {
    "repo": "hono",
@@ -4165,7 +4489,22 @@
    ],
    "callers": [
     "add"
-   ]
+   ],
+   "site_callers": {
+    "src/router/linear-router/router.ts:17": "add",
+    "src/router/reg-exp-router/router.ts:73": "add",
+    "src/router/trie-router/router.ts:10": "add",
+    "src/utils/url.test.ts:283": "",
+    "src/utils/url.test.ts:287": "",
+    "src/utils/url.test.ts:288": "",
+    "src/utils/url.test.ts:289": "",
+    "src/utils/url.test.ts:290": "",
+    "src/utils/url.test.ts:291": "",
+    "src/utils/url.test.ts:292": "",
+    "src/utils/url.test.ts:293": "",
+    "src/utils/url.test.ts:298": "",
+    "src/utils/url.test.ts:302": ""
+   }
   },
   {
    "repo": "hono",
@@ -4190,7 +4529,23 @@
     "src/utils/jwt/jwt.test.ts:1613",
     "src/utils/jwt/jwt.test.ts:1621"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/middleware/jwk/index.test.ts:40": "",
+    "src/utils/jwt/index.ts:7": "",
+    "src/utils/jwt/jwt.test.ts:1189": "",
+    "src/utils/jwt/jwt.test.ts:1225": "",
+    "src/utils/jwt/jwt.test.ts:1257": "",
+    "src/utils/jwt/jwt.test.ts:1289": "",
+    "src/utils/jwt/jwt.test.ts:1339": "",
+    "src/utils/jwt/jwt.test.ts:1384": "",
+    "src/utils/jwt/jwt.test.ts:1434": "",
+    "src/utils/jwt/jwt.test.ts:1484": "",
+    "src/utils/jwt/jwt.test.ts:1532": "",
+    "src/utils/jwt/jwt.test.ts:1572": "",
+    "src/utils/jwt/jwt.test.ts:1613": "",
+    "src/utils/jwt/jwt.test.ts:1621": ""
+   }
   },
   {
    "repo": "hono",
@@ -4205,7 +4560,11 @@
    ],
    "callers": [
     "runHandler"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/bun/websocket.ts:100": "runHandler",
+    "src/adapter/bun/websocket.ts:103": "runHandler"
+   }
   },
   {
    "repo": "hono",
@@ -4240,7 +4599,31 @@
    ],
    "callers": [
     "getFilePath"
-   ]
+   ],
+   "site_callers": {
+    "src/utils/filepath.test.ts:5": "",
+    "src/utils/filepath.test.ts:6": "",
+    "src/utils/filepath.test.ts:10": "",
+    "src/utils/filepath.test.ts:11": "",
+    "src/utils/filepath.test.ts:12": "",
+    "src/utils/filepath.test.ts:13": "",
+    "src/utils/filepath.test.ts:14": "",
+    "src/utils/filepath.test.ts:15": "",
+    "src/utils/filepath.test.ts:16": "",
+    "src/utils/filepath.test.ts:17": "",
+    "src/utils/filepath.test.ts:18": "",
+    "src/utils/filepath.test.ts:23": "",
+    "src/utils/filepath.test.ts:26": "",
+    "src/utils/filepath.test.ts:28": "",
+    "src/utils/filepath.test.ts:31": "",
+    "src/utils/filepath.test.ts:35": "",
+    "src/utils/filepath.test.ts:38": "",
+    "src/utils/filepath.test.ts:41": "",
+    "src/utils/filepath.test.ts:44": "",
+    "src/utils/filepath.test.ts:49": "",
+    "src/utils/filepath.test.ts:52": "",
+    "src/utils/filepath.ts:24": "getFilePath"
+   }
   },
   {
    "repo": "hono",
@@ -4256,7 +4639,12 @@
    ],
    "callers": [
     "setCookie"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/cookie/index.test.ts:468": "",
+    "src/helper/cookie/index.test.ts:473": "",
+    "src/helper/cookie/index.ts:100": "setCookie"
+   }
   },
   {
    "repo": "hono",
@@ -4271,7 +4659,13 @@
     "src/jsx/dom/client.test.tsx:99",
     "src/jsx/dom/client.ts:88"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/jsx/dom/client.test.tsx:87": "",
+    "src/jsx/dom/client.test.tsx:99": "",
+    "src/jsx/dom/client.test.tsx:114": "",
+    "src/jsx/dom/client.ts:88": ""
+   }
   },
   {
    "repo": "hono",
@@ -4307,7 +4701,29 @@
     "jwtSignWithoutKid",
     "makeToken",
     "sign"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/jwk/index.test.ts:306": "jwtSignWithoutHeader",
+    "src/middleware/jwk/index.test.ts:335": "jwtSignWithoutKid",
+    "src/middleware/jwk/index.test.ts:1046": "",
+    "src/middleware/jwt/index.test.ts:825": "makeToken",
+    "src/utils/jwt/jwt.test.ts:166": "",
+    "src/utils/jwt/jwt.test.ts:177": "makeToken",
+    "src/utils/jwt/jwt.test.ts:255": "",
+    "src/utils/jwt/jwt.test.ts:354": "",
+    "src/utils/jwt/jwt.test.ts:429": "",
+    "src/utils/jwt/jwt.test.ts:1168": "",
+    "src/utils/jwt/jwt.test.ts:1209": "",
+    "src/utils/jwt/jwt.test.ts:1241": "",
+    "src/utils/jwt/jwt.test.ts:1273": "",
+    "src/utils/jwt/jwt.test.ts:1318": "",
+    "src/utils/jwt/jwt.test.ts:1365": "",
+    "src/utils/jwt/jwt.test.ts:1418": "",
+    "src/utils/jwt/jwt.test.ts:1464": "",
+    "src/utils/jwt/jwt.test.ts:1512": "",
+    "src/utils/jwt/jwt.test.ts:1555": "",
+    "src/utils/jwt/jwt.ts:83": "sign"
+   }
   },
   {
    "repo": "hono",
@@ -4326,7 +4742,15 @@
    ],
    "callers": [
     "Status"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/hooks/index.test.tsx:157": "",
+    "src/jsx/dom/hooks/index.test.tsx:169": "",
+    "src/jsx/dom/hooks/index.test.tsx:171": "Status",
+    "src/jsx/dom/hooks/index.test.tsx:218": "",
+    "src/jsx/dom/hooks/index.test.tsx:220": "Status",
+    "src/jsx/dom/index.ts:149": ""
+   }
   },
   {
    "repo": "hono",
@@ -4343,7 +4767,15 @@
     "src/utils/url.test.ts:224",
     "src/utils/url.test.ts:226"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/utils/url.test.ts:216": "",
+    "src/utils/url.test.ts:218": "",
+    "src/utils/url.test.ts:220": "",
+    "src/utils/url.test.ts:222": "",
+    "src/utils/url.test.ts:224": "",
+    "src/utils/url.test.ts:226": ""
+   }
   },
   {
    "repo": "hono",
@@ -4362,7 +4794,15 @@
    ],
    "callers": [
     "generateSignedCookie"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/cookie/index.ts:112": "generateSignedCookie",
+    "src/helper/cookie/index.ts:118": "generateSignedCookie",
+    "src/helper/cookie/index.ts:125": "generateSignedCookie",
+    "src/utils/cookie.test.ts:215": "",
+    "src/utils/cookie.test.ts:327": "",
+    "src/utils/cookie.test.ts:335": ""
+   }
   },
   {
    "repo": "hono",
@@ -4372,7 +4812,8 @@
    "lang": "ts",
    "source": "checker",
    "sites": [],
-   "callers": []
+   "callers": [],
+   "site_callers": {}
   },
   {
    "repo": "hono",
@@ -4389,7 +4830,13 @@
    ],
    "callers": [
     "verifyWithJwks"
-   ]
+   ],
+   "site_callers": {
+    "src/utils/jwt/jwt.test.ts:1835": "",
+    "src/utils/jwt/jwt.test.ts:1839": "",
+    "src/utils/jwt/jwt.test.ts:1853": "",
+    "src/utils/jwt/jwt.ts:228": "verifyWithJwks"
+   }
   },
   {
    "repo": "hono",
@@ -4403,7 +4850,10 @@
    ],
    "callers": [
     "useEffectCommon"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/hooks/index.ts:284": "useEffectCommon"
+   }
   },
   {
    "repo": "hono",
@@ -4421,7 +4871,14 @@
    ],
    "callers": [
     "registerStaticRule"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/ip-restriction/index.ts:72": "registerStaticRule",
+    "src/utils/ipaddr.test.ts:140": "",
+    "src/utils/ipaddr.test.ts:144": "",
+    "src/utils/ipaddr.test.ts:145": "",
+    "src/utils/ipaddr.test.ts:147": ""
+   }
   },
   {
    "repo": "hono",
@@ -4452,7 +4909,19 @@
     "childrenToString",
     "getResume",
     "toStringToBuffer"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/base.ts:384": "toStringToBuffer",
+    "src/jsx/components.ts:21": "childrenToString",
+    "src/jsx/components.ts:68": "ErrorBoundary",
+    "src/jsx/components.ts:69": "getResume",
+    "src/jsx/index.test.tsx:1477": "ResumedReader",
+    "src/jsx/index.test.tsx:1498": "ThrowThenRead",
+    "src/jsx/index.test.tsx:1507": "CaptureOuter",
+    "src/jsx/index.test.tsx:1528": "RejectThenRead",
+    "src/jsx/index.test.tsx:1539": "CaptureOuter",
+    "src/jsx/streaming.ts:77": "Suspense"
+   }
   },
   {
    "repo": "hono",
@@ -4468,7 +4937,11 @@
    "callers": [
     "html",
     "render"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/html/index.ts:54": "html",
+    "src/jsx/base.ts:311": "render"
+   }
   },
   {
    "repo": "hono",
@@ -4485,7 +4958,15 @@
     "src/helper/cookie/index.test.ts:438",
     "src/helper/cookie/index.test.ts:452"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/helper/cookie/index.test.ts:395": "",
+    "src/helper/cookie/index.test.ts:407": "",
+    "src/helper/cookie/index.test.ts:408": "",
+    "src/helper/cookie/index.test.ts:422": "",
+    "src/helper/cookie/index.test.ts:438": "",
+    "src/helper/cookie/index.test.ts:452": ""
+   }
   },
   {
    "repo": "hono",
@@ -4502,7 +4983,13 @@
    ],
    "callers": [
     "message"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/bun/websocket.ts:139": "message",
+    "src/helper/websocket/index.test.ts:8": "",
+    "src/helper/websocket/index.test.ts:13": "",
+    "src/helper/websocket/index.test.ts:22": ""
+   }
   },
   {
    "repo": "hono",
@@ -4541,7 +5028,34 @@
    "callers": [
     "basicAuth",
     "bearerAuth"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/basic-auth/index.ts:120": "basicAuth",
+    "src/middleware/basic-auth/index.ts:121": "basicAuth",
+    "src/middleware/bearer-auth/index.ts:211": "bearerAuth",
+    "src/middleware/bearer-auth/index.ts:214": "bearerAuth",
+    "src/utils/buffer.test.ts:33": "",
+    "src/utils/buffer.test.ts:38": "",
+    "src/utils/buffer.test.ts:39": "",
+    "src/utils/buffer.test.ts:42": "",
+    "src/utils/buffer.test.ts:46": "",
+    "src/utils/buffer.test.ts:48": "",
+    "src/utils/buffer.test.ts:51": "",
+    "src/utils/buffer.test.ts:53": "",
+    "src/utils/buffer.test.ts:56": "",
+    "src/utils/buffer.test.ts:59": "",
+    "src/utils/buffer.test.ts:70": "",
+    "src/utils/buffer.test.ts:71": "",
+    "src/utils/buffer.test.ts:73": "",
+    "src/utils/buffer.test.ts:77": "",
+    "src/utils/buffer.test.ts:79": "",
+    "src/utils/buffer.test.ts:84": "",
+    "src/utils/buffer.test.ts:85": "",
+    "src/utils/buffer.test.ts:86": "",
+    "src/utils/buffer.test.ts:87": "",
+    "src/utils/buffer.test.ts:88": "",
+    "src/utils/buffer.test.ts:89": ""
+   }
   },
   {
    "repo": "hono",
@@ -4561,7 +5075,15 @@
    "callers": [
     "deepMerge",
     "proxyCallback"
-   ]
+   ],
+   "site_callers": {
+    "src/client/client.ts:245": "proxyCallback",
+    "src/client/utils.test.ts:238": "",
+    "src/client/utils.test.ts:244": "",
+    "src/client/utils.test.ts:258": "",
+    "src/client/utils.test.ts:266": "",
+    "src/client/utils.ts:89": "deepMerge"
+   }
   },
   {
    "repo": "hono",
@@ -4593,7 +5115,28 @@
    ],
    "callers": [
     "toSSG"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/ssg/ssg.test.tsx:562": "",
+    "src/helper/ssg/ssg.test.tsx:600": "",
+    "src/helper/ssg/ssg.test.tsx:619": "",
+    "src/helper/ssg/ssg.test.tsx:632": "",
+    "src/helper/ssg/ssg.test.tsx:653": "",
+    "src/helper/ssg/ssg.test.tsx:707": "",
+    "src/helper/ssg/ssg.test.tsx:708": "",
+    "src/helper/ssg/ssg.test.tsx:709": "",
+    "src/helper/ssg/ssg.test.tsx:710": "",
+    "src/helper/ssg/ssg.test.tsx:714": "",
+    "src/helper/ssg/ssg.test.tsx:715": "",
+    "src/helper/ssg/ssg.test.tsx:732": "",
+    "src/helper/ssg/ssg.test.tsx:733": "",
+    "src/helper/ssg/ssg.test.tsx:734": "",
+    "src/helper/ssg/ssg.test.tsx:735": "",
+    "src/helper/ssg/ssg.test.tsx:736": "",
+    "src/helper/ssg/ssg.test.tsx:747": "",
+    "src/helper/ssg/ssg.test.tsx:764": "",
+    "src/helper/ssg/ssg.ts:452": "toSSG"
+   }
   },
   {
    "repo": "hono",
@@ -4613,7 +5156,14 @@
     "Counter",
     "composeRef",
     "useId"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/index.test.tsx:3165": "Counter",
+    "src/jsx/dom/index.ts:139": "",
+    "src/jsx/dom/intrinsic-element/components.ts:28": "composeRef",
+    "src/jsx/hooks/index.ts:370": "useId",
+    "src/jsx/index.ts:99": ""
+   }
   },
   {
    "repo": "hono",
@@ -4627,7 +5177,10 @@
    ],
    "callers": [
     "logger"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/logger/index.ts:93": "logger"
+   }
   },
   {
    "repo": "hono",
@@ -4649,7 +5202,18 @@
    ],
    "callers": [
     "createQueryDigest"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/cache/index.ts:118": "createQueryDigest",
+    "src/request.test.ts:588": "",
+    "src/request.test.ts:620": "",
+    "src/request.test.ts:644": "",
+    "src/request.test.ts:678": "",
+    "src/request.test.ts:697": "",
+    "src/request.test.ts:715": "",
+    "src/request.test.ts:747": "",
+    "src/validator/validator.test.ts:1475": ""
+   }
   },
   {
    "repo": "hono",
@@ -4666,7 +5230,15 @@
     "src/utils/filepath.test.ts:71",
     "src/utils/filepath.test.ts:72"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/utils/filepath.test.ts:62": "",
+    "src/utils/filepath.test.ts:64": "",
+    "src/utils/filepath.test.ts:66": "",
+    "src/utils/filepath.test.ts:67": "",
+    "src/utils/filepath.test.ts:71": "",
+    "src/utils/filepath.test.ts:72": ""
+   }
   },
   {
    "repo": "hono",
@@ -4683,7 +5255,12 @@
    "callers": [
     "env",
     "isCryptoKey"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/adapter/index.test.ts:8": "",
+    "src/helper/adapter/index.ts:23": "env",
+    "src/utils/jwt/jws.ts:227": "isCryptoKey"
+   }
   },
   {
    "repo": "hono",
@@ -4699,7 +5276,12 @@
    ],
    "callers": [
     "App"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/index.ts:138": "",
+    "src/jsx/hooks/dom.test.tsx:526": "App",
+    "src/jsx/index.ts:98": ""
+   }
   },
   {
    "repo": "hono",
@@ -4715,7 +5297,12 @@
    ],
    "callers": [
     "showRoutes"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/dev/index.test.ts:25": "",
+    "src/helper/dev/index.test.ts:48": "",
+    "src/helper/dev/index.ts:45": "showRoutes"
+   }
   },
   {
    "repo": "hono",
@@ -4736,7 +5323,19 @@
     "src/utils/ipaddr.test.ts:32",
     "src/utils/ipaddr.test.ts:36"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/utils/ipaddr.test.ts:24": "",
+    "src/utils/ipaddr.test.ts:25": "",
+    "src/utils/ipaddr.test.ts:26": "",
+    "src/utils/ipaddr.test.ts:27": "",
+    "src/utils/ipaddr.test.ts:28": "",
+    "src/utils/ipaddr.test.ts:29": "",
+    "src/utils/ipaddr.test.ts:30": "",
+    "src/utils/ipaddr.test.ts:31": "",
+    "src/utils/ipaddr.test.ts:32": "",
+    "src/utils/ipaddr.test.ts:36": ""
+   }
   },
   {
    "repo": "hono",
@@ -4755,7 +5354,14 @@
    "callers": [
     "parseFormData",
     "validator"
-   ]
+   ],
+   "site_callers": {
+    "src/utils/body.ts:138": "parseFormData",
+    "src/utils/buffer.test.ts:112": "",
+    "src/utils/buffer.test.ts:126": "",
+    "src/utils/buffer.test.ts:142": "",
+    "src/validator/validator.ts:121": "validator"
+   }
   },
   {
    "repo": "hono",
@@ -4772,7 +5378,13 @@
    ],
    "callers": [
     "App"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/index.ts:134": "",
+    "src/jsx/hooks/dom.test.tsx:73": "App",
+    "src/jsx/hooks/dom.test.tsx:107": "App",
+    "src/jsx/index.ts:94": ""
+   }
   },
   {
    "repo": "hono",
@@ -4805,7 +5417,29 @@
    ],
    "callers": [
     "serveStatic"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/serve-static/index.ts:106": "serveStatic",
+    "src/utils/mime.test.ts:10": "",
+    "src/utils/mime.test.ts:11": "",
+    "src/utils/mime.test.ts:12": "",
+    "src/utils/mime.test.ts:13": "",
+    "src/utils/mime.test.ts:14": "",
+    "src/utils/mime.test.ts:15": "",
+    "src/utils/mime.test.ts:16": "",
+    "src/utils/mime.test.ts:17": "",
+    "src/utils/mime.test.ts:18": "",
+    "src/utils/mime.test.ts:22": "",
+    "src/utils/mime.test.ts:23": "",
+    "src/utils/mime.test.ts:24": "",
+    "src/utils/mime.test.ts:25": "",
+    "src/utils/mime.test.ts:26": "",
+    "src/utils/mime.test.ts:27": "",
+    "src/utils/mime.test.ts:28": "",
+    "src/utils/mime.test.ts:32": "",
+    "src/utils/mime.test.ts:33": "",
+    "src/utils/mime.test.ts:34": ""
+   }
   },
   {
    "repo": "hono",
@@ -4837,7 +5471,26 @@
     "buildMatcher",
     "ipRestriction",
     "registerStaticRule"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/ip-restriction/index.ts:60": "registerStaticRule",
+    "src/middleware/ip-restriction/index.ts:92": "buildMatcher",
+    "src/middleware/ip-restriction/index.ts:245": "ipRestriction",
+    "src/utils/ipaddr.test.ts:41": "",
+    "src/utils/ipaddr.test.ts:42": "",
+    "src/utils/ipaddr.test.ts:43": "",
+    "src/utils/ipaddr.test.ts:45": "",
+    "src/utils/ipaddr.test.ts:46": "",
+    "src/utils/ipaddr.test.ts:48": "",
+    "src/utils/ipaddr.test.ts:52": "",
+    "src/utils/ipaddr.test.ts:53": "",
+    "src/utils/ipaddr.test.ts:54": "",
+    "src/utils/ipaddr.test.ts:55": "",
+    "src/utils/ipaddr.test.ts:56": "",
+    "src/utils/ipaddr.test.ts:60": "",
+    "src/utils/ipaddr.test.ts:61": "",
+    "src/utils/ipaddr.test.ts:62": ""
+   }
   },
   {
    "repo": "hono",
@@ -4853,7 +5506,12 @@
    ],
    "callers": [
     "App"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/index.ts:144": "",
+    "src/jsx/hooks/dom.test.tsx:598": "App",
+    "src/jsx/index.ts:92": ""
+   }
   },
   {
    "repo": "hono",
@@ -4888,7 +5546,29 @@
     "fetch",
     "fetchRoutesContent",
     "proxyCallback"
-   ]
+   ],
+   "site_callers": {
+    "src/client/client.ts:132": "fetch",
+    "src/client/client.ts:195": "proxyCallback",
+    "src/client/client.ts:209": "proxyCallback",
+    "src/client/utils.test.ts:48": "",
+    "src/client/utils.test.ts:52": "",
+    "src/client/utils.test.ts:53": "",
+    "src/client/utils.test.ts:59": "",
+    "src/client/utils.test.ts:60": "",
+    "src/client/utils.test.ts:63": "",
+    "src/client/utils.test.ts:67": "",
+    "src/client/utils.test.ts:76": "",
+    "src/client/utils.test.ts:86": "",
+    "src/client/utils.test.ts:96": "",
+    "src/client/utils.test.ts:107": "",
+    "src/client/utils.test.ts:117": "",
+    "src/client/utils.test.ts:122": "",
+    "src/client/utils.test.ts:125": "",
+    "src/client/utils.test.ts:128": "",
+    "src/client/utils.test.ts:131": "",
+    "src/helper/ssg/ssg.ts:268": "fetchRoutesContent"
+   }
   },
   {
    "repo": "hono",
@@ -4905,7 +5585,15 @@
     "src/jsx/utils.test.ts:125",
     "src/jsx/utils.test.ts:92"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/jsx/base.ts:287": "",
+    "src/jsx/utils.test.ts:92": "",
+    "src/jsx/utils.test.ts:116": "",
+    "src/jsx/utils.test.ts:121": "",
+    "src/jsx/utils.test.ts:124": "",
+    "src/jsx/utils.test.ts:125": ""
+   }
   },
   {
    "repo": "hono",
@@ -4937,7 +5625,27 @@
    "callers": [
     "handle",
     "streamHandle"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/aws-lambda/handler.test.ts:139": "",
+    "src/adapter/aws-lambda/handler.test.ts:153": "",
+    "src/adapter/aws-lambda/handler.test.ts:167": "",
+    "src/adapter/aws-lambda/handler.test.ts:182": "",
+    "src/adapter/aws-lambda/handler.test.ts:197": "",
+    "src/adapter/aws-lambda/handler.test.ts:221": "",
+    "src/adapter/aws-lambda/handler.test.ts:241": "",
+    "src/adapter/aws-lambda/handler.test.ts:262": "",
+    "src/adapter/aws-lambda/handler.test.ts:286": "",
+    "src/adapter/aws-lambda/handler.test.ts:314": "",
+    "src/adapter/aws-lambda/handler.test.ts:340": "",
+    "src/adapter/aws-lambda/handler.test.ts:370": "",
+    "src/adapter/aws-lambda/handler.test.ts:415": "",
+    "src/adapter/aws-lambda/handler.test.ts:455": "",
+    "src/adapter/aws-lambda/handler.test.ts:470": "",
+    "src/adapter/aws-lambda/handler.test.ts:485": "",
+    "src/adapter/aws-lambda/handler.ts:173": "streamHandle",
+    "src/adapter/aws-lambda/handler.ts:279": "handle"
+   }
   },
   {
    "repo": "hono",
@@ -4952,7 +5660,11 @@
    ],
    "callers": [
     "defaultReplaceRequest"
-   ]
+   ],
+   "site_callers": {
+    "src/hono-base.ts:388": "defaultReplaceRequest",
+    "src/middleware/mount/index.ts:25": "defaultReplaceRequest"
+   }
   },
   {
    "repo": "hono",
@@ -4974,7 +5686,20 @@
     "src/adapter/cloudflare-pages/handler.test.ts:239",
     "src/adapter/cloudflare-pages/handler.test.ts:96"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/adapter/cloudflare-pages/handler.test.ts:96": "",
+    "src/adapter/cloudflare-pages/handler.test.ts:116": "",
+    "src/adapter/cloudflare-pages/handler.test.ts:135": "",
+    "src/adapter/cloudflare-pages/handler.test.ts:152": "",
+    "src/adapter/cloudflare-pages/handler.test.ts:165": "",
+    "src/adapter/cloudflare-pages/handler.test.ts:182": "",
+    "src/adapter/cloudflare-pages/handler.test.ts:197": "",
+    "src/adapter/cloudflare-pages/handler.test.ts:207": "",
+    "src/adapter/cloudflare-pages/handler.test.ts:217": "",
+    "src/adapter/cloudflare-pages/handler.test.ts:229": "",
+    "src/adapter/cloudflare-pages/handler.test.ts:239": ""
+   }
   },
   {
    "repo": "hono",
@@ -4990,7 +5715,12 @@
    ],
    "callers": [
     "saveContentToFile"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/ssg/ssg.ts:328": "saveContentToFile",
+    "src/helper/ssg/utils.test.ts:37": "",
+    "src/helper/ssg/utils.test.ts:38": ""
+   }
   },
   {
    "repo": "hono",
@@ -5017,7 +5747,25 @@
     "src/jsx/dom/server.test.tsx:69",
     "src/jsx/dom/server.ts:73"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/jsx/dom/server.test.tsx:10": "",
+    "src/jsx/dom/server.test.tsx:14": "",
+    "src/jsx/dom/server.test.tsx:18": "",
+    "src/jsx/dom/server.test.tsx:22": "",
+    "src/jsx/dom/server.test.tsx:26": "",
+    "src/jsx/dom/server.test.tsx:30": "",
+    "src/jsx/dom/server.test.tsx:34": "",
+    "src/jsx/dom/server.test.tsx:38": "",
+    "src/jsx/dom/server.test.tsx:44": "",
+    "src/jsx/dom/server.test.tsx:50": "",
+    "src/jsx/dom/server.test.tsx:58": "",
+    "src/jsx/dom/server.test.tsx:59": "",
+    "src/jsx/dom/server.test.tsx:60": "",
+    "src/jsx/dom/server.test.tsx:64": "",
+    "src/jsx/dom/server.test.tsx:69": "",
+    "src/jsx/dom/server.ts:73": ""
+   }
   },
   {
    "repo": "hono",
@@ -5033,7 +5781,14 @@
     "src/helper/dev/index.test.ts:75",
     "src/helper/dev/index.test.ts:89"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/helper/dev/index.test.ts:75": "",
+    "src/helper/dev/index.test.ts:89": "",
+    "src/helper/dev/index.test.ts:115": "",
+    "src/helper/dev/index.test.ts:147": "",
+    "src/helper/dev/index.test.ts:160": ""
+   }
   },
   {
    "repo": "hono",
@@ -5043,7 +5798,8 @@
    "lang": "ts",
    "source": "checker",
    "sites": [],
-   "callers": []
+   "callers": [],
+   "site_callers": {}
   },
   {
    "repo": "hono",
@@ -5078,7 +5834,31 @@
    ],
    "callers": [
     "queries"
-   ]
+   ],
+   "site_callers": {
+    "src/request.ts:167": "queries",
+    "src/utils/url.test.ts:320": "",
+    "src/utils/url.test.ts:331": "",
+    "src/utils/url.test.ts:388": "",
+    "src/utils/url.test.ts:389": "",
+    "src/utils/url.test.ts:390": "",
+    "src/utils/url.test.ts:391": "",
+    "src/utils/url.test.ts:394": "",
+    "src/utils/url.test.ts:395": "",
+    "src/utils/url.test.ts:399": "",
+    "src/utils/url.test.ts:401": "",
+    "src/utils/url.test.ts:403": "",
+    "src/utils/url.test.ts:406": "",
+    "src/utils/url.test.ts:411": "",
+    "src/utils/url.test.ts:419": "",
+    "src/utils/url.test.ts:424": "",
+    "src/utils/url.test.ts:428": "",
+    "src/utils/url.test.ts:434": "",
+    "src/utils/url.test.ts:438": "",
+    "src/utils/url.test.ts:439": "",
+    "src/utils/url.test.ts:440": "",
+    "src/utils/url.test.ts:446": ""
+   }
   },
   {
    "repo": "hono",
@@ -5092,7 +5872,10 @@
    ],
    "callers": [
     "verify"
-   ]
+   ],
+   "site_callers": {
+    "src/utils/jwt/jwt.ts:201": "verify"
+   }
   },
   {
    "repo": "hono",
@@ -5119,7 +5902,22 @@
    "callers": [
     "buildMatcher",
     "registerStaticRule"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/ip-restriction/index.ts:71": "registerStaticRule",
+    "src/middleware/ip-restriction/index.ts:104": "buildMatcher",
+    "src/middleware/ip-restriction/index.ts:132": "buildMatcher",
+    "src/utils/ipaddr.test.ts:96": "",
+    "src/utils/ipaddr.test.ts:97": "",
+    "src/utils/ipaddr.test.ts:99": "",
+    "src/utils/ipaddr.test.ts:100": "",
+    "src/utils/ipaddr.test.ts:101": "",
+    "src/utils/ipaddr.test.ts:102": "",
+    "src/utils/ipaddr.test.ts:119": "",
+    "src/utils/ipaddr.test.ts:140": "",
+    "src/utils/ipaddr.test.ts:145": "",
+    "src/utils/ipaddr.test.ts:147": ""
+   }
   },
   {
    "repo": "hono",
@@ -5137,7 +5935,12 @@
     "isOldBunVersion",
     "stream",
     "streamSSE"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/streaming/sse.ts:82": "streamSSE",
+    "src/helper/streaming/stream.ts:16": "stream",
+    "src/helper/streaming/utils.ts:9": "isOldBunVersion"
+   }
   },
   {
    "repo": "hono",
@@ -5160,7 +5963,18 @@
    "callers": [
     "resolveRoutesContent",
     "toSSG"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/ssg/ssg.test.tsx:23": "resolveRoutesContent",
+    "src/helper/ssg/ssg.test.tsx:471": "",
+    "src/helper/ssg/ssg.test.tsx:492": "",
+    "src/helper/ssg/ssg.test.tsx:498": "",
+    "src/helper/ssg/ssg.test.tsx:791": "",
+    "src/helper/ssg/ssg.test.tsx:796": "",
+    "src/helper/ssg/ssg.test.tsx:801": "",
+    "src/helper/ssg/ssg.test.tsx:806": "",
+    "src/helper/ssg/ssg.ts:438": "toSSG"
+   }
   },
   {
    "repo": "hono",
@@ -5178,7 +5992,12 @@
     "filterStaticGenerateRoutes",
     "findTargetHandler",
     "inspectRoutes"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/dev/index.ts:29": "inspectRoutes",
+    "src/helper/ssg/utils.ts:70": "filterStaticGenerateRoutes",
+    "src/utils/handler.ts:13": "findTargetHandler"
+   }
   },
   {
    "repo": "hono",
@@ -5201,7 +6020,19 @@
    ],
    "callers": [
     "createResult"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/aws-lambda/handler.test.ts:123": "",
+    "src/adapter/aws-lambda/handler.test.ts:124": "",
+    "src/adapter/aws-lambda/handler.test.ts:125": "",
+    "src/adapter/aws-lambda/handler.test.ts:126": "",
+    "src/adapter/aws-lambda/handler.test.ts:127": "",
+    "src/adapter/aws-lambda/handler.test.ts:128": "",
+    "src/adapter/aws-lambda/handler.test.ts:129": "",
+    "src/adapter/aws-lambda/handler.test.ts:130": "",
+    "src/adapter/aws-lambda/handler.test.ts:131": "",
+    "src/adapter/aws-lambda/handler.ts:385": "createResult"
+   }
   },
   {
    "repo": "hono",
@@ -5221,7 +6052,13 @@
     "resolveFunctionComponentResult",
     "resumeWithContextValues",
     "toString"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/base.ts:141": "resolveFunctionComponentResult",
+    "src/jsx/base.ts:255": "renderChildren",
+    "src/jsx/base.ts:315": "toString",
+    "src/jsx/context.ts:122": "resumeWithContextValues"
+   }
   },
   {
    "repo": "hono",
@@ -5236,7 +6073,11 @@
    ],
    "callers": [
     "keyframes"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/css/index.ts:181": "keyframes",
+    "src/jsx/dom/css.ts:208": "keyframes"
+   }
   },
   {
    "repo": "hono",
@@ -5251,7 +6092,13 @@
     "src/jsx/dom/index.test.tsx:3407",
     "src/jsx/dom/index.ts:163"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/jsx/dom/index.test.tsx:3319": "",
+    "src/jsx/dom/index.test.tsx:3386": "",
+    "src/jsx/dom/index.test.tsx:3407": "",
+    "src/jsx/dom/index.ts:163": ""
+   }
   },
   {
    "repo": "hono",
@@ -5277,7 +6124,20 @@
     "basePath",
     "getPathPrefixLength",
     "insert"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/route/index.ts:125": "basePath",
+    "src/router/trie-router/node.ts:39": "insert",
+    "src/utils/mount.ts:29": "getPathPrefixLength",
+    "src/utils/url.test.ts:55": "",
+    "src/utils/url.test.ts:60": "",
+    "src/utils/url.test.ts:65": "",
+    "src/utils/url.test.ts:70": "",
+    "src/utils/url.test.ts:75": "",
+    "src/utils/url.test.ts:80": "",
+    "src/utils/url.test.ts:85": "",
+    "src/utils/url.test.ts:90": ""
+   }
   },
   {
    "repo": "hono",
@@ -5286,8 +6146,21 @@
    "recv": "Context",
    "lang": "ts",
    "source": "checker",
-   "sites": [],
-   "callers": []
+   "sites": [
+    "src/context.test.ts:630",
+    "src/helper/ssg/ssg.test.tsx:58",
+    "src/hono.test.ts:3088",
+    "src/middleware/jsx-renderer/index.ts:125"
+   ],
+   "callers": [
+    "jsxRenderer"
+   ],
+   "site_callers": {
+    "src/context.test.ts:630": "",
+    "src/helper/ssg/ssg.test.tsx:58": "",
+    "src/hono.test.ts:3088": "",
+    "src/middleware/jsx-renderer/index.ts:125": "jsxRenderer"
+   }
   },
   {
    "repo": "hono",
@@ -5305,7 +6178,14 @@
    ],
    "callers": [
     "proxyCallback"
-   ]
+   ],
+   "site_callers": {
+    "src/client/client.ts:156": "proxyCallback",
+    "src/client/utils.test.ts:144": "",
+    "src/client/utils.test.ts:151": "",
+    "src/client/utils.test.ts:158": "",
+    "src/client/utils.test.ts:163": ""
+   }
   },
   {
    "repo": "hono",
@@ -5327,7 +6207,18 @@
    ],
    "callers": [
     "App"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/hooks/index.test.tsx:43": "",
+    "src/jsx/dom/hooks/index.test.tsx:51": "App",
+    "src/jsx/dom/hooks/index.test.tsx:86": "App",
+    "src/jsx/dom/hooks/index.test.tsx:115": "App",
+    "src/jsx/dom/hooks/index.test.tsx:135": "App",
+    "src/jsx/dom/index.ts:150": "",
+    "src/jsx/index.ts:106": "",
+    "src/jsx/intrinsic-element/components.test.tsx:580": "",
+    "src/jsx/intrinsic-element/components.test.tsx:649": ""
+   }
   },
   {
    "repo": "hono",
@@ -5336,8 +6227,37 @@
    "recv": "StreamingApi",
    "lang": "ts",
    "source": "checker",
-   "sites": [],
-   "callers": []
+   "sites": [
+    "src/helper/streaming/sse.test.tsx:58",
+    "src/helper/streaming/sse.test.tsx:90",
+    "src/helper/streaming/stream.test.ts:31",
+    "src/helper/streaming/stream.test.ts:61",
+    "src/helper/streaming/stream.test.ts:93",
+    "src/utils/stream.test.ts:129",
+    "src/utils/stream.test.ts:130",
+    "src/utils/stream.test.ts:143",
+    "src/utils/stream.test.ts:144",
+    "src/utils/stream.test.ts:164",
+    "src/utils/stream.test.ts:167",
+    "src/utils/stream.test.ts:179",
+    "src/utils/stream.test.ts:201"
+   ],
+   "callers": [],
+   "site_callers": {
+    "src/helper/streaming/sse.test.tsx:58": "",
+    "src/helper/streaming/sse.test.tsx:90": "",
+    "src/helper/streaming/stream.test.ts:31": "",
+    "src/helper/streaming/stream.test.ts:61": "",
+    "src/helper/streaming/stream.test.ts:93": "",
+    "src/utils/stream.test.ts:129": "",
+    "src/utils/stream.test.ts:130": "",
+    "src/utils/stream.test.ts:143": "",
+    "src/utils/stream.test.ts:144": "",
+    "src/utils/stream.test.ts:164": "",
+    "src/utils/stream.test.ts:167": "",
+    "src/utils/stream.test.ts:179": "",
+    "src/utils/stream.test.ts:201": ""
+   }
   },
   {
    "repo": "hono",
@@ -5358,7 +6278,14 @@
     "jsxAttr",
     "render",
     "renderChildren"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/html/index.ts:56": "html",
+    "src/jsx/base.ts:139": "render",
+    "src/jsx/base.ts:260": "renderChildren",
+    "src/jsx/base.ts:313": "render",
+    "src/jsx/jsx-runtime.ts:40": "jsxAttr"
+   }
   },
   {
    "repo": "hono",
@@ -5367,8 +6294,21 @@
    "recv": "StreamingApi",
    "lang": "ts",
    "source": "checker",
-   "sites": [],
-   "callers": []
+   "sites": [
+    "src/helper/streaming/stream.test.ts:96",
+    "src/utils/stream.test.ts:51",
+    "src/utils/stream.test.ts:71",
+    "src/utils/stream.test.ts:86",
+    "src/utils/stream.test.ts:94"
+   ],
+   "callers": [],
+   "site_callers": {
+    "src/helper/streaming/stream.test.ts:96": "",
+    "src/utils/stream.test.ts:51": "",
+    "src/utils/stream.test.ts:71": "",
+    "src/utils/stream.test.ts:86": "",
+    "src/utils/stream.test.ts:94": ""
+   }
   },
   {
    "repo": "hono",
@@ -5384,7 +6324,12 @@
    ],
    "callers": [
     "App"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/index.ts:142": "",
+    "src/jsx/hooks/dom.test.tsx:47": "App",
+    "src/jsx/index.ts:90": ""
+   }
   },
   {
    "repo": "hono",
@@ -5415,7 +6360,21 @@
     "newCssClassNameObject",
     "stringBufferToString",
     "toStringToBuffer"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/css/index.ts:155": "newCssClassNameObject",
+    "src/helper/html/index.ts:27": "html",
+    "src/helper/html/index.ts:46": "html",
+    "src/jsx/base.ts:194": "attributeToBuffer",
+    "src/jsx/base.ts:196": "attributeToBuffer",
+    "src/jsx/base.ts:212": "attributeToBuffer",
+    "src/jsx/base.ts:221": "childrenToStringToBuffer",
+    "src/jsx/base.ts:397": "toStringToBuffer",
+    "src/jsx/jsx-runtime.ts:30": "jsxAttr",
+    "src/utils/html.test.ts:8": "",
+    "src/utils/html.test.ts:12": "",
+    "src/utils/html.ts:90": "stringBufferToString"
+   }
   },
   {
    "repo": "hono",
@@ -5430,7 +6389,11 @@
    ],
    "callers": [
     "cx"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/css/index.ts:175": "cx",
+    "src/jsx/dom/css.ts:202": "cx"
+   }
   },
   {
    "repo": "hono",
@@ -5445,7 +6408,11 @@
    ],
    "callers": [
     "accepts"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/accepts/accepts.test.ts:36": "",
+    "src/helper/accepts/accepts.ts:110": "accepts"
+   }
   },
   {
    "repo": "hono",
@@ -5463,7 +6430,16 @@
     "src/middleware/jwk/index.test.ts:762",
     "src/middleware/jwk/index.test.ts:770"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/helper/cookie/index.test.ts:187": "",
+    "src/helper/cookie/index.test.ts:202": "",
+    "src/helper/cookie/index.test.ts:298": "",
+    "src/helper/cookie/index.test.ts:314": "",
+    "src/helper/cookie/index.test.ts:356": "",
+    "src/middleware/jwk/index.test.ts:762": "",
+    "src/middleware/jwk/index.test.ts:770": ""
+   }
   },
   {
    "repo": "hono",
@@ -5488,7 +6464,19 @@
     "createQueryDigest",
     "timingSafeEqual",
     "timingSafeEqualString"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/cache/index.ts:148": "createQueryDigest",
+    "src/utils/buffer.ts:50": "timingSafeEqualString",
+    "src/utils/buffer.ts:86": "timingSafeEqual",
+    "src/utils/crypto.test.ts:6": "",
+    "src/utils/crypto.test.ts:9": "",
+    "src/utils/crypto.test.ts:12": "",
+    "src/utils/crypto.test.ts:31": "",
+    "src/utils/crypto.test.ts:32": "",
+    "src/utils/crypto.test.ts:40": "",
+    "src/utils/crypto.test.ts:41": ""
+   }
   },
   {
    "repo": "hono",
@@ -5504,7 +6492,11 @@
    "callers": [
     "documentMetadataTag",
     "insertIntoHead"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/intrinsic-element/components.ts:81": "documentMetadataTag",
+    "src/jsx/intrinsic-element/components.ts:38": "insertIntoHead"
+   }
   },
   {
    "repo": "hono",
@@ -5518,7 +6510,12 @@
     "src/middleware/timing/index.test.ts:33",
     "src/middleware/timing/index.test.ts:430"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/middleware/timing/index.test.ts:27": "",
+    "src/middleware/timing/index.test.ts:33": "",
+    "src/middleware/timing/index.test.ts:430": ""
+   }
   },
   {
    "repo": "hono",
@@ -5528,11 +6525,30 @@
    "lang": "ts",
    "source": "checker",
    "sites": [
+    "src/helper/streaming/sse.ts:85",
+    "src/helper/streaming/stream.ts:19",
+    "src/utils/stream.test.ts:149",
+    "src/utils/stream.test.ts:154",
+    "src/utils/stream.test.ts:168",
+    "src/utils/stream.test.ts:186",
+    "src/utils/stream.test.ts:204",
     "src/utils/stream.ts:42"
    ],
    "callers": [
-    "cancel"
-   ]
+    "cancel",
+    "stream",
+    "streamSSE"
+   ],
+   "site_callers": {
+    "src/helper/streaming/sse.ts:85": "streamSSE",
+    "src/helper/streaming/stream.ts:19": "stream",
+    "src/utils/stream.test.ts:149": "",
+    "src/utils/stream.test.ts:154": "",
+    "src/utils/stream.test.ts:168": "",
+    "src/utils/stream.test.ts:186": "",
+    "src/utils/stream.test.ts:204": "",
+    "src/utils/stream.ts:42": "cancel"
+   }
   },
   {
    "repo": "hono",
@@ -5541,8 +6557,27 @@
    "recv": "Factory",
    "lang": "ts",
    "source": "checker",
-   "sites": [],
-   "callers": []
+   "sites": [
+    "src/helper/factory/index.test.ts:135",
+    "src/helper/factory/index.test.ts:183",
+    "src/helper/factory/index.test.ts:294",
+    "src/helper/factory/index.test.ts:316",
+    "src/helper/factory/index.test.ts:345",
+    "src/helper/factory/index.test.ts:361",
+    "src/helper/factory/index.test.ts:87",
+    "src/helper/factory/index.test.ts:92"
+   ],
+   "callers": [],
+   "site_callers": {
+    "src/helper/factory/index.test.ts:87": "",
+    "src/helper/factory/index.test.ts:92": "",
+    "src/helper/factory/index.test.ts:135": "",
+    "src/helper/factory/index.test.ts:183": "",
+    "src/helper/factory/index.test.ts:294": "",
+    "src/helper/factory/index.test.ts:316": "",
+    "src/helper/factory/index.test.ts:345": "",
+    "src/helper/factory/index.test.ts:361": ""
+   }
   },
   {
    "repo": "hono",
@@ -5560,7 +6595,12 @@
     "md5",
     "sha1",
     "sha256"
-   ]
+   ],
+   "site_callers": {
+    "src/utils/crypto.ts:17": "sha256",
+    "src/utils/crypto.ts:23": "sha1",
+    "src/utils/crypto.ts:29": "md5"
+   }
   },
   {
    "repo": "hono",
@@ -5573,7 +6613,11 @@
     "src/utils/buffer.test.ts:101",
     "src/utils/buffer.test.ts:97"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/utils/buffer.test.ts:97": "",
+    "src/utils/buffer.test.ts:101": ""
+   }
   },
   {
    "repo": "hono",
@@ -5583,12 +6627,28 @@
    "lang": "ts",
    "source": "checker",
    "sites": [
-    "src/request.ts:164",
-    "src/request.ts:165"
+    "src/hono.test.ts:887",
+    "src/hono.test.ts:888",
+    "src/hono.test.ts:919",
+    "src/request.test.ts:21",
+    "src/request.test.ts:25",
+    "src/request.test.ts:34",
+    "src/request.test.ts:44",
+    "src/validator/validator.ts:147"
    ],
    "callers": [
-    "queries"
-   ]
+    "validator"
+   ],
+   "site_callers": {
+    "src/hono.test.ts:887": "",
+    "src/hono.test.ts:888": "",
+    "src/hono.test.ts:919": "",
+    "src/request.test.ts:21": "",
+    "src/request.test.ts:25": "",
+    "src/request.test.ts:34": "",
+    "src/request.test.ts:44": "",
+    "src/validator/validator.ts:147": "validator"
+   }
   },
   {
    "repo": "hono",
@@ -5598,7 +6658,8 @@
    "lang": "ts",
    "source": "checker",
    "sites": [],
-   "callers": []
+   "callers": [],
+   "site_callers": {}
   },
   {
    "repo": "hono",
@@ -5612,7 +6673,10 @@
    ],
    "callers": [
     "toSSG"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/ssg/ssg.ts:379": "toSSG"
+   }
   },
   {
    "repo": "hono",
@@ -5633,7 +6697,17 @@
    ],
    "callers": [
     "match"
-   ]
+   ],
+   "site_callers": {
+    "src/router/reg-exp-router/prepared-router.test.ts:36": "match",
+    "src/router/reg-exp-router/prepared-router.test.ts:55": "",
+    "src/router/reg-exp-router/prepared-router.test.ts:64": "",
+    "src/router/reg-exp-router/prepared-router.test.ts:75": "",
+    "src/router/reg-exp-router/prepared-router.test.ts:83": "",
+    "src/router/reg-exp-router/prepared-router.test.ts:104": "",
+    "src/router/reg-exp-router/prepared-router.test.ts:120": "",
+    "src/router/reg-exp-router/prepared-router.test.ts:133": ""
+   }
   },
   {
    "repo": "hono",
@@ -5650,7 +6724,12 @@
    "callers": [
     "decodeJwtPart",
     "verify"
-   ]
+   ],
+   "site_callers": {
+    "src/utils/encode.test.ts:56": "",
+    "src/utils/jwt/jwt.ts:36": "decodeJwtPart",
+    "src/utils/jwt/jwt.ts:193": "verify"
+   }
   },
   {
    "repo": "hono",
@@ -5678,7 +6757,23 @@
    "callers": [
     "verify",
     "verifyWithJwks"
-   ]
+   ],
+   "site_callers": {
+    "src/utils/jwt/jwt.test.ts:34": "",
+    "src/utils/jwt/jwt.test.ts:43": "",
+    "src/utils/jwt/jwt.test.ts:51": "",
+    "src/utils/jwt/jwt.test.ts:60": "",
+    "src/utils/jwt/jwt.test.ts:65": "",
+    "src/utils/jwt/jwt.test.ts:71": "",
+    "src/utils/jwt/jwt.test.ts:77": "",
+    "src/utils/jwt/jwt.test.ts:79": "",
+    "src/utils/jwt/jwt.test.ts:80": "",
+    "src/utils/jwt/jwt.test.ts:85": "",
+    "src/utils/jwt/jwt.test.ts:86": "",
+    "src/utils/jwt/jwt.test.ts:87": "",
+    "src/utils/jwt/jwt.ts:138": "verify",
+    "src/utils/jwt/jwt.ts:230": "verifyWithJwks"
+   }
   },
   {
    "repo": "hono",
@@ -5696,7 +6791,16 @@
     "src/helper/streaming/stream.test.ts:66",
     "src/helper/streaming/text.test.ts:15"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/helper/streaming/sse.test.tsx:24": "",
+    "src/helper/streaming/sse.test.tsx:65": "",
+    "src/helper/streaming/sse.test.tsx:97": "",
+    "src/helper/streaming/stream.test.ts:15": "",
+    "src/helper/streaming/stream.test.ts:36": "",
+    "src/helper/streaming/stream.test.ts:66": "",
+    "src/helper/streaming/text.test.ts:15": ""
+   }
   },
   {
    "repo": "hono",
@@ -5712,7 +6816,11 @@
    "callers": [
     "fetchRoutesContent",
     "ssgParams"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/ssg/middleware.ts:44": "ssgParams",
+    "src/helper/ssg/ssg.ts:250": "fetchRoutesContent"
+   }
   },
   {
    "repo": "hono",
@@ -5729,7 +6837,13 @@
    ],
    "callers": [
     "handleMiddleware"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/cloudflare-pages/handler.ts:102": "handleMiddleware",
+    "src/http-exception.test.ts:10": "",
+    "src/http-exception.test.ts:26": "",
+    "src/http-exception.test.ts:41": ""
+   }
   },
   {
    "repo": "hono",
@@ -5743,7 +6857,10 @@
    ],
    "callers": [
     "testClient"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/testing/index.ts:27": "testClient"
+   }
   },
   {
    "repo": "hono",
@@ -5775,7 +6892,27 @@
    "callers": [
     "cacheLanguage",
     "deleteCookie"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/aws-lambda/handler.test.ts:544": "",
+    "src/adapter/aws-lambda/handler.test.ts:545": "",
+    "src/adapter/aws-lambda/handler.test.ts:569": "",
+    "src/adapter/aws-lambda/handler.test.ts:570": "",
+    "src/adapter/lambda-edge/handler.test.ts:208": "",
+    "src/adapter/lambda-edge/handler.test.ts:209": "",
+    "src/context.test.ts:449": "",
+    "src/context.test.ts:579": "",
+    "src/context.test.ts:580": "",
+    "src/helper/cookie/index.test.ts:162": "",
+    "src/helper/cookie/index.test.ts:174": "",
+    "src/helper/cookie/index.test.ts:234": "",
+    "src/helper/cookie/index.test.ts:265": "",
+    "src/helper/cookie/index.test.ts:333": "",
+    "src/helper/cookie/index.test.ts:378": "",
+    "src/helper/cookie/index.test.ts:379": "",
+    "src/helper/cookie/index.ts:143": "deleteCookie",
+    "src/middleware/language/language.ts:232": "cacheLanguage"
+   }
   },
   {
    "repo": "hono",
@@ -5793,7 +6930,16 @@
     "src/middleware/secure-headers/index.test.ts:542",
     "src/middleware/secure-headers/index.test.ts:545"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/middleware/secure-headers/index.test.ts:417": "",
+    "src/middleware/secure-headers/index.test.ts:439": "",
+    "src/middleware/secure-headers/index.test.ts:440": "",
+    "src/middleware/secure-headers/index.test.ts:497": "",
+    "src/middleware/secure-headers/index.test.ts:518": "",
+    "src/middleware/secure-headers/index.test.ts:542": "",
+    "src/middleware/secure-headers/index.test.ts:545": ""
+   }
   },
   {
    "repo": "hono",
@@ -5816,7 +6962,16 @@
     "handleError",
     "message",
     "open"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/bun/websocket.test.ts:9": "",
+    "src/adapter/bun/websocket.test.ts:87": "",
+    "src/adapter/bun/websocket.test.ts:104": "",
+    "src/adapter/bun/websocket.ts:95": "handleError",
+    "src/adapter/bun/websocket.ts:114": "open",
+    "src/adapter/bun/websocket.ts:126": "close",
+    "src/adapter/bun/websocket.ts:140": "message"
+   }
   },
   {
    "repo": "hono",
@@ -5840,7 +6995,19 @@
    "callers": [
     "App",
     "SubApp"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/index.ts:148": "",
+    "src/jsx/hooks/dom.test.tsx:680": "SubApp",
+    "src/jsx/hooks/dom.test.tsx:718": "App",
+    "src/jsx/hooks/dom.test.tsx:748": "App",
+    "src/jsx/hooks/dom.test.tsx:774": "App",
+    "src/jsx/hooks/dom.test.tsx:806": "App",
+    "src/jsx/hooks/dom.test.tsx:833": "SubApp",
+    "src/jsx/hooks/string.test.tsx:22": "App",
+    "src/jsx/hooks/string.test.tsx:34": "App",
+    "src/jsx/index.ts:105": ""
+   }
   },
   {
    "repo": "hono",
@@ -5858,7 +7025,14 @@
    ],
    "callers": [
     "proxyCallback"
-   ]
+   ],
+   "site_callers": {
+    "src/client/client.ts:208": "proxyCallback",
+    "src/client/utils.test.ts:173": "",
+    "src/client/utils.test.ts:179": "",
+    "src/client/utils.test.ts:185": "",
+    "src/client/utils.test.ts:191": ""
+   }
   },
   {
    "repo": "hono",
@@ -5868,7 +7042,8 @@
    "lang": "ts",
    "source": "checker",
    "sites": [],
-   "callers": []
+   "callers": [],
+   "site_callers": {}
   },
   {
    "repo": "hono",
@@ -5888,7 +7063,15 @@
    "callers": [
     "jwk",
     "jwt"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/cookie/index.test.ts:63": "",
+    "src/helper/cookie/index.test.ts:78": "",
+    "src/middleware/jwk/jwk.ts:104": "jwk",
+    "src/middleware/jwk/jwk.ts:111": "jwk",
+    "src/middleware/jwt/jwt.ts:104": "jwt",
+    "src/middleware/jwt/jwt.ts:111": "jwt"
+   }
   },
   {
    "repo": "hono",
@@ -5905,7 +7088,15 @@
     "src/jsx/hooks/dom.test.tsx:641",
     "src/jsx/index.ts:102"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/jsx/dom/index.test.tsx:600": "",
+    "src/jsx/dom/index.ts:145": "",
+    "src/jsx/hooks/dom.test.tsx:609": "",
+    "src/jsx/hooks/dom.test.tsx:621": "",
+    "src/jsx/hooks/dom.test.tsx:641": "",
+    "src/jsx/index.ts:102": ""
+   }
   },
   {
    "repo": "hono",
@@ -5930,7 +7121,20 @@
    "callers": [
     "fetch",
     "proxyCallback"
-   ]
+   ],
+   "site_callers": {
+    "src/client/client.ts:131": "fetch",
+    "src/client/client.ts:192": "proxyCallback",
+    "src/client/client.ts:207": "proxyCallback",
+    "src/client/utils.test.ts:199": "",
+    "src/client/utils.test.ts:203": "",
+    "src/client/utils.test.ts:207": "",
+    "src/client/utils.test.ts:211": "",
+    "src/client/utils.test.ts:217": "",
+    "src/client/utils.test.ts:221": "",
+    "src/client/utils.test.ts:225": "",
+    "src/client/utils.test.ts:229": ""
+   }
   },
   {
    "repo": "hono",
@@ -5952,7 +7156,14 @@
     "resolveChildEarly",
     "resolveFallbackStr",
     "serializeBoundaryChild"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/components.ts:36": "resolveChildEarly",
+    "src/jsx/components.ts:82": "resolveFallbackStr",
+    "src/jsx/context.ts:220": "renderChildrenOf",
+    "src/jsx/streaming.ts:42": "serializeBoundaryChild",
+    "src/jsx/streaming.ts:99": "Suspense"
+   }
   },
   {
    "repo": "hono",
@@ -5974,7 +7185,17 @@
    "callers": [
     "App",
     "Component"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/index.ts:135": "",
+    "src/jsx/hooks/dom.test.tsx:133": "App",
+    "src/jsx/hooks/dom.test.tsx:168": "App",
+    "src/jsx/hooks/dom.test.tsx:202": "Component",
+    "src/jsx/hooks/dom.test.tsx:241": "App",
+    "src/jsx/hooks/dom.test.tsx:277": "App",
+    "src/jsx/hooks/dom.test.tsx:476": "App",
+    "src/jsx/index.ts:95": ""
+   }
   },
   {
    "repo": "hono",
@@ -5996,7 +7217,17 @@
    "callers": [
     "jsxAttr",
     "toStringToBuffer"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/base.ts:331": "toStringToBuffer",
+    "src/jsx/jsx-runtime.ts:25": "jsxAttr",
+    "src/jsx/utils.test.ts:37": "",
+    "src/jsx/utils.test.ts:56": "",
+    "src/jsx/utils.test.ts:66": "",
+    "src/jsx/utils.test.ts:71": "",
+    "src/jsx/utils.test.ts:74": "",
+    "src/jsx/utils.test.ts:75": ""
+   }
   },
   {
    "repo": "hono",
@@ -6011,7 +7242,11 @@
    ],
    "callers": [
     "createResult"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/aws-lambda/handler.test.ts:117": "",
+    "src/adapter/aws-lambda/handler.ts:380": "createResult"
+   }
   },
   {
    "repo": "hono",
@@ -6034,7 +7269,17 @@
     "build",
     "measure",
     "render"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/client.ts:48": "render",
+    "src/jsx/dom/index.test.tsx:148": "",
+    "src/jsx/dom/index.test.tsx:207": "measure",
+    "src/jsx/dom/index.test.tsx:273": "",
+    "src/jsx/dom/index.test.tsx:298": "",
+    "src/jsx/dom/index.test.tsx:366": "",
+    "src/jsx/dom/render.ts:548": "build",
+    "src/jsx/dom/render.ts:863": "render"
+   }
   },
   {
    "repo": "hono",
@@ -6050,7 +7295,12 @@
    ],
    "callers": [
     "getContext"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/context-storage/index.test.ts:22": "",
+    "src/middleware/context-storage/index.test.ts:36": "",
+    "src/middleware/context-storage/index.ts:54": "getContext"
+   }
   },
   {
    "repo": "hono",
@@ -6060,7 +7310,8 @@
    "lang": "ts",
    "source": "checker",
    "sites": [],
-   "callers": []
+   "callers": [],
+   "site_callers": {}
   },
   {
    "repo": "hono",
@@ -6075,7 +7326,11 @@
    ],
    "callers": [
     "createResult"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/lambda-edge/handler.test.ts:34": "",
+    "src/adapter/lambda-edge/handler.ts:175": "createResult"
+   }
   },
   {
    "repo": "hono",
@@ -6092,7 +7347,13 @@
    ],
    "callers": [
     "setSignedCookie"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/cookie/index.test.ts:129": "",
+    "src/helper/cookie/index.test.ts:483": "",
+    "src/helper/cookie/index.test.ts:494": "",
+    "src/helper/cookie/index.ts:137": "setSignedCookie"
+   }
   },
   {
    "repo": "hono",
@@ -6119,7 +7380,23 @@
    ],
    "callers": [
     "getSignedCookie"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/cookie/index.ts:67": "getSignedCookie",
+    "src/helper/cookie/index.ts:73": "getSignedCookie",
+    "src/utils/cookie.test.ts:180": "",
+    "src/utils/cookie.test.ts:191": "",
+    "src/utils/cookie.test.ts:199": "",
+    "src/utils/cookie.test.ts:208": "",
+    "src/utils/cookie.test.ts:216": "",
+    "src/utils/cookie.test.ts:226": "",
+    "src/utils/cookie.test.ts:236": "",
+    "src/utils/cookie.test.ts:246": "",
+    "src/utils/cookie.test.ts:256": "",
+    "src/utils/cookie.test.ts:266": "",
+    "src/utils/cookie.test.ts:274": "",
+    "src/utils/cookie.test.ts:281": ""
+   }
   },
   {
    "repo": "hono",
@@ -6135,7 +7412,12 @@
    ],
    "callers": [
     "colorStatus"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/logger/index.ts:29": "colorStatus",
+    "src/utils/color.test.ts:7": "",
+    "src/utils/color.test.ts:22": ""
+   }
   },
   {
    "repo": "hono",
@@ -6162,7 +7444,25 @@
     "src/client/utils.test.ts:447",
     "src/client/utils.test.ts:472"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/client/utils.test.ts:371": "",
+    "src/client/utils.test.ts:376": "",
+    "src/client/utils.test.ts:381": "",
+    "src/client/utils.test.ts:386": "",
+    "src/client/utils.test.ts:391": "",
+    "src/client/utils.test.ts:395": "",
+    "src/client/utils.test.ts:400": "",
+    "src/client/utils.test.ts:403": "",
+    "src/client/utils.test.ts:408": "",
+    "src/client/utils.test.ts:414": "",
+    "src/client/utils.test.ts:419": "",
+    "src/client/utils.test.ts:427": "",
+    "src/client/utils.test.ts:432": "",
+    "src/client/utils.test.ts:439": "",
+    "src/client/utils.test.ts:447": "",
+    "src/client/utils.test.ts:472": ""
+   }
   },
   {
    "repo": "hono",
@@ -6184,7 +7484,17 @@
    "callers": [
     "timing",
     "wrapTime"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/timing/index.test.ts:22": "",
+    "src/middleware/timing/index.test.ts:257": "",
+    "src/middleware/timing/index.test.ts:278": "",
+    "src/middleware/timing/index.test.ts:298": "",
+    "src/middleware/timing/index.test.ts:408": "",
+    "src/middleware/timing/timing.ts:101": "timing",
+    "src/middleware/timing/timing.ts:106": "timing",
+    "src/middleware/timing/timing.ts:260": "wrapTime"
+   }
   },
   {
    "repo": "hono",
@@ -6211,7 +7521,21 @@
     "basePath",
     "getPathPrefixLength",
     "insert"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/route/index.ts:120": "basePath",
+    "src/router/trie-router/node.ts:31": "insert",
+    "src/utils/mount.ts:23": "getPathPrefixLength",
+    "src/utils/url.test.ts:25": "",
+    "src/utils/url.test.ts:28": "",
+    "src/utils/url.test.ts:31": "",
+    "src/utils/url.test.ts:34": "",
+    "src/utils/url.test.ts:37": "",
+    "src/utils/url.test.ts:40": "",
+    "src/utils/url.test.ts:43": "",
+    "src/utils/url.test.ts:46": "",
+    "src/utils/url.test.ts:49": ""
+   }
   },
   {
    "repo": "hono",
@@ -6231,7 +7555,15 @@
    "callers": [
     "App",
     "useViewTransition"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/dom/index.ts:137": "",
+    "src/jsx/hooks/dom.test.tsx:420": "App",
+    "src/jsx/hooks/dom.test.tsx:448": "App",
+    "src/jsx/hooks/dom.test.tsx:483": "App",
+    "src/jsx/hooks/index.ts:98": "useViewTransition",
+    "src/jsx/index.ts:97": ""
+   }
   },
   {
    "repo": "hono",
@@ -6248,7 +7580,12 @@
    "callers": [
     "jsx",
     "jsxDEV"
-   ]
+   ],
+   "site_callers": {
+    "src/jsx/base.ts:417": "jsx",
+    "src/jsx/jsx-dev-runtime.ts:19": "jsxDEV",
+    "src/jsx/jsx-dev-runtime.ts:22": "jsxDEV"
+   }
   },
   {
    "repo": "hono",
@@ -6264,7 +7601,12 @@
    ],
    "callers": [
     "fetchRoutesContent"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/ssg/ssg.ts:227": "fetchRoutesContent",
+    "src/utils/concurrent.test.ts:13": "",
+    "src/utils/concurrent.test.ts:47": ""
+   }
   },
   {
    "repo": "hono",
@@ -6276,7 +7618,10 @@
    "sites": [
     "src/request.test.ts:165"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/request.test.ts:165": ""
+   }
   },
   {
    "repo": "hono",
@@ -6302,7 +7647,18 @@
     "exportPEMPrivateKey",
     "exportPEMPublicKey",
     "generateNonce"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/aws-lambda/handler.ts:389": "createResult",
+    "src/adapter/lambda-edge/handler.test.ts:44": "",
+    "src/adapter/lambda-edge/handler.test.ts:370": "",
+    "src/adapter/lambda-edge/handler.test.ts:396": "",
+    "src/adapter/lambda-edge/handler.ts:178": "createResult",
+    "src/middleware/secure-headers/secure-headers.ts:136": "generateNonce",
+    "src/utils/encode.ts:11": "encodeBase64Url",
+    "src/utils/jwt/jwt.test.ts:1637": "exportPEMPrivateKey",
+    "src/utils/jwt/jwt.test.ts:1643": "exportPEMPublicKey"
+   }
   },
   {
    "repo": "hono",
@@ -6314,7 +7670,10 @@
    "sites": [
     "src/helper/streaming/text.test.ts:12"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/helper/streaming/text.test.ts:12": ""
+   }
   },
   {
    "repo": "hono",
@@ -6337,7 +7696,15 @@
     "createRequest",
     "decodeBase64Url",
     "pemToBinary"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/aws-lambda/handler.ts:364": "createRequest",
+    "src/adapter/lambda-edge/handler.test.ts:376": "",
+    "src/adapter/lambda-edge/handler.ts:254": "createBody",
+    "src/utils/basic-auth.ts:18": "auth",
+    "src/utils/encode.ts:7": "decodeBase64Url",
+    "src/utils/jwt/jws.ts:51": "pemToBinary"
+   }
   },
   {
    "repo": "hono",
@@ -6354,7 +7721,13 @@
    ],
    "callers": [
     "css"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/css/common.ts:314": "",
+    "src/helper/css/common.ts:318": "",
+    "src/helper/css/index.ts:170": "css",
+    "src/jsx/dom/css.ts:197": "css"
+   }
   },
   {
    "repo": "hono",
@@ -6372,7 +7745,16 @@
     "src/helper/websocket/index.test.ts:48",
     "src/helper/websocket/index.test.ts:58"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/adapter/bun/websocket.ts:59": "",
+    "src/adapter/cloudflare-workers/websocket.ts:13": "",
+    "src/adapter/deno/websocket.ts:8": "",
+    "src/helper/websocket/index.test.ts:27": "",
+    "src/helper/websocket/index.test.ts:40": "",
+    "src/helper/websocket/index.test.ts:48": "",
+    "src/helper/websocket/index.test.ts:58": ""
+   }
   },
   {
    "repo": "hono",
@@ -6381,8 +7763,21 @@
    "recv": "HonoRequest",
    "lang": "ts",
    "source": "checker",
-   "sites": [],
-   "callers": []
+   "sites": [
+    "src/request.test.ts:210",
+    "src/request.test.ts:217",
+    "src/request.test.ts:218",
+    "src/validator/validator.ts:169"
+   ],
+   "callers": [
+    "validator"
+   ],
+   "site_callers": {
+    "src/request.test.ts:210": "",
+    "src/request.test.ts:217": "",
+    "src/request.test.ts:218": "",
+    "src/validator/validator.ts:169": "validator"
+   }
   },
   {
    "repo": "hono",
@@ -6391,8 +7786,17 @@
    "recv": "Factory",
    "lang": "ts",
    "source": "checker",
-   "sites": [],
-   "callers": []
+   "sites": [
+    "src/helper/factory/index.test.ts:389",
+    "src/helper/factory/index.test.ts:427",
+    "src/helper/factory/index.test.ts:435"
+   ],
+   "callers": [],
+   "site_callers": {
+    "src/helper/factory/index.test.ts:389": "",
+    "src/helper/factory/index.test.ts:427": "",
+    "src/helper/factory/index.test.ts:435": ""
+   }
   },
   {
    "repo": "hono",
@@ -6407,7 +7811,13 @@
     "src/utils/buffer.test.ts:26",
     "src/utils/buffer.test.ts:8"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/utils/buffer.test.ts:8": "",
+    "src/utils/buffer.test.ts:14": "",
+    "src/utils/buffer.test.ts:20": "",
+    "src/utils/buffer.test.ts:26": ""
+   }
   },
   {
    "repo": "hono",
@@ -6424,7 +7834,13 @@
    ],
    "callers": [
     "renderTest"
-   ]
+   ],
+   "site_callers": {
+    "src/helper/css/common.case.test.tsx:18": "renderTest",
+    "src/helper/css/common.case.test.tsx:30": "renderTest",
+    "src/helper/css/index.test.tsx:39": "",
+    "src/jsx/dom/css.test.tsx:144": ""
+   }
   },
   {
    "repo": "hono",
@@ -6442,7 +7858,16 @@
     "src/jsx/jsx-runtime.test.tsx:157",
     "src/jsx/jsx-runtime.test.tsx:163"
    ],
-   "callers": []
+   "callers": [],
+   "site_callers": {
+    "src/jsx/jsx-runtime.test.tsx:115": "",
+    "src/jsx/jsx-runtime.test.tsx:118": "",
+    "src/jsx/jsx-runtime.test.tsx:122": "",
+    "src/jsx/jsx-runtime.test.tsx:133": "",
+    "src/jsx/jsx-runtime.test.tsx:134": "",
+    "src/jsx/jsx-runtime.test.tsx:157": "",
+    "src/jsx/jsx-runtime.test.tsx:163": ""
+   }
   },
   {
    "repo": "hono",
@@ -6457,7 +7882,11 @@
    ],
    "callers": [
     "ipRestriction"
-   ]
+   ],
+   "site_callers": {
+    "src/middleware/ip-restriction/index.ts:228": "ipRestriction",
+    "src/middleware/ip-restriction/index.ts:229": "ipRestriction"
+   }
   },
   {
    "repo": "hono",
@@ -6477,7 +7906,16 @@
    ],
    "callers": [
     "createRequest"
-   ]
+   ],
+   "site_callers": {
+    "src/adapter/lambda-edge/handler.test.ts:49": "",
+    "src/adapter/lambda-edge/handler.test.ts:50": "",
+    "src/adapter/lambda-edge/handler.test.ts:51": "",
+    "src/adapter/lambda-edge/handler.test.ts:52": "",
+    "src/adapter/lambda-edge/handler.test.ts:53": "",
+    "src/adapter/lambda-edge/handler.test.ts:54": "",
+    "src/adapter/lambda-edge/handler.ts:221": "createRequest"
+   }
   },
   {
    "repo": "click",

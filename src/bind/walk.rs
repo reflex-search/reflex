@@ -315,7 +315,7 @@ pub(crate) fn walk_tests(
     let (at_path, at_line) = crate::bind::parse_at(at)?;
     let Some(spec) = crate::bind::spec_for(&at_path).filter(|s| s.walks()) else {
         anyhow::bail!(
-            "at: the tests walk runs on Rust and Go definitions only for now ({at_path})"
+            "at: the tests walk runs on Rust, Go, TypeScript and JavaScript definitions only for now ({at_path})"
         );
     };
     let rows_of = |name: &str| -> Result<Vec<(String, usize)>> {
@@ -436,6 +436,20 @@ pub(crate) fn walk_tests(
                     // `algo.EqualMatch`, and every test that built a pattern was listed
                     // for `ToRunes` (live round 2, 2026-11-24).
                     crate::bind::Verdict::This if l.stored => {}
+                    // Setup code (a `describe` body, a `beforeEach` hook) runs for each
+                    // test it serves: hono's `app.use('/posts/*', methodOverride(…))`
+                    // sits in a `describe`, and its tests send the requests.
+                    crate::bind::Verdict::This if l.caller.is_none() => {
+                        for (c, cl) in spec.setup_tests(root, &name, &l.path, l.line) {
+                            edges.push(WalkEdge {
+                                caller: c,
+                                caller_line: cl,
+                                caller_test: true,
+                                path: l.path.clone(),
+                                line: l.line,
+                            });
+                        }
+                    }
                     crate::bind::Verdict::This => {
                         if let (Some(c), Some(cl)) = (&l.caller, l.caller_line) {
                             edges.push(WalkEdge {

@@ -1,7 +1,11 @@
 // tsuses prints, for each named function of the non-test files under a scope, every
 // identifier the TypeScript checker resolves to it (calls, references, shorthand
 // properties), as JSON lines, for ml_keys.py callers keys. Import and export specifiers
-// are left out (they name the function; they do not use it). It uses the corpus's own
+// are left out (they name the function; they do not use it). A use maps to its
+// definition through the symbol's declarations, so a method called on an instance of a
+// generic class (whose member symbol is a new, instantiated one) still counts, and the
+// overload signatures of a function are part of its definition, not uses. It uses the
+// corpus's own
 // TypeScript and tsconfig:
 //   node tsuses.cjs <corpus>/node_modules/typescript <tsconfig> <scope dir>
 const path = require("path");
@@ -35,6 +39,7 @@ const rel = (f) => path.relative(root, f);
 
 // Pass 1: the definitions in scope, by symbol.
 const defs = new Map();
+const byDecl = new Map();
 for (const sf of files) {
   if (!sf.fileName.startsWith(scope + "/") || isTest(sf.fileName) || sf.isDeclarationFile) continue;
   const visit = (node) => {
@@ -43,7 +48,14 @@ for (const sf of files) {
       const s = n && checker.getSymbolAtLocation(n);
       if (s && !defs.has(s))
         defs.set(s, { file: rel(sf.fileName), name: n.text, line: line(sf, n.getStart(sf)), uses: [], declNames: new Set() });
-      if (s) defs.get(s).declNames.add(n);
+      if (s) {
+        const d = defs.get(s);
+        d.declNames.add(n);
+        for (const x of s.declarations || []) {
+          byDecl.set(x, d);
+          if (x.name) d.declNames.add(x.name);
+        }
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -63,7 +75,7 @@ for (const sf of files) {
         let s = ts.isShorthandPropertyAssignment(p) && p.name === node
           ? checker.getShorthandAssignmentValueSymbol(p) : checker.getSymbolAtLocation(node);
         s = resolve(s);
-        const d = s && defs.get(s);
+        const d = s && (defs.get(s) || (s.declarations || []).map((x) => byDecl.get(x)).find(Boolean));
         if (d && !d.declNames.has(node))
           d.uses.push({ file: rel(sf.fileName), line: line(sf, node.getStart(sf)), caller });
       }

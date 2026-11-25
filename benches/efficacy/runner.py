@@ -49,6 +49,8 @@ CORPUS_REPOS: dict[str, Path] = {
     # Go (MULTI_LANGUAGE_PLAN.md step 3): keys from ml_keys.py.
     "fzf": CORPUS_DIR / "fzf",
     "gin": CORPUS_DIR / "gin",
+    # TypeScript (step 4).
+    "hono": CORPUS_DIR / "hono",
 }
 
 # Search-specific tool names for metrics extraction (used here for verification).
@@ -166,13 +168,17 @@ ARMS = {
         "append_system_prompt": None,
     },
     "L": {
-        "description": "LSP: Claude Code's LSP tool with rust-analyzer (plugins/lsp-rust, the official rust-analyzer-lsp server entry) and gopls (plugins/lsp-go); Grep/Glob stay allowed; no Reflex",
+        "description": "LSP: Claude Code's LSP tool with rust-analyzer (plugins/lsp-rust, the official rust-analyzer-lsp server entry), gopls (plugins/lsp-go) and typescript-language-server (plugins/lsp-ts); Grep/Glob stay allowed; no Reflex",
         "mcp_command": None,
         # rust-analyzer starts with the session and indexes the fresh copy each trial;
         # its warm-up is wall time, not tokens (measured apart: AGENT_EDGE_RESEARCH.md).
         "extra_flags": ["--strict-mcp-config", "--dangerously-skip-permissions",
                         "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-rust"),
-                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-go")],
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-go"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-ts")],
+        # typescript-language-server and its typescript (npm install -g --prefix
+        # /scratch/cache/npm-ts typescript-language-server@6.1.0 typescript@6.0.3).
+        "path_prepend": [os.environ.get("TS_LSP_BIN", "/scratch/cache/npm-ts/bin")],
         "disallowed_tools": [],
         "allowed_tools": BUILTIN_TOOLS_MCP_ARMS + ["LSP"],
         "append_system_prompt": None,

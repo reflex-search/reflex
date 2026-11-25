@@ -149,8 +149,16 @@ Open follow-ups (2026-11-10):
   0.987) and L3 (guards and bound names behind the spec; walk recall fzf 1.000, gin
   0.982, blind first score 0.900; live Sonnet S 0.58× A's cost, D5 met on the 14
   clean questions: S 0.998, A 0.995, L 0.998). Before the next Go round: name
-  `FuzzX` in the tests prompt. The setting check (`unset`) is still Rust only. Next:
-  step 4 (TypeScript L2, then L3).
+  `FuzzX` in the tests prompt. The setting check (`unset`) is still Rust only.
+  Step 4 done (2026-11-25): TypeScript / JavaScript L2 (`src/bind/ts.rs`; hono
+  `--at` site F1 tune 0.995, held 0.965 blind, plain refs 0.763–0.767) and L3
+  (`describe` / hook setup code serves its tests; walk recall tune 0.843, held 0.872:
+  **recall gate 0.95 not met**, the misses are run-time dispatch: class-field
+  defaults, the `hc` Proxy, JSX tag lookup, `compose`). Live Sonnet, 6 trials: S
+  0.84× A's cost, accuracy S 0.964, A 0.955, L 0.962 (1.01×): D5 met, narrowly.
+  TS follow-ups: value-guarded hubs list every JSX test (`styleObjectForEach` 461
+  for 41); `createApp` / `createHandlers` hit a tree-sitter-typescript 0.23.2 fault.
+  Next: step 5 (Python L2, then L3).
 
 ---
 

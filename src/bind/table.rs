@@ -385,6 +385,17 @@ fn test_call<'t>(n: Node<'t>, src: &str) -> Option<Node<'t>> {
     }
 }
 
+/// A test's line: where its last call's arguments open, the line vitest reports.
+/// `it.each([...])("x %s", fn)` is on the `("x %s"` line, not the `it.each(` line.
+fn test_line(c: Node) -> usize {
+    c.child_by_field_name("arguments")
+        .filter(|_| c.kind() == "call_expression")
+        .unwrap_or(c)
+        .start_position()
+        .row
+        + 1
+}
+
 /// A test call's name as an agent reads it: the string without its quotes.
 fn call_name(n: Node, src: &str) -> String {
     let t = &src[n.byte_range()];
@@ -396,7 +407,102 @@ fn call_name(n: Node, src: &str) -> String {
     }
 }
 
+/// The base name of a call chain: `describe` for `describe.each(t)("x", fn)`.
+fn call_base<'t>(n: Node<'t>) -> Option<Node<'t>> {
+    let mut f = n.child_by_field_name("function")?;
+    loop {
+        match f.kind() {
+            "call_expression" => f = f.child_by_field_name("function")?,
+            "member_expression" => f = f.child_by_field_name("object")?,
+            _ => return Some(f),
+        }
+    }
+}
+
 impl Table {
+    /// [`super::Spec::setup_tests`] for JS / TS: a line in a `describe(…)` callback or
+    /// a `beforeEach` / `beforeAll` / `afterEach` / `afterAll` hook, in no test and no
+    /// named function, serves every test of that `describe`; at the top of a test file,
+    /// every test of the file. An app built there (`app.use(mw())`) runs in each test
+    /// that sends it a request.
+    pub(crate) fn setup_tests(
+        &self,
+        root: &Path,
+        name: &str,
+        path: &str,
+        line: usize,
+    ) -> Vec<(String, usize)> {
+        const SUITES: &[&str] = &["describe", "suite", "context"];
+        let mut out = Vec::new();
+        self.each_line(
+            root,
+            &[(path.to_string(), line)],
+            (),
+            |p, src, tree, line| {
+                let Some(a) = Self::byte_of(src, line, name) else {
+                    return;
+                };
+                let Some(n) = tree.root_node().descendant_for_byte_range(a, a) else {
+                    return;
+                };
+                let base = |c: Node| {
+                    call_base(c)
+                        .filter(|b| b.kind() == "identifier")
+                        .map(|b| &src[b.byte_range()])
+                };
+                let mut scope = None;
+                let mut cur = Some(n);
+                while let Some(c) = cur {
+                    if self.calls.contains(&c.kind()) {
+                        if test_call(c, src).is_some() {
+                            return;
+                        }
+                        // A hook's callback has no name: it climbs to its `describe`.
+                        // `describe.each(table)("x", fn)`: the tests are in the outer call.
+                        if base(c).is_some_and(|b| SUITES.contains(&b)) {
+                            let mut outer = c;
+                            while let Some(p) = outer.parent().filter(|p| {
+                                p.kind() == "call_expression"
+                                    && p.child_by_field_name("function") == Some(outer)
+                            }) {
+                                outer = p;
+                            }
+                            scope = Some(outer);
+                            break;
+                        }
+                    }
+                    if (self.fns.contains(&c.kind()) && name_node(c).is_some())
+                        || (self.anon.contains(&c.kind()) && assigned_name(c).is_some())
+                    {
+                        return;
+                    }
+                    if c.kind() == "program" {
+                        if !test_file(p) {
+                            return;
+                        }
+                        scope = Some(c);
+                        break;
+                    }
+                    cur = c.parent();
+                }
+                let Some(scope) = scope else { return };
+                let mut stack = vec![scope];
+                while let Some(x) = stack.pop() {
+                    if self.calls.contains(&x.kind())
+                        && let Some(nm) = test_call(x, src)
+                    {
+                        out.push((call_name(nm, src), test_line(x)));
+                        continue;
+                    }
+                    let mut k = x.walk();
+                    stack.extend(x.named_children(&mut k));
+                }
+            },
+        );
+        out.sort_by_key(|t| t.1);
+        out
+    }
+
     fn parse(&self, parser: &mut Parser, root: &Path, p: &str) -> Option<(String, Tree)> {
         parser.set_language(&(self.grammar)(p)).ok()?;
         let src = std::fs::read_to_string(root.join(p)).ok()?;
@@ -428,7 +534,7 @@ impl Table {
             if self.calls.contains(&c.kind())
                 && let Some(nm) = test_call(c, src)
             {
-                let line = c.start_position().row + 1;
+                let line = test_line(c);
                 return Some((c, call_name(nm, src), line, true));
             }
             let mut named = None;
@@ -735,6 +841,41 @@ const o = { key: function () { target() } }\n";
             callers("a.zig", zig),
             [c("run", 1, false), c("runs it", 2, true)]
         );
+    }
+
+    #[test]
+    fn setup_code_serves_the_tests_of_its_describe() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = "const top = make()\n\
+describe('a', () => {\n  app.use(mw())\n  beforeEach(() => {\n    reset()\n  })\n\
+  it('one', () => {\n    go()\n  })\n  describe.each([1])('b %s', () => {\n    it('two', () => {})\n  })\n})\n\
+describe('c', () => {\n  const helper = () => mw()\n  it('three', () => {})\n})\n\
+describe.each([[(a) => a.mw()]])('d', () => {\n  it('four', () => {})\n})\n";
+        std::fs::write(dir.path().join("a.test.ts"), src).unwrap();
+        std::fs::write(dir.path().join("a.ts"), src).unwrap();
+        let t = |p: &str, l: usize| super::TYPESCRIPT.setup_tests(dir.path(), "mw", p, l);
+        let s = |v: &[(&str, usize)]| {
+            v.iter()
+                .map(|(n, l)| (n.to_string(), *l))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(t("a.test.ts", 3), s(&[("one", 7), ("two", 11)]));
+        assert_eq!(
+            super::TYPESCRIPT.setup_tests(dir.path(), "reset", "a.test.ts", 5),
+            s(&[("one", 7), ("two", 11)])
+        );
+        let top = |p: &str| super::TYPESCRIPT.setup_tests(dir.path(), "make", p, 1);
+        assert_eq!(
+            top("a.test.ts"),
+            s(&[("one", 7), ("two", 11), ("three", 16), ("four", 19)])
+        );
+        assert_eq!(t("a.test.ts", 18), s(&[("four", 19)]));
+        assert_eq!(
+            super::TYPESCRIPT.setup_tests(dir.path(), "go", "a.test.ts", 8),
+            s(&[])
+        );
+        assert_eq!(t("a.test.ts", 15), s(&[]));
+        assert_eq!(top("a.ts"), s(&[]));
     }
 
     #[test]

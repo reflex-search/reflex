@@ -52,8 +52,9 @@ pub struct BoundLine {
     /// (Go `r.ServeHTTP` with `r http.Handler`): the tests walk follows it as a call.
     pub dispatch: bool,
     /// A `This` line that stores the function in a field or a map without calling it
-    /// (Go `ptr.procFun[termEqual] = algo.EqualMatch`): the callers of the function it
-    /// is in do not run it, so the tests walk does not go up from it.
+    /// (Go `ptr.procFun[termEqual] = algo.EqualMatch`), or only compares it (TypeScript
+    /// `=== errorHandler`): the callers of the function it is in do not run it, so the
+    /// tests walk does not go up from it.
     pub stored: bool,
 }
 

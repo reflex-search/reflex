@@ -1,0 +1,21 @@
+{
+  "name": "lsp-ts",
+  "version": "1.0.0",
+  "description": "Bench arm L on TypeScript / JavaScript: typescript-language-server for Claude Code's LSP tool (the official typescript-lsp plugin's server entry, loaded with --plugin-dir next to lsp-rust and lsp-go)",
+  "lspServers": {
+    "typescript": {
+      "command": "typescript-language-server",
+      "args": ["--stdio"],
+      "extensionToLanguage": {
+        ".ts": "typescript",
+        ".tsx": "typescriptreact",
+        ".js": "javascript",
+        ".jsx": "javascriptreact",
+        ".mts": "typescript",
+        ".cts": "typescript",
+        ".mjs": "javascript",
+        ".cjs": "javascript"
+      }
+    }
+  }
+}

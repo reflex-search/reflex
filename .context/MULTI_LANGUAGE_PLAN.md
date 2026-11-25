@@ -423,3 +423,105 @@ S rerun after each change. Cost is API-equivalent (Max plan), median ratio vs A.
 - Time, sequential, step 2 and step 3 binaries taking turns per question: delta 29
   questions 91.4 s → 92.0 s (+0.6 %), tokio 17 questions 445.8 s → 444.4 s (−0.3 %).
 - Full suite: 1,569 passed, 0 failed.
+
+## Step 4: TypeScript L2 and L3 (2026-11-25, 2.3.1 dev)
+
+### L2: `--at` (`src/bind/ts.rs`, one spec for TypeScript and JavaScript)
+
+- Grammar: `.ts` / `.mts` / `.cts` parse with tree-sitter-typescript, every other file
+  with its TSX grammar.
+- A function is used by its name in its own module (scopes, hoisting, shadowing) and
+  through imports: named, renamed (`import { run as go }`: every line naming `go`
+  is bound too), default, `import * as ns` (`ns.run`), and re-exports (`export { x }
+  from`, `export * as ns`, `export *`; depth 16, cycle guard). Only relative
+  specifiers resolve (`.js` → `.ts` / `.tsx`, `/index.*`); a package import is
+  External.
+- A method `C.m` is used by `x.m` where `x`'s class is `C` or a subclass: `this` /
+  `super` (arrows keep the outer `this`), `new C`, a written type (annotation,
+  generic), `as` / `satisfies`, a field's type or value, a `get` accessor's return
+  type, `x instanceof C` narrowing (if, ternary, `&&`), an untyped callback
+  parameter typed by the called function's `cb: (s: X) => …`. Static `C.m`.
+  A method of a top-level object literal (`const X = { m() {} }`) is used by `X.m`.
+  Anything else naming `m`: `possible`.
+- Held values (`BoundLine::stored`): `x.f = F`, `m[k] = F`, a class field `f = F`
+  (through parens, ternaries, `??`, `||`, `&&`), and a value only compared
+  (`=== errorHandler`).
+- **Gate (`score_ml_at.py`, offline; hono keys with 1–25 sites, checker keys).**
+
+  | Keys | Plain `refs` site F1 | `--at` site F1 | Callers F1 |
+  | --- | --- | --- | --- |
+  | hono tune (72) | 0.763 | 0.973 first score, **0.995** now | 0.968 |
+  | hono held (79, blind) | 0.767 | **0.965** | 0.911 |
+
+  Callers F1 counts library lines only: the checker names a test's caller by its
+  `it` callback, Reflex by the test. Held misses: `c.req.queries`,
+  `setRenderer` / `addValidatedData` (possible); 2 errors (`createApp`,
+  `createHandlers`): tree-sitter-typescript 0.23.2 fails on the interface of generic
+  call signatures in `src/helper/factory/index.ts` (lines 20–25), and lines 26–375
+  become one ERROR node. A grammar limit; not worked around.
+
+### L3: the tests walk
+
+- Tests: `it` / `test` calls (`it.each(t)('x', fn)`, `.skip`, `.only`), named by the
+  line where their last call's arguments open (vitest's `location.line`).
+- Setup code (`Spec::setup_tests`, `table.rs`): a use that no function holds, in a
+  `describe` / `suite` / `context` body or hook (`beforeEach`), or at the top level
+  of a test file, counts for every test of that scope.
+- Guards: if / else of if, ternary, loops, `switch` cases, the left side of `&&` /
+  `||` / `??`, early exits; "as a value" / "passed as a value" for a function value.
+- **Gate (`score_ml_walk.py`, offline; runtime keys `ml_tests_keys.json`).**
+
+  | Probes | Walk recall | Walk F1 |
+  | --- | --- | --- |
+  | hono tune (35) | 0.691 first → 0.807 describe setup → **0.843** | 0.686 → 0.783 |
+  | hono held (36) | **0.847 first score (blind)**, 0.872 with alias lines | 0.731 → 0.741 |
+
+- **The recall gate (≥ 0.95) is not met.** The misses are run-time dispatch that no
+  static reading follows:
+  - class-field defaults called later (`notFoundHandler`, `errorHandler`);
+  - a function stored through a ternary (`getPathNoStrict`);
+  - JSX tag lookup through `import * as intrinsicElementTags` (`composeRef`,
+    `useMemo`, `useCallback`);
+  - `toString` coercion (`resolveCallbackSync`, 0);
+  - the `hc` client `Proxy` (`deepMerge` 0.04, `replaceUrlParam` 0.34);
+  - `compose`'s `dispatch` (784 tests, 0.05).
+  Without the 6 dispatch probes, tune recall is about 0.996.
+- Over-listing: a function every render runs under a value guard lists every JSX
+  test (`styleObjectForEach`: 461 tests for a key of 41, F1 0.10; its `likely`
+  list holds 108).
+
+### Live: Sonnet 5.5, tests sessions (hono held, 2 × 8 questions), 6 trials per arm
+
+Prompt: "… List each test function (an `it(…)` or `test(…)` call; an `it.each(…)`
+counts once) by the line of that call". Graded by `session_bench.grade_ts_tests`: an
+answered line inside a test, or on the first line of its call, counts as that test.
+Probes with more than 60 key tests are left out (`--max-tests 60`: `dispatch`, 784).
+Arm L loads `plugins/lsp-ts` (typescript-language-server 6.1.0, typescript 6.0.3,
+installed in `/scratch/cache/npm-ts`). Cost is API-equivalent (Max plan).
+
+| Arm | Cost vs A (median) | Accuracy | Session 1 (long lists) | Session 2 |
+| --- | --- | --- | --- | --- |
+| A | 1.00× | 0.955 | $1.153, 0.932 | $0.416, 0.978 |
+| L | 1.01× | 0.962 | $1.183, 0.941 | $0.410, 0.982 |
+| S | **0.84×** | **0.964** | $1.024, 0.933 | $0.329, 0.995 |
+
+- **D5 met, narrowly** (≤ 0.85× at equal or better accuracy). Trials 1–3 alone: 0.82×,
+  0.961 vs 0.951. S ran the walk once per question.
+- S costs more than A on `styleObjectForEach` ($0.168 vs $0.141: it reads the bodies
+  of the 461 walked tests) and is less exact on `getCookie` (0.92 vs 0.96; the walk
+  has full recall there, the agent narrowed too far).
+- `childrenToString` scores 0.55–0.63 in every arm: it runs only when a child throws
+  a Promise, and agents list the 15 tests that render `Suspense` / `ErrorBoundary`.
+- Arm L never called the LSP tool (0 calls in 12 sessions), as on Rust and Go.
+- Next for TS: fewer tests on value-guarded hubs (the gap on session 1); the dispatch
+  misses above.
+
+### Rust and Go unchanged
+
+- Byte gate (938 Rust runs): 0 differ.
+- Time, sequential, step 3 and step 4 binaries taking turns per question: delta 29
+  questions 97.3 s → 97.0 s (−0.4 %), tokio 17 questions 472.5 s → 473.3 s (+0.2 %).
+- Go walk re-scored: fzf tune 1.000 / 0.748, fzf held 1.000 / 0.834, gin 0.982 / 0.806
+  (recall / F1), as in step 3.
+- Full suite: 1,575 passed, 0 failed (`test_is_git_repo` skipped: it fails in the
+  sandbox).

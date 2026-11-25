@@ -475,7 +475,7 @@ fn tool_list() -> Vec<Value> {
                 "contains": contains,
                 "kind": {"type": "string", "description": "Symbol kind of the definition"},
                 "include_strings": {"type": "boolean", "description": "Keep matches in strings and comments"},
-                "at": {"type": "string", "description": "path:line of one Rust or Go fn: only uses of that fn, each with its caller (in); unsure lines in possible"},
+                "at": {"type": "string", "description": "path:line of one Rust, Go, TS or JS fn: only uses of that fn, each with its caller (in); unsure lines in possible"},
                 "tests": {"type": "boolean", "description": "Only uses inside test functions; with at, walk callers up to the tests that reach the fn"},
                 "mode": mode,
                 "limit": limit,
@@ -3236,11 +3236,26 @@ fn bind_references(
     // The lines that name other items, with their text: an agent checks what was
     // left out, and fetched these with a second search when only the count was given.
     let mut left_out = Vec::new();
+    // A line the binder added (an aliased import's call, `baseServeStatic(…)`) was not
+    // in the search answer: its text is read from the file.
+    let mut texts: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
+    let mut text_of = |p: &str, line: usize| -> serde_json::Value {
+        let rows = texts.entry(p.to_string()).or_insert_with(|| {
+            std::fs::read_to_string(root.join(p))
+                .map(|s| s.lines().map(|l| l.trim().to_string()).collect())
+                .unwrap_or_default()
+        });
+        json!(rows.get(line.wrapping_sub(1)).cloned().unwrap_or_default())
+    };
     for l in &binding.lines {
         let mut row = json!({
             "path": l.path,
             "line": l.line,
-            "preview": preview.get(&(l.path.clone(), l.line)).copied().cloned().unwrap_or(json!("")),
+            "preview": match preview.get(&(l.path.clone(), l.line)) {
+                Some(v) => (*v).clone(),
+                None => text_of(&l.path, l.line),
+            },
         });
         if let Some(c) = &l.caller {
             row["in"] = json!(c);
