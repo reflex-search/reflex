@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Offline score of `rfx refs X --at path:line` on the multi-language callers keys
+(tasks/ml_callers_keys.json, `ml_keys.py`; Go and TypeScript from the type checker).
+
+No agent runs. For every key, run `rfx refs NAME SCOPE --json` in the pinned corpus
+with and without `--at`, and compare with the key's `sites` (the lines the checker
+resolves to that one definition):
+
+  plain    every code line plain `refs` returns, the definition line left out
+  at       `--at` references (import lines left out)
+  +poss    `--at` references plus its `possible` lines
+  callers  `--at`: the `in` of each reference, against the key's `callers`
+
+Go: lines in files the default build ignores (`//go:build tcell`, `_windows.go`) are
+don't-care: the checker never loaded them, so the key is silent there, and a key
+defined in one is dropped (`go list`'s IgnoredGoFiles).
+
+The keys are split in two halves by a hash of `where`: `tune` (rules are fitted on
+it) and `held` (scored once, after the rules are fixed). `--half all` scores both.
+Keys with 1-25 sites only (the rule of the Rust keys). gin
+(tasks/ml_callers_keys_gin.json) is a second Go corpus held out whole: `--half all`.
+
+  score_ml_at.py [--rfx PATH] [--repos fzf] [--half tune|held|all] [-v]
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import statistics
+import subprocess
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": "src"}
+
+
+def f1(got: set, want: set) -> float:
+    if not got and not want:
+        return 1.0
+    tp = len(got & want)
+    return 0.0 if tp == 0 else 2 * tp / (len(got) + len(want))
+
+
+def half(where: str) -> str:
+    return "tune" if hashlib.sha1(where.encode()).digest()[0] % 2 == 0 else "held"
+
+
+def go_ignored(tree: Path) -> set[str]:
+    out = subprocess.run(["go", "list", "-f", "{{$d:=.Dir}}{{range .IgnoredGoFiles}}{{$d}}/{{.}}\n{{end}}",
+                          "./..."], cwd=tree, capture_output=True, text=True).stdout
+    return {str(Path(l).relative_to(tree.resolve())) for l in out.split() if l}
+
+
+def refs(rfx: str, tree: Path, name: str, scope: str, at: str | None) -> dict:
+    cmd = [rfx, "refs", name, scope, "--json", "--limit", "500"]
+    if at:
+        cmd += ["--at", at]
+    p = subprocess.run(cmd, cwd=tree, capture_output=True, text=True)
+    if p.returncode != 0:
+        return {"error": (p.stderr.strip().splitlines() or ["failed"])[-1]}
+    return json.loads(p.stdout)
+
+
+def loc(r: dict) -> str:
+    return f"{r['path']}:{r['line']}"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rfx", default="/scratch/cache/target/release/rfx")
+    ap.add_argument("--repos", nargs="+", default=["fzf"])
+    ap.add_argument("--half", default="tune", choices=["tune", "held", "all"])
+    ap.add_argument("--keys", default=str(HERE / "tasks" / "ml_callers_keys.json"))
+    ap.add_argument("-v", "--verbose", action="store_true")
+    args = ap.parse_args()
+    keys = json.loads(Path(args.keys).read_text())["keys"]
+    rows, ignored = [], {}
+    for k in keys:
+        if k["repo"] not in args.repos or "skip" in k or not 1 <= len(k["sites"]) <= 25:
+            continue
+        if args.half != "all" and half(k["where"]) != args.half:
+            continue
+        tree = HERE / "corpus" / k["repo"]
+        scope = SCOPES[k["repo"]]
+        if k["lang"] == "go" and k["repo"] not in ignored:
+            ignored[k["repo"]] = go_ignored(tree)
+        ign = ignored.get(k["repo"], set())
+        if k["where"].rsplit(":", 1)[0] in ign:
+            continue
+        dc = lambda xs: {x for x in xs if x.rsplit(":", 1)[0] not in ign}
+        want = dc(k["sites"])
+        plain = refs(args.rfx, tree, k["name"], scope, None)
+        plain_sites = dc({loc(r) for r in plain.get("references", [])}) - {k["where"]}
+        at = refs(args.rfx, tree, k["name"], scope, k["where"])
+        if "error" in at:
+            row = dict(k=k, error=at["error"], plain=f1(plain_sites, want), at=0.0, poss=0.0,
+                       callers=0.0, got=set(), pos=set())
+        else:
+            got = dc({loc(r) for r in at.get("references", []) if not r.get("import")}) - {k["where"]}
+            pos = dc({loc(r) for r in at.get("possible", [])})
+            callers = {r["in"] for r in at.get("references", []) if r.get("in")}
+            row = dict(k=k, plain=f1(plain_sites, want), at=f1(got, want), poss=f1(got | pos, want),
+                       callers=f1(callers, set(k["callers"])), got=got, pos=pos)
+        rows.append(row)
+        if args.verbose and (row["at"] < 1.0 or "error" in row):
+            extra = sorted(row["got"] - want)[:5]
+            missed = sorted(want - row["got"])[:5]
+            print(f"  {k['repo']} {k['name']} ({k['recv'] or 'func'}) {k['where']}: at {row['at']:.2f} "
+                  f"plain {row['plain']:.2f} extra {extra} missed {missed} poss {len(row['pos'])}"
+                  + (f" ERROR {row['error']}" if "error" in row else ""), flush=True)
+    for repo in args.repos:
+        rs = [r for r in rows if r["k"]["repo"] == repo]
+        if not rs:
+            continue
+        m = lambda f: statistics.mean(r[f] for r in rs)
+        errs = sum(1 for r in rs if "error" in r)
+        print(f"{repo} ({args.half}): {len(rs)} keys; site F1 plain {m('plain'):.3f}, at {m('at'):.3f}, "
+              f"+poss {m('poss'):.3f}; callers {m('callers'):.3f}; errors {errs}; "
+              f"possible lines {sum(len(r['pos']) for r in rs)}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

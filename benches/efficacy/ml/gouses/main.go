@@ -2,7 +2,7 @@
 // directory, every identifier the Go type checker resolves to it (calls, method values,
 // function values), as JSON lines, for ml_keys.py callers keys:
 //
-//	go run . <module dir> <scope dir>
+//	go run . <module dir> <scope dir>   (scope "." = the whole module)
 //
 // It loads the module's packages and their tests with golang.org/x/tools/go/packages,
 // so a type error in one package does not hide the uses in the packages that import it.
@@ -58,7 +58,7 @@ func main() {
 			}
 			pos := p.Fset.Position(id.Pos())
 			f := rel(pos.Filename)
-			if !strings.HasPrefix(f, scope+"/") || strings.HasSuffix(f, "_test.go") {
+			if (scope != "." && !strings.HasPrefix(f, scope+"/")) || strings.HasSuffix(f, "_test.go") {
 				continue
 			}
 			if _, ok := defs[key(pos)]; !ok {

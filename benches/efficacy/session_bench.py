@@ -71,7 +71,7 @@ import rust_code
 HERE = Path(__file__).resolve().parent
 SESSIONS_JSON = HERE / "tasks" / "sessions.json"
 WORK = Path(os.environ.get("SESSION_BENCH_WORK", "/scratch/cache/session-bench"))
-SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src"}
+SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "src", "gin": "."}
 # Where `run` writes transcripts; set SESSION_BENCH_RESULTS to run two waves at once.
 RESULTS = Path(os.environ.get("SESSION_BENCH_RESULTS", runner.RESULTS_DIR / "sessions"))
 
@@ -504,24 +504,42 @@ def generate_impact_wide(repos: list[str], n: int, skip: int, keys: list[str]) -
     print(f"wrote {SESSIONS_JSON}: {', '.join(f'{x['id']} ({len(x['steps'])})' for x in new)}")
 
 
-def generate_tests() -> None:
+def tests_prompt(key: dict, scope: str) -> str:
+    where = "the repository" if scope == "." else f"`{scope}/`"
+    kinds = {
+        "rust": "(`#[test]`, `#[tokio::test]` and the like) by the line of its `fn`",
+        "go": "(`func TestX(t *testing.T)`; a subtest counts as its `TestX`) by the line of its `func`",
+    }[key.get("lang", "rust")]
+    return (f"I plan to change the function `{key['name']}` defined at `{key['where']}`. Which "
+            f"unit tests under {where} run it, directly or through other functions? List each "
+            f"test function {kinds}. Do not run the tests, edit files or build the project. "
+            f"{FORMAT_LIST}")
+
+
+def generate_tests(keys: list[str] | None = None, per: int = 8, half: str = "all") -> None:
     """Add (or replace) the `tests` sessions ("find the tests for a change") from
-    tasks/tests_keys.json (tests_keys.py: a test run, not any arm's tool)."""
+    tasks/tests_keys.json (tests_keys.py: a test run, not any arm's tool), or from the
+    multi-language keys (`--keys tasks/ml_tests_keys.json`, ml_keys.py): the first `per`
+    probes of each repo with tests, of one `half` (score_ml_at.half)."""
     data = json.loads(SESSIONS_JSON.read_text())
-    keyed = json.loads((HERE / "tasks" / "tests_keys.json").read_text())["sessions"]
     new = []
-    for s in keyed:
-        scope = SCOPES[s["repo"]]
-        steps = [{
-            "kind": "tests",
-            "prompt": f"I plan to change the function `{st['key']['name']}` defined at "
-                      f"`{st['key']['where']}`. Which unit tests under `{scope}/` run it, directly "
-                      f"or through other functions? List each test function (`#[test]`, "
-                      f"`#[tokio::test]` and the like) by the line of its `fn`. Do not run the "
-                      f"tests, edit files or build the project. {FORMAT_LIST}",
-            "expected": st["key"]["tests"], "key": st["key"],
-        } for st in s["steps"]]
-        new.append({"id": s["id"], "repo": s["repo"], "kind": "tests", "steps": steps})
+    if not keys:
+        keyed = json.loads((HERE / "tasks" / "tests_keys.json").read_text())["sessions"]
+        for s in keyed:
+            scope = SCOPES[s["repo"]]
+            steps = [{"kind": "tests", "prompt": tests_prompt(st["key"], scope),
+                      "expected": st["key"]["tests"], "key": st["key"]} for st in s["steps"]]
+            new.append({"id": s["id"], "repo": s["repo"], "kind": "tests", "steps": steps})
+    for path in keys or []:
+        from score_ml_at import half as half_of
+        by_repo: dict[str, list[dict]] = collections.defaultdict(list)
+        for k in json.loads(Path(path).read_text())["probes"]:
+            if k.get("tests") and k["repo"] in SCOPES and (half == "all" or half_of(k["where"]) == half):
+                by_repo[k["repo"]].append(k)
+        for repo, ks in by_repo.items():
+            steps = [{"kind": "tests", "prompt": tests_prompt(k, SCOPES[repo]),
+                      "expected": k["tests"], "key": k} for k in ks[:per]]
+            new.append({"id": f"{repo}-session-tests", "repo": repo, "kind": "tests", "steps": steps})
     ids = {s["id"] for s in new}
     data["sessions"] = [s for s in data["sessions"] if s["id"] not in ids] + new
     SESSIONS_JSON.write_text(json.dumps(data, indent=1) + "\n")
@@ -534,7 +552,16 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
     compiled (`cfg(loom)`, Windows) never run, so they count neither way."""
     import compiler_keys as ck
     want = set(step["expected"])
-    compiled = ck.compiled_files(repo, ck.KEYS_WORK / repo)
+    go = step.get("key", {}).get("lang") == "go"
+    if go:
+        # Files the default Go build ignores (`//go:build tcell`) never run.
+        from score_ml_at import go_ignored
+        ignored = go_ignored(runner.CORPUS_REPOS[repo])
+        compiled = {p for p in (a.rsplit(":", 1)[0] for a in (ans if isinstance(ans, list) else []))
+                    if p not in ignored} | {w.rsplit(":", 1)[0] for w in want}
+    else:
+        compiled = ck.compiled_files(repo, ck.KEYS_WORK / repo)
+    test_def = re.compile(r"^func\s+Test\w*\s*\(" if go else r"\bfn\s+\w+")
     got = set()
     for a in ans if isinstance(ans, list) else []:
         loc = norm_loc(a)
@@ -549,9 +576,14 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
             got.add(loc)
             continue
         n = int(line)
-        # The `fn` at or within 6 lines below an attribute line.
+        # The `fn` at or within 6 lines below an attribute line; in Go, a line inside
+        # a test counts as its `func TestX` (a subtest is its top-level test).
+        if go:
+            top = next((k for k in range(min(n, len(lines)), 0, -1) if lines[k - 1].startswith("func ")), None)
+            if top and test_def.search(lines[top - 1]):
+                n = top
         for k in range(n, min(n + 7, len(lines) + 1)):
-            if re.search(r"\bfn\s+\w+", lines[k - 1]):
+            if test_def.search(lines[k - 1]):
                 n = k
                 break
         got.add(f"{path}:{n}")
@@ -932,7 +964,10 @@ def main() -> None:
     sub.add_parser("generate")
     g = sub.add_parser("generate-compiled")
     g.add_argument("--repos", nargs="+", default=list(SCOPES))
-    sub.add_parser("generate-tests")
+    gt = sub.add_parser("generate-tests")
+    gt.add_argument("--keys", nargs="*", help="multi-language keys (ml_keys.py tests)")
+    gt.add_argument("--per", type=int, default=8)
+    gt.add_argument("--half", default="all", choices=["tune", "held", "all"])
     w = sub.add_parser("generate-impact-wide")
     w.add_argument("--repos", nargs="+", default=list(SCOPES))
     w.add_argument("--n", type=int, default=8)
@@ -951,7 +986,7 @@ def main() -> None:
     s = sub.add_parser("score")
     s.add_argument("--results", default=str(runner.RESULTS_DIR))
     args = p.parse_args()
-    {"generate": lambda: generate(), "generate-compiled": lambda: generate_compiled(args.repos), "generate-tests": generate_tests,
+    {"generate": lambda: generate(), "generate-compiled": lambda: generate_compiled(args.repos), "generate-tests": lambda: generate_tests(args.keys, args.per, args.half),
      "generate-impact-wide": lambda: generate_impact_wide(args.repos, args.n, args.skip, args.keys), "run": lambda: run(args), "score": lambda: score(args)}[args.cmd]()
 
 

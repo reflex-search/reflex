@@ -27,6 +27,7 @@ recipe. Every `repo_sha` in `tasks/*.yaml` MUST match a SHA below.
 | `fzf`     | `junegunn/fzf`          | `v0.75.0`      | `c7bf2b8eea25952dd257a466c0afa72faae206fb` | Go, 27k lines, 294 unit tests (3.7 s), option-driven like delta. Multi-language keys (`ml_keys.py`, 2026-11-23). |
 | `hono`    | `honojs/hono`           | `v4.13.21`     | `9075031ea46533ae3b6e5b6c11f8333d67a7d6c2` | TypeScript, 27k lines, 5,137 vitest tests (11 s; `src/`). Multi-language keys. |
 | `click`   | `pallets/click`         | `8.5.1`        | `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` | Python, 12.7k lines, 2,434 pytest tests (4.8 s; `tests/`). Multi-language keys. |
+| `gin`     | `gin-gonic/gin`         | `v1.12.0`      | `73726dc606796a025971fe451f0aa6f1b9b847f6` | Go, 23.7k lines with tests, one module. Second Go corpus for step 3 (2026-11-24): `--at` keys blind, tests keys scored once blind, then tuned on. |
 
 ### Notes on the `reflex` pin
 
@@ -69,6 +70,8 @@ git clone --filter=blob:none https://github.com/honojs/hono.git corpus/hono
 git -C corpus/hono checkout 9075031ea46533ae3b6e5b6c11f8333d67a7d6c2
 git clone --filter=blob:none https://github.com/pallets/click.git corpus/click
 git -C corpus/click checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1
+git clone --filter=blob:none https://github.com/gin-gonic/gin.git corpus/gin
+git -C corpus/gin checkout 73726dc606796a025971fe451f0aa6f1b9b847f6
 ```
 
 For the `reflex` repo, the corpus checkout is this repository itself at `d2935f4`; the

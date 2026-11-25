@@ -49,6 +49,10 @@ HOT_MARKS = 2_000_000
 REPOS = {
     "fzf": {"lang": "go", "scope": "src", "count": ["src"],
             "test": ["go", "test", "-count=1", "-json", "-parallel", "1", "./src/..."]},
+    # gin: a second Go corpus, held out from the Go binder's rules (step 3). Its code is at
+    # the module root: scope and count are ".".
+    "gin": {"lang": "go", "scope": ".", "count": ["."],
+            "test": ["go", "test", "-count=1", "-json", "-parallel", "1", "./..."]},
     "hono": {"lang": "ts", "scope": "src", "count": ["src"], "tsconfig": "tsconfig.spec.json",
              "test": ["node_modules/.bin/vp", "test", "--run", "--project", "main", "src"]},
     "click": {"lang": "python", "scope": "src/click", "count": ["src", "tests"],
@@ -329,7 +333,7 @@ def callers_key(repo: str, tree: Path, d: dict, uses: dict | None) -> dict:
     r = REPOS[repo]
     where = f"{d['file']}:{d['line']}"
     base = {"name": d["name"], "where": where, "recv": d["recv"], "lang": r["lang"]}
-    inside = lambda f: any(f == c or f.startswith(c + "/") for c in r["count"])
+    inside = lambda f: any(c == "." or f == c or f.startswith(c + "/") for c in r["count"])
     if r["lang"] != "python":
         us = [u for u in uses.get(where, []) if inside(u["file"])]
         return {**base, "source": "checker", "sites": sorted({f"{u['file']}:{u['line']}" for u in us}),

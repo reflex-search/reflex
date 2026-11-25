@@ -46,6 +46,9 @@ CORPUS_REPOS: dict[str, Path] = {
     "ripgrep": CORPUS_DIR / "ripgrep",
     "tokio": CORPUS_DIR / "tokio",
     "delta": CORPUS_DIR / "delta",
+    # Go (MULTI_LANGUAGE_PLAN.md step 3): keys from ml_keys.py.
+    "fzf": CORPUS_DIR / "fzf",
+    "gin": CORPUS_DIR / "gin",
 }
 
 # Search-specific tool names for metrics extraction (used here for verification).
@@ -163,12 +166,13 @@ ARMS = {
         "append_system_prompt": None,
     },
     "L": {
-        "description": "LSP: Claude Code's LSP tool with rust-analyzer (plugins/lsp-rust, the official rust-analyzer-lsp server entry); Grep/Glob stay allowed; no Reflex",
+        "description": "LSP: Claude Code's LSP tool with rust-analyzer (plugins/lsp-rust, the official rust-analyzer-lsp server entry) and gopls (plugins/lsp-go); Grep/Glob stay allowed; no Reflex",
         "mcp_command": None,
         # rust-analyzer starts with the session and indexes the fresh copy each trial;
         # its warm-up is wall time, not tokens (measured apart: AGENT_EDGE_RESEARCH.md).
         "extra_flags": ["--strict-mcp-config", "--dangerously-skip-permissions",
-                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-rust")],
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-rust"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-go")],
         "disallowed_tools": [],
         "allowed_tools": BUILTIN_TOOLS_MCP_ARMS + ["LSP"],
         "append_system_prompt": None,

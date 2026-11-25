@@ -71,6 +71,27 @@ impl super::Spec for RustSpec {
     fn walks(&self) -> bool {
         true
     }
+
+    fn binds(&self) -> bool {
+        true
+    }
+
+    fn guard_parts_outer(
+        &self,
+        root: &Path,
+        name: &str,
+        lines: &[(String, usize)],
+    ) -> Vec<(GuardParts, Vec<Guard>)> {
+        guard_parts_outer(root, name, lines)
+    }
+
+    fn bound_names(&self, root: &Path, path: &str, line: usize) -> HashSet<String> {
+        bound_names(root, path, line)
+    }
+
+    fn settings(&self) -> bool {
+        true
+    }
 }
 
 struct File {
@@ -232,6 +253,8 @@ pub fn bind(
             _ => false,
         };
         out.push(BoundLine {
+            dispatch: false,
+            stored: false,
             path: p.clone(),
             line: *line,
             verdict,

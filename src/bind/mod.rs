@@ -7,26 +7,29 @@
 //!   line is in. L2: `--at` (which lines use one definition). L3: the `tests` walk
 //!   with guards and settings.
 //! - `rust`: the Rust spec, the first one (every level).
+//! - `go`: the Go spec (L1 from its table, L2).
 //! - `table`: L1 for the other languages with a grammar, from a table per language.
 //! - `walk`: the `tests` walk, on top of a spec.
 //!
 //! The front ends call the functions of this module; they pick the spec from each
 //! file's language.
 
+mod go;
 mod model;
 mod rust;
 mod table;
 pub(crate) mod walk;
 
 use anyhow::{Result, bail};
+use std::collections::HashSet;
 use std::path::Path;
 
 use crate::models::Language;
 
 pub use model::*;
-// The L3 rules of the walk. They read Rust source and Rust guard text, and the walk
-// calls them directly: they move behind the spec when a second language reaches L3
-// (plan step 3, Go), so that two languages shape that part of the trait.
+// The setting check of the walk (`unset`): it reads Rust source and Rust guard text,
+// and runs only for a spec with `settings()` (Rust). The guards and the bound names
+// are behind the spec (`Spec::guard_parts_outer`, `Spec::bound_names`).
 pub use rust::{
     bodies_set, bound_names, call_args, calls_fn, declares, fn_expr, fn_params, fn_tail,
     guard_parts, guard_parts_outer, guards, impl_of, let_value, line_sets, names_in_string,
@@ -62,7 +65,13 @@ pub trait Spec: Sync {
         _type_defs: &dyn Fn(&str) -> Vec<(String, usize)>,
     ) -> Result<Binding> {
         let (at_path, _) = parse_at(at)?;
-        bail!("at: only Rust definitions can be bound for now ({at_path})")
+        bail!("at: only Rust and Go definitions can be bound for now ({at_path})")
+    }
+
+    /// L2 is built for this language: `bind` works, and several same-name definitions
+    /// earn the hint that names `at`.
+    fn binds(&self) -> bool {
+        false
     }
 
     /// L2: a regex for the lines that define a type named `t` (`type_defs` of
@@ -75,13 +84,37 @@ pub trait Spec: Sync {
     fn walks(&self) -> bool {
         false
     }
+
+    /// L3: for each line, the condition around its first `name` and the early exits
+    /// before it ([`GuardParts`]), with the conditions around the innermost one
+    /// (nearest first).
+    fn guard_parts_outer(
+        &self,
+        _root: &Path,
+        _name: &str,
+        lines: &[(String, usize)],
+    ) -> Vec<(GuardParts, Vec<Guard>)> {
+        vec![Default::default(); lines.len()]
+    }
+
+    /// L3: the names the function defined at `path:line` binds (parameters, locals): a
+    /// guard word that is one of them is not a setting a test makes.
+    fn bound_names(&self, _root: &Path, _path: &str, _line: usize) -> HashSet<String> {
+        HashSet::new()
+    }
+
+    /// L3: the setting check (`unset`: tests that never set what a guard needs) reads
+    /// this language's settings.
+    fn settings(&self) -> bool {
+        false
+    }
 }
 
 /// The spec for a file, by its language; None when the language has none yet.
 pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
     match Language::from_path(Path::new(path)) {
         Language::Rust => Some(&rust::RUST),
-        Language::Go => Some(&table::GO),
+        Language::Go => Some(&go::GO),
         Language::Python => Some(&table::PYTHON),
         Language::TypeScript => Some(&table::TYPESCRIPT),
         Language::JavaScript => Some(&table::JAVASCRIPT),
@@ -151,6 +184,6 @@ pub fn bind(
     let (at_path, _) = parse_at(at)?;
     match spec_for(&at_path) {
         Some(s) => s.bind(root, at, name, lines, type_defs),
-        None => bail!("at: only Rust definitions can be bound for now ({at_path})"),
+        None => bail!("at: only Rust and Go definitions can be bound for now ({at_path})"),
     }
 }

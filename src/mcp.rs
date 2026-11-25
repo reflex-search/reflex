@@ -475,7 +475,7 @@ fn tool_list() -> Vec<Value> {
                 "contains": contains,
                 "kind": {"type": "string", "description": "Symbol kind of the definition"},
                 "include_strings": {"type": "boolean", "description": "Keep matches in strings and comments"},
-                "at": {"type": "string", "description": "path:line of one Rust fn: only uses of that fn, each with its caller (in); unsure lines in possible"},
+                "at": {"type": "string", "description": "path:line of one Rust or Go fn: only uses of that fn, each with its caller (in); unsure lines in possible"},
                 "tests": {"type": "boolean", "description": "Only uses inside test functions; with at, walk callers up to the tests that reach the fn"},
                 "mode": mode,
                 "limit": limit,
@@ -2962,14 +2962,15 @@ fn dispatch_tool(
             // Every function or method with exactly this name. A name search mixes
             // their uses: tokio has three `waker_ref` functions.
             let mut definitions: Vec<serde_json::Value> = Vec::new();
-            let mut rust_definitions = 0usize;
+            // Definitions in a language with `at` (L2): several earn the hint naming it.
+            let mut bindable_definitions = 0usize;
             for fg in &def_response.results {
                 for m in &fg.matches {
                     if matches!(m.kind, SymbolKind::Function | SymbolKind::Method)
                         && m.symbol.as_deref() == Some(pattern.as_str())
                     {
-                        if fg.language == Language::Rust {
-                            rust_definitions += 1;
+                        if crate::bind::spec_for(&fg.path).is_some_and(|s| s.binds()) {
+                            bindable_definitions += 1;
                         }
                         definitions.push(json!({
                             "path": fg.path,
@@ -3100,7 +3101,7 @@ fn dispatch_tool(
                                 .is_some_and(|l| l <= line && line <= l + 3)
                     });
                     if !known {
-                        rust_definitions += 1;
+                        bindable_definitions += 1;
                         definitions.push(json!({"path": path, "line": line, "kind": kind}));
                     }
                 }
@@ -3168,7 +3169,7 @@ fn dispatch_tool(
                 engine_excluded,
             );
             if definitions.len() > 1 {
-                if rust_definitions > 1 {
+                if bindable_definitions > 1 {
                     let hint = format!(
                         "{} functions are named {pattern}; these references are uses of the \
                          NAME. For the uses of one, pass at: \"path:line\" (CLI: rfx refs \

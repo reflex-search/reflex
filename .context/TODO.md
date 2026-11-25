@@ -144,8 +144,13 @@ Open follow-ups (2026-11-10):
   (model, Rust spec, walk); 938 Rust runs byte-identical, time ±0.3 %. Step 2 done
   (2026-11-24, `852aa10`): L1 (`in`, `in_test`, `--tests`) in 12 more languages
   (`src/bind/table.rs`; not Swift, Vue, Svelte); direct key tests found fzf 70/70,
-  hono 117/118, click 67/67. The guard rules move behind the spec in step 3. Next:
-  step 3 (Go L2, then L3).
+  hono 117/118, click 67/67. Step 3 done (2026-11-24): Go L2 (`src/bind/go.rs`;
+  `--at` site F1 1.000 on fzf and gin, plain refs 0.880–0.931; first blind gin score
+  0.987) and L3 (guards and bound names behind the spec; walk recall fzf 1.000, gin
+  0.982, blind first score 0.900; live Sonnet S 0.58× A's cost, D5 met on the 14
+  clean questions: S 0.998, A 0.995, L 0.998). Before the next Go round: name
+  `FuzzX` in the tests prompt. The setting check (`unset`) is still Rust only. Next:
+  step 4 (TypeScript L2, then L3).
 
 ---
 

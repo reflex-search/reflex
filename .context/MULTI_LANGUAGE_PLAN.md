@@ -328,3 +328,98 @@ another set can be cut without a test run.
   (`open`, `digest`, `write_text`): that is L2 (`--at`), not L1.
 - Rust unchanged: the 938-run byte gate again with the L1 binary, 0 differ. All tests
   pass (1,561, 0 failed).
+
+## Step 3: Go L2 and L3 (2026-11-24, 2.3.1 dev)
+
+### L2: `--at` (`src/bind/go.rs`)
+
+- Go's own name rules, from what is written (module doc of `go.rs`): a function is used
+  by its package (same directory and package clause), by importers (`q.F`) and by dot
+  imports; a method `T.M` by `x.M` where `x`'s type is `T`, `*T` or a struct embedding
+  `T`, and by method expressions. `x`'s type: receivers, parameters, `var`, `:=` of a
+  composite literal, `&T{}`, `new`, results of functions and methods, fields (through
+  embedding and anonymous structs), elements of slices, maps and channels, type
+  assertions, single-type `case T:`, package `var` / `const` (iota blocks).
+- An interface that declares `M`, or an unknown type: `possible`. The checker's key
+  resolves an interface call to the interface method, not to `T.M`.
+- `Spec::binds()` (Rust, Go): several same-name definitions earn the `at` hint.
+- **Gate (`benches/efficacy/score_ml_at.py`, offline; keys with 1–25 sites).**
+
+  | Keys | Plain `refs` site F1 | `--at` site F1 | Callers F1 |
+  | --- | --- | --- | --- |
+  | fzf tune (71) | 0.931 | 1.000 | 0.994 |
+  | fzf held (80) | 0.888 | 0.988 first score, 1.000 now | 0.977 |
+  | gin (115, blind) | 0.880 | **0.987 first score**, 1.000 now | 0.997 |
+
+  The first gin score was blind (no rule fitted on gin). Its misses: a root-package
+  type read as a builtin (`""` was both), an anonymous struct's field
+  (`tt.v.ValidateStruct`), locals in a package `var`'s function literal. The fzf held
+  miss was a package `const` in an iota block (`Esc.Byte()`).
+
+### L3: the tests walk
+
+- The walk calls the spec for its guards and bound names (`Spec::guard_parts_outer`,
+  `Spec::bound_names`). Go guards: `if` / `else of if`, `for` / `for range`, `switch
+  … => case …`, `&&` / `||`, early exits (`if C { return }` → `unless C`; `panic`,
+  `os.Exit`, `log.Fatal…`, `t.Fatal…`, `t.Skip…`).
+- The setting check (`unset`) stays Rust only (`Spec::settings()`): it reads Rust
+  setters (`.w(v)`, `w: v`).
+- A use inside a package `var`'s value has the var as its caller, and the var is an
+  `--at` target (gin's `var engine = sync.OnceValue(func() *gin.Engine {…})`).
+- Dispatch: a `possible` line through an interface that the target's type satisfies
+  (every method of it) is a call for the walk (`BoundLine::dispatch`); `--at` still
+  lists it as possible. Standard-library interfaces are listed (`STD_INTERFACES`:
+  `http.Handler`, `io.Writer`, …), as the spec reads no source outside the module.
+  gin's tests reach `Engine.ServeHTTP` only through `PerformRequest(r http.Handler, …)`.
+- A per-thread `Cx` cache (`shared_cx`): a walk binds dozens of functions of the same
+  packages. Each folder's stamp (its mtime, each `.go` and `go.mod` size and mtime) is
+  checked before each call; any change drops the cache. fzf `is24` walk 18.6 → 4.6 s;
+  slowest fzf held walk 28.5 → 4.5 s.
+- **Gate (`benches/efficacy/score_ml_walk.py`, offline; keys `ml_tests_keys.json`,
+  `ml_tests_keys_gin.json`).**
+
+  | Probes | Walk recall | Walk F1 |
+  | --- | --- | --- |
+  | fzf tune (15) | 1.000 | 0.687 → 0.748 (stores) |
+  | fzf held (26, blind) | **1.000** | 0.814 → 0.834 (stores) |
+  | gin (17) | **0.900 first score (blind)**, 0.941 with package vars, 0.982 with dispatch | 0.850 → 0.806 |
+
+  gin's misses left: `ByName` (2 tests through `ginS`), `safeInt8` (130 tests; 0.78).
+- Function values (after live rounds 1 and 2): a use that is not a call carries the
+  guard `as a value: …` / `passed as a value: …`. A function stored in a field or a
+  map (`x.f = F`, `m[k] = F`; `BoundLine::stored`) is not followed up: whoever calls
+  that value runs it, not the callers of the function that stores it. fzf's
+  `BuildPattern` stores `algo.EqualMatch`, so every test that built a pattern was
+  listed for `ToRunes`. Passed, returned and local values are still followed.
+
+### Live: Sonnet 5.5, tests sessions (fzf held 8, gin 8), 3 trials per arm
+
+Prompt: "Which unit tests … run it … List each test function (`func TestX(t
+*testing.T)`; a subtest counts as its `TestX`) by the line of its `func`". Graded by
+F1 on the key's tests (`session_bench.grade_tests`, Go branch). A and L from round 1;
+S rerun after each change. Cost is API-equivalent (Max plan), median ratio vs A.
+
+| Round | S change | S cost vs A | S acc | A acc | L acc (cost vs A) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | walk as offline | 0.56× | 0.940 | 0.958 | 0.954 (1.14×) |
+| 2 | `as a value` guard | 0.51× | 0.942 | | |
+| 3 | stored values not followed | **0.58×** | **0.954** | 0.958 | 0.954 (1.14×) |
+
+- Arm L never called the LSP tool (0 calls in 6 sessions), as on Rust.
+- Two questions are bench faults that hit every arm the same:
+  - `NormalizeRunes`: the key's second test is `FuzzRunePrefilter`; the prompt asks
+    for `func TestX` only, and no arm lists a fuzz test. Fix the prompt (name
+    `FuzzX` too) before the next Go round.
+  - `CustomRecoveryWithWriter`: `ginS` builds its engine once
+    (`sync.OnceValue(gin.Default)`), so the marker fires only in the first `ginS`
+    test; every arm lists the other 9. A matched the key once by luck (0.96).
+- Without those two: **S 0.998, A 0.995, L 0.998** (42 answers each). S at 0.58× A's
+  cost and about 0.5× L's at equal or better accuracy: **D5 met on Go**. On all 48
+  answers S is 0.004 under A (that one lucky A trial).
+
+### Rust unchanged
+
+- Byte gate (`gate1.py`, 938 Rust runs: every tests key set, every `--at` key): 0 differ.
+- Time, sequential, step 2 and step 3 binaries taking turns per question: delta 29
+  questions 91.4 s → 92.0 s (+0.6 %), tokio 17 questions 445.8 s → 444.4 s (−0.3 %).
+- Full suite: 1,569 passed, 0 failed.

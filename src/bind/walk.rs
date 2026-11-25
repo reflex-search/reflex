@@ -314,7 +314,9 @@ pub(crate) fn walk_tests(
     use std::collections::{BTreeMap, HashMap, HashSet};
     let (at_path, at_line) = crate::bind::parse_at(at)?;
     let Some(spec) = crate::bind::spec_for(&at_path).filter(|s| s.walks()) else {
-        anyhow::bail!("at: only Rust definitions can be bound for now ({at_path})");
+        anyhow::bail!(
+            "at: the tests walk runs on Rust and Go definitions only for now ({at_path})"
+        );
     };
     let rows_of = |name: &str| -> Result<Vec<(String, usize)>> {
         let filter = QueryFilter {
@@ -429,7 +431,26 @@ pub(crate) fn walk_tests(
                     continue;
                 }
                 match l.verdict {
+                    // Stored in a field or a map: whoever calls that value runs it, not
+                    // the callers of this function. fzf's `BuildPattern` stores
+                    // `algo.EqualMatch`, and every test that built a pattern was listed
+                    // for `ToRunes` (live round 2, 2026-11-24).
+                    crate::bind::Verdict::This if l.stored => {}
                     crate::bind::Verdict::This => {
+                        if let (Some(c), Some(cl)) = (&l.caller, l.caller_line) {
+                            edges.push(WalkEdge {
+                                caller: c.clone(),
+                                caller_line: cl,
+                                caller_test: l.caller_test,
+                                path: l.path.clone(),
+                                line: l.line,
+                            });
+                        }
+                    }
+                    // A call through an interface the target's type satisfies runs
+                    // it: gin's tests reach `Engine.ServeHTTP` only through
+                    // `PerformRequest(r http.Handler, …)` (2026-11-24).
+                    crate::bind::Verdict::Possible if l.dispatch => {
                         if let (Some(c), Some(cl)) = (&l.caller, l.caller_line) {
                             edges.push(WalkEdge {
                                 caller: c.clone(),
@@ -570,7 +591,7 @@ pub(crate) fn walk_tests(
             if named != name {
                 down.insert(0, named.clone());
             }
-            let guards = crate::bind::guard_parts_outer(
+            let guards = spec.guard_parts_outer(
                 root,
                 &named,
                 &edges
@@ -732,7 +753,11 @@ pub(crate) fn walk_tests(
     }
     // Tests that pass no path's guards: each needs a setting they never set.
     let rows = |w: &str| rows_of(w).unwrap_or_default();
-    let unset = unset_tests(root, &target, &calls_of, &fn_at, &test_calls, &cut, &rows);
+    let unset = if spec.settings() {
+        unset_tests(root, &target, &calls_of, &fn_at, &test_calls, &cut, &rows)
+    } else {
+        Default::default()
+    };
     let mut unset_out: BTreeMap<(String, String), BTreeMap<String, Vec<usize>>> = BTreeMap::new();
     if !unset.is_empty() {
         for (path, rows) in tests.iter_mut() {
@@ -785,7 +810,7 @@ pub(crate) fn walk_tests(
                 continue;
             };
             let bound = match (f["path"].as_str(), f["line"].as_u64()) {
-                (Some(p), Some(l)) => crate::bind::bound_names(root, p, l as usize),
+                (Some(p), Some(l)) => spec.bound_names(root, p, l as usize),
                 _ => Default::default(),
             };
             words.extend(guard_words(g, &bound));

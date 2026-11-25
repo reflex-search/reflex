@@ -1,0 +1,2562 @@
+{
+ "keys": [
+  {
+   "repo": "gin",
+   "name": "CustomRecoveryWithWriter",
+   "where": "recovery.go:53",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "recovery.go:47",
+    "recovery.go:49",
+    "recovery_test.go:163"
+   ],
+   "callers": [
+    "RecoveryWithWriter",
+    "TestCustomRecoveryWithWriter"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ShouldBindWith",
+   "where": "context.go:919",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:811",
+    "context.go:840",
+    "context.go:868",
+    "context.go:874",
+    "context.go:880",
+    "context.go:886",
+    "context.go:892",
+    "context.go:898",
+    "context.go:904"
+   ],
+   "callers": [
+    "MustBindWith",
+    "ShouldBind",
+    "ShouldBindHeader",
+    "ShouldBindJSON",
+    "ShouldBindPlain",
+    "ShouldBindQuery",
+    "ShouldBindTOML",
+    "ShouldBindXML",
+    "ShouldBindYAML"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ShouldBindBodyWithXML",
+   "where": "context.go:951",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:2667",
+    "context_test.go:2672",
+    "context_test.go:2677",
+    "context_test.go:2682"
+   ],
+   "callers": [
+    "TestContextShouldBindBodyWithXML"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "PureJSON",
+   "where": "context.go:1217",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:224",
+    "context_test.go:1238"
+   ],
+   "callers": [
+    "AbortWithStatusPureJSON",
+    "TestContextRenderPureJSON"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Delims",
+   "where": "gin.go:259",
+   "recv": "Engine",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin_test.go:39"
+   ],
+   "callers": [
+    "setupHTMLFiles"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ForceConsoleColor",
+   "where": "logger.go:202",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "logger_test.go:352",
+    "logger_test.go:366",
+    "logger_test.go:469"
+   ],
+   "callers": [
+    "TestForceConsoleColor",
+    "TestIsOutputColor"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "SetSameSite",
+   "where": "context.go:1102",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1010",
+    "context_test.go:1017",
+    "context_test.go:3427",
+    "context_test.go:3553"
+   ],
+   "callers": [
+    "TestContextSetCookie",
+    "TestContextSetCookieData",
+    "TestContextSetCookiePathEmpty"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "findCaseInsensitivePath",
+   "where": "tree.go:671",
+   "recv": "node",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin.go:812",
+    "tree_test.go:1047",
+    "tree_test.go:1052",
+    "tree_test.go:1058",
+    "tree_test.go:1085",
+    "tree_test.go:1091",
+    "tree_test.go:1099",
+    "tree_test.go:1107",
+    "tree_test.go:768",
+    "tree_test.go:777",
+    "tree_test.go:850",
+    "tree_test.go:859",
+    "tree_test.go:894"
+   ],
+   "callers": [
+    "TestTreeFindCaseInsensitivePath",
+    "TestTreeFindCaseInsensitivePathWildcardParamAndStaticChild",
+    "TestTreeFindCaseInsensitivePathWithMultipleChildrenAndWildcard",
+    "TestTreeInvalidNodeType",
+    "redirectFixedPath"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "LoggerWithConfig",
+   "where": "logger.go:245",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "logger.go:225",
+    "logger.go:230",
+    "logger.go:238",
+    "logger_test.go:190",
+    "logger_test.go:421",
+    "logger_test.go:439",
+    "logger_test.go:479",
+    "logger_test.go:89"
+   ],
+   "callers": [
+    "Logger",
+    "LoggerWithFormatter",
+    "LoggerWithWriter",
+    "TestLoggerWithConfig",
+    "TestLoggerWithConfigFormatting",
+    "TestLoggerWithConfigSkipQueryString",
+    "TestLoggerWithConfigSkipper",
+    "TestLoggerWithConfigSkippingPaths"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ByName",
+   "where": "tree.go:40",
+   "recv": "Params",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:504",
+    "routes_test.go:283",
+    "routes_test.go:284",
+    "routes_test.go:293",
+    "routes_test.go:316",
+    "routes_test.go:317",
+    "routes_test.go:326",
+    "routes_test.go:355",
+    "routes_test.go:356",
+    "routes_test.go:365",
+    "routes_test.go:685",
+    "routes_test.go:686",
+    "routes_test.go:705",
+    "routes_test.go:706"
+   ],
+   "callers": [
+    "Param",
+    "TestRouteParamsByName",
+    "TestRouteParamsByNameWithExtraSlash",
+    "TestRouteParamsNotEmpty",
+    "TestRouteRawPath",
+    "TestRouteRawPathNoUnescape"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "FormFile",
+   "where": "context.go:698",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:163",
+    "context_test.go:178",
+    "context_test.go:228",
+    "context_test.go:246",
+    "context_test.go:270"
+   ],
+   "callers": [
+    "TestContextFormFile",
+    "TestContextFormFileFailed",
+    "TestSaveUploadedCreateFailed",
+    "TestSaveUploadedFileWithPermission",
+    "TestSaveUploadedFileWithPermissionFailed"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "safeInt8",
+   "where": "utils.go:174",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:190",
+    "utils_test.go:166",
+    "utils_test.go:167"
+   ],
+   "callers": [
+    "Next",
+    "TestSafeInt8"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "head",
+   "where": "binding/form_mapping.go:523",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "binding/form_mapping.go:150",
+    "binding/form_mapping.go:161",
+    "binding/form_mapping.go:163",
+    "binding/form_mapping.go:174"
+   ],
+   "callers": [
+    "tryToSetValue"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "AbortWithError",
+   "where": "context.go:238",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:1389",
+    "context.go:801",
+    "context.go:820",
+    "context.go:822",
+    "context_test.go:1940",
+    "logger_test.go:383",
+    "middleware_test.go:214"
+   ],
+   "callers": [
+    "BindUri",
+    "MustBindWith",
+    "Negotiate",
+    "TestContextAbortWithError",
+    "TestErrorLogger",
+    "TestMiddlewareFailHandlersChain"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "GetQueryMap",
+   "where": "context.go:594",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:588",
+    "context_test.go:891",
+    "context_test.go:896",
+    "context_test.go:900",
+    "context_test.go:904"
+   ],
+   "callers": [
+    "QueryMap",
+    "TestContextQueryAndPostForm"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "isTrustedProxy",
+   "where": "gin.go:469",
+   "recv": "Engine",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:1011",
+    "context_test.go:3105",
+    "gin.go:458",
+    "gin.go:496"
+   ],
+   "callers": [
+    "ClientIP",
+    "TestRemoteIPFail",
+    "isUnsafeTrustedProxies",
+    "validateHeader"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "getMinVer",
+   "where": "debug.go:72",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "debug.go:82",
+    "debug_test.go:170",
+    "debug_test.go:172",
+    "debug_test.go:175",
+    "debug_test.go:178"
+   ],
+   "callers": [
+    "TestGetMinVer",
+    "debugPrintWARNINGDefault"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ShouldBindBodyWithYAML",
+   "where": "context.go:956",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:2732",
+    "context_test.go:2737",
+    "context_test.go:2742",
+    "context_test.go:2747"
+   ],
+   "callers": [
+    "TestContextShouldBindBodyWithYAML"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "IndentedJSON",
+   "where": "context.go:1180",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1145",
+    "context_test.go:1157"
+   ],
+   "callers": [
+    "TestContextRenderIndentedJSON",
+    "TestContextRenderNoContentIndentedJSON"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "readNthLine",
+   "where": "recovery.go:146",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "recovery.go:131",
+    "recovery_test.go:357"
+   ],
+   "callers": [
+    "TestReadNthLine",
+    "stack"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "setByForm",
+   "where": "binding/form_mapping.go:245",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "binding/form_mapping.go:76",
+    "binding/header.go:36",
+    "binding/multipart_form_mapping.go:32"
+   ],
+   "callers": [
+    "TrySet"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "updateRouteTrees",
+   "where": "gin.go:517",
+   "recv": "Engine",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin.go:547",
+    "gin.go:664",
+    "gin_integration_test.go:598",
+    "gin_test.go:998"
+   ],
+   "callers": [
+    "Run",
+    "ServeHTTP",
+    "TestEscapedColon",
+    "TestLiteralColonWithRun"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "debugPrint",
+   "where": "debug.go:56",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:644",
+    "debug.go:101",
+    "debug.go:37",
+    "debug.go:52",
+    "debug.go:83",
+    "debug.go:87",
+    "debug.go:93",
+    "debug_test.go:36",
+    "debug_test.go:38",
+    "debug_test.go:40",
+    "debug_test.go:52",
+    "gin.go:544",
+    "gin.go:549",
+    "gin.go:562",
+    "gin.go:566",
+    "gin.go:582",
+    "gin.go:586",
+    "gin.go:608",
+    "gin.go:612",
+    "gin.go:631",
+    "gin.go:635",
+    "gin.go:646",
+    "gin.go:650",
+    "gin.go:774",
+    "gin.go:829",
+    "response_writer.go:70",
+    "utils.go:151",
+    "utils.go:154"
+   ],
+   "callers": [
+    "Run",
+    "RunFd",
+    "RunListener",
+    "RunQUIC",
+    "RunTLS",
+    "RunUnix",
+    "TestDebugPrint",
+    "TestDebugPrintFunc",
+    "WriteHeader",
+    "debugPrintLoadTemplate",
+    "debugPrintRoute",
+    "debugPrintWARNINGDefault",
+    "debugPrintWARNINGNew",
+    "debugPrintWARNINGSetHTMLTemplate",
+    "initFormCache",
+    "redirectRequest",
+    "resolveAddress",
+    "serveError"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Deadline",
+   "where": "context.go:1441",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:2897",
+    "context_test.go:3133",
+    "context_test.go:3146"
+   ],
+   "callers": [
+    "TestContextGolangContext",
+    "TestContextWithFallbackDeadlineFromRequestContext"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "getValue",
+   "where": "tree.go:418",
+   "recv": "node",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin.go:715",
+    "gin.go:746",
+    "tree_test.go:48",
+    "tree_test.go:646",
+    "tree_test.go:667",
+    "tree_test.go:686",
+    "tree_test.go:708",
+    "tree_test.go:886",
+    "tree_test.go:911",
+    "tree_test.go:927"
+   ],
+   "callers": [
+    "TestRedirectTrailingSlash",
+    "TestTreeExpandParamsCapacity",
+    "TestTreeInvalidNodeType",
+    "TestTreeInvalidParamsType",
+    "TestTreeRootTrailingSlashRedirect",
+    "TestTreeTrailingSlashRedirect",
+    "checkRequests",
+    "handleHTTPRequest"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "writeContentType",
+   "where": "render/render.go:36",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "render/bson.go:33",
+    "render/data.go:30",
+    "render/html.go:100",
+    "render/json.go:113",
+    "render/json.go:151",
+    "render/json.go:180",
+    "render/json.go:193",
+    "render/json.go:63",
+    "render/json.go:68",
+    "render/json.go:90",
+    "render/msgpack.go:30",
+    "render/msgpack.go:40",
+    "render/protobuf.go:35",
+    "render/reader.go:37",
+    "render/text.go:29",
+    "render/text.go:34",
+    "render/toml.go:35",
+    "render/xml.go:27",
+    "render/yaml.go:35"
+   ],
+   "callers": [
+    "WriteContentType",
+    "WriteJSON",
+    "WriteMsgPack",
+    "WriteString"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "allocateContext",
+   "where": "gin.go:252",
+   "recv": "Engine",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:279",
+    "gin.go:230",
+    "test_helpers.go:19",
+    "test_helpers.go:31"
+   ],
+   "callers": [
+    "CreateTestContext",
+    "CreateTestContextOnly",
+    "New",
+    "TestContextReset"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "joinPaths",
+   "where": "utils.go:135",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "routergroup.go:251",
+    "utils_test.go:100",
+    "utils_test.go:101",
+    "utils_test.go:102",
+    "utils_test.go:103",
+    "utils_test.go:104",
+    "utils_test.go:105",
+    "utils_test.go:106",
+    "utils_test.go:107",
+    "utils_test.go:108",
+    "utils_test.go:99"
+   ],
+   "callers": [
+    "TestJoinPaths",
+    "calculateAbsolutePath"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Negotiate",
+   "where": "context.go:1358",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1607",
+    "context_test.go:1622",
+    "context_test.go:1637",
+    "context_test.go:1652",
+    "context_test.go:1669",
+    "context_test.go:1692",
+    "context_test.go:1711",
+    "context_test.go:1728"
+   ],
+   "callers": [
+    "TestContextNegotiationNotSupport",
+    "TestContextNegotiationWithBSON",
+    "TestContextNegotiationWithHTML",
+    "TestContextNegotiationWithJSON",
+    "TestContextNegotiationWithPROTOBUF",
+    "TestContextNegotiationWithTOML",
+    "TestContextNegotiationWithXML",
+    "TestContextNegotiationWithYAML"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "RecoveryWithWriter",
+   "where": "recovery.go:45",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "recovery.go:36",
+    "recovery.go:41",
+    "recovery_test.go:111",
+    "recovery_test.go:137",
+    "recovery_test.go:22",
+    "recovery_test.go:233",
+    "recovery_test.go:53",
+    "recovery_test.go:80"
+   ],
+   "callers": [
+    "CustomRecovery",
+    "Recovery",
+    "TestPanicClean",
+    "TestPanicInHandler",
+    "TestPanicWithAbort",
+    "TestPanicWithAbortHandler",
+    "TestPanicWithBrokenPipe",
+    "TestRecoveryWithWriterWithCustomRecovery"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "DefaultQuery",
+   "where": "context.go:538",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:1195",
+    "context_test.go:733",
+    "context_test.go:739",
+    "context_test.go:745",
+    "context_test.go:751",
+    "context_test.go:811",
+    "context_test.go:857",
+    "context_test.go:950"
+   ],
+   "callers": [
+    "JSONP",
+    "TestContextDefaultQueryOnEmptyRequest",
+    "TestContextPostFormMultipart",
+    "TestContextQuery",
+    "TestContextQueryAndPostForm"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ProtoBuf",
+   "where": "context.go:1238",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:1382",
+    "context_test.go:1526"
+   ],
+   "callers": [
+    "Negotiate",
+    "TestContextRenderProtoBuf"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "SecureJSON",
+   "where": "context.go:1187",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1202",
+    "context_test.go:1214"
+   ],
+   "callers": [
+    "TestContextRenderNoContentSecureJSON",
+    "TestContextRenderSecureJSON"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "JSONP",
+   "where": "context.go:1194",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1079",
+    "context_test.go:1093"
+   ],
+   "callers": [
+    "TestContextRenderJSONP",
+    "TestContextRenderJSONPWithoutCallback"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "debugPrintError",
+   "where": "debug.go:110",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "debug_test.go:61",
+    "debug_test.go:62",
+    "gin.go:541",
+    "gin.go:563",
+    "gin.go:583",
+    "gin.go:609",
+    "gin.go:632",
+    "gin.go:647"
+   ],
+   "callers": [
+    "Run",
+    "RunFd",
+    "RunListener",
+    "RunQUIC",
+    "RunTLS",
+    "RunUnix",
+    "TestDebugPrintError"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "BSON",
+   "where": "context.go:1243",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:1386"
+   ],
+   "callers": [
+    "Negotiate"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Written",
+   "where": "response_writer.go:106",
+   "recv": "responseWriter",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin.go:767",
+    "response_writer.go:69",
+    "response_writer.go:78"
+   ],
+   "callers": [
+    "WriteHeader",
+    "WriteHeaderNow",
+    "serveError"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "FullPath",
+   "where": "context.go:177",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "routes_test.go:754",
+    "routes_test.go:767"
+   ],
+   "callers": [
+    "TestRouteContextHoldsFullPath"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "With",
+   "where": "gin.go:348",
+   "recv": "Engine",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin.go:232",
+    "gin.go:240",
+    "gin_test.go:941"
+   ],
+   "callers": [
+    "Default",
+    "New",
+    "TestWithOptionFunc"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Redirect",
+   "where": "context.go:1253",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1558",
+    "context_test.go:1559",
+    "context_test.go:1561",
+    "context_test.go:1572",
+    "context_test.go:1584",
+    "context_test.go:1594",
+    "context_test.go:1595",
+    "context_test.go:1596",
+    "context_test.go:1597",
+    "context_test.go:1598",
+    "context_test.go:1599"
+   ],
+   "callers": [
+    "TestContextRenderRedirectAll",
+    "TestContextRenderRedirectWith201",
+    "TestContextRenderRedirectWithAbsolutePath",
+    "TestContextRenderRedirectWithRelativePath"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "MultipartForm",
+   "where": "context.go:713",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:195"
+   ],
+   "callers": [
+    "TestContextMultipartForm"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "CloseNotify",
+   "where": "response_writer.go:124",
+   "recv": "responseWriter",
+   "lang": "go",
+   "source": "checker",
+   "sites": [],
+   "callers": []
+  },
+  {
+   "repo": "gin",
+   "name": "LoggerWithWriter",
+   "where": "logger.go:237",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "benchmarks_test.go:29",
+    "benchmarks_test.go:36",
+    "logger_test.go:25",
+    "logger_test.go:406"
+   ],
+   "callers": [
+    "BenchmarkLoggerMiddleware",
+    "BenchmarkManyHandlers",
+    "TestLogger",
+    "TestLoggerWithWriterSkippingPaths"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "getMapFromFormData",
+   "where": "context.go:674",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:596",
+    "context.go:669",
+    "context_test.go:3693",
+    "context_test.go:3779"
+   ],
+   "callers": [
+    "BenchmarkGetMapFromFormData",
+    "GetPostFormMap",
+    "GetQueryMap",
+    "TestGetMapFromFormData"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "AbortWithStatus",
+   "where": "context.go:213",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "auth.go:109",
+    "auth.go:60",
+    "context.go:239",
+    "context_test.go:1822",
+    "middleware_test.go:167",
+    "middleware_test.go:191",
+    "recovery.go:110",
+    "recovery_test.go:161",
+    "recovery_test.go:196",
+    "recovery_test.go:231",
+    "recovery_test.go:24",
+    "recovery_test.go:82",
+    "routes_test.go:600",
+    "routes_test.go:755"
+   ],
+   "callers": [
+    "AbortWithError",
+    "BasicAuthForProxy",
+    "BasicAuthForRealm",
+    "TestContextAbortWithStatus",
+    "TestCustomRecovery",
+    "TestCustomRecoveryWithWriter",
+    "TestMiddlewareAbort",
+    "TestMiddlewareAbortHandlersChainAndNext",
+    "TestPanicClean",
+    "TestPanicWithAbort",
+    "TestRecoveryWithWriterWithCustomRecovery",
+    "TestRouteContextHoldsFullPath",
+    "TestRouterNotFound",
+    "defaultHandleRecovery"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "nameOfFunction",
+   "where": "utils.go:131",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:150",
+    "context.go:161",
+    "debug.go:35",
+    "gin.go:404",
+    "utils_test.go:91"
+   ],
+   "callers": [
+    "HandlerName",
+    "HandlerNames",
+    "TestFunctionName",
+    "debugPrintRoute",
+    "iterate"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "timeFormat",
+   "where": "recovery.go:197",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "recovery.go:75",
+    "recovery.go:78"
+   ],
+   "callers": [
+    "CustomRecoveryWithWriter"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ShouldBindBodyWith",
+   "where": "context.go:928",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:947",
+    "context.go:952",
+    "context.go:957",
+    "context.go:962",
+    "context.go:967",
+    "context_test.go:2535",
+    "context_test.go:2538",
+    "context_test.go:2551",
+    "context_test.go:2554"
+   ],
+   "callers": [
+    "ShouldBindBodyWithJSON",
+    "ShouldBindBodyWithPlain",
+    "ShouldBindBodyWithTOML",
+    "ShouldBindBodyWithXML",
+    "ShouldBindBodyWithYAML",
+    "TestContextShouldBindBodyWith"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "authorizationHeader",
+   "where": "auth.go:91",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "auth.go:82",
+    "auth_test.go:151",
+    "auth_test.go:55",
+    "auth_test.go:59",
+    "auth_test.go:63",
+    "auth_test.go:67",
+    "auth_test.go:71",
+    "auth_test.go:81",
+    "auth_test.go:94"
+   ],
+   "callers": [
+    "TestBasicAuthAuthorizationHeader",
+    "TestBasicAuthForProxySucceed",
+    "TestBasicAuthSearchCredential",
+    "TestBasicAuthSucceed",
+    "processAccounts"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Abort",
+   "where": "context.go:207",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:1164",
+    "context.go:216",
+    "context.go:223",
+    "context.go:231",
+    "context_test.go:1805",
+    "recovery.go:84"
+   ],
+   "callers": [
+    "AbortWithStatus",
+    "AbortWithStatusJSON",
+    "AbortWithStatusPureJSON",
+    "CustomRecoveryWithWriter",
+    "Render",
+    "TestContextIsAborted"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "PostForm",
+   "where": "context.go:601",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:758",
+    "context_test.go:826",
+    "context_test.go:833",
+    "context_test.go:839",
+    "context_test.go:848",
+    "context_test.go:858",
+    "context_test.go:955",
+    "context_test.go:960",
+    "context_test.go:967"
+   ],
+   "callers": [
+    "TestContextPostFormMultipart",
+    "TestContextQuery",
+    "TestContextQueryAndPostForm"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ShouldBindJSON",
+   "where": "context.go:867",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:2335"
+   ],
+   "callers": [
+    "TestContextShouldBindWithJSON"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "AsciiJSON",
+   "where": "context.go:1211",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1225"
+   ],
+   "callers": [
+    "TestContextRenderNoContentAsciiJSON"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Flush",
+   "where": "response_writer.go:129",
+   "recv": "responseWriter",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "response_writer_test.go:261"
+   ],
+   "callers": [
+    "TestResponseWriterFlush"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "mapping",
+   "where": "binding/form_mapping.go:84",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "binding/form_mapping.go:127",
+    "binding/form_mapping.go:80",
+    "binding/form_mapping.go:98",
+    "binding/form_mapping_test.go:63"
+   ],
+   "callers": [
+    "TestMappingBaseTypes",
+    "mapping",
+    "mappingByPtr"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Logger",
+   "where": "logger.go:224",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin.go:239"
+   ],
+   "callers": [
+    "Default"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "processAccounts",
+   "where": "auth.go:76",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "auth.go:103",
+    "auth.go:53",
+    "auth_test.go:17",
+    "auth_test.go:39",
+    "auth_test.go:41",
+    "auth_test.go:49"
+   ],
+   "callers": [
+    "BasicAuthForProxy",
+    "BasicAuthForRealm",
+    "TestBasicAuth",
+    "TestBasicAuthFails",
+    "TestBasicAuthSearchCredential"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "hasRequestContext",
+   "where": "context.go:1434",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:1442",
+    "context.go:1450",
+    "context.go:1458",
+    "context.go:1479",
+    "context_test.go:3112",
+    "context_test.go:3114",
+    "context_test.go:3116",
+    "context_test.go:3118",
+    "context_test.go:3120",
+    "context_test.go:3123",
+    "context_test.go:3125"
+   ],
+   "callers": [
+    "Deadline",
+    "Done",
+    "Err",
+    "TestHasRequestContext",
+    "Value"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ByType",
+   "where": "errors.go:98",
+   "recv": "errorMsgs",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1927",
+    "context_test.go:1930",
+    "context_test.go:294",
+    "errors_test.go:75",
+    "errors_test.go:78",
+    "errors_test.go:79",
+    "errors_test.go:80",
+    "errors_test.go:81",
+    "errors_test.go:82",
+    "logger.go:215",
+    "logger.go:302"
+   ],
+   "callers": [
+    "ErrorLoggerT",
+    "LoggerWithConfig",
+    "TestContextReset",
+    "TestContextTypedError",
+    "TestErrorSlice"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ShouldBindBodyWithTOML",
+   "where": "context.go:961",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:2796",
+    "context_test.go:2801",
+    "context_test.go:2806",
+    "context_test.go:2811"
+   ],
+   "callers": [
+    "TestContextShouldBindBodyWithTOML"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "RunListener",
+   "where": "gin.go:645",
+   "recv": "Engine",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin.go:623",
+    "gin_integration_test.go:352",
+    "gin_integration_test.go:379"
+   ],
+   "callers": [
+    "RunFd",
+    "TestBadListener",
+    "TestListener"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "IsAborted",
+   "where": "context.go:199",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1734",
+    "context_test.go:1803",
+    "context_test.go:1806",
+    "context_test.go:1809",
+    "context_test.go:1812",
+    "context_test.go:1827",
+    "context_test.go:1849",
+    "context_test.go:1875",
+    "context_test.go:1944",
+    "context_test.go:2136",
+    "context_test.go:2299",
+    "context_test.go:2306",
+    "context_test.go:2473",
+    "context_test.go:2478",
+    "context_test.go:289"
+   ],
+   "callers": [
+    "TestContextAbortWithError",
+    "TestContextAbortWithStatus",
+    "TestContextAbortWithStatusJSON",
+    "TestContextAbortWithStatusPureJSON",
+    "TestContextBadAutoBind",
+    "TestContextBadAutoShouldBind",
+    "TestContextBindRequestTooLarge",
+    "TestContextIsAborted",
+    "TestContextNegotiationNotSupport",
+    "TestContextReset"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "BasePath",
+   "where": "routergroup.go:82",
+   "recv": "RouterGroup",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "routergroup_test.go:26",
+    "routergroup_test.go:33",
+    "routergroup_test.go:50",
+    "routergroup_test.go:53"
+   ],
+   "callers": [
+    "TestRouterGroupBasic",
+    "performRequestInGroup"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "WriteHeaderNow",
+   "where": "response_writer.go:77",
+   "recv": "responseWriter",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin.go:723",
+    "gin.go:778",
+    "gin.go:831",
+    "response_writer.go:130",
+    "response_writer.go:85",
+    "response_writer.go:92"
+   ],
+   "callers": [
+    "Flush",
+    "Write",
+    "WriteString",
+    "handleHTTPRequest",
+    "redirectRequest",
+    "serveError"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "SaveUploadedFile",
+   "where": "context.go:719",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:167",
+    "context_test.go:199",
+    "context_test.go:214",
+    "context_test.go:232",
+    "context_test.go:250",
+    "context_test.go:274"
+   ],
+   "callers": [
+    "TestContextFormFile",
+    "TestContextMultipartForm",
+    "TestSaveUploadedCreateFailed",
+    "TestSaveUploadedFileWithPermission",
+    "TestSaveUploadedFileWithPermissionFailed",
+    "TestSaveUploadedOpenFailed"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ValidateStruct",
+   "where": "binding/default_validator.go:44",
+   "recv": "defaultValidator",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "binding/default_validator.go:53",
+    "binding/default_validator.go:62",
+    "binding/default_validator_test.go:85"
+   ],
+   "callers": [
+    "TestDefaultValidator",
+    "ValidateStruct"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "GetPostFormArray",
+   "where": "context.go:653",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:625",
+    "context.go:634",
+    "context_test.go:975"
+   ],
+   "callers": [
+    "GetPostForm",
+    "PostFormArray",
+    "TestContextPostFormMultipart"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "findCaseInsensitivePathRec",
+   "where": "tree.go:703",
+   "recv": "node",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "tree.go:676",
+    "tree.go:785",
+    "tree.go:832",
+    "tree.go:857",
+    "tree.go:873"
+   ],
+   "callers": [
+    "findCaseInsensitivePath",
+    "findCaseInsensitivePathRec"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "SetMeta",
+   "where": "errors.go:49",
+   "recv": "Error",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1940",
+    "errors_test.go:29",
+    "errors_test.go:39",
+    "errors_test.go:49",
+    "errors_test.go:64"
+   ],
+   "callers": [
+    "TestContextAbortWithError",
+    "TestError"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "GetQuery",
+   "where": "context.go:554",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:526",
+    "context.go:539",
+    "context_test.go:730",
+    "context_test.go:736",
+    "context_test.go:742",
+    "context_test.go:748",
+    "context_test.go:806",
+    "context_test.go:843",
+    "context_test.go:850",
+    "context_test.go:946"
+   ],
+   "callers": [
+    "DefaultQuery",
+    "Query",
+    "TestContextDefaultQueryOnEmptyRequest",
+    "TestContextPostFormMultipart",
+    "TestContextQuery",
+    "TestContextQueryAndPostForm"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Mode",
+   "where": "mode.go:98",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "mode_test.go:22",
+    "mode_test.go:27",
+    "mode_test.go:31",
+    "mode_test.go:35",
+    "mode_test.go:39"
+   ],
+   "callers": [
+    "TestSetMode"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "WriteHeader",
+   "where": "response_writer.go:67",
+   "recv": "responseWriter",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "response_writer_test.go:260"
+   ],
+   "callers": [
+    "TestResponseWriterFlush"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Pusher",
+   "where": "response_writer.go:136",
+   "recv": "responseWriter",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "response_writer_test.go:307",
+    "response_writer_test.go:315"
+   ],
+   "callers": [
+    "TestPusherWithPusher",
+    "TestPusherWithoutPusher"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "SetTrustedProxies",
+   "where": "gin.go:451",
+   "recv": "Engine",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1175",
+    "context_test.go:1189",
+    "context_test.go:1994",
+    "context_test.go:1999",
+    "context_test.go:2003",
+    "context_test.go:2007",
+    "context_test.go:2011",
+    "context_test.go:2015",
+    "context_test.go:2019",
+    "context_test.go:2023",
+    "context_test.go:2027",
+    "context_test.go:2034",
+    "context_test.go:2038",
+    "gin_integration_test.go:84",
+    "gin_test.go:801",
+    "gin_test.go:809",
+    "gin_test.go:818",
+    "gin_test.go:826",
+    "gin_test.go:834",
+    "gin_test.go:842",
+    "gin_test.go:850",
+    "gin_test.go:858",
+    "gin_test.go:870",
+    "gin_test.go:882",
+    "gin_test.go:893"
+   ],
+   "callers": [
+    "TestBadTrustedCIDRs",
+    "TestContextClientIP",
+    "TestContextClientIPWithMultipleHeaders",
+    "TestContextClientIPWithSingleHeader",
+    "TestPrepareTrustedCIRDsWith"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Copy",
+   "where": "context.go:122",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:3079",
+    "context_test.go:3267",
+    "context_test.go:677",
+    "githubapi_test.go:359",
+    "githubapi_test.go:360"
+   ],
+   "callers": [
+    "TestContextCopy",
+    "TestContextCopyShouldNotCancel",
+    "TestRaceContextCopy",
+    "TestRaceParamsContextCopy"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "FileAttachment",
+   "where": "context.go:1303",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1452",
+    "context_test.go:1466",
+    "context_test.go:1479"
+   ],
+   "callers": [
+    "TestContextRenderAndEscapeAttachment",
+    "TestContextRenderAttachment",
+    "TestContextRenderUTF8Attachment"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "mapForm",
+   "where": "binding/form_mapping.go:36",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "binding/form.go:31",
+    "binding/form.go:45",
+    "binding/form_mapping_benchmark_test.go:35",
+    "binding/form_mapping_benchmark_test.go:58",
+    "binding/form_mapping_test.go:153",
+    "binding/form_mapping_test.go:162",
+    "binding/form_mapping_test.go:171",
+    "binding/form_mapping_test.go:198",
+    "binding/form_mapping_test.go:219",
+    "binding/form_mapping_test.go:226",
+    "binding/form_mapping_test.go:248",
+    "binding/form_mapping_test.go:275",
+    "binding/query.go:17"
+   ],
+   "callers": [
+    "BenchmarkMapFormFull",
+    "BenchmarkMapFormName",
+    "Bind",
+    "TestMappingForm",
+    "TestMappingFormFieldNotSent",
+    "TestMappingFormWithEmptyToDefault",
+    "TestMappingTime",
+    "TestMappingTimeDuration",
+    "TestMappingTimeUnixNano"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "stack",
+   "where": "recovery.go:114",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "recovery.go:75",
+    "recovery.go:78",
+    "recovery_test.go:367"
+   ],
+   "callers": [
+    "BenchmarkStack",
+    "CustomRecoveryWithWriter"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "NegotiateFormat",
+   "where": "context.go:1394",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:1359",
+    "context_test.go:1741",
+    "context_test.go:1742",
+    "context_test.go:1743",
+    "context_test.go:1751",
+    "context_test.go:1752",
+    "context_test.go:1753",
+    "context_test.go:1761",
+    "context_test.go:1762",
+    "context_test.go:1763",
+    "context_test.go:1764",
+    "context_test.go:1765",
+    "context_test.go:1766",
+    "context_test.go:1772",
+    "context_test.go:1773",
+    "context_test.go:1774",
+    "context_test.go:1775",
+    "context_test.go:1776",
+    "context_test.go:1777",
+    "context_test.go:1788",
+    "context_test.go:1789",
+    "context_test.go:1790",
+    "context_test.go:1798"
+   ],
+   "callers": [
+    "Negotiate",
+    "TestContextNegotiationFormat",
+    "TestContextNegotiationFormat2",
+    "TestContextNegotiationFormatCustom",
+    "TestContextNegotiationFormatWithAccept",
+    "TestContextNegotiationFormatWithWildcardAccept"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "searchCredential",
+   "where": "auth.go:32",
+   "recv": "authPairs",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "auth.go:105",
+    "auth.go:56",
+    "auth_test.go:55",
+    "auth_test.go:59",
+    "auth_test.go:63",
+    "auth_test.go:67",
+    "auth_test.go:71",
+    "auth_test.go:75"
+   ],
+   "callers": [
+    "BasicAuthForProxy",
+    "BasicAuthForRealm",
+    "TestBasicAuthSearchCredential"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Size",
+   "where": "response_writer.go:102",
+   "recv": "responseWriter",
+   "lang": "go",
+   "source": "checker",
+   "sites": [],
+   "callers": []
+  },
+  {
+   "repo": "gin",
+   "name": "IsOutputColor",
+   "where": "logger.go:162",
+   "recv": "LogFormatterParams",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "logger.go:169",
+    "logger_test.go:350",
+    "logger_test.go:353",
+    "logger_test.go:356",
+    "logger_test.go:364",
+    "logger_test.go:367",
+    "logger_test.go:370"
+   ],
+   "callers": [
+    "TestIsOutputColor"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "StringToBytes",
+   "where": "internal/bytesconv/bytesconv.go:13",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "auth.go:37",
+    "auth.go:93",
+    "binding/form_mapping.go:376",
+    "binding/form_mapping.go:378",
+    "internal/bytesconv/bytesconv_test.go:122",
+    "internal/bytesconv/bytesconv_test.go:84",
+    "internal/bytesconv/bytesconv_test.go:91",
+    "render/json.go:101",
+    "render/json.go:102",
+    "render/json.go:103",
+    "render/json.go:130",
+    "render/json.go:134",
+    "render/json.go:142",
+    "render/text.go:39"
+   ],
+   "callers": [
+    "BenchmarkBytesConvStrToBytes",
+    "Render",
+    "TestStringToBytes",
+    "TestStringToBytesEmpty",
+    "WriteString",
+    "authorizationHeader",
+    "searchCredential",
+    "setWithProperType"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Readdir",
+   "where": "fs.go:33",
+   "recv": "neutralizedReaddirFile",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "fs_test.go:54"
+   ],
+   "callers": [
+    "Test_neuteredReaddirFile_Readdir"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "chooseData",
+   "where": "utils.go:100",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:1361",
+    "context.go:1365",
+    "context.go:1369",
+    "context.go:1373",
+    "context.go:1377",
+    "context.go:1381",
+    "context.go:1385",
+    "utils_test.go:77",
+    "utils_test.go:78",
+    "utils_test.go:79"
+   ],
+   "callers": [
+    "Negotiate",
+    "TestChooseData"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "safeUint16",
+   "where": "utils.go:182",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "tree.go:83",
+    "tree.go:87",
+    "utils_test.go:171",
+    "utils_test.go:172"
+   ],
+   "callers": [
+    "TestSafeUint16",
+    "countParams",
+    "countSections"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "SetCookieData",
+   "where": "context.go:1128",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:3440",
+    "context_test.go:3461",
+    "context_test.go:3483",
+    "context_test.go:3505",
+    "context_test.go:3528",
+    "context_test.go:3545",
+    "context_test.go:3563"
+   ],
+   "callers": [
+    "TestContextSetCookieData"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "PostFormArray",
+   "where": "context.go:633",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:980",
+    "context_test.go:984",
+    "context_test.go:987"
+   ],
+   "callers": [
+    "TestContextPostFormMultipart"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "function",
+   "where": "recovery.go:172",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "recovery.go:137",
+    "recovery_test.go:92"
+   ],
+   "callers": [
+    "TestFunction",
+    "stack"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "SetCookie",
+   "where": "context.go:1109",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1011",
+    "context_test.go:1018"
+   ],
+   "callers": [
+    "TestContextSetCookie",
+    "TestContextSetCookiePathEmpty"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "GetPostFormMap",
+   "where": "context.go:667",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:661",
+    "context_test.go:991",
+    "context_test.go:996"
+   ],
+   "callers": [
+    "PostFormMap",
+    "TestContextPostFormMultipart"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "GetPostForm",
+   "where": "context.go:624",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:602",
+    "context.go:610",
+    "context_test.go:755",
+    "context_test.go:829",
+    "context_test.go:836",
+    "context_test.go:853",
+    "context_test.go:952",
+    "context_test.go:957",
+    "context_test.go:964",
+    "context_test.go:970"
+   ],
+   "callers": [
+    "DefaultPostForm",
+    "PostForm",
+    "TestContextPostFormMultipart",
+    "TestContextQuery",
+    "TestContextQueryAndPostForm"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "MustGet",
+   "where": "context.go:296",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "auth_test.go:108",
+    "auth_test.go:128",
+    "auth_test.go:146",
+    "auth_test.go:165",
+    "auth_test.go:89",
+    "context_test.go:333",
+    "context_test.go:335",
+    "context_test.go:387",
+    "context_test.go:388",
+    "context_test.go:389",
+    "context_test.go:390",
+    "context_test.go:391",
+    "context_test.go:392",
+    "context_test.go:393",
+    "utils_test.go:122"
+   ],
+   "callers": [
+    "TestBasicAuth401",
+    "TestBasicAuth401WithCustomRealm",
+    "TestBasicAuthForProxy407",
+    "TestBasicAuthForProxySucceed",
+    "TestBasicAuthSucceed",
+    "TestBindMiddleware",
+    "TestContextSetGet",
+    "TestContextSetGetValues"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ShouldBindBodyWithJSON",
+   "where": "context.go:946",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:2603",
+    "context_test.go:2608",
+    "context_test.go:2613",
+    "context_test.go:2618",
+    "context_test.go:2871",
+    "context_test.go:2876",
+    "context_test.go:2881",
+    "context_test.go:2886"
+   ],
+   "callers": [
+    "TestContextShouldBindBodyWithJSON",
+    "TestContextShouldBindBodyWithPlain"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "waitForServerReady",
+   "where": "test_helpers.go:39",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin_integration_test.go:219",
+    "gin_integration_test.go:241",
+    "gin_integration_test.go:75"
+   ],
+   "callers": [
+    "TestRunEmpty",
+    "TestRunEmptyWithEnv",
+    "TestRunWithPort"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "IsDebugging",
+   "where": "debug.go:22",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "debug.go:111",
+    "debug.go:33",
+    "debug.go:45",
+    "debug.go:57",
+    "debug_test.go:25",
+    "debug_test.go:27",
+    "debug_test.go:29",
+    "gin.go:277",
+    "gin.go:289",
+    "gin.go:301",
+    "recovery.go:73"
+   ],
+   "callers": [
+    "CustomRecoveryWithWriter",
+    "LoadHTMLFS",
+    "LoadHTMLFiles",
+    "LoadHTMLGlob",
+    "TestIsDebugging",
+    "debugPrint",
+    "debugPrintError",
+    "debugPrintLoadTemplate",
+    "debugPrintRoute"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "combineHandlers",
+   "where": "routergroup.go:241",
+   "recv": "RouterGroup",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin.go:357",
+    "gin.go:361",
+    "routergroup.go:74",
+    "routergroup.go:88",
+    "routergroup_test.go:207",
+    "routergroup_test.go:216"
+   ],
+   "callers": [
+    "Group",
+    "TestRouterGroupCombineHandlersEmptySliceNotNil",
+    "TestRouterGroupCombineHandlersTooManyHandlers",
+    "handle",
+    "rebuild404Handlers",
+    "rebuild405Handlers"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "StaticFileFS",
+   "where": "routergroup.go:175",
+   "recv": "RouterGroup",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "routergroup_test.go:119",
+    "routergroup_test.go:123",
+    "routes_test.go:432"
+   ],
+   "callers": [
+    "TestRouteStaticFileFS",
+    "TestRouterGroupInvalidStaticFileFS"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "HandleContext",
+   "where": "gin.go:680",
+   "recv": "Engine",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:3336",
+    "context_test.go:3372",
+    "gin_integration_test.go:396",
+    "gin_test.go:658",
+    "gin_test.go:692",
+    "gin_test.go:728"
+   ],
+   "callers": [
+    "TestConcurrentHandleContext",
+    "TestCreateTestContextWithRouteParams",
+    "TestEngineHandleContext",
+    "TestEngineHandleContextManyReEntries",
+    "TestEngineHandleContextPreventsMiddlewareReEntry",
+    "TestInterceptedHeader"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "secureRequestDump",
+   "where": "recovery.go:98",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "recovery.go:72",
+    "recovery.go:75",
+    "recovery_test.go:310"
+   ],
+   "callers": [
+    "CustomRecoveryWithWriter",
+    "TestSecureRequestDump"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "MustBindWith",
+   "where": "context.go:810",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:759",
+    "context.go:764",
+    "context.go:769",
+    "context.go:774",
+    "context.go:779",
+    "context.go:784",
+    "context.go:789",
+    "context.go:794",
+    "deprecated.go:22"
+   ],
+   "callers": [
+    "Bind",
+    "BindHeader",
+    "BindJSON",
+    "BindPlain",
+    "BindQuery",
+    "BindTOML",
+    "BindWith",
+    "BindXML",
+    "BindYAML"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Stream",
+   "where": "context.go:1322",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:3022",
+    "context_test.go:3040"
+   ],
+   "callers": [
+    "TestContextStream",
+    "TestContextStreamWithClientGone"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "SetType",
+   "where": "errors.go:43",
+   "recv": "Error",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:801",
+    "context.go:820",
+    "context.go:822",
+    "context_test.go:1924",
+    "context_test.go:1925",
+    "errors_test.go:26"
+   ],
+   "callers": [
+    "BindUri",
+    "MustBindWith",
+    "TestContextTypedError",
+    "TestError"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "QueryArray",
+   "where": "context.go:563",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:880",
+    "context_test.go:884",
+    "context_test.go:887"
+   ],
+   "callers": [
+    "TestContextQueryAndPostForm"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "bodyAllowedForStatus",
+   "where": "context.go:1060",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:1155",
+    "context_test.go:1034",
+    "context_test.go:1035",
+    "context_test.go:1036",
+    "context_test.go:1037",
+    "context_test.go:1038"
+   ],
+   "callers": [
+    "Render",
+    "TestContextBodyAllowedForStatus"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "assert1",
+   "where": "utils.go:85",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "auth.go:78",
+    "auth.go:81",
+    "context.go:1395",
+    "gin.go:365",
+    "gin.go:366",
+    "gin.go:367",
+    "routergroup.go:243"
+   ],
+   "callers": [
+    "NegotiateFormat",
+    "addRoute",
+    "combineHandlers",
+    "processAccounts"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "lastChar",
+   "where": "utils.go:124",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "utils.go:141",
+    "utils_test.go:60",
+    "utils_test.go:61",
+    "utils_test.go:62"
+   ],
+   "callers": [
+    "TestLastChar",
+    "joinPaths"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "cleanPath",
+   "where": "path.go:23",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "gin.go:704",
+    "gin.go:812",
+    "path_test.go:130",
+    "path_test.go:131",
+    "path_test.go:142",
+    "path_test.go:74",
+    "path_test.go:75",
+    "path_test.go:89",
+    "path_test.go:99"
+   ],
+   "callers": [
+    "BenchmarkPathClean",
+    "BenchmarkPathCleanLong",
+    "TestPathClean",
+    "TestPathCleanLong",
+    "TestPathCleanMallocs",
+    "handleHTTPRequest",
+    "redirectFixedPath"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Cookie",
+   "where": "context.go:1142",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:1026",
+    "context_test.go:1029"
+   ],
+   "callers": [
+    "TestContextGetCookie"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "GetQueryArray",
+   "where": "context.go:580",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:555",
+    "context.go:564",
+    "context_test.go:875"
+   ],
+   "callers": [
+    "GetQuery",
+    "QueryArray",
+    "TestContextQueryAndPostForm"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Done",
+   "where": "context.go:1449",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:2896",
+    "context_test.go:3156",
+    "context_test.go:3166"
+   ],
+   "callers": [
+    "TestContextGolangContext",
+    "TestContextWithFallbackDoneFromRequestContext"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Recovery",
+   "where": "recovery.go:35",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "benchmarks_test.go:22",
+    "benchmarks_test.go:36",
+    "gin.go:239"
+   ],
+   "callers": [
+    "BenchmarkManyHandlers",
+    "BenchmarkRecoveryMiddleware",
+    "Default"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "DefaultPostForm",
+   "where": "context.go:609",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context_test.go:825",
+    "context_test.go:832",
+    "context_test.go:840",
+    "context_test.go:846",
+    "context_test.go:856",
+    "context_test.go:962",
+    "context_test.go:968",
+    "context_test.go:973"
+   ],
+   "callers": [
+    "TestContextPostFormMultipart",
+    "TestContextQueryAndPostForm"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "ShouldBindUri",
+   "where": "context.go:909",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:800",
+    "githubapi_test.go:300"
+   ],
+   "callers": [
+    "BindUri",
+    "TestShouldBindUri"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "requestHeader",
+   "where": "context.go:1050",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "auth.go:105",
+    "auth.go:56",
+    "context.go:1037",
+    "context.go:1043",
+    "context.go:1044",
+    "context.go:1090",
+    "context.go:1398",
+    "context.go:979",
+    "context.go:987"
+   ],
+   "callers": [
+    "BasicAuthForProxy",
+    "BasicAuthForRealm",
+    "ClientIP",
+    "ContentType",
+    "GetHeader",
+    "IsWebsocket",
+    "NegotiateFormat"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "DisableConsoleColor",
+   "where": "logger.go:197",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "logger_test.go:355",
+    "logger_test.go:369",
+    "logger_test.go:459"
+   ],
+   "callers": [
+    "TestDisableConsoleColor",
+    "TestIsOutputColor"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "BytesToString",
+   "where": "internal/bytesconv/bytesconv.go:19",
+   "recv": "",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "binding/plain.go:46",
+    "gin.go:813",
+    "internal/bytesconv/bytesconv_test.go:110",
+    "internal/bytesconv/bytesconv_test.go:38",
+    "internal/bytesconv/bytesconv_test.go:45",
+    "internal/bytesconv/bytesconv_test.go:48",
+    "recovery.go:100",
+    "render/json.go:165",
+    "tree.go:170",
+    "tree.go:203"
+   ],
+   "callers": [
+    "BenchmarkBytesConvBytesToStr",
+    "Render",
+    "TestBytesToString",
+    "TestBytesToStringEmpty",
+    "addRoute",
+    "decodePlain",
+    "redirectFixedPath",
+    "secureRequestDump"
+   ]
+  },
+  {
+   "repo": "gin",
+   "name": "Hijack",
+   "where": "response_writer.go:111",
+   "recv": "responseWriter",
+   "lang": "go",
+   "source": "checker",
+   "sites": [],
+   "callers": []
+  },
+  {
+   "repo": "gin",
+   "name": "RemoteIP",
+   "where": "context.go:1027",
+   "recv": "Context",
+   "lang": "go",
+   "source": "checker",
+   "sites": [
+    "context.go:1007",
+    "context_test.go:3104"
+   ],
+   "callers": [
+    "ClientIP",
+    "TestRemoteIPFail"
+   ]
+  }
+ ]
+}
