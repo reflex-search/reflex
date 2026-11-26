@@ -131,6 +131,32 @@ pub trait Spec: Sync {
         false
     }
 
+    /// L3: the words of the definition's type `impl_type` (defined in `def_path`) that
+    /// mark a test as likely (its body names them): the type and its snake_case form.
+    fn type_words(&self, _root: &Path, _def_path: &str, impl_type: &str) -> Vec<String> {
+        vec![impl_type.to_string(), walk::snake_case(impl_type)]
+    }
+
+    /// L3: more words for the guards `guards` (words `words`) of the function named on
+    /// `path:line`: Kotlin's `if (operator == null)` in `MemberName.emit` reads a
+    /// property of `MemberName`, so a test that names `MemberName` sets it up.
+    fn guard_owner_words(
+        &self,
+        _root: &Path,
+        _path: &str,
+        _line: usize,
+        _guards: &str,
+        _words: &[String],
+    ) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// L3: more guard words that say nothing about what a test sets up, past the
+    /// walk's own (Rust) list: the language's keywords and common standard calls.
+    fn guard_stop_words(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// L3: more words whose lines may run method `name` without naming it (Python's
     /// `for x in obj` runs `__iter__`): the walk binds their lines too.
     fn implicit_words(&self, _name: &str) -> &'static [&'static str] {

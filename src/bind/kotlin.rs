@@ -3432,6 +3432,131 @@ impl Spec for KotlinSpec {
             .unwrap_or_default()
     }
 
+    /// A top-level class of the project only: `Builder` and `Companion` name the
+    /// nested class of every spec (`FunSpec.builder` is in every test), and a type
+    /// outside the project (`String.escapeAsAlias`) is named by every test file.
+    fn type_words(&self, root: &Path, def_path: &str, impl_type: &str) -> Vec<String> {
+        let cx = Cx::shared(root);
+        let Some(f) = cx.file(def_path) else {
+            return Vec::new();
+        };
+        match cx.simple_type(&f, f.tree.root_node(), impl_type) {
+            Ty::Class(c, _) | Ty::Static(c)
+                if c.node().parent().is_some_and(|p| p.kind() == "source_file") =>
+            {
+                vec![impl_type.to_string()]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// The class of a member function whose guard holds for a property's default
+    /// (`if (operator == null)` in `MemberName.emit`: 25 of `lookupName`'s 33 tests are
+    /// in `MemberNameTest`), when [`Spec::type_words`] keeps it. A guard that needs a
+    /// value set (`if (contextParameters.isNotEmpty())`) keeps only the property's
+    /// word: with the class, `emitContextParameters` marked 41 tests for 5.
+    fn guard_owner_words(
+        &self,
+        root: &Path,
+        path: &str,
+        line: usize,
+        guards: &str,
+        words: &[String],
+    ) -> Vec<String> {
+        let cx = Cx::shared(root);
+        let Some(f) = cx.file(path) else {
+            return Vec::new();
+        };
+        let Some(c) = decl_at(&f, line)
+            .filter(|n| n.kind() == "function_declaration")
+            .and_then(|n| n.parent())
+            .and_then(|p| {
+                enclosing_classes(p)
+                    .into_iter()
+                    .find(|c| c.kind() == "class_declaration")
+            })
+            .map(|c| Cls::of(&f, c))
+        else {
+            return Vec::new();
+        };
+        // Each guard is `LINE: if C` or `LINE: unless C`, joined by "; ".
+        let holds_at_default = |w: &str| {
+            guards.split("; ").any(|part| {
+                let part = part.split_once(": ").map_or(part, |x| x.1);
+                let (neg, c) = match part.strip_prefix("unless ") {
+                    Some(c) => (true, c),
+                    None => (false, part.strip_prefix("if ").unwrap_or("")),
+                };
+                let unset = if neg {
+                    [" != null", ".isNotEmpty()"]
+                } else {
+                    [" == null", ".isEmpty()"]
+                };
+                unset.iter().any(|u| {
+                    c.match_indices(&format!("{w}{u}")).any(|(i, _)| {
+                        i == 0
+                            || !c[..i].ends_with(|x: char| {
+                                x.is_alphanumeric() || x == '_' || x == '.' || x == '!'
+                            })
+                    })
+                })
+            })
+        };
+        if words
+            .iter()
+            .any(|w| holds_at_default(w) && cx.own_prop(&c, w, 0).is_some())
+        {
+            return self.type_words(root, path, &c.name());
+        }
+        Vec::new()
+    }
+
+    fn guard_stop_words(&self) -> &'static [&'static str] {
+        &[
+            "when",
+            "null",
+            "this",
+            "else",
+            "val",
+            "var",
+            "return",
+            "throw",
+            "true",
+            "false",
+            "contains",
+            "containsKey",
+            "isEmpty",
+            "isNotEmpty",
+            "isNullOrEmpty",
+            "isBlank",
+            "isNotBlank",
+            "isNullOrBlank",
+            "size",
+            "keys",
+            "values",
+            "first",
+            "last",
+            "also",
+            "apply",
+            "run",
+            "with",
+            "takeIf",
+            "toString",
+            "equals",
+            "hashCode",
+            "startsWith",
+            "endsWith",
+            "String",
+            "Int",
+            "Long",
+            "Boolean",
+            "Any",
+            "Unit",
+            "require",
+            "check",
+        ]
+    }
+
     fn hook_tests(&self, root: &Path, path: &str, line: usize) -> Option<Vec<(String, usize)>> {
         let f = Cx::shared(root).file(path)?;
         let m = decl_at(&f, line)?;
@@ -4177,6 +4302,50 @@ class ATest {
         );
         assert_eq!(KOTLIN.hook_tests(dir.path(), p, 13), Some(vec![]));
         assert_eq!(KOTLIN.hook_tests(dir.path(), p, 8), None);
+    }
+
+    #[test]
+    fn likely_words_name_top_level_project_classes() {
+        let dir = tempfile::tempdir().unwrap();
+        let m = r#"package a
+
+class MemberName(val operator: String?, val tags: List<String>) {
+  fun emit() {
+    if (operator == null) println("a")
+    if (tags.isNotEmpty()) println("b")
+  }
+
+  class Builder {
+    fun build() {}
+  }
+}
+
+fun String.escape(): String = this
+"#;
+        std::fs::create_dir_all(dir.path().join("src/a")).unwrap();
+        std::fs::write(dir.path().join("src/a/M.kt"), m).unwrap();
+        let (root, p) = (dir.path(), "src/a/M.kt");
+        assert_eq!(
+            KOTLIN.type_words(root, p, "MemberName"),
+            vec!["MemberName".to_string()]
+        );
+        assert!(KOTLIN.type_words(root, p, "Builder").is_empty());
+        assert!(KOTLIN.type_words(root, p, "String").is_empty());
+        let w = |g: &str, words: &[&str]| {
+            let words: Vec<String> = words.iter().map(|x| x.to_string()).collect();
+            KOTLIN.guard_owner_words(root, p, 4, g, &words)
+        };
+        // True for a default `MemberName`: naming the class sets it up.
+        assert_eq!(
+            w("5: if operator == null", &["operator"]),
+            vec!["MemberName".to_string()]
+        );
+        // Needs a value set: the property's own word is the setup.
+        assert!(w("6: if tags.isNotEmpty()", &["tags"]).is_empty());
+        assert_eq!(
+            w("6: unless tags.isNotEmpty()", &["tags"]),
+            vec!["MemberName".to_string()]
+        );
     }
 
     #[test]

@@ -187,8 +187,15 @@ Open follow-ups (2026-11-10):
   other languages unchanged, 1,594 tests pass. Live Sonnet 5.5, 2 rounds of 6 trials
   pooled: S 0.98× A's cost, accuracy S 0.976, A 0.981, L 0.965: **D5 not met**
   (round 2 alone 0.86×). Grep is cheap on kotlinpoet ($0.53 per 8 questions).
-  Kotlin follow-up: a guard on a parameter the callers set (`emit(inline)`, from
-  `emitAnnotations(inline = true)`) could put the callers' argument words in `likely`.
+  Committed as 1216a7a. After it (uncommitted, 2026-11-26): Kotlin `likely` words
+  through three Spec hooks (`type_words`, `guard_stop_words`, `guard_owner_words`):
+  tune likely-first F1 0.818 → 0.864, held unchanged, byte gate 0 of 938, 1,595 tests
+  pass. Round 3 on held sessions 3–4 (new questions): S 0.61× A's cost, accuracy 0.986
+  vs 0.988; pooled over 4 sessions S 0.80×, 0.979 vs 0.983: **D5 still not met** (by
+  0.004 accuracy; S's one loss is an agent adding `String`-overload tests the walk
+  rightly left out). The callers' argument words for a guard on a parameter
+  (`if (inline)`) were checked on paper and not built: the callers are `CodeWriter`,
+  `TypeSpec`, `FunSpec`, which almost every test names. Next: C# (step 6c).
 
 ---
 

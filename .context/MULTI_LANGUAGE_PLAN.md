@@ -878,10 +878,43 @@ loads `plugins/lsp-kotlin` (kotlin-lsp 271.2085.0 on JDK 21). Cost is API-equiva
 | **pooled (12)** | A | 1.00× | 0.981 | |
 | **pooled (12)** | L | 1.07× | 0.965 | |
 | **pooled (12)** | S | **0.98×** | **0.976** | |
+| 3 (sessions 3–4) | A | 1.00× | 0.988 | $0.414 |
+| 3 (sessions 3–4) | L | 0.90× | 0.989 | $0.399 |
+| 3 (sessions 3–4) | S | 0.61× | 0.986 | $0.282 |
+| **pooled (36, 4 sessions)** | A | 1.00× | 0.983 | $0.485 |
+| **pooled (36, 4 sessions)** | L | 1.00× | 0.973 | $0.480 |
+| **pooled (36, 4 sessions)** | S | **0.80×** | **0.979** | $0.377 |
 
 - **D5 not met** (≤ 0.85× at equal or better accuracy, or +0.05 accuracy at ≤ 1.0×).
-  S is at parity: session 1 $0.336 vs A $0.351 (0.996 both), session 2 $0.789 vs
-  $0.787 (0.956 vs 0.967).
+  Rounds 1–2: S is at parity: session 1 $0.336 vs A $0.351 (0.996 both), session 2
+  $0.789 vs $0.787 (0.956 vs 0.967). Pooled over 4 sessions S passes the cost bar
+  (0.80×) and misses the accuracy bar by 0.004.
+- Round 3 (2026-11-26, held sessions 3–4, 16 questions no round had used, binary
+  `rfx-step6l`): session 4 is 1.000 for every arm, S $0.182 vs A $0.265. In session 3
+  S wins `deepEquals` (0.894 vs 0.819) and `jvmStatic` (1.000 vs 0.981) and loses
+  only `funInterfaceBuilder` (0.889 vs 1.000): the probe is the `ClassName` overload
+  (TypeSpec.kt:1043); the walk answers its 2 tests, and in 2 of 6 trials the agent
+  added 2 tests that call the `String` overload (`funInterfaceBuilder("Taco")`).
+  The key is right (a runtime probe). An agent error against a right tool answer.
+- `rfx-step6l` changes no walk answer on the 16 round-3 questions (none lists more than
+  50 tests, so `likely` is off): round 3 measures the step 6b walk.
+- **`likely` words, Kotlin (2026-11-26, 2.3.1 dev, tuned on the tune half):** three
+  Spec hooks, defaults = the old words (Rust byte gate 0 of 938 differ):
+  `type_words` (Kotlin: the type only when it is a top-level class of the project;
+  not `Builder`, `Companion`, `String`, and no snake_case form), `guard_stop_words`
+  (Kotlin keywords and standard calls: `when`, `null`, `isNotEmpty`, `keys`, …),
+  `guard_owner_words` (a guard that holds for a property's default value,
+  `if (operator == null)` in `MemberName.emit`, adds the class; one that needs a value
+  set, `if (contextParameters.isNotEmpty())`, does not: with it `emitContextParameters`
+  marked 41 tests for 5). Tune (≤ 60 tests): likely-first F1 0.818 → 0.864, recall
+  0.990 unchanged (`useSiteTarget` 0.03 → 0.77, `lookupName` 0.10 → 0.87,
+  `escapeAsAlias` 0.03 → 0.46). Held, blind: unchanged (recall 0.972, F1 0.925,
+  likely 0.924; `replaceAll` still 0.05).
+- **Tried on paper, not built:** for a guard on a parameter (`if (inline)`), the words
+  of the callers that pass the value. The callers that pass `inline = true` are
+  `CodeWriter.emitLiteral` (CodeWriter.kt:419), `AnnotationSpec.toString` and `TypeSpec`
+  (201, 222); for `includeKdocTags = true`, `CodeWriter` and `FunSpec`. Almost every
+  kotlinpoet test names those classes, so the words would mark most tests.
 - Grep is strong here: A spends $0.53 per 8 questions (jsoup: $1.31) at 0.981.
   kotlinpoet's tests name the builder functions they call, so `grep` + reading finds
   them. The headroom is cost only.

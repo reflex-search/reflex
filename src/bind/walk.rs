@@ -264,7 +264,7 @@ fn last_name(x: &str) -> Option<(String, bool, bool)> {
         .then(|| (w.to_string(), start == 0, args))
 }
 
-fn snake_case(camel: &str) -> String {
+pub(crate) fn snake_case(camel: &str) -> String {
     let mut out = String::new();
     for (i, c) in camel.chars().enumerate() {
         if c.is_uppercase() && i > 0 {
@@ -840,9 +840,9 @@ pub(crate) fn walk_tests(
     if test_count > WALK_LIKELY_MIN {
         let mut words: Vec<String> = vec![pattern.to_string()];
         if let Some(t) = definition["impl"].as_str() {
-            words.push(t.to_string());
-            words.push(snake_case(t));
+            words.extend(spec.type_words(root, definition["path"].as_str().unwrap_or_default(), t));
         }
+        let stop = spec.guard_stop_words();
         // Depth 0 only: depth 1 too was tried (recall 0.861, F1 0.659).
         for f in &functions {
             if f["depth"] != json!(0) {
@@ -856,7 +856,14 @@ pub(crate) fn walk_tests(
                 (Some(p), Some(l)) => spec.bound_names(root, p, l as usize),
                 _ => Default::default(),
             };
-            words.extend(guard_words(g, &bound));
+            let gw: Vec<String> = guard_words(g, &bound)
+                .into_iter()
+                .filter(|w| !stop.contains(&w.as_str()))
+                .collect();
+            if let (Some(p), Some(l)) = (f["path"].as_str(), f["line"].as_u64()) {
+                words.extend(spec.guard_owner_words(root, p, l as usize, g, &gw));
+            }
+            words.extend(gw);
         }
         words.sort();
         words.dedup();
