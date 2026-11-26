@@ -525,3 +525,125 @@ installed in `/scratch/cache/npm-ts`). Cost is API-equivalent (Max plan).
   (recall / F1), as in step 3.
 - Full suite: 1,575 passed, 0 failed (`test_is_git_repo` skipped: it fails in the
   sandbox).
+
+## Step 5: Python L2 and L3 (2026-11-25, 2.3.1 dev) — landed, gates not met
+
+### Gates, stated before the Python spec exists (2026-11-25)
+
+The callers key is the runtime one (`ml_keys.py`: the marker writes its caller frame
+during the test run). It is a lower bound: a true site that no test runs counts as an
+extra. So site F1 alone punishes a correct `This`, and precision needs a hand check.
+
+- Baseline (scope `.`, lines outside `src/` and `tests/` don't-care; 179 of the 305
+  key sites are in `tests/`): plain `refs` site F1 **0.809** tune (25 keys), **0.809**
+  held (35 keys); `--at` errors on all 60.
+- **L2 gate (click held, scored once, blind):** `--at` site recall ≥ **0.95** against
+  the key; site F1 above plain `refs`; a hand check of 20 `This` lines that are not in
+  the key (seeded sample): ≥ 18 are uses of that definition.
+- **L3 gate (click held, blind first score reported):** walk recall ≥ **0.90**. Go
+  reached 0.98–1.00, TypeScript 0.87 (run-time dispatch); click calls command
+  callbacks through `ctx.invoke(self.callback, …)`, so 0.95 is not expected.
+- **Live gate (deciding, as in steps 3–4):** a Sonnet 5.5 round S vs A and L
+  (pyright) meets D5.
+
+### L2: `--at` (`src/bind/py.rs`, 2026-11-25)
+
+A receiver is typed statically: `self` / `cls`, `C(...)`, annotations (`Optional`, `|`,
+string annotations, `type[C]`), return annotations (else the `return` values), fields
+(class level, `self.x`, `@property`), `isinstance` narrowing, `super()`, pytest fixtures
+(the same file, then each `conftest.py` up the tree), `with … as` (`__enter__`), the
+element type of `for` loops and comprehensions, tuple unpacking of a typed return,
+decorators typed `Callable[..., R]`, an unannotated override parameter (the base
+method's annotation), local imports, classes nested in functions. A call on an instance
+of a base of the target's class is `This` (virtual dispatch); an untyped receiver is
+`Possible`. A value stored (attribute or subscript assignment, a class attribute, a
+comparison) is marked `stored`.
+
+| click, site F1 vs the runtime key | plain refs | `--at` | `--at` + possible | recall | callers F1 |
+| --- | --- | --- | --- | --- | --- |
+| tune (25), first score | 0.809 | 0.835 | | 0.890 | |
+| tune, final | 0.809 | **0.919** | 0.901 | 1.000 | 0.888 |
+| held (35), **blind first score** | 0.809 | 0.864 | | **0.880** | |
+| held, after general fixes | 0.809 | **0.928** | 0.931 | 0.966 | 0.787 |
+
+- **The L2 gate failed on its blind first score** (recall 0.880 < 0.95). The fixes
+  after it were general (decorator-passed first parameters, inherited parameter
+  annotations, nested classes), not per probe; held then reached 0.966.
+- Hand check: held has only 16 `This` lines outside the key, not 20. All 16 are real
+  uses (calls, values passed or returned, a decorator, `super()` calls).
+- Misses left: `sys.stdout.fileno()` (a runtime stream swap), callbacks typed only
+  through `callback=`.
+- Callers F1 is low because the key names a function nested in a test (`cli`); `in`
+  names the test around it (the L1 rule).
+- 2 possible lines on held, 7 on tune.
+
+### L3: the tests walk (`walk_depth` 14 for Python)
+
+`Spec::walk_depth` (default 8: Rust, Go and TypeScript unchanged) is 14 for Python:
+click goes test → `invoke` → `main` → `make_context` → `parse_args` → … `Spec::implicit_words`
+lets a dunder target take lines that run it without its name: `__iter__` from `for`,
+`list(…)`, `tuple(…)`, `sorted(…)`; `__enter__` / `__exit__` from `with`.
+
+| click walk | recall | F1 | likely-first F1 |
+| --- | --- | --- | --- |
+| tune (24), depth 8 | 0.700 | 0.542 | |
+| tune, property fix + depth 14 | 0.848 | 0.601 | 0.500 |
+| held (33), **blind first score** | **0.808** | 0.562 | 0.463 |
+| tune, + implicit dunder callers | 0.858 | 0.597 | 0.496 |
+| held, + implicit dunder callers | 0.871 | 0.604 | 0.504 |
+
+- **The L3 gate (≥ 0.90) failed**, on the blind first score (0.808) and after the
+  fix (0.871).
+- Held misses: monkeypatched functions (`termui._getchar = …`), `__call__`
+  (`self.type(value, …)` → `ParamType.__call__` → `convert`), untyped helper
+  parameters (`_exit_code(cli, …)` → `cli.main`), `pytest.param(fn)` values, `__del__`,
+  `sys.stdout.fileno()`.
+- Low precision: every walk through `Command.main` lists about 370 tests.
+
+### Live: Sonnet 5.5, tests sessions (click held, 2 × 8 questions), 6 trials per arm
+
+Prompt: "… List each test function (a `def test_…` function, or a `test_…` method of a
+`Test…` class; a parametrized test counts once) by the line of its `def`". Graded by
+`session_bench.grade_py_tests`: a decorator line counts as its `def`; a line inside a
+test, or in a function nested in it, counts as that test (checked on every line of the
+494 key tests: 6,463 of 6,463). Probes with more than 60 key tests are left out
+(`--max-tests 60`). Arm L loads `plugins/lsp-py` (pyright 1.1.414, installed in
+`/scratch/cache/npm-py`). Cost is API-equivalent (Max plan).
+
+| Round | Arm | Cost vs A (median) | Accuracy | Session 1 | Session 2 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | A | 1.00× | 0.924 | $0.493, 0.921 | $0.811, 0.928 |
+| 1 | L | 0.95× | 0.940 | $0.490, 0.952 | $0.737, 0.928 |
+| 1 | S | 1.01× | 0.966 | $0.529, 0.943 | $0.774, 0.989 |
+| 2 | A | 1.00× | 0.946 | $0.490, 0.948 | $0.858, 0.944 |
+| 2 | L | 1.01× | 0.954 | $0.498, 0.957 | $0.857, 0.952 |
+| 2 | S | **0.88×** | **0.973** | $0.392, 0.956 | $0.821, 0.990 |
+
+- **D5 not met in either round.** Round 1: +0.042 accuracy at 1.01×. Round 2: +0.027
+  at 0.88× (D5 needs ≤ 0.85× at equal accuracy, or +0.05 at ≤ 1.0×).
+- Round 1 → 2 changed one rule (`built_with` in `py.rs`): a call on a base runs a
+  subclass's override only when the subclass is in the base's top folder or a test
+  file. In round 1 the first question (`find_object`, key 5) walked to 369 tests
+  through `examples/aliases`' `AliasedGroup.get_command`; S then used Reflex on few
+  later questions of that session (0–3 calls each). In round 2 it walks to the 5 key
+  tests, and S used the walk on 15 of 16 questions. Walk held F1 0.604 → 0.633; L2
+  and walk recall unchanged.
+- S wins on `pass_obj` (1.00 vs A 0.50–0.58, both rounds) and costs less on most
+  questions. It costs more on three hubs with value guards: `indentation` (369 tests;
+  it runs under `if text` on a `--help` call), `split_arg_string` (337; `if
+  instruction`, the completion env var), `stop` (333; `if cap_out is not None …`).
+  Python has no setting check (`unset`) to narrow these.
+- `fileno` scores 0.80 in every arm (the walk finds 0: a runtime stream swap).
+- Arm L never called the LSP tool (0 calls in 24 sessions), as on Rust, Go and TS.
+- A's own cost moved 0.707 → 0.621 between rounds: run-to-run noise is about 10 %.
+
+### Rust, Go and TypeScript unchanged
+
+- Byte gate (938 Rust runs, binary with `walk_depth` and `implicit_words`): 0 differ.
+  The later `built_with` rule is in `py.rs` only.
+- Time, sequential, step 4 and step 5 binaries taking turns per question: delta 29
+  questions 99.6 s → 94.4 s (−5.2 %), tokio 17 questions 474.8 s → 475.5 s (+0.1 %).
+- Re-scored, as in steps 3–4: fzf walk tune 1.000 / 0.748, held 1.000 / 0.834; gin
+  0.982 / 0.806; hono tune 0.843 / 0.783, held 0.872 / 0.741 (recall / F1). `--at`
+  held: fzf 1.000, gin 1.000, hono 0.965 (site F1).
+- Full suite: 1,582 passed, 0 failed (`test_is_git_repo` skipped).

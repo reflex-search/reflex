@@ -51,6 +51,8 @@ CORPUS_REPOS: dict[str, Path] = {
     "gin": CORPUS_DIR / "gin",
     # TypeScript (step 4).
     "hono": CORPUS_DIR / "hono",
+    # Python (step 5).
+    "click": CORPUS_DIR / "click",
 }
 
 # Search-specific tool names for metrics extraction (used here for verification).
@@ -168,17 +170,20 @@ ARMS = {
         "append_system_prompt": None,
     },
     "L": {
-        "description": "LSP: Claude Code's LSP tool with rust-analyzer (plugins/lsp-rust, the official rust-analyzer-lsp server entry), gopls (plugins/lsp-go) and typescript-language-server (plugins/lsp-ts); Grep/Glob stay allowed; no Reflex",
+        "description": "LSP: Claude Code's LSP tool with rust-analyzer (plugins/lsp-rust, the official rust-analyzer-lsp server entry), gopls (plugins/lsp-go), typescript-language-server (plugins/lsp-ts) and pyright (plugins/lsp-py); Grep/Glob stay allowed; no Reflex",
         "mcp_command": None,
         # rust-analyzer starts with the session and indexes the fresh copy each trial;
         # its warm-up is wall time, not tokens (measured apart: AGENT_EDGE_RESEARCH.md).
         "extra_flags": ["--strict-mcp-config", "--dangerously-skip-permissions",
                         "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-rust"),
                         "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-go"),
-                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-ts")],
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-ts"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-py")],
         # typescript-language-server and its typescript (npm install -g --prefix
-        # /scratch/cache/npm-ts typescript-language-server@6.1.0 typescript@6.0.3).
-        "path_prepend": [os.environ.get("TS_LSP_BIN", "/scratch/cache/npm-ts/bin")],
+        # /scratch/cache/npm-ts typescript-language-server@6.1.0 typescript@6.0.3);
+        # pyright (npm install -g --prefix /scratch/cache/npm-py pyright@1.1.414).
+        "path_prepend": [os.environ.get("TS_LSP_BIN", "/scratch/cache/npm-ts/bin"),
+                         os.environ.get("PY_LSP_BIN", "/scratch/cache/npm-py/bin")],
         "disallowed_tools": [],
         "allowed_tools": BUILTIN_TOOLS_MCP_ARMS + ["LSP"],
         "append_system_prompt": None,

@@ -17,6 +17,7 @@
 
 mod go;
 mod model;
+mod py;
 mod rust;
 mod table;
 mod ts;
@@ -68,7 +69,7 @@ pub trait Spec: Sync {
     ) -> Result<Binding> {
         let (at_path, _) = parse_at(at)?;
         bail!(
-            "at: only Rust, Go, TypeScript and JavaScript definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript and Python definitions can be bound for now ({at_path})"
         )
     }
 
@@ -125,6 +126,17 @@ pub trait Spec: Sync {
     fn settings(&self) -> bool {
         false
     }
+
+    /// L3: more words whose lines may run method `name` without naming it (Python's
+    /// `for x in obj` runs `__iter__`): the walk binds their lines too.
+    fn implicit_words(&self, _name: &str) -> &'static [&'static str] {
+        &[]
+    }
+
+    /// L3: the deepest caller level the tests walk goes to.
+    fn walk_depth(&self) -> usize {
+        8
+    }
 }
 
 /// The spec for a file, by its language; None when the language has none yet.
@@ -132,7 +144,7 @@ pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
     match Language::from_path(Path::new(path)) {
         Language::Rust => Some(&rust::RUST),
         Language::Go => Some(&go::GO),
-        Language::Python => Some(&table::PYTHON),
+        Language::Python => Some(&py::PYTHON),
         Language::TypeScript => Some(&ts::TYPESCRIPT),
         Language::JavaScript => Some(&ts::JAVASCRIPT),
         Language::Java => Some(&table::JAVA),
@@ -202,7 +214,7 @@ pub fn bind(
     match spec_for(&at_path) {
         Some(s) => s.bind(root, at, name, lines, type_defs),
         None => bail!(
-            "at: only Rust, Go, TypeScript and JavaScript definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript and Python definitions can be bound for now ({at_path})"
         ),
     }
 }

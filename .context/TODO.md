@@ -158,7 +158,16 @@ Open follow-ups (2026-11-10):
   0.84× A's cost, accuracy S 0.964, A 0.955, L 0.962 (1.01×): D5 met, narrowly.
   TS follow-ups: value-guarded hubs list every JSX test (`styleObjectForEach` 461
   for 41); `createApp` / `createHandlers` hit a tree-sitter-typescript 0.23.2 fault.
-  Next: step 5 (Python L2, then L3).
+  Step 5 landed, **gates not met** (2026-11-25): Python L2 (`src/bind/py.rs`; click `--at` site
+  F1 tune 0.919, held 0.928, plain refs 0.809; **blind first held recall 0.880, gate
+  0.95 not met**, 0.966 after general fixes) and L3 (`walk_depth` 14, implicit dunder
+  callers; walk recall held **0.808 blind first**, 0.871 now: **gate 0.90 not met**).
+  Live Sonnet, 6 trials, 2 rounds: round 1 S 1.01× A, accuracy 0.966 vs 0.924;
+  round 2 (subclass-dispatch fix) S 0.88× A, 0.973 vs 0.946: **D5 not met**
+  (narrowly). Python follow-ups: a setting check for value-guarded hubs (`indentation`,
+  `split_arg_string`, `stop`: 333–369 tests each), `__call__` dispatch
+  (`ParamType.__call__` → `convert`), monkeypatched functions, untyped helper
+  parameters (`_exit_code(cli, …)`).
 
 ---
 

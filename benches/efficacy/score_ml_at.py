@@ -20,7 +20,11 @@ defined in one is dropped (`go list`'s IgnoredGoFiles).
 
 The keys are split in two halves by a hash of `where`: `tune` (rules are fitted on
 it) and `held` (scored once, after the rules are fixed). `--half all` scores both.
-Keys with 1-25 sites only (the rule of the Rust keys). gin
+Keys with 1-25 sites only (the rule of the Rust keys).
+
+Python (click): the key is the runtime callers (a lower bound: only the lines the
+tests run), so a true site no test reaches counts as an extra; `recall` is printed
+too. Lines outside src/ and tests/ are don't-care. gin
 (tasks/ml_callers_keys_gin.json) is a second Go corpus held out whole: `--half all`.
 
   score_ml_at.py [--rfx PATH] [--repos fzf] [--half tune|held|all] [-v]
@@ -36,7 +40,10 @@ import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": "src"}
+SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": "."}
+# click: 179 of the 305 key sites are in tests/, so the scope is the whole tree; no test
+# runs docs/ or examples/, so the runtime key is silent there (don't-care).
+PY_CARE = ("src/", "tests/")
 TS_TEST = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
 
 
@@ -93,14 +100,15 @@ def main() -> None:
         ign = ignored.get(k["repo"], set())
         if k["where"].rsplit(":", 1)[0] in ign:
             continue
-        dc = lambda xs: {x for x in xs if x.rsplit(":", 1)[0] not in ign}
+        care = (lambda f: f.startswith(PY_CARE)) if k["lang"] == "python" else (lambda f: True)
+        dc = lambda xs: {x for x in xs if x.rsplit(":", 1)[0] not in ign and care(x)}
         want = dc(k["sites"])
         plain = refs(args.rfx, tree, k["name"], scope, None)
         plain_sites = dc({loc(r) for r in plain.get("references", [])}) - {k["where"]}
         at = refs(args.rfx, tree, k["name"], scope, k["where"])
         if "error" in at:
             row = dict(k=k, error=at["error"], plain=f1(plain_sites, want), at=0.0, poss=0.0,
-                       callers=0.0, got=set(), pos=set())
+                       callers=0.0, got=set(), pos=set(), recall=0.0)
         else:
             got = dc({loc(r) for r in at.get("references", []) if not r.get("import")}) - {k["where"]}
             pos = dc({loc(r) for r in at.get("possible", [])})
@@ -114,7 +122,8 @@ def main() -> None:
                 callers = {r["in"] for r in at.get("references", []) if r.get("in")}
                 want_callers = set(k["callers"])
             row = dict(k=k, plain=f1(plain_sites, want), at=f1(got, want), poss=f1(got | pos, want),
-                       callers=f1(callers, want_callers), got=got, pos=pos)
+                       callers=f1(callers, want_callers), got=got, pos=pos,
+                       recall=len(got & want) / len(want) if want else 1.0)
         rows.append(row)
         if args.verbose and (row["at"] < 1.0 or "error" in row):
             extra = sorted(row["got"] - want)[:5]
@@ -129,7 +138,7 @@ def main() -> None:
         m = lambda f: statistics.mean(r[f] for r in rs)
         errs = sum(1 for r in rs if "error" in r)
         print(f"{repo} ({args.half}): {len(rs)} keys; site F1 plain {m('plain'):.3f}, at {m('at'):.3f}, "
-              f"+poss {m('poss'):.3f}; callers {m('callers'):.3f}; errors {errs}; "
+              f"+poss {m('poss'):.3f}; at recall {m('recall'):.3f}; callers {m('callers'):.3f}; errors {errs}; "
               f"possible lines {sum(len(r['pos']) for r in rs)}", flush=True)
 
 

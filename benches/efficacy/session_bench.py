@@ -72,7 +72,7 @@ HERE = Path(__file__).resolve().parent
 SESSIONS_JSON = HERE / "tasks" / "sessions.json"
 WORK = Path(os.environ.get("SESSION_BENCH_WORK", "/scratch/cache/session-bench"))
 SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "src", "gin": ".",
-          "hono": "src"}
+          "hono": "src", "click": "."}
 # A TypeScript test: an `it(…)` / `test(…)` call (`it.each(t)("x", fn)`, `test.skip(…)`).
 TS_TEST_START = re.compile(r"^\s*(it|test|specify)\b[\w.]*\s*[(`]")
 # Where `run` writes transcripts; set SESSION_BENCH_RESULTS to run two waves at once.
@@ -513,6 +513,8 @@ def tests_prompt(key: dict, scope: str) -> str:
         "rust": "(`#[test]`, `#[tokio::test]` and the like) by the line of its `fn`",
         "go": "(`func TestX(t *testing.T)`; a subtest counts as its `TestX`) by the line of its `func`",
         "ts": "(an `it(…)` or `test(…)` call; an `it.each(…)` counts once) by the line of that call",
+        "python": ("(a `def test_…` function, or a `test_…` method of a `Test…` class; a "
+                   "parametrized test counts once) by the line of its `def`"),
     }[key.get("lang", "rust")]
     return (f"I plan to change the function `{key['name']}` defined at `{key['where']}`. Which "
             f"unit tests under {where} run it, directly or through other functions? List each "
@@ -569,6 +571,8 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
     go = step.get("key", {}).get("lang") == "go"
     if step.get("key", {}).get("lang") == "ts":
         return grade_ts_tests(want, ans, tree)
+    if step.get("key", {}).get("lang") == "python":
+        return grade_py_tests(want, ans, tree)
     if go:
         # Files the default Go build ignores (`//go:build tcell`) never run.
         from score_ml_at import go_ignored
@@ -603,6 +607,55 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
                 n = k
                 break
         got.add(f"{path}:{n}")
+    if not want and not got:
+        return 1.0
+    tp = len(want & got)
+    return 0.0 if tp == 0 else 2 * tp / (len(got) + len(want))
+
+
+PY_DEF = re.compile(r"^(\s*)(?:async\s+)?def\s+(\w+)")
+
+
+def grade_py_tests(want: set[str], ans, tree: Path) -> float:
+    """F1 for a Python tests question. A test is its `def test_…` line (a method of a
+    `Test…` class too). An answered decorator line counts as the `def` below it; a line
+    inside a test (in a function nested in it too) counts as that test."""
+    files: dict[str, list[str]] = {}
+    got = set()
+    indent = lambda s: len(s) - len(s.lstrip())
+    for a in ans if isinstance(ans, list) else []:
+        loc = norm_loc(a)
+        if ":" not in loc:
+            continue
+        path, line = loc.rsplit(":", 1)
+        if path not in files:
+            try:
+                files[path] = (tree / path).read_text(errors="replace").split("\n")
+            except OSError:
+                files[path] = []
+        lines, n = files[path], int(line)
+        if f"{path}:{n}" in want or not lines or not 0 < n <= len(lines):
+            got.add(f"{path}:{n}")
+            continue
+        if lines[n - 1].lstrip().startswith("@"):
+            n = next((k for k in range(n, min(n + 12, len(lines) + 1)) if PY_DEF.match(lines[k - 1])), n)
+        # The outermost enclosing `def test…`: up through defs of smaller indent (a
+        # function nested in a test is part of it, `def test_callback` too).
+        found, lim = None, indent(lines[n - 1]) + 1
+        for k in range(n, 0, -1):
+            t = lines[k - 1]
+            if not t.strip():
+                continue
+            ind = indent(t)
+            if ind >= lim:
+                continue
+            m = PY_DEF.match(t)
+            if m and m.group(2).startswith("test"):
+                found = k
+            lim = ind
+            if ind == 0:
+                break
+        got.add(f"{path}:{found or n}")
     if not want and not got:
         return 1.0
     tp = len(want & got)

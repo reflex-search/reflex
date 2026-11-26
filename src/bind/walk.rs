@@ -10,11 +10,9 @@ use std::path::Path;
 use crate::mcp::{code_rows, definition_of, type_defs_in};
 use crate::query::{QueryEngine, QueryFilter};
 
-/// Deepest caller level a `tests` walk goes to.
-const WALK_DEPTH: usize = 8;
 /// Most forwarders (`forwards`) a `tests` walk takes without a level.
 const WALK_FREE_HOPS: usize = 64;
-/// Levels past [`WALK_DEPTH`] that record calls for `unset_tests` and list nothing.
+/// Levels past `Spec::walk_depth` that record calls for `unset_tests` and list nothing.
 const WALK_SHADOW_DEPTH: usize = 4;
 /// Most functions those levels take; the rest are cut (any test may reach them).
 const WALK_SHADOW_FUNCTIONS: usize = 300;
@@ -315,7 +313,7 @@ pub(crate) fn walk_tests(
     let (at_path, at_line) = crate::bind::parse_at(at)?;
     let Some(spec) = crate::bind::spec_for(&at_path).filter(|s| s.walks()) else {
         anyhow::bail!(
-            "at: the tests walk runs on Rust, Go, TypeScript and JavaScript definitions only for now ({at_path})"
+            "at: the tests walk runs on Rust, Go, TypeScript, JavaScript and Python definitions only for now ({at_path})"
         );
     };
     let rows_of = |name: &str| -> Result<Vec<(String, usize)>> {
@@ -391,7 +389,7 @@ pub(crate) fn walk_tests(
     // ripgrep, untyped `new` calls reach `Walk::new`, and free hops over
     // `build` → `build_many` took `add_child_path` from 41 to 153 tests (2026-11-21).
     let mut doubtful: HashSet<String> = HashSet::new();
-    // Past [`WALK_DEPTH`], [`WALK_SHADOW_DEPTH`] more levels record calls, guards and
+    // Past `Spec::walk_depth`, [`WALK_SHADOW_DEPTH`] more levels record calls, guards and
     // the calls of tests, for `unset_tests`, and list nothing. Without them a test seen
     // on only some of its paths is judged on those: delta's `test_word_diff` calls
     // `with_input` (depth 8) and `with_args`; only the `with_args` path, which needs
@@ -400,17 +398,26 @@ pub(crate) fn walk_tests(
     // not enough for `ansi_term_color_equality_key`, one call further down (set 3,
     // 2026-11-23). A function still cut after them goes to `cut`.
     let mut shadow_seen = 0usize;
-    for depth in 0..=WALK_DEPTH + WALK_SHADOW_DEPTH {
-        let last = depth >= WALK_DEPTH;
-        let end = depth == WALK_DEPTH + WALK_SHADOW_DEPTH;
+    let walk_depth = spec.walk_depth();
+    for depth in 0..=walk_depth + WALK_SHADOW_DEPTH {
+        let last = depth >= walk_depth;
+        let end = depth == walk_depth + WALK_SHADOW_DEPTH;
         let mut next = Vec::new();
         let mut level = std::mem::take(&mut frontier);
         while let Some((name, at)) = level.pop() {
-            let lines = rows_of(&name)?;
+            let mut lines = rows_of(&name)?;
+            let implicit = spec.implicit_words(&name);
+            for w in implicit {
+                lines.extend(rows_of(w)?);
+            }
+            if !implicit.is_empty() {
+                lines.sort();
+                lines.dedup();
+            }
             let binding = match crate::bind::bind(root, &at, &name, &lines, &type_defs) {
                 Ok(b) => b,
                 Err(e) if depth > 0 => {
-                    if depth <= WALK_DEPTH {
+                    if depth <= walk_depth {
                         warnings.push(format!("{name} at {at}: {e}"));
                     }
                     continue;
@@ -485,7 +492,7 @@ pub(crate) fn walk_tests(
                                 line: l.line,
                             });
                         }
-                        if depth > WALK_DEPTH {
+                        if depth > walk_depth {
                             continue;
                         }
                         possible_count += 1;
@@ -758,7 +765,7 @@ pub(crate) fn walk_tests(
         if frontier.is_empty() {
             break;
         }
-        if depth + 1 == WALK_DEPTH {
+        if depth + 1 == walk_depth {
             stopped = Some("depth");
         }
     }

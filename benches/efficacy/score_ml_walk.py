@@ -67,7 +67,7 @@ def main() -> None:
         row = dict(k=k, recall=len(got & want) / len(want), f1=f1(got, want), likely=f1(lk, want),
                    got=got, want=want, secs=secs, error=d.get("error"))
         rows.append(row)
-        if args.verbose and (row["recall"] < 1.0 or row["error"]):
+        if args.verbose and (row["recall"] < 1.0 or row["error"] or row["f1"] < 0.6):
             print(f"  {k['repo']} {k['name']} ({k.get('recv') or 'func'}) {k['where']}: want {len(want)} "
                   f"got {len(got)} recall {row['recall']:.2f} F1 {row['f1']:.2f} missed "
                   f"{sorted(want - got)[:4]} fns {len(d.get('functions', []))} "
