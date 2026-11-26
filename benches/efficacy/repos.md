@@ -28,6 +28,7 @@ recipe. Every `repo_sha` in `tasks/*.yaml` MUST match a SHA below.
 | `hono`    | `honojs/hono`           | `v4.13.21`     | `9075031ea46533ae3b6e5b6c11f8333d67a7d6c2` | TypeScript, 27k lines, 5,137 vitest tests (11 s; `src/`). Multi-language keys. |
 | `click`   | `pallets/click`         | `8.5.1`        | `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` | Python, 12.7k lines, 2,434 pytest tests (4.8 s; `tests/`). Multi-language keys. |
 | `jsoup`   | `jhy/jsoup`             | `jsoup-1.24.1` | `5e3c2843106967cba8ac1b12e6f821518fb2f5d2` | Java, 65.8k lines, ~2,000 JUnit 5 tests (`src/test/java`). Multi-language keys, step 6 (2026-11-25). |
+| `kotlinpoet` | `square/kotlinpoet` | `2.4.0` | `97e504bbcece8100b653c5d7d7cd1bba0a55b0b3` | Kotlin Multiplatform (JVM target), 9.0k lines of main code, 1,006 JUnit 4 tests (`kotlinpoet/src/jvmTest`). Multi-language keys, step 6b (2026-11-26). |
 | `gin`     | `gin-gonic/gin`         | `v1.12.0`      | `73726dc606796a025971fe451f0aa6f1b9b847f6` | Go, 23.7k lines with tests, one module. Second Go corpus for step 3 (2026-11-24): `--at` keys blind, tests keys scored once blind, then tuned on. |
 
 ### Notes on the `reflex` pin
@@ -79,6 +80,11 @@ git -C corpus/gin checkout 73726dc606796a025971fe451f0aa6f1b9b847f6
 # /scratch/cache/jdtls, run by plugins/lsp-java/bin/jdtls on JDK 25 (1.63 needs 25).
 git clone --filter=blob:none https://github.com/jhy/jsoup.git corpus/jsoup
 git -C corpus/jsoup checkout 5e3c2843106967cba8ac1b12e6f821518fb2f5d2
+
+# kotlinpoet @ 2.4.0 (step 6b). Keys need JDK 21 and the Gradle wrapper (9.7.1), run once
+# online to fill GRADLE_USER_HOME=/scratch/cache/gradle (ml_keys.py runs it --offline).
+git clone --filter=blob:none https://github.com/square/kotlinpoet.git corpus/kotlinpoet
+git -C corpus/kotlinpoet checkout 97e504bbcece8100b653c5d7d7cd1bba0a55b0b3
 ```
 
 For the `reflex` repo, the corpus checkout is this repository itself at `d2935f4`; the

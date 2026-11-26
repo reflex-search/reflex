@@ -65,10 +65,24 @@ REPOS = {
     "jsoup": {"lang": "java", "scope": "src/main/java", "count": ["src/main/java", "src/test/java"],
               "test": [f"{os.environ.get('MAVEN_HOME', '/scratch/cache/maven')}/bin/mvn", "-B", "-o", "-q",
                        "test", f"-Dmaven.repo.local={os.environ.get('M2_REPO', '/scratch/cache/m2')}"]},
+    # Kotlin (step 6b): the JVM target only. `defs` are the common and JVM sources (the
+    # JS and Wasm `actual`s never run in the JVM tests); the two Java test files are out.
+    "kotlinpoet": {"lang": "kotlin", "scope": "kotlinpoet/src",
+                   "defs": ["kotlinpoet/src/commonMain", "kotlinpoet/src/jvmMain"],
+                   "count": ["kotlinpoet/src/commonMain", "kotlinpoet/src/jvmMain", "kotlinpoet/src/jvmTest"],
+                   # A name defined up to 6 times: kotlinpoet's builders repeat names
+                   # (`addModifiers` in each Builder); defined once leaves 42 candidates.
+                   "max_defs": 6,
+                   "test": ["./gradlew", "--console=plain", "--offline", "-q", ":kotlinpoet:jvmTest"],
+                   "compile": ["./gradlew", "--console=plain", "--offline", "--rerun-tasks",
+                               ":kotlinpoet:compileTestKotlinJvm"]},
 }
-RG_TYPE = {"go": "go", "ts": "ts", "python": "py", "java": "java"}
+RG_TYPE = {"go": "go", "ts": "ts", "python": "py", "java": "java", "kotlin": "kotlin"}
 JAVA_HOME = os.environ.get("JAVA_HOME_21", "/scratch/cache/jdk21")
-JAVA_ENV = {**os.environ, "JAVA_HOME": JAVA_HOME, "PATH": f"{JAVA_HOME}/bin:" + os.environ.get("PATH", "")}
+GRADLE_HOME = os.environ.get("GRADLE_USER_HOME", "/scratch/cache/gradle")
+KOTLIN_VERSION = "2.4.20"  # kotlinpoet 2.4.0's (gradle/libs.versions.toml)
+JAVA_ENV = {**os.environ, "JAVA_HOME": JAVA_HOME, "GRADLE_USER_HOME": GRADLE_HOME,
+            "PATH": f"{JAVA_HOME}/bin:" + os.environ.get("PATH", "")}
 
 
 def java_classpath(tree: Path) -> str:
@@ -79,6 +93,224 @@ def java_classpath(tree: Path) -> str:
                         REPOS[tree.name]["test"][-1], f"-Dmdep.outputFile={cache}", "-Dmdep.includeScope=test"],
                        cwd=tree, env=JAVA_ENV, check=True, capture_output=True)
     return cache.read_text().strip()
+
+
+def kotlin_classpath() -> str:
+    """The Kotlin compiler jars (the corpus's version, from the Gradle cache) for
+    ml/KtDefs.java."""
+    c = Path(GRADLE_HOME) / "caches" / "modules-2" / "files-2.1"
+    jars = []
+    for m in (f"org.jetbrains.kotlin/kotlin-compiler-embeddable/{KOTLIN_VERSION}",
+              f"org.jetbrains.kotlin/kotlin-stdlib/{KOTLIN_VERSION}",
+              f"org.jetbrains.kotlin/kotlin-script-runtime/{KOTLIN_VERSION}",
+              f"org.jetbrains.kotlin/kotlin-reflect/{KOTLIN_VERSION}",
+              f"org.jetbrains.kotlin/kotlin-daemon-embeddable/{KOTLIN_VERSION}",
+              "org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm", "org.jetbrains/annotations"):
+        # The plain `name-version.jar` (a Gradle sync also fetches `-all` / `-sources`).
+        art = m.split("/")[1]
+        found = sorted((j for j in (c / m).rglob("*.jar") if "sources" not in j.name),
+                       key=lambda j: (not re.fullmatch(rf"{re.escape(art)}-[\d.]+\.jar", j.name), j.name))
+        if not found:
+            sys.exit(f"no {m} jar under {c}: build the corpus once with Gradle (repos.md)")
+        jars.append(str(found[0]))
+    return ":".join(jars)
+
+
+def kt_defs(*args: str, stdin: str | None = None) -> str:
+    return subprocess.run(["java", "-cp", kotlin_classpath(), str(HERE / "ml" / "KtDefs.java"), *args],
+                          input=stdin, capture_output=True, text=True, check=True, env=JAVA_ENV).stdout
+
+
+# The probe files of a Kotlin work copy (untracked: `clean` ignores them). The init script
+# runs the JUnit 4 tests on the JUnit Platform (the vintage engine), so that a launcher
+# listener (`RfxListener`) can name the running test, and lets warnings be warnings
+# (kotlinpoet sets allWarningsAsErrors; the callers key reads deprecation warnings).
+KT_INIT = """allprojects {
+  tasks.withType(Test).configureEach { useJUnitPlatform() }
+  afterEvaluate {
+    tasks.matching { it.hasProperty("compilerOptions") }.configureEach {
+      compilerOptions.allWarningsAsErrors.set(false)
+    }
+    if (configurations.findByName("jvmTestRuntimeOnly") != null) {
+      dependencies {
+        jvmTestImplementation "org.junit.platform:junit-platform-launcher:1.13.4"
+        jvmTestRuntimeOnly "org.junit.vintage:junit-vintage-engine:5.13.4"
+      }
+    }
+  }
+}
+"""
+KT_EXPECT = "package rfxprobe\n\npublic expect fun rfxHit(id: String)\n"
+KT_NONJVM = "package rfxprobe\n\npublic actual fun rfxHit(id: String) {}\n"
+# One line per (marker, test): a hot function would write millions.
+KT_JVM = """package rfxprobe
+
+public object RfxCurrent {
+  @JvmField @Volatile public var test: String? = null
+}
+
+private val seen = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+public actual fun rfxHit(id: String) {
+  val t = RfxCurrent.test ?: return
+  val k = id + "\\t" + t
+  if (seen.add(k)) synchronized(seen) { java.io.File(MARKS).appendText(k + "\\n") }
+}
+
+private const val MARKS = %s
+"""
+KT_LISTENER = """package rfxprobe
+
+import org.junit.platform.engine.support.descriptor.MethodSource
+import org.junit.platform.launcher.TestExecutionListener
+import org.junit.platform.launcher.TestIdentifier
+
+public class RfxListener : TestExecutionListener {
+  override fun executionStarted(id: TestIdentifier) {
+    val s = id.source.orElse(null)
+    if (id.isTest && s is MethodSource) RfxCurrent.test = s.className + "#" + s.methodName
+  }
+
+  override fun executionFinished(id: TestIdentifier, r: org.junit.platform.engine.TestExecutionResult) {
+    if (id.isTest) RfxCurrent.test = null
+  }
+}
+"""
+
+
+def kotlin_probe_setup(tree: Path, markfile: str) -> list[str]:
+    """Write the probe files; the Gradle arguments that use them."""
+    src = tree / "kotlinpoet" / "src"
+    files = {
+        src / "commonMain" / "kotlin" / "rfxprobe" / "RfxProbe.kt": KT_EXPECT,
+        src / "nonJvmMain" / "kotlin" / "rfxprobe" / "RfxProbe.kt": KT_NONJVM,
+        src / "jvmMain" / "kotlin" / "rfxprobe" / "RfxProbe.kt": KT_JVM % json.dumps(markfile),
+        src / "jvmTest" / "kotlin" / "rfxprobe" / "RfxListener.kt": KT_LISTENER,
+        src / "jvmTest" / "resources" / "META-INF" / "services" /
+        "org.junit.platform.launcher.TestExecutionListener": "rfxprobe.RfxListener\n",
+        tree / "rfx-init.gradle": KT_INIT,
+    }
+    for f, text in files.items():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+    return ["-I", str(tree / "rfx-init.gradle"), "-Pkotlin.test.infer.jvm.variant=false"]
+
+
+def kotlin_edit(tree: Path, edits: dict[str, list[tuple[int, int, str]]]) -> dict[str, str]:
+    """Apply (start, end, text) replacements per file, last first; the old texts."""
+    old = {}
+    for rel, es in edits.items():
+        f = tree / rel
+        t = old.setdefault(rel, f.read_text())
+        for a, b, text in sorted(es, reverse=True):
+            t = t[:a] + text + t[b:]
+        f.write_text(t)
+    return old
+
+
+def kotlin_marker(t: str, d: dict, mid: str) -> tuple[int, int, str]:
+    """The replacement that puts marker `mid` at the start of `d`'s body. An `= expr`
+    body becomes `= rfxHit(..).let { _ -> expr }` (`_`: an outer `it` stays visible,
+    and `let` keeps `this`)."""
+    b = d["body"]
+    call = f'rfxprobe.rfxHit("{mid}")'
+    if d["expr_end"] < 0:
+        assert t[b - 1] == "{", (d, t[b - 1])
+        return b, b, f" {call}; "
+    e = d["expr_end"]
+    return b, e, f"{call}.let {{ _ -> {t[b:e]} }}"
+
+
+def kotlin_batch_probe(repo: str, tree: Path, cands: list[dict]) -> dict[str, dict]:
+    """The tests key of every candidate, from one test run: marker `i` is candidate i."""
+    lang = "kotlin"
+    texts = {d["file"]: (tree / d["file"]).read_text() for d in cands}
+    edits: dict[str, list] = collections.defaultdict(list)
+    for i, d in enumerate(cands):
+        edits[d["file"]].append(kotlin_marker(texts[d["file"]], d, str(i)))
+    out = {}
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+        markfile = os.path.join(tmp, "marks")
+        extra = kotlin_probe_setup(tree, markfile)
+        old = kotlin_edit(tree, edits)
+        t0 = time.time()
+        try:
+            proc = subprocess.run([*REPOS[repo]["test"][:1], *extra, *REPOS[repo]["test"][1:]], cwd=tree,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                  errors="replace", env=JAVA_ENV, timeout=1800)
+        finally:
+            for rel, t in old.items():
+                (tree / rel).write_text(t)
+        secs = round(time.time() - t0)
+        marks = Path(markfile).read_text().split("\n")[:-1] if Path(markfile).exists() else []
+    if proc.returncode:
+        sys.exit(f"the marked test run failed:\n{proc.stdout[-4000:]}")
+    reached = collections.defaultdict(set)
+    for m in marks:
+        i, tid = m.split("\t", 1)
+        reached[int(i)].add(tid)
+    cache: dict = {}
+    for i, d in enumerate(cands):
+        where = f"{d['file']}:{d['line']}"
+        base = {"name": d["name"], "where": where, "recv": d["recv"], "lang": lang, "seconds": secs}
+        if not reached[i]:
+            out[where] = {**base, "skip": "no test"}
+            continue
+        tests, java, bad = set(), set(), None
+        for tid in sorted(reached[i]):
+            loc = locate(repo, tree, tid, {}, cache)
+            if loc is None:
+                bad = tid
+                break
+            (java if loc.endswith(".java") or ".java:" in loc else tests).add(loc)
+        if bad:
+            out[where] = {**base, "skip": "unlocated", "unlocated": bad}
+            continue
+        out[where] = {**base, "tests": sorted(tests), "java_tests": sorted(java),
+                      "test_names": sorted(reached[i])}
+    return out
+
+
+def kotlin_uses(repo: str, tree: Path, cands: list[dict]) -> dict[str, list[dict]]:
+    """`path:line` of each candidate -> the uses the compiler resolves to it: every
+    candidate is marked `@kotlin.Deprecated("rfxkey:i")` and the main and test sources
+    compile once; each deprecation warning is a use. The caller comes from KtDefs."""
+    r = REPOS[repo]
+    texts = {d["file"]: (tree / d["file"]).read_text() for d in cands}
+    edits: dict[str, list] = collections.defaultdict(list)
+    for i, d in enumerate(cands):
+        k = d["fun_kw"]
+        assert texts[d["file"]][k:k + 3] == "fun", d
+        edits[d["file"]].append((k, k, f'@kotlin.Deprecated("rfxkey:{i}") '))
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+        extra = kotlin_probe_setup(tree, os.path.join(tmp, "marks"))
+        old = kotlin_edit(tree, edits)
+        try:
+            proc = subprocess.run([*r["compile"][:1], *extra, *r["compile"][1:]], cwd=tree,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                  errors="replace", env=JAVA_ENV, timeout=1800)
+        finally:
+            for rel, t in old.items():
+                (tree / rel).write_text(t)
+    if proc.returncode:
+        sys.exit(f"the marked compile failed:\n{proc.stdout[-4000:]}")
+    warn = re.compile(r"^w: file://(\S+?):(\d+):(\d+) .*\brfxkey:(\d+)\b")
+    hits = []
+    for l in proc.stdout.splitlines():
+        m = warn.match(l)
+        if m:
+            rel = os.path.relpath(m[1], tree.resolve())
+            hits.append((rel, int(m[2]), int(m[3]), int(m[4])))
+    rows = kt_defs("callers", str(tree), stdin="".join(f"{h[0]}\t{h[1]}\t{h[2]}\n" for h in hits))
+    callers = {}
+    for l in rows.splitlines():
+        f, line, col, c = l.split("\t")
+        callers[(f, int(line), int(col))] = c or None
+    uses = collections.defaultdict(list)
+    for rel, line, col, i in hits:
+        d = cands[i]
+        uses[f"{d['file']}:{d['line']}"].append({"file": rel, "line": line, "caller": callers[(rel, line, col)]})
+    return dict(uses)
 
 
 def java_probe_setup(tree: Path) -> None:
@@ -142,6 +374,8 @@ def defs(repo: str, tree: Path) -> list[dict]:
         out = subprocess.run(["java", str(HERE / "ml" / "JavaUses.java"), "defs", str(tree), r["scope"]],
                              capture_output=True, text=True, check=True, env=JAVA_ENV).stdout
         return [json.loads(l) for l in out.splitlines()]
+    if r["lang"] == "kotlin":
+        return [{**json.loads(l), "lang": "kotlin"} for l in kt_defs("defs", str(tree), *r["defs"]).splitlines()]
     if r["lang"] == "go":
         cmd = ["go", "run", str(HERE / "ml" / "godefs.go"), str(tree / r["scope"])]
     else:
@@ -155,14 +389,22 @@ def defs(repo: str, tree: Path) -> list[dict]:
 
 
 def candidates(repo: str, tree: Path) -> list[dict]:
-    """Definitions whose name is defined once in the scope and has 5-30 whole-word
-    occurrences in 2+ files of the language under `count`, in a stable (hash) order."""
+    """Definitions whose name is defined once in the scope (`max_defs` times, Kotlin) and
+    has 5-30 whole-word occurrences in 2+ files of the language under `count`, in a
+    stable (hash) order."""
     r = REPOS[repo]
     ds = defs(repo, tree)
     by_name = collections.Counter(d["name"] for d in ds)
     out = []
     for d in ds:
-        if by_name[d["name"]] != 1 or len(d["name"]) < 4 or d["name"] in ("constructor", "init"):
+        if by_name[d["name"]] > r.get("max_defs", 1) or len(d["name"]) < 4 or d["name"] in ("constructor", "init"):
+            continue
+        # Kotlin: an override's calls on its base type (a library type: the name is
+        # defined once) are not the compiler's uses of it; an operator runs without its
+        # name; an `actual` is called through its `expect`; a local function or an
+        # already deprecated one cannot take the callers key's marker.
+        if d.get("lang") == "kotlin" and (set(d["mods"]) & {"override", "operator", "actual", "expect"}
+                                          or d["local"] or "Deprecated" in d["annos"]):
             continue
         hits = subprocess.run(["rg", "--no-heading", "-n", "-w", "-t", RG_TYPE[r["lang"]], d["name"],
                                *r["count"]], cwd=tree, capture_output=True, text=True).stdout.splitlines()
@@ -337,6 +579,8 @@ def locate(repo: str, tree: Path, tid: str, locs: dict, cache: dict) -> str | No
                 return None
         hits = [i for i in range(start, len(lines)) if re.search(rf"\bvoid\s+{re.escape(meth)}\s*\(", lines[i])]
         return f"{rel}:{hits[0] + 1}" if hits and (nested or len(hits) == 1) else None
+    if lang == "kotlin":
+        return kotlin_locate(tree, tid, cache)
     # python: tests/test_x.py::Class::test_name[params]
     # A parametrize id can hold `::` itself: drop the `[...]` part first.
     parts = re.sub(r"\[.*\]$", "", tid).split("::")
@@ -352,6 +596,31 @@ def locate(repo: str, tree: Path, tid: str, locs: dict, cache: dict) -> str | No
             return None
         node = kids[0]
     return f"{path}:{node.lineno}"
+
+
+def kotlin_locate(tree: Path, tid: str, cache: dict) -> str | None:
+    """com.squareup.kotlinpoet.TypeSpecTest$Inner#method[0]: the line of the method's
+    name, in the test class or (an inherited test) in the one test file that defines a
+    method of that name. A Java test file is located too (the caller drops it)."""
+    if "files" not in cache:
+        cache["files"] = {}
+        for f in sorted((tree / "kotlinpoet" / "src" / "jvmTest").rglob("*")):
+            if f.suffix in (".kt", ".java"):
+                cache["files"][os.path.relpath(f, tree)] = f.read_text().split("\n")
+    cls, meth = tid.split("#", 1)
+    meth = re.sub(r"\[.*\]$", "", meth)
+    simple = cls.rsplit(".", 1)[-1].split("$")[-1]
+    fun = re.compile(rf"\bfun\s+(?:`{re.escape(meth)}`|{re.escape(meth)})\s*\(|\bvoid\s+{re.escape(meth)}\s*\(")
+    decl = re.compile(rf"\b(class|object|interface)\s+{re.escape(simple)}\b")
+    for rel, lines in cache["files"].items():
+        starts = [i for i, l in enumerate(lines) if decl.search(l)]
+        if len(starts) != 1:
+            continue
+        hits = [i for i in range(starts[0], len(lines)) if fun.search(lines[i])]
+        if hits:
+            return f"{rel}:{hits[0] + 1}"
+    hits = [f"{rel}:{i + 1}" for rel, lines in cache["files"].items() for i, l in enumerate(lines) if fun.search(l)]
+    return hits[0] if len(hits) == 1 else None
 
 
 def probe(repo: str, tree: Path, d: dict) -> dict:
@@ -389,6 +658,8 @@ def checker_uses(repo: str, tree: Path) -> dict[str, list[dict]]:
     """`path:line` of each definition -> every use the type checker resolves to it
     (ml/gouses, ml/tsuses.cjs): [{file, line, caller}]."""
     r = REPOS[repo]
+    if r["lang"] == "kotlin":
+        return kotlin_uses(repo, tree, candidates(repo, tree))
     if r["lang"] == "java":
         out = subprocess.run(["java", str(HERE / "ml" / "JavaUses.java"), "uses", str(tree), r["scope"],
                               java_classpath(tree), *r["count"]],
@@ -516,16 +787,24 @@ def main() -> None:
         probes = [p for p in done["probes"] if p["repo"] == repo]
         # A probe that failed to locate a test is tried again (the locator may be fixed).
         probes = [p for p in probes if p.get("skip") != "unlocated"]
-        tried = {p["name"] for p in probes}
+        # Kotlin names repeat (`max_defs`): a probe is known by its place there.
+        ident = ((lambda x: x["where"]) if REPOS[repo]["lang"] == "kotlin" else (lambda x: x["name"]))
+        tried = {ident(p) for p in probes}
         keep = lambda p: "tests" in p and 1 <= len(p["tests"]) <= args.max_tests
         n = 0
+        batch = None
+        if REPOS[repo]["lang"] == "kotlin":
+            cands = [d for d in candidates(repo, tree)
+                     if f"{d['file']}:{d['line']}" not in tried][:args.max_probes]
+            batch = kotlin_batch_probe(repo, tree, cands)
         for d in candidates(repo, tree):
             if sum(map(keep, probes)) >= args.per_repo or n >= args.max_probes:
                 break
-            if d["name"] in tried:
+            if ident({"name": d["name"], "where": f"{d['file']}:{d['line']}"}) in tried:
                 continue
             n += 1
-            k = {"repo": repo, **probe(repo, tree, d)}
+            k = {"repo": repo, **(batch[f"{d['file']}:{d['line']}"] if batch is not None
+                                  else probe(repo, tree, d))}
             probes.append(k)
             print(repo, k["name"], k["where"], "->",
                   k.get("skip", "") + (" " + k.get("unlocated", "") if k.get("unlocated") else "")

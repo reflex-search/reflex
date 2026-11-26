@@ -118,7 +118,12 @@ pub fn execute_ast_query(
         };
 
         // Parse file with Tree-sitter
-        let tree = match parser.parse(content, None) {
+        let parsed = if language == Language::Kotlin {
+            crate::parsers::kotlin::grammar_text(content)
+        } else {
+            std::borrow::Cow::Borrowed(content.as_str())
+        };
+        let tree = match parser.parse(parsed.as_ref(), None) {
             Some(t) => t,
             None => {
                 log::warn!("Failed to parse file: {}", file_path);

@@ -14,6 +14,37 @@ use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result};
 use tree_sitter::Parser;
 
+/// `class B\n  internal constructor(…)`: a nested class's primary constructor on the
+/// line after its name.
+static CTOR_ON_NEXT_LINE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(
+        r"(\bclass[ \t]+\w+(?:<[^\n{}()]*>)?)(\r?\n)([ \t]+)((?:(?:public|private|protected|internal|@[\w.]+)[ \t]+)*constructor[ \t]*\()",
+    )
+    .expect("valid regex")
+});
+
+/// The text to hand tree-sitter-kotlin-ng for `source`: the same bytes but for
+/// whitespace, so every node's byte range and row is the one in `source`.
+///
+/// The grammar reads `class B` + newline + `internal constructor(…)` inside a class
+/// body as the end of `B` and a secondary constructor of the class around it; the
+/// rest of the file is then one ERROR node. kotlinpoet's `TypeSpec`, `FileSpec`,
+/// `PropertySpec`, `ParameterSpec` and `TypeAliasSpec` all write their `Builder` so
+/// (5 of 125 files, 2026-11-26). The newline moves from before the constructor to
+/// just after its `(`, where it means nothing.
+pub fn grammar_text(source: &str) -> std::borrow::Cow<'_, str> {
+    CTOR_ON_NEXT_LINE.replace_all(source, |c: &regex::Captures| {
+        let (nl, indent) = (&c[2], &c[3]);
+        format!(
+            "{}{}{}{}\n",
+            &c[1],
+            " ".repeat(nl.len()),
+            &indent[1..],
+            &c[4]
+        )
+    })
+}
+
 /// Parse Kotlin source code and extract symbols
 pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
     let mut parser = Parser::new();
@@ -24,7 +55,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set Kotlin language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse(grammar_text(source).as_ref(), None)
         .context("Failed to parse Kotlin source")?;
 
     let root_node = tree.root_node();
@@ -585,7 +616,7 @@ impl DependencyExtractor for KotlinDependencyExtractor {
             .context("Failed to set Kotlin language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse(grammar_text(source).as_ref(), None)
             .context("Failed to parse Kotlin source")?;
 
         let root_node = tree.root_node();
@@ -1244,5 +1275,38 @@ class MyViewModel {
             matches!(android_dep.import_type, ImportType::Stdlib),
             "android.os.Bundle should be classified as Stdlib"
         );
+    }
+}
+
+#[cfg(test)]
+mod grammar_text_tests {
+    use super::grammar_text;
+
+    /// kotlinpoet's `Builder` shape: without the rewrite the whole class is one ERROR.
+    const NESTED: &str = "class A {\n  fun f() = 1\n\n  public class Builder\n  internal constructor(internal val name: String) :\n    B.Builder<Builder> {\n    fun g() = 2\n  }\n}\n";
+
+    fn errors(src: &str) -> bool {
+        let mut p = tree_sitter::Parser::new();
+        p.set_language(&tree_sitter_kotlin_ng::LANGUAGE.into())
+            .unwrap();
+        p.parse(src, None).unwrap().root_node().has_error()
+    }
+
+    #[test]
+    fn a_constructor_on_the_next_line_parses_and_keeps_offsets() {
+        assert!(errors(NESTED), "the grammar bug is gone: drop grammar_text");
+        let t = grammar_text(NESTED);
+        assert!(!errors(&t));
+        assert_eq!(t.len(), NESTED.len());
+        assert_eq!(t.matches('\n').count(), NESTED.matches('\n').count());
+        for w in ["fun g", "internal val name", "B.Builder"] {
+            assert_eq!(t.find(w), NESTED.find(w), "{w} moved");
+        }
+    }
+
+    #[test]
+    fn other_text_is_unchanged() {
+        let s = "class A(val p: Int) {\n  constructor() : this(1)\n}\n";
+        assert!(matches!(grammar_text(s), std::borrow::Cow::Borrowed(_)));
     }
 }

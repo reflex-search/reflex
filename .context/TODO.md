@@ -179,6 +179,16 @@ Open follow-ups (2026-11-10):
   `Evaluator.matches` and the token states (27 tests → 1,000+ listed); overrides only
   the JDK calls (`AbstractMap.entrySet`); a guard on a constant array of tag names
   (`inSorted(name, InBodyStartToHead)`) could add its strings to `likely`.
+  Step 6b (Kotlin) in progress (2026-11-26): kotlinpoet 2.4.0 corpus, callers keys
+  (one compile, every candidate `@Deprecated`) and tests keys (one marked test run)
+  built and hand-checked; plain refs site F1 0.580 / 0.604; gates stated in the plan.
+  `src/bind/kotlin.rs` done: held, blind: `--at` F1 0.995, recall 0.991; walk (≤ 60
+  tests) recall 0.972, F1 0.925 (gates met; table in the plan). Byte gate 0 of 938,
+  other languages unchanged, 1,594 tests pass. Live Sonnet 5.5, 2 rounds of 6 trials
+  pooled: S 0.98× A's cost, accuracy S 0.976, A 0.981, L 0.965: **D5 not met**
+  (round 2 alone 0.86×). Grep is cheap on kotlinpoet ($0.53 per 8 questions).
+  Kotlin follow-up: a guard on a parameter the callers set (`emit(inline)`, from
+  `emitAnnotations(inline = true)`) could put the callers' argument words in `likely`.
 
 ---
 

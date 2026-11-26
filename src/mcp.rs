@@ -475,7 +475,7 @@ fn tool_list() -> Vec<Value> {
                 "contains": contains,
                 "kind": {"type": "string", "description": "Symbol kind of the definition"},
                 "include_strings": {"type": "boolean", "description": "Keep matches in strings and comments"},
-                "at": {"type": "string", "description": "path:line of one Rust, Go, TS, JS, Python or Java fn: only uses of that fn, each with its caller (in); unsure lines in possible"},
+                "at": {"type": "string", "description": "path:line of one Rust, Go, TS, JS, Python, Java or Kotlin fn: only uses of that fn, each with its caller (in); unsure lines in possible"},
                 "tests": {"type": "boolean", "description": "Only uses inside test functions; with at, walk callers up to the tests that reach the fn"},
                 "mode": mode,
                 "limit": limit,

@@ -505,7 +505,11 @@ impl Table {
     fn parse(&self, parser: &mut Parser, root: &Path, p: &str) -> Option<(String, Tree)> {
         parser.set_language(&(self.grammar)(p)).ok()?;
         let src = std::fs::read_to_string(root.join(p)).ok()?;
-        let tree = parser.parse(&src, None)?;
+        let tree = if self.lang == Language::Kotlin {
+            parser.parse(crate::parsers::kotlin::grammar_text(&src).as_ref(), None)?
+        } else {
+            parser.parse(&src, None)?
+        };
         Some((src, tree))
     }
 

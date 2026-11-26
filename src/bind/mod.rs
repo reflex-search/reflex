@@ -19,6 +19,7 @@
 
 mod go;
 mod java;
+mod kotlin;
 mod model;
 mod py;
 mod rust;
@@ -72,7 +73,7 @@ pub trait Spec: Sync {
     ) -> Result<Binding> {
         let (at_path, _) = parse_at(at)?;
         bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python and Java definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java and Kotlin definitions can be bound for now ({at_path})"
         )
     }
 
@@ -168,7 +169,7 @@ pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
         Language::TypeScript => Some(&ts::TYPESCRIPT),
         Language::JavaScript => Some(&ts::JAVASCRIPT),
         Language::Java => Some(&java::JAVA),
-        Language::Kotlin => Some(&table::KOTLIN),
+        Language::Kotlin => Some(&kotlin::KOTLIN),
         Language::CSharp => Some(&table::CSHARP),
         Language::PHP => Some(&table::PHP),
         Language::Ruby => Some(&table::RUBY),
@@ -234,7 +235,7 @@ pub fn bind(
     match spec_for(&at_path) {
         Some(s) => s.bind(root, at, name, lines, type_defs),
         None => bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python and Java definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java and Kotlin definitions can be bound for now ({at_path})"
         ),
     }
 }

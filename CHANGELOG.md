@@ -41,11 +41,16 @@
   caller (`[in f]`, `[in test f]`) and `--tests` keeps the uses inside tests, in every
   language with a grammar except Swift, Vue and Svelte. `--at path:line` and
   `--at … --tests` (the walk up to the tests) work in Go, TypeScript, JavaScript,
-  Python and Java. Java reads the declared types: overloads by argument types, a call
+  Python, Java and Kotlin. Java reads the declared types: overloads by argument types, a call
   on a base type that the method overrides, constructors, and JUnit `@BeforeEach`
   hooks, which run for each test of their class. On jsoup (Java), `--at` matches
   javac's call sites at F1 0.989 on unseen names (0.885 without), and the walk finds
-  0.979 of the tests that run the method.
+  0.979 of the tests that run the method. Kotlin also infers the types Kotlin code
+  leaves out (`val x = f()`, lambda parameters, `it`, smart casts), and picks
+  extensions by their receiver and overloads by named, default, `vararg` and trailing
+  lambda arguments. On kotlinpoet, `--at` matches the compiler's call sites at F1 0.995
+  on unseen names (0.604 without), and the walk finds 0.972 of the tests that run the
+  function.
 - **`rfx refs X --at` lists the lines it leaves out**, with their text, under
   `left out (these name another item called X)` (JSON `left_out`). Agents ran a second
   search on every question to see them.
@@ -77,6 +82,11 @@
 
 ### Fixed
 
+- **Kotlin: a nested class whose primary constructor is on the next line**
+  (`class Builder` + newline + `internal constructor(…)`) no longer turns the rest of
+  the file into one parse error. Its symbols, `--ast` matches and callers were lost:
+  kotlinpoet writes 5 of its 125 files so (`TypeSpec`, `FileSpec`, `PropertySpec`,
+  `ParameterSpec`, `TypeAliasSpec`).
 - **`rfx mcp` and `rfx serve` no longer answer `stale` forever after an upgrade.** A
   `.reflex/` written by an older release was never rebuilt by a server: every answer
   said `can_trust_results: false` until someone ran `rfx index` by hand, and the

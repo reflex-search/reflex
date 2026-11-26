@@ -43,8 +43,11 @@ import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": ".", "jsoup": "src"}
+SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src"}
 JAVA_CARE = ("src/main/java/", "src/test/java/")
+# kotlinpoet: the JVM target's sources and Kotlin tests (the key's `count`); the JS and
+# Wasm sources, the Java tests and the interop modules are don't-care.
+KT_CARE = ("kotlinpoet/src/commonMain/", "kotlinpoet/src/jvmMain/", "kotlinpoet/src/jvmTest/kotlin/")
 # click: 179 of the 305 key sites are in tests/, so the scope is the whole tree; no test
 # runs docs/ or examples/, so the runtime key is silent there (don't-care).
 PY_CARE = ("src/", "tests/")
@@ -105,7 +108,8 @@ def main() -> None:
         if k["where"].rsplit(":", 1)[0] in ign:
             continue
         care = {"python": lambda f: f.startswith(PY_CARE),
-                "java": lambda f: f.startswith(JAVA_CARE)}.get(k["lang"], lambda f: True)
+                "java": lambda f: f.startswith(JAVA_CARE),
+                "kotlin": lambda f: f.startswith(KT_CARE)}.get(k["lang"], lambda f: True)
         dispatch = set(k.get("dispatch_sites", []))
         dc = lambda xs: {x for x in xs if x.rsplit(":", 1)[0] not in ign and care(x) and x not in dispatch}
         want = dc(k["sites"])

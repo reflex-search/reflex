@@ -768,3 +768,125 @@ Maven offline). Cost is API-equivalent (Max plan). Binary: `rfx-step6c` (2026-11
 - Arm L never called the LSP tool (0 calls in 24 sessions), as in every language.
 - Not tuned (held questions): a guard that tests a constant array of tag names
   (`inSorted(name, InBodyStartToHead)`) could add the array's strings to `likely`.
+
+## Step 6b: Kotlin L2 and L3 (started 2026-11-26, 2.3.1 dev)
+
+### Corpus and keys (`ml_keys.py`, 2026-11-26)
+
+- **kotlinpoet** `2.4.0` (`97e504bbcece8100b653c5d7d7cd1bba0a55b0b3`): Kotlin
+  Multiplatform, the JVM target only. 9.0k lines of main code (`commonMain` +
+  `jvmMain`, 40 files), 21.8k of tests (`jvmTest`), 1,006 JUnit 4 tests (11.6 s; 74 s
+  with a cold compile). Gradle 9.7.1 (the wrapper), JDK 21, Kotlin 2.4.20. The JS and
+  Wasm sources, the two Java test files and the `interop/` modules are don't-care.
+- **Candidates:** the usual rule (5–30 whole-word uses in 2+ files) but a name may be
+  defined up to 6 times (`max_defs`): kotlinpoet's builders repeat names
+  (`addModifiers` in each `Builder`), and "defined once" left 42 candidates; with 6,
+  141. Left out: `override` (its calls on the library base type are not the compiler's
+  uses of it), `operator` (it runs without its name), `expect` / `actual`, local and
+  already `@Deprecated` functions. 445 of the 641 functions have an `= expr` body.
+- **Definitions** (`ml/KtDefs.java`): the Kotlin compiler's own parser (PSI, from
+  `kotlin-compiler-embeddable` 2.4.20), never Reflex's grammar.
+- **Callers keys** (`tasks/ml_callers_keys_kotlinpoet.json`): every candidate is
+  marked `@kotlin.Deprecated("rfxkey:N")` and the main and test sources compile once
+  (init script `rfx-init.gradle` turns `allWarningsAsErrors` off); each deprecation
+  warning is a use the compiler resolved to that function. The caller is the named
+  function around it, else the named class or object (JavaUses' rule; `KtDefs
+  callers`). A use inside another marked function is still reported (48 such sites).
+  141 keys, 126 with 1–25 sites (64 tune, 62 held). Hand check of 5 keys against
+  `rg -w`: no line in the key alone; every `rg`-only line is a same-name property,
+  parameter or string, a definition, an import, a test of the same name, or another
+  overload or extension receiver (`delegate(CodeBlock)`, `KClass<*>.plusParameter`).
+- **Tests keys** (`tasks/ml_tests_keys_kotlinpoet.json`): one test run marks every
+  candidate at once (`rfxprobe.rfxHit("N")` at the start of the body; an `= expr`
+  body becomes `= rfxHit("N").let { _ -> expr }`). The init script runs the JUnit 4
+  tests on the JUnit Platform (vintage engine 5.13.4), so that a launcher listener
+  names the running test (`Class#method`). A test is the line of its `fun` name; an
+  inherited test is the line in the one file that defines it; Java tests are left out
+  (`java_tests`). 129 probes with tests, 100 with ≤ 60 (50 tune, 50 held); none
+  unlocated. Both keys in 1.5 minutes.
+- **Arm L:** JetBrains kotlin-lsp 271.2085.0 (the standalone Linux archive,
+  `plugins/lsp-kotlin`). It answered references to `useSiteTarget` after 50 s: the
+  key's 11 sites and the `interop/` uses.
+
+### Gates, stated before the Kotlin spec exists (2026-11-26)
+
+- Baseline: plain `refs` site F1 **0.580** tune, **0.604** held (jsoup 0.899 / 0.885:
+  the repeated names); `--at` errors on all.
+- **L2 (held, scored once, blind):** `--at` site F1 ≥ **0.95** and recall ≥ **0.95**;
+  above plain refs.
+- **L3 (held, blind first score reported):** walk recall ≥ **0.95** (Java's gate;
+  Kotlin has written types).
+- **Live (deciding):** a Sonnet 5.5 round S vs A and L (kotlin-lsp) meets D5.
+
+### Results (2026-11-26, 2.3.1 dev, `src/bind/kotlin.rs`)
+
+| half | plain F1 | `--at` F1 | +poss | recall | callers | possible lines | errors |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| tune (64 keys; first 0.917 / recall 0.907) | 0.580 | 1.000 | 1.000 | 1.000 | 0.988 | 0 | 0 |
+| **held (62 keys, blind, once)** | 0.604 | **0.995** | 0.979 | **0.991** | 0.979 | 23 | 0 |
+
+| walk | probes | recall | F1 | likely-first F1 | slowest |
+| --- | --- | --- | --- | --- | --- |
+| tune, ≤ 60 tests (first 0.940 / 0.777) | 50 | 0.990 | 0.791 | 0.818 | 4.6 s |
+| tune, all | 65 | 0.960 | 0.738 | 0.687 | |
+| **held, ≤ 60 tests (blind, once)** | 50 | **0.972** | 0.925 | 0.924 | 4.6 s |
+| held, all | 64 | 0.977 | 0.878 | 0.765 | |
+
+**L2 and L3 gates met.** What the spec reads:
+- Declared and inferred types: `val x = f()`, `lazy { }`, lambda parameters and `it`
+  (scope functions, `map`/`forEach` element types), destructuring (`Pair`, `Entry`,
+  `Triple`, `KTypeProjection`), smart casts (`is`, `!= null`), `kotlin.reflect`
+  (`typeOf<T>()`, `KParameter.type`).
+- Lookup: a member wins over an extension; extensions by receiver (most specific
+  wins); overloads by argument count and types, named arguments, a `vararg` given an
+  array (`parameters = arrayOf(x)`), trailing lambdas; Kotlin prefers the overload
+  that needs no default. Constructor parameters are visible only in property
+  initializers, `init` blocks and supertype arguments.
+- Grammar quirks (tree-sitter-kotlin-ng): `f(x) { }` is a call of a call; a prefix
+  operator binds to the first primary (`!x.m()` = `(!x).m()`); `class B` + newline +
+  `internal constructor` is rewritten before parsing (`parsers::kotlin::grammar_text`).
+- L3: JUnit hooks (`@BeforeEach`, `@Before`, …) run for each test of their class;
+  guards from `if`/`when`/`?:`/`&&`, early exits (`return`, `require`, `check`,
+  `val y = x ?: return`).
+- Walk time: one `Cx` (parsed files, types, resolutions, callers) kept per process and
+  root; its files' (size, mtime) are rechecked at most once per second, as the
+  freshness memo. `nestedClass` (212 functions, 748 tests): 26.3 s → 4.4 s.
+- Held misses, not tuned: `deepEquals` (tests reach it only through `==`, recall 0);
+  `addFileComment` (2 of `TaggableTest`); L2 `escapeIfNecessary`, `isOneOf`,
+  `joinToCode`, `addFileComment`.
+- Precision limit: a `CodeWriter` internal reaches every test (871 listed, 2–33 run).
+
+### Live: Sonnet 5.5, tests sessions (kotlinpoet held, 2 × 8 questions), 6 trials per arm
+
+Prompt kind: "List each test function (a `@Test` function, or `@ParameterizedTest` and
+the like; one in a nested class too) by the line of its `fun`". Graded by
+`session_bench.grade_java_tests` with `KOTLIN_FUN` / `KOTLIN_CLASS` (all 882 key test
+lines match the header rule). Probes with more than 60 key tests are left out. Arm L
+loads `plugins/lsp-kotlin` (kotlin-lsp 271.2085.0 on JDK 21). Cost is API-equivalent
+(Max plan). Binary: `rfx-step6k` (2026-11-26). Before the round: Rust byte gate 0 of
+938 differ; fzf, gin, hono, click, jsoup `--at` and walk scores identical to
+`rfx-step6c`; 1,594 tests pass.
+
+| Round | Arm | Cost vs A (median) | Accuracy | Mean cost per session |
+| --- | --- | --- | --- | --- |
+| 1 | A | 1.00× | 0.983 | $0.557 |
+| 1 | L | 1.06× | 0.970 | $0.531 |
+| 1 | S | 1.03× | 0.973 | $0.552 |
+| 2 | A | 1.00× | 0.979 | $0.533 |
+| 2 | L | 1.07× | 0.961 | $0.511 |
+| 2 | S | 0.86× | 0.979 | $0.502 |
+| **pooled (12)** | A | 1.00× | 0.981 | |
+| **pooled (12)** | L | 1.07× | 0.965 | |
+| **pooled (12)** | S | **0.98×** | **0.976** | |
+
+- **D5 not met** (≤ 0.85× at equal or better accuracy, or +0.05 accuracy at ≤ 1.0×).
+  S is at parity: session 1 $0.336 vs A $0.351 (0.996 both), session 2 $0.789 vs
+  $0.787 (0.956 vs 0.967).
+- Grep is strong here: A spends $0.53 per 8 questions (jsoup: $1.31) at 0.981.
+  kotlinpoet's tests name the builder functions they call, so `grep` + reading finds
+  them. The headroom is cost only.
+- Where S loses (held, not tuned): `replaceAll` (24 key tests). The walk lists 911;
+  the guard `if (inline)` reads a parameter of `emit` that its callers set
+  (`emitAnnotations(inline = true)`), so `likely` gets no guard word, and S filters by
+  reading tests (about 20 grep/sed calls).
+- Arm L never called the LSP tool (0 calls in 48 sessions).

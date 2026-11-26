@@ -72,7 +72,7 @@ HERE = Path(__file__).resolve().parent
 SESSIONS_JSON = HERE / "tasks" / "sessions.json"
 WORK = Path(os.environ.get("SESSION_BENCH_WORK", "/scratch/cache/session-bench"))
 SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "src", "gin": ".",
-          "hono": "src", "click": ".", "jsoup": "src"}
+          "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src"}
 # A TypeScript test: an `it(…)` / `test(…)` call (`it.each(t)("x", fn)`, `test.skip(…)`).
 TS_TEST_START = re.compile(r"^\s*(it|test|specify)\b[\w.]*\s*[(`]")
 # Where `run` writes transcripts; set SESSION_BENCH_RESULTS to run two waves at once.
@@ -517,6 +517,8 @@ def tests_prompt(key: dict, scope: str) -> str:
                    "parametrized test counts once) by the line of its `def`"),
         "java": ("(a `@Test` method, or `@ParameterizedTest` and the like; one in a `@Nested` "
                  "class too) by the line of its name"),
+        "kotlin": ("(a `@Test` function, or `@ParameterizedTest` and the like; one in a nested "
+                   "class too) by the line of its `fun`"),
     }[key.get("lang", "rust")]
     return (f"I plan to change the function `{key['name']}` defined at `{key['where']}`. Which "
             f"unit tests under {where} run it, directly or through other functions? List each "
@@ -577,6 +579,8 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
         return grade_py_tests(want, ans, tree)
     if step.get("key", {}).get("lang") == "java":
         return grade_java_tests(want, ans, tree)
+    if step.get("key", {}).get("lang") == "kotlin":
+        return grade_java_tests(want, ans, tree, KOTLIN_FUN, KOTLIN_CLASS)
     if go:
         # Files the default Go build ignores (`//go:build tcell`) never run.
         from score_ml_at import go_ignored
@@ -671,16 +675,26 @@ JAVA_METHOD = re.compile(
     r"^\s*(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:public|protected|private|static|final|synchronized|"
     r"abstract|default)\s+)*(?:<[^>]+>\s+)?[\w<>\[\],.?]+(?:<[^>]*>)?(?:\[\])*\s+(\w+)\s*\(")
 JAVA_NOT_TYPE = re.compile(r"^\s*(return|new|else|throw|case|yield)\b")
+JAVA_CLASS = re.compile(r"^\s*(?:[\w@]+\s+)*(?:class|interface|enum|record)\s")
+# Kotlin: a `fun` line (annotations, modifiers, type parameters, a receiver, a
+# backticked name); a class, object or interface header.
+KOTLIN_FUN = re.compile(
+    r"^\s*(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:public|protected|private|internal|override|open|"
+    r"suspend|inline|final|abstract)\s+)*fun\s+(?:<[^>]+>\s+)?(?:[\w.<>?]+\.)?(?:\w+|`[^`]+`)\s*\(")
+KOTLIN_CLASS = re.compile(
+    r"^\s*(?:[\w@]+\s+)*(?:class|interface|object)\s|^\s*companion\s+object\b")
 
 
-def grade_java_tests(want: set[str], ans, tree: Path) -> float:
-    """F1 for a Java tests question. A test is the line of its method's name. An
-    answered annotation line counts as the method below it; a line inside a method (in
-    a lambda or a local class in it too) counts as the outermost method around it."""
+def grade_java_tests(want: set[str], ans, tree: Path, method: re.Pattern = JAVA_METHOD,
+                     cls: re.Pattern = JAVA_CLASS) -> float:
+    """F1 for a Java (or, with Kotlin's `method` and `cls`, Kotlin) tests question. A
+    test is the line of its method's name. An answered annotation line counts as the
+    method below it; a line inside a method (in a lambda or a local class in it too)
+    counts as the outermost method around it."""
     files: dict[str, list[str]] = {}
     got = set()
     indent = lambda s: len(s.expandtabs(4)) - len(s.expandtabs(4).lstrip())
-    header = lambda t: bool(JAVA_METHOD.match(t)) and not JAVA_NOT_TYPE.match(t)
+    header = lambda t: bool(method.match(t)) and not JAVA_NOT_TYPE.match(t)
     for a in ans if isinstance(ans, list) else []:
         loc = norm_loc(a)
         if ":" not in loc:
@@ -708,7 +722,7 @@ def grade_java_tests(want: set[str], ans, tree: Path) -> float:
                 lim = indent(u)
                 if header(u):
                     found = k
-                if re.match(r"^\s*(?:[\w@]+\s+)*(?:class|interface|enum|record)\s", u):
+                if cls.match(u):
                     break
             n = found or n
         got.add(f"{path}:{n}")
