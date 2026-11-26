@@ -43,6 +43,8 @@ def main() -> None:
     ap.add_argument("--half", default="tune", choices=["tune", "held", "all"])
     ap.add_argument("--keys", default=str(HERE / "tasks" / "ml_tests_keys.json"))
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--max-tests", type=int, default=0,
+                    help="also print the scores of the probes with at most this many key tests")
     args = ap.parse_args()
     probes = json.loads(Path(args.keys).read_text())["probes"]
     rows, ignored = [], {}
@@ -82,6 +84,11 @@ def main() -> None:
         print(f"{repo} ({args.half}): {len(rs)} probes; recall {m('recall'):.3f}, F1 {m('f1'):.3f}, "
               f"likely-first F1 {m('likely'):.3f}; errors {errs}; max {max(r['secs'] for r in rs):.1f}s",
               flush=True)
+        small = [r for r in rs if args.max_tests and len(r["want"]) <= args.max_tests]
+        if small:
+            m = lambda f: statistics.mean(r[f] for r in small)
+            print(f"{repo} ({args.half}, <= {args.max_tests} tests): {len(small)} probes; recall "
+                  f"{m('recall'):.3f}, F1 {m('f1'):.3f}, likely-first F1 {m('likely'):.3f}", flush=True)
 
 
 if __name__ == "__main__":

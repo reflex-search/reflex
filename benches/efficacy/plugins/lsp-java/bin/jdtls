@@ -1,0 +1,10 @@
+#!/bin/sh
+# Bench arm L on Java: JDT.LS 1.63.0 (/scratch/cache/jdtls) on JDK 25 (1.63 needs 25). A per-tree data
+# directory, and a private user.home whose Maven settings read /scratch/cache/m2 offline
+# (the repository `mvn test` filled for ml_keys.py), so nothing is written under ~.
+JAVA_HOME=/scratch/cache/jdk25; export JAVA_HOME
+d=/scratch/cache/jdtls-data/$(pwd | sha1sum | cut -c1-16)
+exec python3 /scratch/cache/jdtls/bin/jdtls --java-executable="$JAVA_HOME/bin/java" \
+  --jvm-arg=-Duser.home=/scratch/cache/jdtls-home \
+  --jvm-arg=-Dmaven.repo.local=/scratch/cache/m2 \
+  -data "$d" "$@"

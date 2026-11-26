@@ -24,7 +24,10 @@ Keys with 1-25 sites only (the rule of the Rust keys).
 
 Python (click): the key is the runtime callers (a lower bound: only the lines the
 tests run), so a true site no test reaches counts as an extra; `recall` is printed
-too. Lines outside src/ and tests/ are don't-care. gin
+too. Lines outside src/ and tests/ are don't-care. Java (jsoup,
+tasks/ml_callers_keys_jsoup.json, from javac): a call javac resolves to a method the
+key's method overrides (a call on a base type) may run it, so those `dispatch_sites`
+are don't-care, as are the `java11` overlays. gin
 (tasks/ml_callers_keys_gin.json) is a second Go corpus held out whole: `--half all`.
 
   score_ml_at.py [--rfx PATH] [--repos fzf] [--half tune|held|all] [-v]
@@ -40,7 +43,8 @@ import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": "."}
+SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": ".", "jsoup": "src"}
+JAVA_CARE = ("src/main/java/", "src/test/java/")
 # click: 179 of the 305 key sites are in tests/, so the scope is the whole tree; no test
 # runs docs/ or examples/, so the runtime key is silent there (don't-care).
 PY_CARE = ("src/", "tests/")
@@ -100,8 +104,10 @@ def main() -> None:
         ign = ignored.get(k["repo"], set())
         if k["where"].rsplit(":", 1)[0] in ign:
             continue
-        care = (lambda f: f.startswith(PY_CARE)) if k["lang"] == "python" else (lambda f: True)
-        dc = lambda xs: {x for x in xs if x.rsplit(":", 1)[0] not in ign and care(x)}
+        care = {"python": lambda f: f.startswith(PY_CARE),
+                "java": lambda f: f.startswith(JAVA_CARE)}.get(k["lang"], lambda f: True)
+        dispatch = set(k.get("dispatch_sites", []))
+        dc = lambda xs: {x for x in xs if x.rsplit(":", 1)[0] not in ign and care(x) and x not in dispatch}
         want = dc(k["sites"])
         plain = refs(args.rfx, tree, k["name"], scope, None)
         plain_sites = dc({loc(r) for r in plain.get("references", [])}) - {k["where"]}

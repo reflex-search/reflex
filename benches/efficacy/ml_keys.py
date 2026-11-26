@@ -15,9 +15,13 @@ How each runner names the test that ran the marker:
   its file, its line with `--includeTaskLocation`, its full name) to a file.
 - Python (pytest): the marker appends `PYTEST_CURRENT_TEST` to a file. A fixture's
   setup counts for its test.
+- Java (JUnit 5, step 6): an auto-detected extension (`ml/RfxProbe.java`, copied into
+  the key work copy's tests) puts the running test's `Class#method` in the system
+  property `rfx.test` before each test (its `@BeforeEach` methods count for it); the
+  marker appends it to a file. Code run in `@BeforeAll` names no test.
 
 A test is keyed by the line of its definition: `func TestX`, the `it(`/`test(` call,
-the `def test_x`. A test that cannot be located drops the question, as in
+the `def test_x`, the name of a `@Test` method. A test that cannot be located drops the question, as in
 tests_keys.py. Candidates follow session_bench.candidates: a name defined once in the
 scope, with 5-30 whole-word occurrences in 2+ files.
 
@@ -57,8 +61,36 @@ REPOS = {
              "test": ["node_modules/.bin/vp", "test", "--run", "--project", "main", "src"]},
     "click": {"lang": "python", "scope": "src/click", "count": ["src", "tests"],
               "test": [".venv/bin/pytest", "-q", "-p", "no:cacheprovider", "-p", "no:randomly"]},
+    # Java (step 6). The `java11` overlays (the HTTP client) are left out of scope and count.
+    "jsoup": {"lang": "java", "scope": "src/main/java", "count": ["src/main/java", "src/test/java"],
+              "test": [f"{os.environ.get('MAVEN_HOME', '/scratch/cache/maven')}/bin/mvn", "-B", "-o", "-q",
+                       "test", f"-Dmaven.repo.local={os.environ.get('M2_REPO', '/scratch/cache/m2')}"]},
 }
-RG_TYPE = {"go": "go", "ts": "ts", "python": "py"}
+RG_TYPE = {"go": "go", "ts": "ts", "python": "py", "java": "java"}
+JAVA_HOME = os.environ.get("JAVA_HOME_21", "/scratch/cache/jdk21")
+JAVA_ENV = {**os.environ, "JAVA_HOME": JAVA_HOME, "PATH": f"{JAVA_HOME}/bin:" + os.environ.get("PATH", "")}
+
+
+def java_classpath(tree: Path) -> str:
+    """The test classpath (Maven's), cached next to the work copy."""
+    cache = tree.parent / f"{tree.name}-cp.txt"
+    if not cache.exists():
+        subprocess.run([REPOS[tree.name]["test"][0], "-B", "-o", "-q", "dependency:build-classpath",
+                        REPOS[tree.name]["test"][-1], f"-Dmdep.outputFile={cache}", "-Dmdep.includeScope=test"],
+                       cwd=tree, env=JAVA_ENV, check=True, capture_output=True)
+    return cache.read_text().strip()
+
+
+def java_probe_setup(tree: Path) -> None:
+    """Put the JUnit extension that names the running test into the work copy's tests
+    (untracked files: `clean` ignores them)."""
+    pkg = tree / "src" / "test" / "java" / "rfxprobe"
+    pkg.mkdir(parents=True, exist_ok=True)
+    (pkg / "RfxProbe.java").write_text((HERE / "ml" / "RfxProbe.java").read_text())
+    res = tree / "src" / "test" / "resources"
+    (res / "META-INF" / "services").mkdir(parents=True, exist_ok=True)
+    (res / "META-INF" / "services" / "org.junit.jupiter.api.extension.Extension").write_text("rfxprobe.RfxProbe\n")
+    (res / "junit-platform.properties").write_text("junit.jupiter.extensions.autodetection.enabled=true\n")
 
 
 # ---------------------------------------------------------------------------
@@ -106,6 +138,10 @@ def defs(repo: str, tree: Path) -> list[dict]:
     r = REPOS[repo]
     if r["lang"] == "python":
         return py_defs(tree, r["scope"])
+    if r["lang"] == "java":
+        out = subprocess.run(["java", str(HERE / "ml" / "JavaUses.java"), "defs", str(tree), r["scope"]],
+                             capture_output=True, text=True, check=True, env=JAVA_ENV).stdout
+        return [json.loads(l) for l in out.splitlines()]
     if r["lang"] == "go":
         cmd = ["go", "run", str(HERE / "ml" / "godefs.go"), str(tree / r["scope"])]
     else:
@@ -142,6 +178,20 @@ def candidates(repo: str, tree: Path) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def with_marker(lang: str, src: bytes, d: dict, markfile: str) -> bytes:
+    if lang == "java":
+        # `body` is a char offset (javac's). Java 8 API only (jsoup builds for 8). One
+        # line per test: a system property remembers the tests already written.
+        t = src.decode()
+        b = d["body"]
+        assert t[b - 1] == "{", (d, t[b - 1])
+        m = ('{ String __rfx = System.getProperty("rfx.test"); '
+             'if (__rfx != null && System.getProperty("rfx.seen." + __rfx) == null) { '
+             'System.setProperty("rfx.seen." + __rfx, "1"); try { java.nio.file.Files.write('
+             f'java.nio.file.Paths.get({json.dumps(markfile)}), (__rfx + "\\n").getBytes('
+             'java.nio.charset.StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, '
+             'java.nio.file.StandardOpenOption.APPEND); } catch (java.io.IOException __e) { '
+             'throw new java.io.UncheckedIOException(__e); } } }')
+        return (t[:b] + m + t[b:]).encode()
     if lang == "go":
         b = d["body"]
         assert src[b - 1:b] == b"{", (d, src[b - 1:b])
@@ -193,7 +243,7 @@ def run(repo: str, tree: Path, markfile: str) -> tuple[set[str] | None, str, dic
     reached, failed, marks_seen, tail = set(), False, 0, collections.deque(maxlen=200)
     t0 = time.time()
     proc = subprocess.Popen(cmd, cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, errors="replace")
+                            text=True, errors="replace", env=JAVA_ENV if r["lang"] == "java" else None)
     try:
         for l in proc.stdout:
             if r["lang"] != "go" or MARK not in l:
@@ -227,6 +277,8 @@ def run(repo: str, tree: Path, markfile: str) -> tuple[set[str] | None, str, dic
         return None, raw, {}
     # split("\n"), not splitlines(): a test name can hold U+2028.
     marks = Path(markfile).read_text().split("\n")[:-1] if Path(markfile).exists() else []
+    if r["lang"] == "java":
+        return set(marks), raw, {}
     if r["lang"] == "ts":
         reached = set()
         for m in marks:
@@ -264,6 +316,27 @@ def locate(repo: str, tree: Path, tid: str, locs: dict, cache: dict) -> str | No
         if kind != "test" or not path or not line:
             return None
         return f"{os.path.relpath(path, tree)}:{line}"
+    if lang == "java":
+        # org.jsoup.nodes.ElementTest$Nested#method: the file of the top-level class,
+        # the method's name line (in the nested class when there is one).
+        cls, meth = tid.split("#", 1)
+        top, *nested = cls.split("$")
+        rel = None
+        for d in ("src/test/java", "src/test/java11"):
+            cand = f"{d}/{top.replace('.', '/')}.java"
+            if (tree / cand).exists():
+                rel = cand
+        if rel is None:
+            return None
+        lines = (tree / rel).read_text().split("\n")
+        start = 0
+        for n in nested:
+            start = next((i for i in range(start, len(lines))
+                          if re.search(rf"\b(class|interface|record|enum)\s+{re.escape(n)}\b", lines[i])), None)
+            if start is None:
+                return None
+        hits = [i for i in range(start, len(lines)) if re.search(rf"\bvoid\s+{re.escape(meth)}\s*\(", lines[i])]
+        return f"{rel}:{hits[0] + 1}" if hits and (nested or len(hits) == 1) else None
     # python: tests/test_x.py::Class::test_name[params]
     # A parametrize id can hold `::` itself: drop the `[...]` part first.
     parts = re.sub(r"\[.*\]$", "", tid).split("::")
@@ -316,6 +389,12 @@ def checker_uses(repo: str, tree: Path) -> dict[str, list[dict]]:
     """`path:line` of each definition -> every use the type checker resolves to it
     (ml/gouses, ml/tsuses.cjs): [{file, line, caller}]."""
     r = REPOS[repo]
+    if r["lang"] == "java":
+        out = subprocess.run(["java", str(HERE / "ml" / "JavaUses.java"), "uses", str(tree), r["scope"],
+                              java_classpath(tree), *r["count"]],
+                             capture_output=True, text=True, check=True, env=JAVA_ENV).stdout
+        rows = [json.loads(l) for l in out.splitlines()]
+        return {f"{d['file']}:{d['line']}": {"uses": d["uses"], "dispatch": d["dispatch_uses"]} for d in rows}
     if r["lang"] == "go":
         cmd, cwd = ["go", "run", ".", str(tree), r["scope"]], HERE / "ml" / "gouses"
     else:
@@ -335,10 +414,19 @@ def callers_key(repo: str, tree: Path, d: dict, uses: dict | None) -> dict:
     base = {"name": d["name"], "where": where, "recv": d["recv"], "lang": r["lang"]}
     inside = lambda f: any(c == "." or f == c or f.startswith(c + "/") for c in r["count"])
     if r["lang"] != "python":
-        us = [u for u in uses.get(where, []) if inside(u["file"])]
-        return {**base, "source": "checker", "sites": sorted({f"{u['file']}:{u['line']}" for u in us}),
+        u_all = uses.get(where, [])
+        # Java: calls javac resolves to a method this one overrides may run it (a call
+        # on a base type): `dispatch_sites`, don't-care for a scorer.
+        dispatch = []
+        if isinstance(u_all, dict):
+            u_all, dispatch = u_all["uses"], u_all["dispatch"]
+        us = [u for u in u_all if inside(u["file"])]
+        sites = sorted({f"{u['file']}:{u['line']}" for u in us})
+        extra = {"dispatch_sites": sorted({f"{u['file']}:{u['line']}" for u in dispatch if inside(u["file"])}
+                                          - set(sites))} if r["lang"] == "java" else {}
+        return {**base, "source": "checker", "sites": sites,
                 "callers": sorted({u["caller"] for u in us if u["caller"]}),
-                "site_callers": {f"{u['file']}:{u['line']}": u["caller"] for u in us}}
+                "site_callers": {f"{u['file']}:{u['line']}": u["caller"] for u in us}, **extra}
     f = tree / d["file"]
     src = f.read_bytes()
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
@@ -423,6 +511,8 @@ def main() -> None:
     for repo in args.repos:
         tree = KEYS_WORK / repo
         clean(tree)
+        if REPOS[repo]["lang"] == "java":
+            java_probe_setup(tree)
         probes = [p for p in done["probes"] if p["repo"] == repo]
         # A probe that failed to locate a test is tried again (the locator may be fixed).
         probes = [p for p in probes if p.get("skip") != "unlocated"]

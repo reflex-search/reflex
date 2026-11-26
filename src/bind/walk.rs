@@ -79,7 +79,7 @@ fn forwards(root: &Path, path: &str, line: usize, callee: &str) -> bool {
 }
 
 /// Most functions a `tests` walk visits (tests not counted).
-const WALK_FUNCTIONS: usize = 300;
+pub(crate) const WALK_FUNCTIONS: usize = 300;
 /// A function with more uses outside tests than this is a hub (runtime setup,
 /// `block_on`): the walk keeps its uses inside tests and goes past only its callers in
 /// test code (`bind::in_test_code`). ripgrep's `search_reader` (116 uses, 109 in tests) is not one: its 7 other
@@ -313,7 +313,7 @@ pub(crate) fn walk_tests(
     let (at_path, at_line) = crate::bind::parse_at(at)?;
     let Some(spec) = crate::bind::spec_for(&at_path).filter(|s| s.walks()) else {
         anyhow::bail!(
-            "at: the tests walk runs on Rust, Go, TypeScript, JavaScript and Python definitions only for now ({at_path})"
+            "at: the tests walk runs on Rust, Go, TypeScript, JavaScript, Python and Java definitions only for now ({at_path})"
         );
     };
     let rows_of = |name: &str| -> Result<Vec<(String, usize)>> {
@@ -457,30 +457,37 @@ pub(crate) fn walk_tests(
                             });
                         }
                     }
-                    crate::bind::Verdict::This => {
-                        if let (Some(c), Some(cl)) = (&l.caller, l.caller_line) {
-                            edges.push(WalkEdge {
-                                caller: c.clone(),
-                                caller_line: cl,
-                                caller_test: l.caller_test,
-                                path: l.path.clone(),
-                                line: l.line,
-                            });
+                    // A `Possible` line with `dispatch` calls through an interface or base
+                    // type the target's type satisfies, and runs it: gin's tests reach
+                    // `Engine.ServeHTTP` only through `PerformRequest(r http.Handler, …)`
+                    // (2026-11-24).
+                    crate::bind::Verdict::This | crate::bind::Verdict::Possible
+                        if l.verdict == crate::bind::Verdict::This || l.dispatch =>
+                    {
+                        let Some((c, cl)) = l.caller.as_ref().zip(l.caller_line) else {
+                            continue;
+                        };
+                        // A per-test hook (JUnit `@BeforeEach`) runs for each test of its
+                        // class; the runner calls it, so it has no callers of its own.
+                        if let Some(tests) = spec.hook_tests(root, &l.path, cl) {
+                            for (t, tl) in tests {
+                                edges.push(WalkEdge {
+                                    caller: t,
+                                    caller_line: tl,
+                                    caller_test: true,
+                                    path: l.path.clone(),
+                                    line: l.line,
+                                });
+                            }
+                            continue;
                         }
-                    }
-                    // A call through an interface the target's type satisfies runs
-                    // it: gin's tests reach `Engine.ServeHTTP` only through
-                    // `PerformRequest(r http.Handler, …)` (2026-11-24).
-                    crate::bind::Verdict::Possible if l.dispatch => {
-                        if let (Some(c), Some(cl)) = (&l.caller, l.caller_line) {
-                            edges.push(WalkEdge {
-                                caller: c.clone(),
-                                caller_line: cl,
-                                caller_test: l.caller_test,
-                                path: l.path.clone(),
-                                line: l.line,
-                            });
-                        }
+                        edges.push(WalkEdge {
+                            caller: c.clone(),
+                            caller_line: cl,
+                            caller_test: l.caller_test,
+                            path: l.path.clone(),
+                            line: l.line,
+                        });
                     }
                     crate::bind::Verdict::Possible => {
                         if let (Some(c), Some(cl)) = (&l.caller, l.caller_line) {
@@ -505,6 +512,8 @@ pub(crate) fn walk_tests(
                         }
                     }
                     crate::bind::Verdict::Other => {}
+                    // Taken by the arm with `dispatch` above.
+                    crate::bind::Verdict::This => {}
                 }
             }
             let t = &binding.target;
@@ -591,7 +600,20 @@ pub(crate) fn walk_tests(
                 maybe_hop = true;
             }
             // Tests calling it directly are listed, not walked, so they do not count.
-            let hub = edges.iter().filter(|e| !e.caller_test).count() > HUB_USES;
+            // `Spec::hub_by_callers`: nor do more calls from one function, or calls from a
+            // function the walk has seen.
+            let hub = if spec.hub_by_callers() {
+                edges
+                    .iter()
+                    .filter(|e| !e.caller_test)
+                    .map(|e| format!("{}:{}", e.path, e.caller_line))
+                    .filter(|l| !seen.contains(l))
+                    .collect::<HashSet<_>>()
+                    .len()
+                    > HUB_USES
+            } else {
+                edges.iter().filter(|e| !e.caller_test).count() > HUB_USES
+            };
             if hub && !hopped_again && !last {
                 hubs.push(json!({
                     "fn": name,
@@ -704,7 +726,7 @@ pub(crate) fn walk_tests(
                     next.push((e.caller, loc));
                     continue;
                 }
-                if seen.len() > WALK_FUNCTIONS {
+                if seen.len() > spec.walk_functions() {
                     stopped = Some("functions");
                     if !doubt {
                         cut.insert(loc.clone());

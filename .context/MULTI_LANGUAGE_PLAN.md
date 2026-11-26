@@ -647,3 +647,124 @@ test, or in a function nested in it, counts as that test (checked on every line 
   0.982 / 0.806; hono tune 0.843 / 0.783, held 0.872 / 0.741 (recall / F1). `--at`
   held: fzf 1.000, gin 1.000, hono 0.965 (site F1).
 - Full suite: 1,582 passed, 0 failed (`test_is_git_repo` skipped).
+
+## Step 6a: Java L2 and L3 (started 2026-11-25, 2.3.1 dev)
+
+### Corpus and keys (`ml_keys.py`, 2026-11-25)
+
+- **jsoup** `jsoup-1.24.1` (`5e3c2843106967cba8ac1b12e6f821518fb2f5d2`): 31.5k lines of
+  `src/main/java` (102 files), 34k of tests, 2,631 JUnit 5 unit tests (`mvn test`, 30 s).
+  JDK 21 and Maven 3.10.0 from nixpkgs (`/scratch/cache/jdk21`, `/scratch/cache/maven`).
+  The `java11` overlays (the HTTP client) are out of scope and don't-care.
+- **Callers keys** (`tasks/ml_callers_keys_jsoup.json`): `ml/JavaUses.java` runs javac
+  (`analyze`) over main and test code and resolves every call and method reference.
+  A call resolved to a method the key's method overrides (a call on a base type) is a
+  `dispatch_site`: don't-care, since it may run it. 150 keys, 142 with 1–25 sites
+  (66 tune, 76 held). Hand check of 3 keys against grep: every line right.
+- **Tests keys** (`tasks/ml_tests_keys_jsoup.json`): a marker at the start of the
+  method body; an auto-detected JUnit extension (`ml/RfxProbe.java`) names the
+  running test (`Class#method`, its `@BeforeEach` included). A test is the line of its
+  method name.
+
+### Gates, stated before the Java spec exists (2026-11-25)
+
+- Baseline: plain `refs` site F1 **0.899** tune, **0.885** held; `--at` errors on all.
+- **L2 (held, scored once, blind):** `--at` site F1 ≥ **0.95** and recall ≥ **0.95**
+  (Go reached 1.000, TypeScript 0.965); above plain refs.
+- **L3 (held, blind first score reported):** walk recall ≥ **0.95** (the step 3 gate;
+  Java has written types, as Go does).
+- **Live (deciding):** a Sonnet 5.5 round S vs A and L (jdtls) meets D5.
+
+### L2 result (`src/bind/java.rs`, 2026-11-25, 2.3.1 dev)
+
+| half | keys | plain F1 | `--at` F1 | `--at` recall | callers |
+| --- | --- | --- | --- | --- | --- |
+| tune, first build | 66 | 0.899 | 0.969 | 0.961 | 0.966 |
+| tune, tuned | 66 | 0.899 | **1.000** | 1.000 | 0.988 |
+| held, **blind first** | 76 | 0.885 | **0.989** | **0.982** | 0.986 |
+| held, after fixes (not blind) | 76 | 0.885 | 1.000 | 1.000 | 0.996 |
+
+Gate met on the blind score (≥ 0.95 both). What the tune half needed: a static import
+of a field (`BufferPool`) and of a nested class; type arguments carried through project
+superclasses (`Elements extends Nodes<Element>`, `Nodes<T> extends ArrayList<T>`, so
+`ps.get(0)` is an `Element`); member types inherited from an interface (`Method` of
+`Connection`); type-parameter bounds (`T extends Node`); a lambda's parameter from the
+project method's parameter type (`Consumer<HtmlTreeBuilder>`). Held misses after the
+blind score: a lambda typed by its declared target (`List<Function<Element,
+Elements>> fs = Arrays.asList(el -> …)`), and a 25-call builder chain past the depth
+limit (12 → 48). Go, TS and Python `--at` scores unchanged with the new binary.
+
+### L3 result (the tests walk on Java, 2026-11-26, 2.3.1 dev)
+
+Walk recall / F1 per half (`score_ml_walk.py --keys tasks/ml_tests_keys_jsoup.json
+--max-tests 60`); "≤ 60" is the probes a session asks about.
+
+| build | tune (41) | tune ≤ 60 (21) | held (52) | held ≤ 60 (25) | max |
+| --- | --- | --- | --- | --- | --- |
+| first build | 0.558 / 0.418 | | | | |
+| + overloads by argument type | 0.678 / 0.435 | | | | 46.2 s |
+| + hub on distinct unseen callers | 0.796 / 0.526 | 0.820 / 0.555 | | | 26.9 s |
+| + depth 12 | 0.932 / 0.535 | 0.961 / 0.590 | | | 24.7 s |
+| + `toPath()`, qualified types, most specific overload | 0.936 / 0.537 | 0.961 / 0.591 | | | 24.9 s |
+| + 900 functions | 0.973 / 0.534 | 0.970 / 0.591 | | | 43.4 s |
+| + cached trees, member index | 0.973 / 0.534 | 0.970 / 0.591 | **0.979 / 0.501** (blind first) | 0.992 / 0.656 | 14.5 s |
+
+Gate met on the blind held score (recall ≥ 0.95). What the tune half needed:
+- **Overloads.** `select(String)` beside `select(Evaluator)`: one argument each, so
+  every `html.select("…")` was Possible. `fit` keeps the overloads whose parameters the
+  argument types fit, then Java's most specific one (`fromJsoup(Document)` beside
+  `fromJsoup(Element)`). `fits`: library types by name (`ByteArrayInputStream` →
+  `InputStream`), `String` only to `CharSequence` and the like; `x.toPath()` is a `Path`.
+- **Hub rule (`Spec::hub_by_callers`, Java only):** a function is a hub past 40
+  distinct non-test callers the walk has not seen, not 40 uses. `HtmlTreeBuilder.process`
+  has 46 uses from 24 callers, most of them the state methods the walk came through; as
+  a hub it cut every path to `Jsoup.parse`. For every language it left the Go, TS and
+  Python scores unchanged but changed 36 of 938 Rust byte-gate walks (tokio
+  `with_current`: one hub fewer, 127 → 124 tests), so the others keep the use count.
+- **Depth 12, 900 functions (`Spec::walk_depth`, `Spec::walk_functions`, Java only).**
+  `Jsoup.parse` reaches a tree-builder state through about 10 calls; a call on a base
+  type reaches every override, and 24 of 41 tune walks passed 300 functions.
+- **A project test annotation** (`@MultiLocaleTest`, which carries
+  `@ParameterizedTest`): any annotation whose name ends in `Test` marks a test.
+- **Time.** Half the time was `table::enclosing_fns` parsing each file again; Java now
+  passes its cached trees (`Table::enclosing_fn`). A per-class member index
+  (`JFile::member_names`) and a one-pass line start did the rest: 40.0 s → 13.3 s on
+  `ensureAttributes` (699 functions), output byte-identical.
+- **Left:** `Dataset.entrySet` (called only by the JDK's `AbstractMap`); low precision
+  through `Evaluator.matches` and the token states (a probe with 27 tests lists 1,000+).
+
+### Live: Sonnet 5.5, tests sessions (jsoup held, 2 × 8 questions), 6 trials per arm
+
+Prompt kind: "List each test function (a `@Test` method, or `@ParameterizedTest` and the
+like; one in a `@Nested` class too) by the line of its name". Graded by
+`session_bench.grade_java_tests`: an annotation line counts as the method below it; a
+line inside a method (a lambda or local class in it too) counts as the outermost
+method. Probes with more than 60 key tests are left out. Arm L loads
+`plugins/lsp-java` (JDT.LS 1.63.0; the wrapper `bin/jdtls` runs it on JDK 25 with
+Maven offline). Cost is API-equivalent (Max plan). Binary: `rfx-step6c` (2026-11-26).
+
+| Round | Arm | Cost vs A (median) | Accuracy | Mean cost per session |
+| --- | --- | --- | --- | --- |
+| 1 | A | 1.00× | 0.940 | $1.176 |
+| 1 | L | 1.03× | 0.941 | $1.178 |
+| 1 | S | 0.91× | 0.968 | $0.963 |
+| 2 | A | 1.00× | 0.952 | $1.326 |
+| 2 | L | 0.82× | 0.935 | $1.134 |
+| 2 | S | 0.78× | 0.965 | $0.929 |
+| **pooled (12)** | A | 1.00× | 0.946 | $1.313 |
+| **pooled (12)** | L | 0.87× | 0.938 | $1.142 |
+| **pooled (12)** | S | **0.83×** | **0.967** | $0.929 |
+
+- **D5 met on the pooled 12 trials** (≤ 0.85× at equal or better accuracy), not in
+  round 1 alone (0.91×). The two rounds ran the same binary and questions: round 2 is
+  a repeat for noise. A's own cost moved $1.176 → $1.326 (+13 %).
+- S wins on session 1: cheaper on 8 of 8 questions, as accurate or more on 7
+  (`addProtocols` $0.038 vs $0.130, `isComplete` $0.065 vs $0.201; `createBogusCommentPending`
+  0.85 vs 0.87). On session 2 it is level or
+  slightly dearer: `removeFromStack` (50 tests; S $0.505, A $0.488), `setKey`,
+  `usingRe2j`, `sameOrigin`. Their walks list 118–1,655 tests, as the target runs only
+  for some input (`</form>`, misnested tags, SVG attribute names), and S filters them
+  by reading the tests.
+- Arm L never called the LSP tool (0 calls in 24 sessions), as in every language.
+- Not tuned (held questions): a guard that tests a constant array of tag names
+  (`inSorted(name, InBodyStartToHead)`) could add the array's strings to `likely`.

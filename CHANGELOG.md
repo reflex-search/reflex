@@ -37,6 +37,15 @@
   several functions share the name, lists them all (`definitions`) with a hint to pass
   `--at` (MCP: `at`). Definitions inside item-level macros (`cfg_rt! { … }`) count too.
   A use inside a `macro_rules!` body shows `[in macro_rules! name]`.
+- **`--at`, callers and the tests walk beyond Rust.** `rfx refs X` names each use's
+  caller (`[in f]`, `[in test f]`) and `--tests` keeps the uses inside tests, in every
+  language with a grammar except Swift, Vue and Svelte. `--at path:line` and
+  `--at … --tests` (the walk up to the tests) work in Go, TypeScript, JavaScript,
+  Python and Java. Java reads the declared types: overloads by argument types, a call
+  on a base type that the method overrides, constructors, and JUnit `@BeforeEach`
+  hooks, which run for each test of their class. On jsoup (Java), `--at` matches
+  javac's call sites at F1 0.989 on unseen names (0.885 without), and the walk finds
+  0.979 of the tests that run the method.
 - **`rfx refs X --at` lists the lines it leaves out**, with their text, under
   `left out (these name another item called X)` (JSON `left_out`). Agents ran a second
   search on every question to see them.

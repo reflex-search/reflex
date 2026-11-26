@@ -9,6 +9,8 @@
 //! - `rust`: the Rust spec, the first one (every level).
 //! - `go`: the Go spec (L1 from its table, L2, L3).
 //! - `ts`: the TypeScript / JavaScript spec (L1 from its table, L2, L3).
+//! - `py`: the Python spec (L1 from its table, L2, L3).
+//! - `java`: the Java spec (L1 from its table, L2, L3).
 //! - `table`: L1 for the other languages with a grammar, from a table per language.
 //! - `walk`: the `tests` walk, on top of a spec.
 //!
@@ -16,6 +18,7 @@
 //! file's language.
 
 mod go;
+mod java;
 mod model;
 mod py;
 mod rust;
@@ -69,7 +72,7 @@ pub trait Spec: Sync {
     ) -> Result<Binding> {
         let (at_path, _) = parse_at(at)?;
         bail!(
-            "at: only Rust, Go, TypeScript, JavaScript and Python definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python and Java definitions can be bound for now ({at_path})"
         )
     }
 
@@ -133,9 +136,26 @@ pub trait Spec: Sync {
         &[]
     }
 
+    /// L3: the function whose name is on `path:line` is a hook the test runner calls
+    /// around tests (JUnit `@BeforeEach`): the tests it runs for, which the walk takes
+    /// as its callers. None: not a hook.
+    fn hook_tests(&self, _root: &Path, _path: &str, _line: usize) -> Option<Vec<(String, usize)>> {
+        None
+    }
+
     /// L3: the deepest caller level the tests walk goes to.
     fn walk_depth(&self) -> usize {
         8
+    }
+
+    /// L3: a hub counts its distinct callers the walk has not seen, not its uses.
+    fn hub_by_callers(&self) -> bool {
+        false
+    }
+
+    /// L3: the most functions the tests walk visits (tests not counted).
+    fn walk_functions(&self) -> usize {
+        walk::WALK_FUNCTIONS
     }
 }
 
@@ -147,7 +167,7 @@ pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
         Language::Python => Some(&py::PYTHON),
         Language::TypeScript => Some(&ts::TYPESCRIPT),
         Language::JavaScript => Some(&ts::JAVASCRIPT),
-        Language::Java => Some(&table::JAVA),
+        Language::Java => Some(&java::JAVA),
         Language::Kotlin => Some(&table::KOTLIN),
         Language::CSharp => Some(&table::CSHARP),
         Language::PHP => Some(&table::PHP),
@@ -214,7 +234,7 @@ pub fn bind(
     match spec_for(&at_path) {
         Some(s) => s.bind(root, at, name, lines, type_defs),
         None => bail!(
-            "at: only Rust, Go, TypeScript, JavaScript and Python definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python and Java definitions can be bound for now ({at_path})"
         ),
     }
 }

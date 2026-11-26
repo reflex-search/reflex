@@ -93,18 +93,17 @@ fn annotated_test(f: Node, src: &str, _name: &str, _path: &str) -> bool {
     let Some(n) = f.child_by_field_name("name") else {
         return false;
     };
-    has_word_before_name(
-        f,
-        src,
-        n,
-        &[
-            "Test",
-            "ParameterizedTest",
-            "RepeatedTest",
-            "TestFactory",
-            "TestTemplate",
-        ],
-    ) && src[f.start_byte()..n.start_byte()].contains('@')
+    let head = &src[f.start_byte()..n.start_byte()];
+    (has_word_before_name(f, src, n, &["TestFactory", "TestTemplate"]) && head.contains('@'))
+        // `@Test`, `@ParameterizedTest`, and a project's own test annotation that
+        // carries one (jsoup's `@MultiLocaleTest`, 2026-11-26).
+        || head.split('@').skip(1).any(|a| {
+            let w: String = a
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '.')
+                .collect();
+            w.rsplit('.').next().is_some_and(|w| w.ends_with("Test"))
+        })
 }
 
 fn csharp_test(f: Node, src: &str, _name: &str, _path: &str) -> bool {
@@ -562,10 +561,59 @@ impl Table {
     /// Each line's byte to look up: where `name` first appears on it, else where its
     /// text starts.
     fn byte_of(src: &str, line: usize, name: &str) -> Option<usize> {
-        let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
-        let row = src.split('\n').nth(line - 1)?;
+        let start = match line {
+            0 => return None,
+            1 => 0,
+            _ => src.match_indices('\n').nth(line - 2)?.0 + 1,
+        };
+        let row = src[start..].split('\n').next()?;
         let col = row.find(name).unwrap_or(row.len() - row.trim_start().len());
         Some(start + col)
+    }
+
+    /// [`Spec::enclosing_fns`] for one line of a parsed file (`java.rs` passes its
+    /// cached trees: parsing each file again took half of a jsoup walk, 2026-11-26).
+    pub(crate) fn enclosing_fn(
+        &self,
+        p: &str,
+        src: &str,
+        tree: &Tree,
+        name: &str,
+        line: usize,
+    ) -> LineFn {
+        if line == 0 {
+            return LineFn::default();
+        }
+        let Some(a) = Self::byte_of(src, line, name) else {
+            return LineFn::default();
+        };
+        let mut out = LineFn::default();
+        let mut found = self.function_at(tree, src, p, a);
+        // The line that defines a function named `name` is in the function around it.
+        if let Some((node, fname, fline, _)) = &found
+            && fname == name
+            && *fline == line
+        {
+            found = node.parent().and_then(|up| self.function_from(up, src, p));
+        }
+        // A function nested in a test is part of it (a click command or a React
+        // component defined inside the test): only the test can call it.
+        if let Some((node, _, _, false)) = &found {
+            let mut up = node.parent().and_then(|u| self.function_from(u, src, p));
+            while let Some((n, ..)) = &up {
+                if up.as_ref().is_some_and(|u| u.3) {
+                    found = up;
+                    break;
+                }
+                up = n.parent().and_then(|u| self.function_from(u, src, p));
+            }
+        }
+        if let Some((_, fname, fline, test)) = found {
+            out.caller = Some(fname);
+            out.caller_line = Some(fline);
+            out.caller_test = test;
+        }
+        out
     }
 
     fn each_line<T: Clone>(
@@ -609,36 +657,7 @@ impl super::Spec for Table {
 
     fn enclosing_fns(&self, root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<LineFn> {
         self.each_line(root, lines, LineFn::default(), |p, src, tree, line| {
-            let Some(a) = Self::byte_of(src, line, name) else {
-                return LineFn::default();
-            };
-            let mut out = LineFn::default();
-            let mut found = self.function_at(tree, src, p, a);
-            // The line that defines a function named `name` is in the function around it.
-            if let Some((node, fname, fline, _)) = &found
-                && fname == name
-                && *fline == line
-            {
-                found = node.parent().and_then(|up| self.function_from(up, src, p));
-            }
-            // A function nested in a test is part of it (a click command or a React
-            // component defined inside the test): only the test can call it.
-            if let Some((node, _, _, false)) = &found {
-                let mut up = node.parent().and_then(|u| self.function_from(u, src, p));
-                while let Some((n, ..)) = &up {
-                    if up.as_ref().is_some_and(|u| u.3) {
-                        found = up;
-                        break;
-                    }
-                    up = n.parent().and_then(|u| self.function_from(u, src, p));
-                }
-            }
-            if let Some((_, fname, fline, test)) = found {
-                out.caller = Some(fname);
-                out.caller_line = Some(fline);
-                out.caller_test = test;
-            }
-            out
+            self.enclosing_fn(p, src, tree, name, line)
         })
     }
 

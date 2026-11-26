@@ -1,0 +1,14 @@
+{
+  "name": "lsp-java",
+  "version": "1.0.0",
+  "description": "Bench arm L on Java: JDT.LS for Claude Code's LSP tool (the official jdtls-lsp plugin's server entry, loaded with --plugin-dir next to lsp-rust, lsp-go, lsp-ts and lsp-py). `jdtls` is bin/jdtls (the runner puts it on PATH): JDT.LS 1.63.0 on JDK 25, Maven offline from /scratch/cache/m2. It writes .project, .classpath and .settings/ into the tree; they are dotfiles, which Grep and Reflex skip.",
+  "lspServers": {
+    "jdtls": {
+      "command": "jdtls",
+      "extensionToLanguage": {
+        ".java": "java"
+      },
+      "startupTimeout": 120000
+    }
+  }
+}

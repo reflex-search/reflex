@@ -168,6 +168,17 @@ Open follow-ups (2026-11-10):
   `split_arg_string`, `stop`: 333–369 tests each), `__call__` dispatch
   (`ParamType.__call__` → `convert`), monkeypatched functions, untyped helper
   parameters (`_exit_code(cli, …)`).
+  Step 6a (Java) done (2026-11-26): Java L2 (`src/bind/java.rs`; jsoup `--at` site
+  F1 held **0.989 blind first**, 1.000 now; plain refs 0.885: gate met) and L3 (JUnit
+  `@BeforeEach` hooks run for their class's tests; overloads chosen by argument types;
+  Java-only `walk_depth` 12, `walk_functions` 900, `hub_by_callers`; walk recall held
+  **0.979 blind first**: gate met; F1 0.501, slowest walk 14.5 s). Rust byte gate 0 of
+  938 differ; Go, TS, Python scores unchanged. Live Sonnet, 2 rounds of 6 trials
+  pooled: S 0.83× A's cost, accuracy S 0.967, A 0.946, L 0.938 (0.87×): **D5 met**
+  (round 1 alone 0.91×). Next: Kotlin and C#. Java follow-ups: precision through
+  `Evaluator.matches` and the token states (27 tests → 1,000+ listed); overrides only
+  the JDK calls (`AbstractMap.entrySet`); a guard on a constant array of tag names
+  (`inSorted(name, InBodyStartToHead)`) could add its strings to `likely`.
 
 ---
 
