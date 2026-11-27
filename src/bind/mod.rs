@@ -63,6 +63,25 @@ pub trait Spec: Sync {
     /// `words` as a whole identifier.
     fn bodies_name(&self, root: &Path, lines: &[(String, usize)], words: &[String]) -> Vec<bool>;
 
+    /// L1: [`Spec::bodies_name`] for several word groups at once (at most 64): bit `g`
+    /// of each answer says the body names a word of `groups[g]`.
+    fn bodies_name_groups(
+        &self,
+        root: &Path,
+        lines: &[(String, usize)],
+        groups: &[Vec<String>],
+    ) -> Vec<u64> {
+        let mut out = vec![0u64; lines.len()];
+        for (g, words) in groups.iter().enumerate() {
+            for (o, hit) in out.iter_mut().zip(self.bodies_name(root, lines, words)) {
+                if hit {
+                    *o |= 1 << g;
+                }
+            }
+        }
+        out
+    }
+
     /// L2: sort `lines` (code lines that name `name`) by what they refer to, for the
     /// function `name` defined at `at` (`path:line`).
     fn bind(
@@ -165,6 +184,27 @@ pub trait Spec: Sync {
         &[]
     }
 
+    /// L3: the words a test, or a function above the call, must name for a call through
+    /// an interface or base type to run the function defined at `callee_at`
+    /// (`path:line`): the runtime types that inherit it and the project functions that
+    /// create them. None: any test may (a type the project creates by default).
+    fn dispatch_needs(&self, _root: &Path, _callee_at: &str) -> Option<Vec<String>> {
+        None
+    }
+
+    /// L3: for each test (`path:line` of its name), bit `g` says the code that runs
+    /// before it (C#: its class's instance field initializers and constructors) names a
+    /// word of `groups[g]` (at most 64). A test class's `deserializer = new
+    /// DeserializerBuilder().Build()` field sets up every test in it.
+    fn setup_groups(
+        &self,
+        _root: &Path,
+        tests: &[(String, usize)],
+        _groups: &[Vec<String>],
+    ) -> Vec<u64> {
+        vec![0; tests.len()]
+    }
+
     /// L3: the function whose name is on `path:line` is a hook the test runner calls
     /// around tests (JUnit `@BeforeEach`): the tests it runs for, which the walk takes
     /// as its callers. None: not a hook.
@@ -249,6 +289,20 @@ pub fn in_test_code(root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
 /// [`Spec::bodies_name`] for each line (false: no spec).
 pub fn bodies_name(root: &Path, lines: &[(String, usize)], words: &[String]) -> Vec<bool> {
     by_spec(lines, |s, l| s.bodies_name(root, l, words))
+}
+
+/// [`Spec::bodies_name_groups`] for each line (0: no spec).
+pub fn bodies_name_groups(
+    root: &Path,
+    lines: &[(String, usize)],
+    groups: &[Vec<String>],
+) -> Vec<u64> {
+    by_spec(lines, |s, l| s.bodies_name_groups(root, l, groups))
+}
+
+/// [`Spec::setup_groups`] for each test (0: no spec).
+pub fn setup_groups(root: &Path, tests: &[(String, usize)], groups: &[Vec<String>]) -> Vec<u64> {
+    by_spec(tests, |s, l| s.setup_groups(root, l, groups))
 }
 
 /// [`Spec::bind`], by the spec of the file at `at`.

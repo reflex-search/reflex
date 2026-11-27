@@ -1048,3 +1048,53 @@ plan). Binary: `rfx-step6m` (2026-11-26, 23:26–23:44 EST).
   32 among 220: calls through `INodeDeserializer.Deserialize` reach most deserializer
   tests. The tune half shows the same precision miss (`ExecuteOnDeserialized`: 2 wanted,
   220 listed). Not tuned on these held questions.
+
+### The interface-dispatch rule (`rfx-step6n`, 2026-11-27, 2.3.1 dev; uncommitted)
+
+Diagnosis (tune, 63 probes): of 5,299 extra tests, calls through an interface or base
+type cause 4,501 (≤ 60 tests: 3,117 of 3,188). Rule: such a call runs the target only
+for a runtime type that inherits it (the target's type when concrete, each concrete
+project type below it with no closer redeclaration). A type a constructor or field
+initializer creates, through any chain of creating methods, is a **default**: no limit.
+Else a test must name one of the types or a member that creates them (in the test, a
+function above the call on the walk, or the test class's setup); a test with no such path
+goes to `unset` ("calls X through an interface or base type"). Spec hooks
+`dispatch_needs`, `bodies_name_groups`, `setup_groups` (defaults do nothing).
+
+| Walk | Tune 6m → 6n | Held 6m → 6n (blind, once) |
+| --- | --- | --- |
+| recall, ≤ 60 | 0.968 → 0.968 | 0.960 → **0.959** |
+| F1, ≤ 60 | 0.593 → 0.684 | 0.552 → **0.624** |
+| likely-first F1, ≤ 60 | 0.630 → 0.692 | 0.579 → 0.651 |
+| recall, all | 0.941 → 0.941 | 0.961 → 0.957 |
+| F1, all | 0.703 → 0.750 | 0.682 → 0.724 |
+| slowest | 4.4 → 4.6 s | 9.0 → 4.2 s |
+
+`--at` unchanged (tune 1.000, held 0.970). Rust byte gate 0 of 938; jsoup and kotlinpoet
+equal to `rfx-step6m`; 1,601 tests pass. On round 1's 16 questions it changes one walk
+(`Reset`: 220 → 11 listed, 9 wanted).
+
+### Live round 2: held sessions 3–4 (16 new questions), `rfx-step6n`, 6 trials per arm (2026-11-27, 02:00–02:19 EST)
+
+| Round | Arm | Cost vs A (median) | Accuracy | Mean cost per session |
+| --- | --- | --- | --- | --- |
+| 2 | A | 1.00× | 0.925 | $1.471 |
+| 2 | L | 1.02× | 0.937 | $1.459 |
+| 2 | S | **0.65×** | **0.895** | $0.937 |
+| pooled 1–2 | A | 1.00× | 0.948 | |
+| pooled 1–2 | L | 0.99× | 0.953 | |
+| pooled 1–2 | S | **0.80×** | **0.934** | |
+
+- **D5 not met** (pooled: 0.80× at −0.014 accuracy; round 2 alone −0.030).
+- S's whole loss is trials that answer with the walk's full list. `StartsWith` (11
+  wanted, walk 197), `VisitSequenceEnd` (26 / 169), `BaseType` (1 / 315), `GetDefault`
+  (5 / 169), `VisitSequenceStart` (27 / 169): 2 of 6 trials (3 of 6 on
+  `VisitSequenceStart`) pass the list through; the rest filter it to within 1–2 tests,
+  near 1.0, cheaper than A. The walk has every wanted test (recall 1.0 on all five).
+- The calls there go through visitor and inspector interfaces whose types the default
+  builders create, so the new rule (defaults: no limit) does not cut them. Not tuned on
+  these held questions.
+- Arm L: 0 LSP calls again.
+- Decision (2026-11-27): commit the rule and move on; C# is recorded as D5 not met.
+  Not tried: a separate group, after the direct tests, for the tests only a
+  default-built interface reaches.

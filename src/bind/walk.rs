@@ -289,6 +289,8 @@ struct WalkEdge {
     caller_test: bool,
     path: String,
     line: usize,
+    /// A call through an interface or base type the target's type satisfies.
+    dispatch: bool,
 }
 
 /// `find_references` with `at` and `tests`: from the function at `at`, walk its
@@ -377,6 +379,12 @@ pub(crate) fn walk_tests(
     let mut fn_at: HashMap<String, (String, String, usize)> = HashMap::new();
     // Each test → every function on the walk it calls.
     let mut test_calls: BTreeMap<(String, usize), Vec<String>> = BTreeMap::new();
+    // What a call through an interface or base type needs a test to name
+    // (`Spec::dispatch_needs`): callee loc → its group, and the groups (words, why).
+    let mut needs_of: HashMap<String, Option<usize>> = HashMap::new();
+    let mut need_groups: Vec<(Vec<String>, String)> = Vec::new();
+    // Each (test, callee) call → the group each of its lines needs (None: nothing).
+    let mut test_needs: HashMap<(String, usize, String), Vec<Option<usize>>> = HashMap::new();
     // Functions with callers the walk did not follow (past the depth or the function
     // limit): any test can reach them, so `unset_tests` starts every test there too.
     // delta's `ansi_term_color_equality_key` lost 3 key tests to `map_styles`: only
@@ -454,6 +462,7 @@ pub(crate) fn walk_tests(
                                 caller_test: true,
                                 path: l.path.clone(),
                                 line: l.line,
+                                dispatch: false,
                             });
                         }
                     }
@@ -477,6 +486,7 @@ pub(crate) fn walk_tests(
                                     caller_test: true,
                                     path: l.path.clone(),
                                     line: l.line,
+                                    dispatch: l.verdict == crate::bind::Verdict::Possible,
                                 });
                             }
                             continue;
@@ -487,6 +497,7 @@ pub(crate) fn walk_tests(
                             caller_test: l.caller_test,
                             path: l.path.clone(),
                             line: l.line,
+                            dispatch: l.verdict == crate::bind::Verdict::Possible,
                         });
                     }
                     crate::bind::Verdict::Possible => {
@@ -497,6 +508,7 @@ pub(crate) fn walk_tests(
                                 caller_test: l.caller_test,
                                 path: l.path.clone(),
                                 line: l.line,
+                                dispatch: false,
                             });
                         }
                         if depth > walk_depth {
@@ -549,6 +561,7 @@ pub(crate) fn walk_tests(
                             caller_test: f.caller_test,
                             path: p.clone(),
                             line: *l,
+                            dispatch: false,
                         });
                     }
                 }
@@ -575,6 +588,7 @@ pub(crate) fn walk_tests(
                                 caller_test: f.caller_test,
                                 path: p.clone(),
                                 line: *l,
+                                dispatch: false,
                             });
                         }
                     }
@@ -655,7 +669,24 @@ pub(crate) fn walk_tests(
             };
             for ((e, (g, outer)), helper) in edges.into_iter().zip(guards).zip(test_code) {
                 let loc = format!("{}:{}", e.path, e.caller_line);
+                let need = if e.dispatch {
+                    *needs_of.entry(at.clone()).or_insert_with(|| {
+                        spec.dispatch_needs(root, &at).map(|w| {
+                            need_groups.push((
+                                w,
+                                format!("{at}: calls {named} through an interface or base type"),
+                            ));
+                            need_groups.len() - 1
+                        })
+                    })
+                } else {
+                    None
+                };
                 if e.caller_test {
+                    test_needs
+                        .entry((e.path.clone(), e.caller_line, at.clone()))
+                        .or_default()
+                        .push(need);
                     let calls = test_calls
                         .entry((e.path.clone(), e.caller_line))
                         .or_default();
@@ -701,6 +732,7 @@ pub(crate) fn walk_tests(
                 calls_of.entry(loc.clone()).or_default().push(WalkCall {
                     callee: at.clone(),
                     use_line: e.line,
+                    needs: need,
                     // The conditions around the innermost one count too: they are
                     // not shown (the row names the nearest), but a test must pass them.
                     guards: g.0.iter().chain(&g.1).chain(&outer).cloned().collect(),
@@ -829,6 +861,55 @@ pub(crate) fn walk_tests(
         chains.retain(|at, _| kept.contains(at));
         chain_guards.retain(|at, _| kept.contains(at));
     }
+    // Tests that never name what a call through an interface or base type needs, on
+    // every path (`Spec::dispatch_needs`): the runtime types that inherit the callee
+    // and the functions that create them. YamlDotNet's
+    // `ObjectFactoryBase.ExecuteOnDeserialized` runs only for a `LambdaObjectFactory`;
+    // every deserializing test reached it through `IObjectFactory` (2 of 220 right,
+    // tune, 2026-11-27).
+    let mut dispatch_left = 0usize;
+    if !need_groups.is_empty() && need_groups.len() <= 64 {
+        let left = dispatch_left_out(
+            root,
+            &target,
+            &calls_of,
+            &fn_at,
+            &tests,
+            &test_calls,
+            &test_needs,
+            &cut,
+            &need_groups,
+        );
+        if !left.is_empty() {
+            for (path, rows) in tests.iter_mut() {
+                rows.retain(|r| {
+                    let line = r[0].as_u64().unwrap_or(0) as usize;
+                    match left.get(&(path.clone(), line)) {
+                        Some(&g) => {
+                            let (w, why) = &need_groups[g];
+                            unset_out
+                                .entry((w.join(" or "), why.clone()))
+                                .or_default()
+                                .entry(path.clone())
+                                .or_default()
+                                .push(line);
+                            dispatch_left += 1;
+                            false
+                        }
+                        None => true,
+                    }
+                });
+            }
+            tests.retain(|_, rows| !rows.is_empty());
+            let kept: HashSet<String> = tests
+                .values()
+                .flatten()
+                .filter_map(|r| r[3].as_str().map(str::to_string))
+                .collect();
+            chains.retain(|at, _| kept.contains(at));
+            chain_guards.retain(|at, _| kept.contains(at));
+        }
+    }
     let test_count: usize = tests.values().map(Vec::len).sum();
     // Past [`WALK_LIKELY_MIN`] tests, mark the ones whose body names the target, its
     // type, or a word of a guard next to it: those set up what the guard reads. Offline
@@ -926,7 +1007,7 @@ pub(crate) fn walk_tests(
             })
             .collect();
         rows.sort_by_key(|r| std::cmp::Reverse(r["count"].as_u64()));
-        out["unset_count"] = json!(unset.len());
+        out["unset_count"] = json!(unset.len() + dispatch_left);
         out["unset"] = json!(rows);
     }
     if let Some(s) = stopped {
@@ -938,10 +1019,141 @@ pub(crate) fn walk_tests(
     Ok(out)
 }
 
+/// The tests of a walk with no path to `target` that names, at or above each call
+/// through an interface or base type, one word of what that call needs (`groups`):
+/// test → the group that stopped it. A function the walk cut (`cut`: callers not
+/// followed) may be reached from any test, as in [`unset_tests`].
+#[allow(clippy::too_many_arguments)]
+fn dispatch_left_out(
+    root: &Path,
+    target: &str,
+    calls_of: &std::collections::HashMap<String, Vec<WalkCall>>,
+    fn_at: &std::collections::HashMap<String, (String, String, usize)>,
+    tests: &std::collections::BTreeMap<String, Vec<Value>>,
+    test_calls: &std::collections::BTreeMap<(String, usize), Vec<String>>,
+    test_needs: &std::collections::HashMap<(String, usize, String), Vec<Option<usize>>>,
+    cut: &std::collections::HashSet<String>,
+    groups: &[(Vec<String>, String)],
+) -> std::collections::HashMap<(String, usize), usize> {
+    let mut fns: Vec<(&String, (String, usize))> = fn_at
+        .iter()
+        .map(|(loc, (_, p, l))| (loc, (p.clone(), *l)))
+        .collect();
+    fns.sort();
+    let test_list: Vec<(String, usize)> = tests
+        .iter()
+        .flat_map(|(p, rows)| {
+            rows.iter()
+                .filter_map(|r| Some((p.clone(), r[0].as_u64()? as usize)))
+        })
+        .collect();
+    let lines: Vec<(String, usize)> = fns
+        .iter()
+        .map(|(_, x)| x.clone())
+        .chain(test_list.iter().cloned())
+        .collect();
+    let words: Vec<Vec<String>> = groups.iter().map(|(w, _)| w.clone()).collect();
+    let masks = crate::bind::bodies_name_groups(root, &lines, &words);
+    let setup = crate::bind::setup_groups(root, &test_list, &words);
+    let fn_mask: std::collections::HashMap<&str, u64> = fns
+        .iter()
+        .zip(&masks)
+        .map(|((loc, _), m)| (loc.as_str(), *m))
+        .collect();
+    let test_mask: std::collections::HashMap<&(String, usize), u64> = test_list
+        .iter()
+        .zip(&masks[fns.len()..])
+        .zip(&setup)
+        .map(|((t, m), s)| (t, m | s))
+        .collect();
+    let mut memo: NeedsMemo = std::collections::HashMap::new();
+    let mut out = std::collections::HashMap::new();
+    for t in &test_list {
+        let mask = test_mask.get(t).copied().unwrap_or(0);
+        let mut blocked = 0u64;
+        let mut ok = false;
+        for at in test_calls.get(t).map(Vec::as_slice).unwrap_or_default() {
+            let needs = test_needs
+                .get(&(t.0.clone(), t.1, at.clone()))
+                .map(Vec::as_slice)
+                .unwrap_or(&[None]);
+            if !needs.iter().any(|n| n.is_none_or(|g| mask & (1 << g) != 0)) {
+                for g in needs.iter().flatten() {
+                    blocked |= 1 << g;
+                }
+                continue;
+            }
+            let m = mask | fn_mask.get(at.as_str()).copied().unwrap_or(0);
+            let (r, b) = needs_reach(at, m, target, calls_of, &fn_mask, &mut memo);
+            blocked |= b;
+            if r {
+                ok = true;
+                break;
+            }
+        }
+        if !ok {
+            // A cut function may have unseen callers in this test.
+            ok = cut.iter().any(|c| {
+                let m = mask | fn_mask.get(c.as_str()).copied().unwrap_or(0);
+                needs_reach(c, m, target, calls_of, &fn_mask, &mut memo).0
+            });
+        }
+        if !ok && blocked != 0 {
+            out.insert(t.clone(), blocked.trailing_zeros() as usize);
+        }
+    }
+    out
+}
+
+/// (function loc, the groups named so far) → (it reaches the target, the groups that
+/// stopped a call on the way).
+type NeedsMemo = std::collections::HashMap<(String, u64), (bool, u64)>;
+
+/// Whether `loc`, with the groups `mask` named at or above it, reaches `target` through
+/// calls whose needs are named ([`dispatch_left_out`]).
+fn needs_reach(
+    loc: &str,
+    mask: u64,
+    target: &str,
+    calls_of: &std::collections::HashMap<String, Vec<WalkCall>>,
+    fn_mask: &std::collections::HashMap<&str, u64>,
+    memo: &mut NeedsMemo,
+) -> (bool, u64) {
+    if loc == target {
+        return (true, 0);
+    }
+    let key = (loc.to_string(), mask);
+    if let Some(&r) = memo.get(&key) {
+        return r;
+    }
+    // A cycle reaches nothing new.
+    memo.insert(key.clone(), (false, 0));
+    let mut blocked = 0u64;
+    for c in calls_of.get(loc).map(Vec::as_slice).unwrap_or_default() {
+        if let Some(g) = c.needs
+            && mask & (1 << g) == 0
+        {
+            blocked |= 1 << g;
+            continue;
+        }
+        let m = mask | fn_mask.get(c.callee.as_str()).copied().unwrap_or(0);
+        let (ok, b) = needs_reach(&c.callee, m, target, calls_of, fn_mask, memo);
+        blocked |= b;
+        if ok {
+            memo.insert(key, (true, 0));
+            return (true, 0);
+        }
+    }
+    memo.insert(key, (false, blocked));
+    (false, blocked)
+}
+
 /// One call on the walk, from the function it is in.
 struct WalkCall {
     callee: String,
     use_line: usize,
+    /// The `need_groups` entry a test must name for this call to run the callee.
+    needs: Option<usize>,
     guards: Vec<crate::bind::Guard>,
 }
 

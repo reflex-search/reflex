@@ -856,6 +856,11 @@ struct Cx {
     /// Type key → the test methods that run its constructor (its own and its
     /// subclasses'), as (name, line, path).
     hooked: RefCell<HashMap<String, Rc<Tests>>>,
+    /// Every project type, in name order ([`dispatch_needs`]).
+    all_types: RefCell<Option<Rc<Vec<Cls>>>>,
+    /// (project dir, name) → the members of that project that name it in code, or None
+    /// when a constructor or an instance field does ([`creators`]).
+    named_in: RefCell<HashMap<(String, String), Option<Rc<Vec<String>>>>>,
     /// Every file and directory read, with its (size, mtime) then.
     stamps: RefCell<Vec<Stamp>>,
     checked: Cell<std::time::Instant>,
@@ -884,6 +889,8 @@ impl Cx {
             exts: RefCell::new(HashMap::new()),
             exprs: RefCell::new(HashMap::new()),
             hooked: RefCell::new(HashMap::new()),
+            all_types: RefCell::new(None),
+            named_in: RefCell::new(HashMap::new()),
             stamps: RefCell::new(Vec::new()),
             checked: Cell::new(std::time::Instant::now()),
         }
@@ -1047,6 +1054,122 @@ impl Cx {
         let v: Rc<Vec<Cls>> = Rc::new(by_key.into_iter().map(|(_, d)| Cls(Rc::new(d))).collect());
         self.types.borrow_mut().insert(name.to_string(), v.clone());
         v
+    }
+
+    /// Every project type, in name order.
+    fn all_types(&self) -> Rc<Vec<Cls>> {
+        if let Some(t) = self.all_types.borrow().clone() {
+            return t;
+        }
+        let scan = self.scan();
+        let mut names: Vec<&String> = scan.decls.keys().collect();
+        names.sort();
+        let t: Rc<Vec<Cls>> = Rc::new(
+            names
+                .into_iter()
+                .flat_map(|n| self.types_named(n).to_vec())
+                .collect(),
+        );
+        *self.all_types.borrow_mut() = Some(t.clone());
+        t
+    }
+
+    /// The members of project `project` (outside tests) that name `name` in code, not
+    /// counting the body of `own`: a method, a property or a static field. None: a
+    /// constructor, an instance field or a type-level use names it.
+    fn named_in(&self, project: &str, name: &str, own: Option<&Cls>) -> Option<Rc<Vec<String>>> {
+        let key = (
+            project.to_string(),
+            format!("{name} {}", own.map_or("", |r| r.0.key.as_str())),
+        );
+        if let Some(v) = self.named_in.borrow().get(&key) {
+            return v.clone();
+        }
+        let v = self.named_in_uncached(project, name, own).map(Rc::new);
+        self.named_in.borrow_mut().insert(key, v.clone());
+        v
+    }
+
+    fn named_in_uncached(
+        &self,
+        project: &str,
+        name: &str,
+        own: Option<&Cls>,
+    ) -> Option<Vec<String>> {
+        let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+        let mut out: Vec<String> = Vec::new();
+        let scan = self.scan();
+        for p in &scan.files {
+            if test_path(p) || !(project.is_empty() || p.starts_with(&format!("{project}/"))) {
+                continue;
+            }
+            let Some(f) = self.file(p) else { continue };
+            if !f.src.contains(name) {
+                continue;
+            }
+            let skip: Vec<std::ops::Range<usize>> = own
+                .map(|r| {
+                    r.0.parts
+                        .iter()
+                        .filter(|(g, _)| g.path == f.path)
+                        .filter_map(|(g, s)| node_at(g, *s).map(|n| n.byte_range()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let b = f.src.as_bytes();
+            for (i, _) in f.src.match_indices(name) {
+                let j = i + name.len();
+                if (i > 0 && word(b[i - 1]))
+                    || b.get(j).is_some_and(|c| word(*c))
+                    || skip.iter().any(|o| o.contains(&i))
+                {
+                    continue;
+                }
+                let Some(n) = f.tree.root_node().descendant_for_byte_range(i, j) else {
+                    continue;
+                };
+                if n.kind() != "identifier" {
+                    continue;
+                }
+                let mut cur = n.parent();
+                let mut member = None;
+                while let Some(c) = cur {
+                    if matches!(
+                        c.kind(),
+                        "using_directive" | "base_list" | "type_parameter_constraints_clause"
+                    ) {
+                        break;
+                    }
+                    if MEMBER_KINDS.contains(&c.kind()) || is_type(c) {
+                        member = Some(c);
+                        break;
+                    }
+                    cur = c.parent();
+                }
+                let Some(member) = member else { continue };
+                // The declaration's own name.
+                if name_node(member) == Some(n) {
+                    continue;
+                }
+                let found = match member.kind() {
+                    "method_declaration"
+                    | "property_declaration"
+                    | "operator_declaration"
+                    | "conversion_operator_declaration"
+                    | "indexer_declaration" => member_names(member, &f.src),
+                    "field_declaration" if has_modifier(member, &f.src, "static") => {
+                        member_names(member, &f.src)
+                    }
+                    _ => return None,
+                };
+                for w in found {
+                    if w != "this" && w != "operator" && !out.contains(&w) {
+                        out.push(w);
+                    }
+                }
+            }
+        }
+        Some(out)
     }
 
     /// The type a declaration node is part of.
@@ -3774,6 +3897,160 @@ fn decl_at(f: &CFile, line: usize) -> Option<Node<'_>> {
     best
 }
 
+/// [`Spec::setup_groups`] for a test class `cls`: bit `g` says an instance field
+/// initializer or a constructor of `cls` or of a project base type names a word of
+/// `groups[g]`.
+fn setup_mask(cx: &Cx, cls: &Cls, groups: &[Vec<String>]) -> u64 {
+    let mut ids: HashSet<&str> = HashSet::new();
+    let chain = cx.chain(cls);
+    for c in &chain {
+        for (f, s) in &c.0.parts {
+            let Some(body) = node_at(f, *s).and_then(|n| n.child_by_field_name("body")) else {
+                continue;
+            };
+            for m in body_members(body) {
+                let setup = match m.kind() {
+                    "field_declaration" | "constructor_declaration" => {
+                        !has_modifier(m, &f.src, "static")
+                    }
+                    _ => false,
+                };
+                if !setup {
+                    continue;
+                }
+                let mut stack = vec![m];
+                while let Some(n) = stack.pop() {
+                    if n.kind() == "identifier" {
+                        ids.insert(text(n, &f.src));
+                    }
+                    stack.extend(kids(n));
+                }
+            }
+        }
+    }
+    let mut mask = 0u64;
+    for (g, words) in groups.iter().enumerate() {
+        if words.iter().any(|w| ids.contains(w.as_str())) {
+            mask |= 1 << g;
+        }
+    }
+    mask
+}
+
+/// Most runtime types [`dispatch_needs`] names; past it, any test may run the call.
+const DISPATCH_TYPES: usize = 32;
+
+/// An interface or an abstract type: no object has it as its runtime type.
+fn is_abstract(c: &Cls) -> bool {
+    c.is_interface()
+        || c.0
+            .parts
+            .iter()
+            .any(|(f, s)| node_at(f, *s).is_some_and(|n| has_modifier(n, &f.src, "abstract")))
+}
+
+/// [`Spec::dispatch_needs`]: a call through an interface or base type runs method `m`
+/// of type X only on an object whose runtime type inherits it: X itself (not
+/// abstract), or a concrete project type below X where no type between declares `m`
+/// again with the same parameters. A test names such a type, or a member that creates
+/// one ([`creators`]). None: one of them is a default the library creates itself.
+fn dispatch_needs(cx: &Cx, callee_at: &str) -> Option<Vec<String>> {
+    let (path, line) = parse_at(callee_at).ok()?;
+    let f = cx.file(&path)?;
+    let m = decl_at(&f, line)?;
+    if m.kind() != "method_declaration" || has_modifier(m, &f.src, "static") {
+        return None;
+    }
+    let name = text(name_node(m)?, &f.src).to_string();
+    let ar = arity(m);
+    let x = cx.cls_for(&f, enclosing_types(m.parent()?).into_iter().next()?)?;
+    if x.0.is_static {
+        return None;
+    }
+    let mut runtime: Vec<Cls> = Vec::new();
+    if !is_abstract(&x) {
+        runtime.push(x.clone());
+    }
+    for d in cx.all_types().iter() {
+        {
+            if *d == x || is_abstract(d) || !cx.is_ancestor(&x, d) {
+                continue;
+            }
+            let again = cx.chain(d).iter().take_while(|c| **c != x).any(|c| {
+                c.named(&name).iter().any(|k| {
+                    k.node()
+                        .is_some_and(|k| k.kind() == "method_declaration" && arity(k) == ar)
+                })
+            });
+            if !again {
+                runtime.push(d.clone());
+            }
+            if runtime.len() > DISPATCH_TYPES {
+                return None;
+            }
+        }
+    }
+    if runtime.is_empty() {
+        return None;
+    }
+    let mut words = Vec::new();
+    for r in &runtime {
+        words.push(r.name().to_string());
+        words.extend(creators(cx, r)?);
+    }
+    words.sort();
+    words.dedup();
+    Some(words)
+}
+
+/// Most names [`creators`] follows up from a runtime type; past it, any test may run
+/// the call.
+const CREATOR_WORDS: usize = 24;
+
+/// The members of `r`'s project (the nearest directory up with a `.csproj`), outside
+/// tests, that create `r` when they run: a method, a property or a static field that
+/// names it in code (outside `r` itself), then the members that name those, up to
+/// [`CREATOR_WORDS`] names. None: a constructor, an instance field or a type-level use
+/// is on that chain (the library makes `r` by default: YamlDotNet's `Deserializer()`
+/// builds a `NodeValueDeserializer` through `BuildValueDeserializer`).
+fn creators(cx: &Cx, r: &Cls) -> Option<Vec<String>> {
+    let (home, _) = r.0.parts.first()?;
+    let mut dir = Path::new(&home.path).parent();
+    let project = loop {
+        let Some(d) = dir else { break String::new() };
+        let csproj = std::fs::read_dir(cx.root.join(d)).is_ok_and(|es| {
+            es.flatten()
+                .any(|e| e.path().extension().is_some_and(|x| x == "csproj"))
+        });
+        if csproj {
+            break d.to_string_lossy().replace('\\', "/");
+        }
+        dir = d.parent();
+    };
+    let mut names: Vec<String> = vec![r.name().to_string()];
+    let mut next = 0;
+    while next < names.len() {
+        let name = names[next].clone();
+        // `r`'s own body (`Instance = new R()`) is not a creation by someone else.
+        let found = if next == 0 {
+            cx.named_in(&project, &name, Some(r))?
+        } else {
+            cx.named_in(&project, &name, None)?
+        };
+        next += 1;
+        for w in found.iter() {
+            if !names.contains(w) {
+                names.push(w.clone());
+                if names.len() > CREATOR_WORDS {
+                    return None;
+                }
+            }
+        }
+    }
+    names.remove(0);
+    Some(names)
+}
+
 /// A file of a test project (`YamlDotNet.Test/…`) or under a test directory.
 fn test_path(p: &str) -> bool {
     let parts: Vec<&str> = p.split('/').collect();
@@ -4071,6 +4348,40 @@ impl Spec for CSharpSpec {
         table::CSHARP.bodies_name(root, lines, words)
     }
 
+    fn bodies_name_groups(
+        &self,
+        root: &Path,
+        lines: &[(String, usize)],
+        groups: &[Vec<String>],
+    ) -> Vec<u64> {
+        table::CSHARP.bodies_name_groups(root, lines, groups)
+    }
+
+    fn setup_groups(
+        &self,
+        root: &Path,
+        tests: &[(String, usize)],
+        groups: &[Vec<String>],
+    ) -> Vec<u64> {
+        let cx = Cx::shared(root);
+        let mut by_cls: HashMap<String, u64> = HashMap::new();
+        tests
+            .iter()
+            .map(|(p, line)| {
+                let Some(f) = cx.file(p) else { return 0 };
+                let Some(cls) = decl_at(&f, *line)
+                    .and_then(|m| enclosing_types(m.parent()?).into_iter().next())
+                    .and_then(|n| cx.cls_for(&f, n))
+                else {
+                    return 0;
+                };
+                *by_cls
+                    .entry(cls.0.key.clone())
+                    .or_insert_with(|| setup_mask(&cx, &cls, groups))
+            })
+            .collect()
+    }
+
     fn binds(&self) -> bool {
         true
     }
@@ -4192,6 +4503,10 @@ impl Spec for CSharpSpec {
             "ArgumentNullException",
             "ThrowIfNull",
         ]
+    }
+
+    fn dispatch_needs(&self, root: &Path, callee_at: &str) -> Option<Vec<String>> {
+        dispatch_needs(&Cx::shared(root), callee_at)
     }
 
     fn hook_tests(&self, root: &Path, path: &str, line: usize) -> Option<Vec<(String, usize)>> {
@@ -4541,5 +4856,57 @@ public class ATests : Helper\n\
             .map(|s| Some(s.to_string()))
             .collect();
         assert_eq!(got, want);
+    }
+
+    #[test]
+    fn a_call_through_a_base_type_needs_a_test_to_name_a_type_that_inherits_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = "namespace T;\n\
+public interface IFactory { void Done(object v); }\n\
+public abstract class FactoryBase : IFactory\n\
+{\n\
+    public virtual void Done(object v) { }\n\
+}\n\
+public class DefaultFactory : FactoryBase\n\
+{\n\
+    public override void Done(object v) { }\n\
+}\n\
+public class LambdaFactory : FactoryBase { }\n\
+public sealed class Sub : LambdaFactory { }\n";
+        let builder = "namespace T;\n\
+public class Builder\n\
+{\n\
+    IFactory f;\n\
+    public Builder() { f = MakeDefault(); }\n\
+    IFactory MakeDefault() { return new DefaultFactory(); }\n\
+    // LambdaFactory in a comment is not a creation.\n\
+    public Builder WithFactory() { f = new LambdaFactory(); return this; }\n\
+}\n";
+        let t = "namespace T;\n\
+public class ATests { public void One() { new Sub(); } }\n";
+        write(
+            dir.path(),
+            &[
+                ("T/T.csproj", "<Project />\n"),
+                ("T/Factory.cs", base),
+                ("T/Builder.cs", builder),
+                ("T.Test/ATests.cs", t),
+            ],
+        );
+        // `FactoryBase.Done` runs for a `LambdaFactory` or a `Sub` (not `DefaultFactory`,
+        // which declares `Done` again); the library creates one only in `WithFactory`.
+        let want = ["LambdaFactory", "Sub", "WithFactory"]
+            .map(String::from)
+            .to_vec();
+        assert_eq!(
+            CSHARP.dispatch_needs(dir.path(), "T/Factory.cs:5"),
+            Some(want)
+        );
+        // `DefaultFactory` is a default: the constructor makes one through `MakeDefault`.
+        assert_eq!(CSHARP.dispatch_needs(dir.path(), "T/Factory.cs:9"), None);
+        // Every type below `IFactory` declares `Done` again on the way, and `Builder` is
+        // not a method.
+        assert_eq!(CSHARP.dispatch_needs(dir.path(), "T/Factory.cs:2"), None);
+        assert_eq!(CSHARP.dispatch_needs(dir.path(), "T/Builder.cs:2"), None);
     }
 }

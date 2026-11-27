@@ -673,24 +673,51 @@ impl super::Spec for Table {
         if words.is_empty() {
             return vec![false; lines.len()];
         }
-        let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
         self.each_line(root, lines, false, |p, src, tree, line| {
-            let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
-            let row = src.split('\n').nth(line - 1).unwrap_or("");
-            let a = start + (row.len() - row.trim_start().len());
-            let Some((node, ..)) = self.function_at(tree, src, p, a) else {
-                return false;
-            };
-            let body = &src[node.byte_range()];
-            let b = body.as_bytes();
-            words.iter().any(|w| {
-                body.match_indices(w.as_str()).any(|(i, _)| {
-                    (i == 0 || !is_word(b[i - 1]))
-                        && b.get(i + w.len()).is_none_or(|&c| !is_word(c))
-                })
-            })
+            self.body_on(p, src, tree, line)
+                .is_some_and(|body| words.iter().any(|w| names_word_in(body, w)))
         })
     }
+
+    fn bodies_name_groups(
+        &self,
+        root: &Path,
+        lines: &[(String, usize)],
+        groups: &[Vec<String>],
+    ) -> Vec<u64> {
+        self.each_line(root, lines, 0u64, |p, src, tree, line| {
+            let Some(body) = self.body_on(p, src, tree, line) else {
+                return 0;
+            };
+            let mut m = 0u64;
+            for (g, words) in groups.iter().enumerate() {
+                if words.iter().any(|w| names_word_in(body, w)) {
+                    m |= 1 << g;
+                }
+            }
+            m
+        })
+    }
+}
+
+impl Table {
+    /// The text of the function named on 1-based `line`.
+    fn body_on<'s>(&self, p: &str, src: &'s str, tree: &Tree, line: usize) -> Option<&'s str> {
+        let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+        let row = src.split('\n').nth(line - 1).unwrap_or("");
+        let a = start + (row.len() - row.trim_start().len());
+        let (node, ..) = self.function_at(tree, src, p, a)?;
+        Some(&src[node.byte_range()])
+    }
+}
+
+/// `body` has `w` as a whole identifier.
+fn names_word_in(body: &str, w: &str) -> bool {
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let b = body.as_bytes();
+    body.match_indices(w).any(|(i, _)| {
+        (i == 0 || !is_word(b[i - 1])) && b.get(i + w.len()).is_none_or(|&c| !is_word(c))
+    })
 }
 
 #[cfg(test)]

@@ -204,7 +204,17 @@ Open follow-ups (2026-11-10):
   sessions 1–2, 6 trials, arm L `csharp-ls` 0.28.0, 0 LSP calls): S 0.86× A's cost,
   accuracy S 0.973, A 0.971, L 0.969: **D5 missed by 0.01×**. The walk's weak point is
   precision: calls through `INodeDeserializer` / `ITypeInspector` add ~200 tests
-  (`SkipThisAndNestedEvents`: 220 listed, 32 wanted, S's accuracy 0.80 vs A's 0.89).
+  (`SkipThisAndNestedEvents`: 220 listed, 32 wanted, S's accuracy 0.80 vs A's 0.89). Committed as
+  d67c10f. After it (uncommitted, `rfx-step6n`): the interface-dispatch rule (a call
+  through an interface needs a test that names a type inheriting the target, unless a
+  default builder creates one): held walk F1 (≤ 60) 0.552 → 0.624, recall 0.960 →
+  0.959; byte gate 0 of 938; 1,601 tests pass. Round 2 (held sessions 3–4): S 0.65×
+  at 0.895 vs A 0.925; pooled S 0.80× at 0.934 vs 0.948: **D5 not met**. The loss is
+  agents passing a 169–315-test walk list through (2 of 6 trials per question) where a
+  default-built visitor or inspector interface fans out. The rule committed
+  2026-11-27; C# stops here with D5 not met. Not tried: a separate group, after the
+  direct tests, for the tests only a default-built interface reaches (14 unused held
+  probes left). Next: PHP (step 6d), then Ruby, C, C++, Zig.
 
 ---
 

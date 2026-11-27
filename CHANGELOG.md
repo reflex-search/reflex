@@ -53,7 +53,9 @@
   function. C# reads `using` lines, `var`, properties, `out var`, extension methods by
   their receiver, overloads by named, `params` and optional arguments, and calls
   through an interface the method implements; an xUnit test class's constructor runs
-  for each of its tests. On YamlDotNet, `--at` matches Roslyn's call sites at F1 0.970
+  for each of its tests. The walk follows a call through an interface only for the
+  tests that can build a type inheriting the method: one a constructor creates, or one
+  the test (or its class setup, or a function above the call) names. On YamlDotNet, `--at` matches Roslyn's call sites at F1 0.970
   on unseen names (0.527 without), and the walk finds 0.960 of the tests that run the
   method.
 - **`rfx refs X --at` lists the lines it leaves out**, with their text, under
