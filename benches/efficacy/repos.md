@@ -29,6 +29,7 @@ recipe. Every `repo_sha` in `tasks/*.yaml` MUST match a SHA below.
 | `click`   | `pallets/click`         | `8.5.1`        | `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` | Python, 12.7k lines, 2,434 pytest tests (4.8 s; `tests/`). Multi-language keys. |
 | `jsoup`   | `jhy/jsoup`             | `jsoup-1.24.1` | `5e3c2843106967cba8ac1b12e6f821518fb2f5d2` | Java, 65.8k lines, ~2,000 JUnit 5 tests (`src/test/java`). Multi-language keys, step 6 (2026-11-25). |
 | `kotlinpoet` | `square/kotlinpoet` | `2.4.0` | `97e504bbcece8100b653c5d7d7cd1bba0a55b0b3` | Kotlin Multiplatform (JVM target), 9.0k lines of main code, 1,006 JUnit 4 tests (`kotlinpoet/src/jvmTest`). Multi-language keys, step 6b (2026-11-26). |
+| `yamldotnet` | `aaubry/YamlDotNet` | `v18.1.0` | `748334a8fa7c227740018b284b71ad95cc6b7fc7` | C#, 30.4k lines of main code (`YamlDotNet/`), 969 xUnit 2.9 tests (`YamlDotNet.Test`; the 2 `ConformsWithYamlSpec` theories need the `yaml-test-suite` submodule and are don't-care). Multi-language keys, step 6c (2026-11-26). |
 | `gin`     | `gin-gonic/gin`         | `v1.12.0`      | `73726dc606796a025971fe451f0aa6f1b9b847f6` | Go, 23.7k lines with tests, one module. Second Go corpus for step 3 (2026-11-24): `--at` keys blind, tests keys scored once blind, then tuned on. |
 
 ### Notes on the `reflex` pin
@@ -85,6 +86,16 @@ git -C corpus/jsoup checkout 5e3c2843106967cba8ac1b12e6f821518fb2f5d2
 # online to fill GRADLE_USER_HOME=/scratch/cache/gradle (ml_keys.py runs it --offline).
 git clone --filter=blob:none https://github.com/square/kotlinpoet.git corpus/kotlinpoet
 git -C corpus/kotlinpoet checkout 97e504bbcece8100b653c5d7d7cd1bba0a55b0b3
+
+# yamldotnet @ v18.1.0 (step 6c). Keys need the .NET 10 SDK (10.0.403; on NixOS
+# `nix build nixpkgs#dotnet-sdk_10`, with DOTNET_ROOT set to its share/dotnet); the
+# first build restores the NuGet packages online.
+git clone --filter=blob:none https://github.com/aaubry/YamlDotNet.git corpus/yamldotnet
+git -C corpus/yamldotnet checkout 748334a8fa7c227740018b284b71ad95cc6b7fc7
+# Arm L's csharp-ls (plugins/lsp-csharp/bin/csharp-ls runs it on that SDK). 0.29.0's
+# package has no DotnetToolSettings.xml and does not install. The server needs the
+# restored obj/ of a first build (ml_keys.py tests makes one); a trial's copy keeps it.
+dotnet tool install csharp-ls --version 0.28.0 --tool-path /scratch/cache/csharp-ls
 ```
 
 For the `reflex` repo, the corpus checkout is this repository itself at `d2935f4`; the

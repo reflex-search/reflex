@@ -41,7 +41,7 @@
   caller (`[in f]`, `[in test f]`) and `--tests` keeps the uses inside tests, in every
   language with a grammar except Swift, Vue and Svelte. `--at path:line` and
   `--at … --tests` (the walk up to the tests) work in Go, TypeScript, JavaScript,
-  Python, Java and Kotlin. Java reads the declared types: overloads by argument types, a call
+  Python, Java, Kotlin and C#. Java reads the declared types: overloads by argument types, a call
   on a base type that the method overrides, constructors, and JUnit `@BeforeEach`
   hooks, which run for each test of their class. On jsoup (Java), `--at` matches
   javac's call sites at F1 0.989 on unseen names (0.885 without), and the walk finds
@@ -50,7 +50,12 @@
   extensions by their receiver and overloads by named, default, `vararg` and trailing
   lambda arguments. On kotlinpoet, `--at` matches the compiler's call sites at F1 0.995
   on unseen names (0.604 without), and the walk finds 0.972 of the tests that run the
-  function.
+  function. C# reads `using` lines, `var`, properties, `out var`, extension methods by
+  their receiver, overloads by named, `params` and optional arguments, and calls
+  through an interface the method implements; an xUnit test class's constructor runs
+  for each of its tests. On YamlDotNet, `--at` matches Roslyn's call sites at F1 0.970
+  on unseen names (0.527 without), and the walk finds 0.960 of the tests that run the
+  method.
 - **`rfx refs X --at` lists the lines it leaves out**, with their text, under
   `left out (these name another item called X)` (JSON `left_out`). Agents ran a second
   search on every question to see them.

@@ -195,7 +195,16 @@ Open follow-ups (2026-11-10):
   0.004 accuracy; S's one loss is an agent adding `String`-overload tests the walk
   rightly left out). The callers' argument words for a guard on a parameter
   (`if (inline)`) were checked on paper and not built: the callers are `CodeWriter`,
-  `TypeSpec`, `FunSpec`, which almost every test names. Next: C# (step 6c).
+  `TypeSpec`, `FunSpec`, which almost every test names.
+- **in_progress — Step 6c: C# `--at` and the tests walk** (`src/bind/csharp.rs`,
+  uncommitted, 2026-11-26). Corpus YamlDotNet v18.1.0; keys from Roslyn
+  (`benches/efficacy/ml/cskeys`) and an xUnit marked run. Held, blind: `--at` F1 0.970
+  (plain 0.527), recall 0.968; walk (≤ 60 tests) recall 0.960, F1 0.552 (gates met).
+  Byte gate 0 of 938, jsoup and kotlinpoet unchanged. Live Sonnet 5.5 round 1 (held
+  sessions 1–2, 6 trials, arm L `csharp-ls` 0.28.0, 0 LSP calls): S 0.86× A's cost,
+  accuracy S 0.973, A 0.971, L 0.969: **D5 missed by 0.01×**. The walk's weak point is
+  precision: calls through `INodeDeserializer` / `ITypeInspector` add ~200 tests
+  (`SkipThisAndNestedEvents`: 220 listed, 32 wanted, S's accuracy 0.80 vs A's 0.89).
 
 ---
 

@@ -11,12 +11,14 @@
 //! - `ts`: the TypeScript / JavaScript spec (L1 from its table, L2, L3).
 //! - `py`: the Python spec (L1 from its table, L2, L3).
 //! - `java`: the Java spec (L1 from its table, L2, L3).
+//! - `csharp`: the C# spec (L1, L2, L3).
 //! - `table`: L1 for the other languages with a grammar, from a table per language.
 //! - `walk`: the `tests` walk, on top of a spec.
 //!
 //! The front ends call the functions of this module; they pick the spec from each
 //! file's language.
 
+mod csharp;
 mod go;
 mod java;
 mod kotlin;
@@ -73,7 +75,7 @@ pub trait Spec: Sync {
     ) -> Result<Binding> {
         let (at_path, _) = parse_at(at)?;
         bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java and Kotlin definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin and C# definitions can be bound for now ({at_path})"
         )
     }
 
@@ -196,7 +198,7 @@ pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
         Language::JavaScript => Some(&ts::JAVASCRIPT),
         Language::Java => Some(&java::JAVA),
         Language::Kotlin => Some(&kotlin::KOTLIN),
-        Language::CSharp => Some(&table::CSHARP),
+        Language::CSharp => Some(&csharp::CSHARP),
         Language::PHP => Some(&table::PHP),
         Language::Ruby => Some(&table::RUBY),
         Language::C => Some(&table::C),
@@ -261,7 +263,7 @@ pub fn bind(
     match spec_for(&at_path) {
         Some(s) => s.bind(root, at, name, lines, type_defs),
         None => bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java and Kotlin definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin and C# definitions can be bound for now ({at_path})"
         ),
     }
 }

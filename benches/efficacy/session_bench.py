@@ -72,7 +72,8 @@ HERE = Path(__file__).resolve().parent
 SESSIONS_JSON = HERE / "tasks" / "sessions.json"
 WORK = Path(os.environ.get("SESSION_BENCH_WORK", "/scratch/cache/session-bench"))
 SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "src", "gin": ".",
-          "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src"}
+          "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
+          "yamldotnet": "."}
 # A TypeScript test: an `it(…)` / `test(…)` call (`it.each(t)("x", fn)`, `test.skip(…)`).
 TS_TEST_START = re.compile(r"^\s*(it|test|specify)\b[\w.]*\s*[(`]")
 # Where `run` writes transcripts; set SESSION_BENCH_RESULTS to run two waves at once.
@@ -519,6 +520,8 @@ def tests_prompt(key: dict, scope: str) -> str:
                  "class too) by the line of its name"),
         "kotlin": ("(a `@Test` function, or `@ParameterizedTest` and the like; one in a nested "
                    "class too) by the line of its `fun`"),
+        "csharp": ("(a `[Fact]` or `[Theory]` method; a theory counts once) by the line of its "
+                   "name"),
     }[key.get("lang", "rust")]
     return (f"I plan to change the function `{key['name']}` defined at `{key['where']}`. Which "
             f"unit tests under {where} run it, directly or through other functions? List each "
@@ -581,6 +584,8 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
         return grade_java_tests(want, ans, tree)
     if step.get("key", {}).get("lang") == "kotlin":
         return grade_java_tests(want, ans, tree, KOTLIN_FUN, KOTLIN_CLASS)
+    if step.get("key", {}).get("lang") == "csharp":
+        return grade_java_tests(want, ans, tree, CS_METHOD, CS_CLASS, "[")
     if go:
         # Files the default Go build ignores (`//go:build tcell`) never run.
         from score_ml_at import go_ignored
@@ -685,16 +690,26 @@ KOTLIN_CLASS = re.compile(
     r"^\s*(?:[\w@]+\s+)*(?:class|interface|object)\s|^\s*companion\s+object\b")
 
 
+# C#: a method header (attributes, modifiers, a return type, the name, type parameters);
+# a class, struct, interface or record header. `await f(` is a statement, not a header.
+CS_METHOD = re.compile(
+    r"^\s*(?:\[[^\]]*\]\s*)*(?:(?:public|protected|private|internal|static|async|virtual|override|"
+    r"sealed|unsafe|new|extern|partial)\s+)*[\w<>\[\],.?]+\s+(\w+)\s*(?:<[^>]*>)?\s*\(")
+CS_NOT_TYPE = re.compile(r"^\s*(return|new|else|throw|case|yield|await|using|var|foreach|if|while|lock)\b")
+CS_CLASS = re.compile(r"^\s*(?:\[[^\]]*\]\s*)*(?:[\w]+\s+)*(?:class|interface|struct|record)\s")
+
+
 def grade_java_tests(want: set[str], ans, tree: Path, method: re.Pattern = JAVA_METHOD,
-                     cls: re.Pattern = JAVA_CLASS) -> float:
-    """F1 for a Java (or, with Kotlin's `method` and `cls`, Kotlin) tests question. A
-    test is the line of its method's name. An answered annotation line counts as the
-    method below it; a line inside a method (in a lambda or a local class in it too)
-    counts as the outermost method around it."""
+                     cls: re.Pattern = JAVA_CLASS, anno: str = "@") -> float:
+    """F1 for a Java (or, with Kotlin's `method` and `cls`, Kotlin; with C#'s and `[`,
+    C#) tests question. A test is the line of its method's name. An answered annotation
+    (attribute) line counts as the method below it; a line inside a method (in a lambda
+    or a local class in it too) counts as the outermost method around it."""
     files: dict[str, list[str]] = {}
     got = set()
     indent = lambda s: len(s.expandtabs(4)) - len(s.expandtabs(4).lstrip())
-    header = lambda t: bool(method.match(t)) and not JAVA_NOT_TYPE.match(t)
+    header = lambda t: bool(method.match(t)) and not JAVA_NOT_TYPE.match(t) and not (
+        anno == "[" and CS_NOT_TYPE.match(t))
     for a in ans if isinstance(ans, list) else []:
         loc = norm_loc(a)
         if ":" not in loc:
@@ -710,7 +725,7 @@ def grade_java_tests(want: set[str], ans, tree: Path, method: re.Pattern = JAVA_
             got.add(f"{path}:{n}")
             continue
         t = lines[n - 1]
-        if t.lstrip().startswith("@") and not header(t):
+        if t.lstrip().startswith(anno) and not header(t):
             n = next((k for k in range(n + 1, min(n + 8, len(lines) + 1)) if header(lines[k - 1])), n)
         elif not header(t):
             # The outermost method header above at a smaller indent, below the class.

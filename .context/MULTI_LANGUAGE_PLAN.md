@@ -923,3 +923,128 @@ loads `plugins/lsp-kotlin` (kotlin-lsp 271.2085.0 on JDK 21). Cost is API-equiva
   (`emitAnnotations(inline = true)`), so `likely` gets no guard word, and S filters by
   reading tests (about 20 grep/sed calls).
 - Arm L never called the LSP tool (0 calls in 48 sessions).
+
+## Step 6c: C# L2 and L3 (started 2026-11-26, 2.3.1 dev)
+
+### Corpus and keys (`ml_keys.py`, `ml/cskeys`, 2026-11-26)
+
+- **yamldotnet** `v18.1.0` (`748334a8fa7c227740018b284b71ad95cc6b7fc7`): the `net10.0`
+  target only. 30.4k lines of main code (`YamlDotNet/`: `Core` 11.9k, `Serialization`
+  14.3k, `RepresentationModel` 2.5k), 14.6k of tests (`YamlDotNet.Test`), 525 xUnit 2.9
+  test methods (437 `[Fact]`, 88 `[Theory]`; 969 cases, 2 s warm). The 2
+  `ConformsWithYamlSpec` theories need the `yaml-test-suite` submodule (don't-care, like
+  marked's spec runner). Samples, benchmarks, the analyzer and the F# / AoT test
+  projects are don't-care. .NET 10 SDK 10.0.403 (nixpkgs `dotnet-sdk_10`; the system
+  SDK 8 cannot build the `net10.0` targets).
+- **Rejected:** FluentValidation 12.2.0 (13.3k lines, 888 tests, 3 s): its tests name
+  the fluent rules they call (`RuleFor(x => x.Name).NotEmpty()`), as kotlinpoet's do;
+  YamlDotNet's tests reach the scanner, parser and emitter through `Serializer` and
+  `Deserializer`, as jsoup's reach its tree builder.
+- **Definitions, uses, test methods** (`ml/cskeys`, Roslyn 5.0.0): each project's own
+  MSBuild inputs (`-getItem:Compile/ReferencePath/Analyzer`, defines, the signing key:
+  `InternalsVisibleTo` names a public key), the corpus's source generator run. Neither
+  compilation has an error. 1,143 methods.
+- **Candidates:** the usual rule (5–30 whole-word uses in 2+ files), a name defined up to
+  6 times (Kotlin's rule: `WithTypeInspector`, `Emit` overloads). Left out: `override`,
+  explicit interface members, no body (abstract, extern, partial), `[Obsolete]`. 233.
+- **Callers keys** (`tasks/ml_callers_keys_yamldotnet.json`): every simple name the
+  compiler binds to the method (a call, a method group; an extension method by its
+  `ReducedFrom`); a name bound to an interface member or base method the method
+  implements is a `dispatch_site` (don't-care, as Java). Not an `[Obsolete]` compile:
+  C# reports no obsolete use inside an obsolete member. Caller: the named member around
+  the use (a constructor by its type's name, an accessor by its property's), else the
+  type. 143 keys with 1–25 sites (66 tune, 77 held), 9 with dispatch sites. Hand check
+  of 5 keys against `rg -w`: no key line missing from `rg`; every `rg`-only line is a
+  definition, another overload (`SerializerBuilder.WithMaximumRecursion`,
+  `BuildComponentList` by generic arity) or an interface call (dispatch).
+- **Tests keys** (`tasks/ml_tests_keys_yamldotnet.json`): one marked run (8 s):
+  `global::RfxProbe.Hit("N");` after the body's `{`; an `=> expr;` body becomes a block.
+  An assembly-wide `BeforeAfterTestAttribute` names the running test; tests run one at
+  a time (`xUnit.ParallelizeTestCollections=false`); a hit under a test class's
+  constructor counts for the next test. Style rules are off for that build (a marker
+  breaks IDE0055, an error there). 139 probes with tests, 77 with ≤ 60 (31 tune, 46
+  held); none unlocated. Hand check: 5 of 6 "no test" methods are not named in the
+  tests; the sixth is the `StaticSerializerBuilder` overload of a method the tests call
+  on `SerializerBuilder`.
+
+### Gates, stated before the C# spec exists (2026-11-26)
+
+- Baseline: plain `refs` site F1 **0.541** tune, **0.527** held; `--at` errors on all.
+- **L2 (held, scored once, blind):** `--at` site F1 ≥ **0.95** and recall ≥ **0.95**;
+  above plain refs.
+- **L3 (held, blind first score reported):** walk recall ≥ **0.95** (Java's gate; C#
+  has written types).
+- **Live (deciding):** a Sonnet 5.5 round S vs A and L (a C# language server) meets D5.
+
+### Results: the C# spec (`src/bind/csharp.rs`, `rfx-step6m`, 2026-11-26, 2.3.1 dev)
+
+| Score | Tune, first pass | Tune, final | Held (blind, once) |
+| --- | --- | --- | --- |
+| `--at` site F1 (plain refs) | 0.928 (0.541) | **1.000** (0.541) | **0.970** (0.527) |
+| `--at` recall | 0.929 | 1.000 | **0.968** |
+| callers | 0.926 | 0.998 | 0.970 |
+| possible lines | 23 | 14 | 21 |
+| walk recall, ≤ 60 tests | 0.711 | 0.968 | **0.960** (46 probes) |
+| walk F1, ≤ 60 tests | 0.531 | 0.593 | 0.552 |
+| walk likely-first F1, ≤ 60 | 0.563 | 0.630 | 0.579 |
+| walk recall, all probes | 0.622 | 0.941 | 0.961 (76 probes) |
+| slowest walk | 2.9 s | 3.5 s | 9.0 s |
+
+**L2 and L3 gates met on held.** Before the live round: Rust byte gate 0 of 938 differ;
+jsoup and kotlinpoet tune `--at` and walk scores equal to `rfx-step6l`; 1,600 tests pass;
+5 C# unit tests.
+
+What the spec reads:
+- Scope: the namespace, `using` / alias / `using static` lines (inside `#if` too).
+- Types: classes, structs, interfaces, records, enums; nested, `partial`, generic.
+  Type arguments carry through base types (`DeserializerBuilder` →
+  `BuilderSkeleton<DeserializerBuilder>`).
+- Receivers: locals, fields, properties, parameters, `this`, `base`, lambda
+  parameters, a call's result, `out var` (`TryGetValue`).
+- Overloads: argument count, named arguments, `params`, type-argument count, the most
+  specific types; a lambda must match the delegate's arity. Unwritten type arguments
+  are inferred from an extension's receiver and from lambda results.
+- Extensions: by receiver type, with a small table of .NET bases (`FieldInfo` →
+  `MemberInfo`, `StringReader` → `TextReader`). A value of type `object` fits no
+  narrower parameter (a unit test caught it matching every one).
+- A call through an interface or base type: `possible` + dispatch, when the method found
+  has the target's parameters.
+- Tests: `[Fact]`, `[Theory]` (and `[Test]` and the like); a test class's constructor is
+  a hook that runs for each of its tests. Guards: `if`, `ThrowIf*`; likely words from
+  project types.
+
+Known tune misses (not fixed):
+- `CombineHashCodes`: 0 of 35. Only `GetHashCode` calls it, and the runtime calls that
+  (dictionary keys); no static call to follow.
+- `ParseNode` / `Load` (`YamlMappingNode`): the path runs through an explicit
+  `IYamlConvertible.Read`; the walk does not reach back to `Deserializer.Deserialize`.
+- Low precision on small probes: interface dispatch (`INodeDeserializer.Deserialize`,
+  `ITypeInspector.GetProperties`) adds about 200 tests (`ExecuteOnDeserialized`: 2 wanted,
+  220 answered). `likely` seldom helps: few guard words.
+
+### Live: Sonnet 5.5, tests sessions (yamldotnet held, 2 × 8 questions), 6 trials per arm
+
+Prompt kind: "List each test function (a `[Fact]` or `[Theory]` method; a theory counts
+once) by the line of its name". Graded by `session_bench.grade_java_tests` with
+`CS_METHOD` / `CS_CLASS` and `[` as the attribute mark (all 469 key test lines match the
+header rule). Probes with more than 60 key tests are left out. Arm L loads
+`plugins/lsp-csharp` (csharp-ls 0.28.0 on the .NET 10 SDK; it found the key's 3 sites
+for `WithMaximumRecursion` in 6.1 s, in a copied tree too). Cost is API-equivalent (Max
+plan). Binary: `rfx-step6m` (2026-11-26, 23:26–23:44 EST).
+
+| Round | Arm | Cost vs A (median) | Accuracy | Mean cost per session |
+| --- | --- | --- | --- | --- |
+| 1 | A | 1.00× | 0.971 | $1.412 |
+| 1 | L | 0.99× | 0.969 | $1.230 |
+| 1 | S | **0.86×** | **0.973** | $1.078 |
+
+- **D5 missed by 0.01×** (≤ 0.85× at equal or better accuracy). Per session: S 0.90×
+  (session 1), 0.83× (session 2) of A's median cost.
+- Arm L made 0 LSP calls (as in the Kotlin rounds); arm S ran `rfx refs … --at … --tests`
+  on almost every question (92 walk calls in 12 sessions) and still grep 19 times.
+- The costly questions cost every arm the same: `GetValueType` (~$0.55), `FormatNumber`
+  (37 tests), `DeserializeHelper` (35 tests).
+- S's one loss: `SkipThisAndNestedEvents` (32 tests), S 0.80, A 0.89. The walk lists all
+  32 among 220: calls through `INodeDeserializer.Deserialize` reach most deserializer
+  tests. The tune half shows the same precision miss (`ExecuteOnDeserialized`: 2 wanted,
+  220 listed). Not tuned on these held questions.
