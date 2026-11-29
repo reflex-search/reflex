@@ -30,6 +30,7 @@ recipe. Every `repo_sha` in `tasks/*.yaml` MUST match a SHA below.
 | `jsoup`   | `jhy/jsoup`             | `jsoup-1.24.1` | `5e3c2843106967cba8ac1b12e6f821518fb2f5d2` | Java, 65.8k lines, ~2,000 JUnit 5 tests (`src/test/java`). Multi-language keys, step 6 (2026-11-25). |
 | `kotlinpoet` | `square/kotlinpoet` | `2.4.0` | `97e504bbcece8100b653c5d7d7cd1bba0a55b0b3` | Kotlin Multiplatform (JVM target), 9.0k lines of main code, 1,006 JUnit 4 tests (`kotlinpoet/src/jvmTest`). Multi-language keys, step 6b (2026-11-26). |
 | `yamldotnet` | `aaubry/YamlDotNet` | `v18.1.0` | `748334a8fa7c227740018b284b71ad95cc6b7fc7` | C#, 30.4k lines of main code (`YamlDotNet/`), 969 xUnit 2.9 tests (`YamlDotNet.Test`; the 2 `ConformsWithYamlSpec` theories need the `yaml-test-suite` submodule and are don't-care). Multi-language keys, step 6c (2026-11-26). |
+| `commonmark` | `thephpleague/commonmark` | `2.10.10` | `3e956235b26ea34ea721a302e27eae9a32cb9ef0` | PHP, 21.5k lines of main code (`src/`), 4,712 PHPUnit 13 tests with data sets (`tests/unit`, `tests/functional`; `tests/phpstan`, `tests/benchmark`, `tests/pathological` are don't-care). Multi-language keys, step 6d (2026-11-27). |
 | `gin`     | `gin-gonic/gin`         | `v1.12.0`      | `73726dc606796a025971fe451f0aa6f1b9b847f6` | Go, 23.7k lines with tests, one module. Second Go corpus for step 3 (2026-11-24): `--at` keys blind, tests keys scored once blind, then tuned on. |
 
 ### Notes on the `reflex` pin
@@ -96,6 +97,15 @@ git -C corpus/yamldotnet checkout 748334a8fa7c227740018b284b71ad95cc6b7fc7
 # package has no DotnetToolSettings.xml and does not install. The server needs the
 # restored obj/ of a first build (ml_keys.py tests makes one); a trial's copy keeps it.
 dotnet tool install csharp-ls --version 0.28.0 --tool-path /scratch/cache/csharp-ls
+
+# commonmark @ 2.10.10 (step 6d). Keys need PHP 8.5 (8.5.12) and Composer (2.11.1):
+# `composer install` in the work copy (COMPILER_KEYS_WORK/commonmark) fetches the dev
+# packages online (PHPStan 2.3.7, PHPUnit 13.4.8, nikic/php-parser 5.9.0). The trial
+# corpus has no vendor/. ml_keys.py writes rfx-bootstrap.php and phpunit.rfx.xml there.
+git clone --filter=blob:none https://github.com/thephpleague/commonmark.git corpus/commonmark
+git -C corpus/commonmark checkout 3e956235b26ea34ea721a302e27eae9a32cb9ef0
+# Arm L's intelephense (plugins/lsp-php; runner.py puts PHP_LSP_BIN on PATH).
+npm install -g --prefix /scratch/cache/npm-php intelephense@1.18.5
 ```
 
 For the `reflex` repo, the corpus checkout is this repository itself at `d2935f4`; the

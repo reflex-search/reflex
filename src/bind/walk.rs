@@ -329,15 +329,17 @@ pub(crate) fn walk_tests(
             ..base.clone()
         };
         let r = engine.search_with_metadata(name, filter)?;
-        Ok(code_rows(root, &r, name, include_strings, false)
-            .iter()
-            .filter_map(|r| {
-                Some((
-                    r["path"].as_str()?.to_string(),
-                    r["line"].as_u64()? as usize,
-                ))
-            })
-            .collect())
+        Ok(
+            code_rows(root, &r, name, include_strings || spec.string_uses(), false)
+                .iter()
+                .filter_map(|r| {
+                    Some((
+                        r["path"].as_str()?.to_string(),
+                        r["line"].as_u64()? as usize,
+                    ))
+                })
+                .collect(),
+        )
     };
     let type_defs = |t: &str| type_defs_in(engine, spec, t);
     let target = at.to_string();
@@ -670,13 +672,23 @@ pub(crate) fn walk_tests(
             for ((e, (g, outer)), helper) in edges.into_iter().zip(guards).zip(test_code) {
                 let loc = format!("{}:{}", e.path, e.caller_line);
                 let need = if e.dispatch {
+                    // Equal words share a group. Past 64 groups (one bit each), a new
+                    // need counts as named: the first ones are nearest the target.
+                    // CommonMark's `setEnvironment` had 89 groups, 77 distinct, and kept
+                    // all 250 tests.
                     *needs_of.entry(at.clone()).or_insert_with(|| {
-                        spec.dispatch_needs(root, &at).map(|w| {
+                        spec.dispatch_needs(root, &at).and_then(|w| {
+                            if let Some(g) = need_groups.iter().position(|(x, _)| *x == w) {
+                                return Some(g);
+                            }
+                            if need_groups.len() == 64 {
+                                return None;
+                            }
                             need_groups.push((
                                 w,
                                 format!("{at}: calls {named} through an interface or base type"),
                             ));
-                            need_groups.len() - 1
+                            Some(need_groups.len() - 1)
                         })
                     })
                 } else {
@@ -993,6 +1005,9 @@ pub(crate) fn walk_tests(
     // 2026-11-18: `globals` 52 tests for a key of 4).
     if test_count > 0 {
         out["note"] = json!(WALK_NOTE);
+    }
+    if test_count > WALK_LIKELY_MIN {
+        out["check"] = json!(WALK_CHECK);
     }
     if !chain_guards.is_empty() {
         // `{calls_at: [[depth, "FN LINE: GUARD"], ...]}`, the top of the chain first.
@@ -2169,6 +2184,14 @@ fn self_path_before(line: &str, w: &str) -> bool {
 
 /// The guard rule of the walk, in its JSON answer.
 const WALK_NOTE: &str = "tests may run it; a test runs it only if it makes every guard on its way true (functions[].guard, chain_guards); it runs even if it returns at once. Keep the tests that set what a guard reads: rfx refs NAME --tests. unset: tests left out, as each path needs a setting they never set; the walk checks no other guard, so check the rest for the kept tests";
+
+/// `check`, past [`WALK_LIKELY_MIN`] tests. Tune probes with ≤ 60 key tests whose walk
+/// kept over 100 had precision 0.02–0.18 in every corpus (2026-11-28); with more key
+/// tests, 0.36–0.85, so the list is checked, not cut. Sonnet 5.5 copied 104–135-test
+/// lists in 7 of 96 CommonMark answers (`convert` tests behind a guard on the Markdown
+/// input; the agent named the guard and wrote it did not check the inputs), and
+/// 169–315-test lists in 2 of 6 trials per question on YamlDotNet.
+const WALK_CHECK: &str = "the walk checked only the settings a guard needs (unset), not what each test feeds in. A guard that reads the input (the text a parser gets, a file, an argument) holds for some tests only: read the guards near it, then list only the tests whose input makes them true. Do not copy the list unchecked";
 
 #[cfg(test)]
 mod tests {

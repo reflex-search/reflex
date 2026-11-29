@@ -489,6 +489,9 @@ fn walk_text(data: &Value) -> String {
             data["test_count"]
         ));
     }
+    if let Some(c) = data["check"].as_str() {
+        out.push_str(&format!("check before you list: {c}\n"));
+    }
     for h in data["hubs"].as_array().into_iter().flatten() {
         out.push_str(&format!(
             "hub: {} at {} has {} uses ({} in tests); most tests reach it, so only its uses in tests are listed\n",

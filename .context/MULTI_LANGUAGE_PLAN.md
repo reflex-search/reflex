@@ -1098,3 +1098,160 @@ equal to `rfx-step6m`; 1,601 tests pass. On round 1's 16 questions it changes on
 - Decision (2026-11-27): commit the rule and move on; C# is recorded as D5 not met.
   Not tried: a separate group, after the direct tests, for the tests only a
   default-built interface reaches.
+
+## Step 6d: PHP L2 and L3 (started 2026-11-27, 2.3.1 dev)
+
+### Corpus and keys (`ml_keys.py`, `ml/phpkeys.php`, 2026-11-27)
+
+- **commonmark** (`thephpleague/commonmark` `2.10.10`,
+  `3e956235b26ea34ea721a302e27eae9a32cb9ef0`): 21.5k lines of code (`src/`), 19.5k of
+  tests (`tests/unit`, `tests/functional`); PHPUnit 13.4.8, 4,712 tests (data sets
+  counted) in 2.9 s on PHP 8.5.12. Its functional tests reach the parsers and renderers
+  through `CommonMarkConverter` and the spec runners (`AbstractSpecTestCase`), as
+  jsoup's reach its tree builder. Don't-care: `tests/phpstan`, `tests/benchmark`,
+  `tests/pathological`. The work copy has the Composer dev packages; the trial corpus
+  has no `vendor/`. Only this corpus was tried.
+- **Definitions, tests** (`ml/phpkeys.php`, nikic/php-parser 5.9.0 from the corpus's
+  `vendor/`): 822 functions and methods with a body (constructors left out); `body` is
+  the byte after the body's `{`. Test methods: every public method of a concrete
+  `TestCase` subclass, inherited ones too, keyed at the line of its name in the class
+  that declares it (`testSpecExample` once, in `AbstractSpecTestCase`).
+- **Candidates:** 5–30 whole-word uses in 2+ files, a name defined up to 6 times (as
+  Kotlin and C#). Left out: a method a parent class declares too (C#'s `override`), magic
+  methods (`__*`), `@deprecated`. 246.
+- **Callers keys** (`tasks/ml_callers_keys_commonmark.json`): a PHPStan rule
+  (`ml/php/RfxCallsRule.php`) names, for each method call, static call and function
+  call, the class that declares each method the receiver type can mean (`?Foo` and
+  unions per member). A call resolved to an interface or parent method of the same
+  name is a `dispatch_site` (don't-care). Caller: the named function around (a closure
+  is part of it). 4,276 resolved calls; of 4,350 `->name(` / `::name(` lines that name a
+  project method, 253 (5.8 %) stay unresolved: external methods of the same name
+  (`Expect::type`, `Data::get`, `Exception::getPrevious`) or untyped values. 195 keys
+  with 1–25 sites (101 tune, 94 held), 45 with dispatch sites. Hand check of 5 tune keys
+  against `rg -w`: no key line missing from `rg`; every `rg`-only line is a
+  definition, a comment, or a call on another class's method of that name.
+- **Tests keys** (`tasks/ml_tests_keys_commonmark.json`): one marked run per probe
+  (4–6 s). The marker after `{` appends `$GLOBALS['__rfx_test']` once per test; a
+  PHPUnit extension sets it from `Test\PreparationStarted` (its `setUp` counts) to
+  `Test\Finished`, as `Class::method` (a data set counts as its method). 241 of 246
+  probes reach a test (median 15, max 233), 182 with ≤ 60 (93 tune, 89 held); none
+  unlocated. The 3 tune "no test" probes (`MemoryLimitedReferenceMap::getIterator`,
+  `::contains`, `SpecReader::read`) are not called by any test.
+- **Arm L:** intelephense 1.18.5 (`plugins/lsp-php`; Claude Code's official php-lsp
+  server). A references query answers in 3.5 s.
+
+### Gates, stated before the PHP spec exists (2026-11-27)
+
+- Baseline (`rfx-step6n`): plain `refs` site F1 **0.724** tune, **0.727** held; `--at`
+  errors on all.
+- **L2 (held, scored once, blind):** `--at` site F1 ≥ **0.95** and recall ≥ **0.95**;
+  above plain refs.
+- **L3 (held, blind first score reported):** walk recall (≤ 60 tests) ≥ **0.95**
+  (commonmark declares its types: its own PHPStan config runs at level 8).
+- **Live (deciding):** a Sonnet 5.5 round S vs A and L (intelephense) meets D5.
+
+### Results: the PHP spec (`src/bind/php.rs`, `rfx-step6o`, 2026-11-28, 2.3.1 dev)
+
+| Score | Tune, final | Held (blind, once) |
+| --- | --- | --- |
+| `--at` site F1 (plain refs) | **1.000** (0.725) | **0.980** (0.727) |
+| `--at` site F1 with `possible` | 0.994 | 0.987 |
+| `--at` recall | 1.000 | **0.968** |
+| callers | 0.995 | 0.981 |
+| possible lines | 6 | 50 |
+| walk recall, ≤ 60 tests | 1.000 (93 probes) | **0.994** (89 probes) |
+| walk F1, ≤ 60 tests | 0.586 | 0.611 |
+| walk likely-first F1, ≤ 60 | 0.589 | 0.627 |
+| walk recall, all probes | 0.998 (123 probes) | 0.994 (118 probes) |
+| slowest walk | 3.5 s | 1.0 s |
+
+**L2 and L3 gates met on held.** Before the live round: Rust byte gate 0 of 938 differ;
+fzf, hono, click, gin, jsoup, kotlinpoet and yamldotnet tune `--at` and walk scores
+equal to `rfx-step6n`; 1,610 tests pass (9 PHP unit tests); `cargo fmt` clean, no new
+clippy warning. Timing: the byte gate's parallel run said +85.5 % under a load average
+of 17–27; 12 Rust walks timed in ABBA pairs gave a median ratio of 0.989 (step6o ÷ step6n).
+
+What the spec reads (`php.rs` module docs):
+- Scope: the namespace, `use` / `use function` lines; a function name falls back to the
+  global one. Method, function and class names are case-insensitive.
+- Receivers: parameter, property and promoted constructor parameter types, PHPDoc
+  `@param` / `@var` / `@return` / `@property`, generics (`array<string, Foo>`,
+  `iterable<Foo>`, templates), `new Foo`, assignments, return types, `instanceof`
+  narrowing, `foreach` elements, `$this`. `?Foo` and unions per member.
+- Lookup: the class, its traits, its parents, then its interfaces. `self::`, `parent::`,
+  `Foo::` never dispatch; `static::` is a call on `$this`.
+- A call through an interface or base type that the target overrides: `possible` +
+  dispatch (the C# rule of `rfx-step6n`: the walk follows it only for tests that can
+  build a type inheriting the method; at most 32 runtime types, 64 need groups).
+- Tests: public `test*`, `#[Test]`, `@test`; `setUp` and `#[Before]` run for each test
+  of their class. A string callable (`[$this, 'onEvent']`) is a use the walk follows
+  (`Spec::string_uses`); `--at` leaves it out. Walk depth 12, 900 functions.
+- `line_filter`: a heredoc or nowdoc is a string (`I'm` inside opened a quote before).
+
+Known weakness: precision. Interface dispatch and the spec runners reach most tests:
+`isEscapable` 8 wanted / 133 listed, `setActive` 2 / 127, `finished` 4 / 113 (tune).
+C#'s live round failed D5 on the same shape.
+
+### Live round 1: Sonnet 5.5, held sessions 1–2 (2 × 8 questions), `rfx-step6o`, 6 trials per arm (2026-11-28, 02:17–02:31 EST)
+
+`results-sessions/sonnet55-php-tests1`. Cost is API-equivalent plan usage (Max plan).
+
+| arm | sessions | turns | calls | reflex | grep | lsp | cost $ | acc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 12 | 52 | 44 | 0 | 40 | 0 | 1.045 | 0.898 |
+| L | 12 | 52 | 44 | 0 | 37 | 0 | 0.980 | 0.930 |
+| S | 12 | 39 | 31 | 8 | 21 | 0 | 0.882 | 0.876 |
+
+Ratio vs A (median of per-session medians): L cost 0.96×; S cost **0.84×**, weighted
+0.80×, turns 0.81×. **D5 not met**: S is cheap enough but 0.022 less accurate. Arm L was
+offered the `LSP` tool and never called it (as in the C# rounds).
+
+Cause: 7 of 96 S answers copy a walk list of 104–135 tests (`getStartLine` 3 of 6
+trials, 116 listed for 16 wanted, accuracy 0.23; `getInnerSeparator`,
+`advanceBySpaceOrTab`, `toArray`, `getMinLength` 1 each). Every other S answer is as
+accurate as A's. The lists have one shape: about 100 functional tests call
+`MarkdownConverter::convert` / `MarkdownParser::parse`, reach the target 4+ hops down
+through guards that read the Markdown input (`if ($blockStart->isReplaceActiveBlockParser())`
+before `prepareActiveBlockParserForReplacement`: only setext headings and tables set
+it), and only 3–19 of them run it. `convert` is no hub (`HUB_USES` counts callers
+outside tests). One miss: `AbstractBlockTest::testGetStartLine` calls it on
+`new class extends AbstractBlock {}`, a type the spec does not read.
+
+### The `check` text (`rfx-step6p`, 2026-11-28, 2.3.1 dev; uncommitted)
+
+The user chose a text fix over recording PHP as D5 not met. Past 50 tests
+(`WALK_LIKELY_MIN`), the walk's JSON carries `check` and the text a
+`check before you list:` line: the walk checked only settings (`unset`), not what a
+test feeds in; when a guard reads the input (the text a parser gets, a file, an
+argument), list only the tests whose input makes it true; do not copy the list
+unchecked. `SKILL.md` (the tests row) and `hooks/routing.md` say the same
+(`routing.md` cap 1450 → 1500 bytes). Same build: `new class extends Foo {}` is a Foo
+when it declares no method (`new_type`).
+
+Why not a smaller rule. Tune probes with ≤ 60 key tests whose walk kept over 100 had
+precision 0.02–0.18 in every corpus; probes with more key tests, 0.36–0.85 (lists of
+100+ are often right). Moving the tests that reach the target only through a function
+many tests call (`convert`) out of the list gave commonmark tune copy F1 0.586 → 0.565
+and recall 1.000 → 0.683, and no gain elsewhere. So the list stays whole and the agent
+is told to check it.
+
+Offline: Rust byte gate 162 of 938 differ, every one only by `check` (81 JSON, 81 text:
+exactly the walks past 50 tests); PHP tune and the other corpora equal to `rfx-step6o`;
+1,611 tests pass.
+
+Live, Sonnet 5.5, 6 trials per arm, new held questions (2026-11-28, 15:47–16:42 EST);
+cost is API-equivalent plan usage, ratio = median of per-session medians:
+
+| round | A acc | L acc | S acc | S cost vs A | copied lists (S) |
+| --- | --- | --- | --- | --- | --- |
+| PHP round 2, commonmark sessions 3–4 | 0.926 | 0.915 | **0.976** | 1.08× | 0 (round 1: 7) |
+| C# round 3, yamldotnet sessions 5–6 (14 questions) | 0.948 | 0.967 | 0.971 | 1.01× | 1 (round 2: 10) |
+| Rust check, ripgrep + tokio `session-tests` (A, S) | 0.931 | — | **0.983** | 0.87× | 0 |
+
+- **D5 not met** on PHP (+0.050 accuracy at 1.08×) or C# (+0.023 at 1.01×); met on the
+  Rust check (+0.052 at 0.87×, no loss from the text).
+- The text removed the copies and moved S above A in every round. The cost moved to
+  the large walks: PHP round 2, 8 questions past 50 tests: S 0.968 vs A 0.900 at 1.18×
+  A's cost; the other 8: S 0.984 vs 0.951 at 0.90×. Round 1 (old text), past 50: S
+  0.784 vs 0.866 at 0.77×.
+- Arm L made 0 LSP calls in every PHP and C# round.

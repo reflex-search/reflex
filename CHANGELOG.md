@@ -41,7 +41,7 @@
   caller (`[in f]`, `[in test f]`) and `--tests` keeps the uses inside tests, in every
   language with a grammar except Swift, Vue and Svelte. `--at path:line` and
   `--at … --tests` (the walk up to the tests) work in Go, TypeScript, JavaScript,
-  Python, Java, Kotlin and C#. Java reads the declared types: overloads by argument types, a call
+  Python, Java, Kotlin, C# and PHP. Java reads the declared types: overloads by argument types, a call
   on a base type that the method overrides, constructors, and JUnit `@BeforeEach`
   hooks, which run for each test of their class. On jsoup (Java), `--at` matches
   javac's call sites at F1 0.989 on unseen names (0.885 without), and the walk finds
@@ -57,7 +57,20 @@
   tests that can build a type inheriting the method: one a constructor creates, or one
   the test (or its class setup, or a function above the call) names. On YamlDotNet, `--at` matches Roslyn's call sites at F1 0.970
   on unseen names (0.527 without), and the walk finds 0.960 of the tests that run the
-  method.
+  method. PHP reads `use` lines, declared and PHPDoc types (`@param`, `@var`,
+  `@return`, generics such as `array<string, Foo>`), `new`, `instanceof`, `foreach`
+  elements, traits, and calls through an interface or base class the method overrides;
+  PHPUnit `setUp` runs for each test of its class, and the walk follows string
+  callables (`[$this, 'onEvent']`). A heredoc is read as a string. On league/commonmark,
+  `--at` matches PHPStan's call sites at F1 0.980 on unseen names (0.727 without), and
+  the walk finds 0.994 of the tests that run the method.
+- **A tests walk past 50 tests says to check it before listing it** (`check before you
+  list:`; JSON `check`). The walk checks only the settings a guard needs, not what each
+  test feeds in, so a guard that reads the input (the Markdown a parser gets) holds for
+  some tests only. Sonnet 5.5 copied such 104–315-test lists whole in 7 of 96 PHP
+  answers and 10 of 96 C# answers; with the line, in 0 of 96 and 1 of 84, and its
+  accuracy rose above grep's on PHP (0.976 vs 0.926), C# (0.971 vs 0.948) and Rust
+  (0.983 vs 0.931).
 - **`rfx refs X --at` lists the lines it leaves out**, with their text, under
   `left out (these name another item called X)` (JSON `left_out`). Agents ran a second
   search on every question to see them.

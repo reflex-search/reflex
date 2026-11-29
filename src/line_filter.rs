@@ -536,6 +536,13 @@ fn code_step(syntax: Syntax, b: &[u8], i: usize) -> CodeStep {
         b'#' if syntax.hash_comments() && !(syntax == Syntax::Php && next == Some(b'[')) => {
             CodeStep::LineComment
         }
+        // PHP heredoc / nowdoc (`<<<ID` … `ID`): a string up to its closing name.
+        b'<' if syntax == Syntax::Php && b.get(i..i + 3) == Some(&b"<<<"[..]) => {
+            match heredoc_end(b, i) {
+                Some(end) => CodeStep::Span(end, Region::Str),
+                None => CodeStep::Byte,
+            }
+        }
         // Zig multiline string literal: the rest of the line is the string.
         b'\\' if syntax == Syntax::Zig && next == Some(b'\\') => {
             CodeStep::Span(b.len(), Region::Str)
@@ -550,6 +557,55 @@ fn code_step(syntax: Syntax, b: &[u8], i: usize) -> CodeStep {
         },
         _ => CodeStep::Byte,
     }
+}
+
+/// The end of the PHP heredoc or nowdoc whose `<<<` is at `b[i]`: after the closing
+/// name, the first line that starts (after indentation) with the name and no more of
+/// an identifier. The end of the input when no line closes it (one line alone).
+fn heredoc_end(b: &[u8], i: usize) -> Option<usize> {
+    let mut j = i + 3;
+    while b.get(j).is_some_and(|&c| c == b' ' || c == b'\t') {
+        j += 1;
+    }
+    let quote = b.get(j).copied().filter(|&c| c == b'"' || c == b'\'');
+    if quote.is_some() {
+        j += 1;
+    }
+    let start = j;
+    while b.get(j).is_some_and(|&c| is_ident(c)) {
+        j += 1;
+    }
+    let name = &b[start..j];
+    if name.is_empty() || name[0].is_ascii_digit() {
+        return None;
+    }
+    if let Some(q) = quote {
+        if b.get(j) != Some(&q) {
+            return None;
+        }
+        j += 1;
+    }
+    if !matches!(b.get(j), Some(b'\n') | Some(b'\r') | None) {
+        return None;
+    }
+    let mut line = match b[j..].iter().position(|&c| c == b'\n') {
+        Some(n) => j + n + 1,
+        None => return Some(b.len()),
+    };
+    while line < b.len() {
+        let mut k = line;
+        while b.get(k).is_some_and(|&c| c == b' ' || c == b'\t') {
+            k += 1;
+        }
+        if b[k..].starts_with(name) && !b.get(k + name.len()).is_some_and(|&c| is_ident(c)) {
+            return Some(k + name.len());
+        }
+        line = match b[line..].iter().position(|&c| c == b'\n') {
+            Some(n) => line + n + 1,
+            None => break,
+        };
+    }
+    Some(b.len())
 }
 
 /// The string that a quote at `b[i]` opens, and the length of its opener. A prefix
@@ -1393,6 +1449,13 @@ mod tests {
             "interpolation is code"
         );
         assert_eq!(non_code(Language::JavaScript, js, 5), Some(true));
+
+        // A heredoc's `I'm` opens no string; the code after the closing name is code.
+        let php =
+            "<?php\n$a = <<<MD\nI'm a target\nMD;\n$b = <<<'HTML'\n  target\n  HTML;\ntarget();\n";
+        assert_eq!(non_code(Language::PHP, php, 3), Some(true), "heredoc");
+        assert_eq!(non_code(Language::PHP, php, 6), Some(true), "nowdoc");
+        assert_eq!(non_code(Language::PHP, php, 8), Some(false), "code after");
     }
 
     #[test]

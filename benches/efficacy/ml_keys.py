@@ -18,6 +18,10 @@ How each runner names the test that ran the marker:
 - C# (xUnit 2, step 6c): an assembly-wide `BeforeAfterTestAttribute` names the running
   test (`Ns.Class#Method`) in the probe class; tests run one at a time. A test class's
   constructor (xUnit's setup) counts for the test it is built for.
+- PHP (PHPUnit 13, step 6d): an extension (`ml/php/RfxProbe.php`, loaded by a
+  `phpunit.rfx.xml` beside the corpus' own) names the running test (`Class::method`)
+  from the start of its preparation: its `setUp` counts for it, a data set counts as
+  its method. Code run by a data provider or `setUpBeforeClass` names no test.
 - Java (JUnit 5, step 6): an auto-detected extension (`ml/RfxProbe.java`, copied into
   the key work copy's tests) puts the running test's `Class#method` in the system
   property `rfx.test` before each test (its `@BeforeEach` methods count for it); the
@@ -91,8 +95,14 @@ REPOS = {
                             "-p:EnforceCodeStyleInBuild=false", "-p:TreatWarningsAsErrors=false",
                             "-p:WarningsAsErrors=", "--",
                             "xUnit.ParallelizeTestCollections=false"]},
+    # PHP (step 6d). Names repeat (`render`, `parse` in each renderer and parser): up to
+    # 6 definitions, as Kotlin and C#.
+    "commonmark": {"lang": "php", "scope": "src", "count": ["src", "tests/unit", "tests/functional"],
+                   "max_defs": 6,
+                   "test": ["php", "vendor/bin/phpunit", "-c", "phpunit.rfx.xml", "--no-coverage",
+                            "--do-not-cache-result", "--no-progress"]},
 }
-RG_TYPE = {"go": "go", "ts": "ts", "python": "py", "java": "java", "kotlin": "kotlin", "csharp": "cs"}
+RG_TYPE = {"go": "go", "ts": "ts", "python": "py", "java": "java", "kotlin": "kotlin", "csharp": "cs", "php": "php"}
 JAVA_HOME = os.environ.get("JAVA_HOME_21", "/scratch/cache/jdk21")
 GRADLE_HOME = os.environ.get("GRADLE_USER_HOME", "/scratch/cache/gradle")
 KOTLIN_VERSION = "2.4.20"  # kotlinpoet 2.4.0's (gradle/libs.versions.toml)
@@ -524,6 +534,28 @@ def cs_batch_probe(repo: str, tree: Path, cands: list[dict]) -> dict[str, dict]:
     return out
 
 
+def php_keys(tree: Path, what: str, *dirs: str) -> str:
+    return subprocess.run(["php", "-d", "memory_limit=-1", str(HERE / "ml" / "phpkeys.php"), what, str(tree), *dirs],
+                          capture_output=True, text=True, check=True).stdout
+
+
+def php_str(s: str) -> str:
+    return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def php_probe_setup(tree: Path) -> None:
+    """`phpunit.rfx.xml`: the corpus' PHPUnit settings plus the extension that names the
+    running test (untracked files: `clean` ignores them)."""
+    probe = HERE / "ml" / "php" / "RfxProbe.php"
+    (tree / "rfx-bootstrap.php").write_text(
+        f"<?php\nrequire __DIR__ . '/vendor/autoload.php';\nrequire {php_str(str(probe))};\n")
+    x = (tree / "phpunit.xml.dist").read_text()
+    x = re.sub(r'bootstrap="[^"]*"', 'bootstrap="rfx-bootstrap.php"', x, count=1)
+    x = x.replace("</phpunit>", '    <extensions>\n        <bootstrap class="RfxKeys\\RfxProbeExtension"/>\n'
+                  "    </extensions>\n</phpunit>")
+    (tree / "phpunit.rfx.xml").write_text(x)
+
+
 def java_probe_setup(tree: Path) -> None:
     """Put the JUnit extension that names the running test into the work copy's tests
     (untracked files: `clean` ignores them)."""
@@ -589,6 +621,8 @@ def defs(repo: str, tree: Path) -> list[dict]:
         return [{**json.loads(l), "lang": "kotlin"} for l in kt_defs("defs", str(tree), *r["defs"]).splitlines()]
     if r["lang"] == "csharp":
         return [{**json.loads(l), "lang": "csharp"} for l in cs_keys(repo, tree, "defs").splitlines()]
+    if r["lang"] == "php":
+        return [{**json.loads(l), "lang": "php"} for l in php_keys(tree, "defs", r["scope"]).splitlines()]
     if r["lang"] == "go":
         cmd = ["go", "run", str(HERE / "ml" / "godefs.go"), str(tree / r["scope"])]
     else:
@@ -625,6 +659,10 @@ def candidates(repo: str, tree: Path) -> list[dict]:
         if d.get("lang") == "csharp" and (set(d["mods"]) & {"override", "explicit", "abstract", "extern"}
                                           or (d["body"] < 0 and not d["arrow"]) or d["obsolete"]):
             continue
+        # PHP: a method a parent class declares too is called through it (C#'s
+        # `override`); a magic method runs without its name; a deprecated one stays out.
+        if d.get("lang") == "php" and (d["overrides"] or d["name"].startswith("__") or d["deprecated"]):
+            continue
         hits = subprocess.run(["rg", "--no-heading", "-n", "-w", "-t", RG_TYPE[r["lang"]], d["name"],
                                *r["count"]], cwd=tree, capture_output=True, text=True).stdout.splitlines()
         files = {h.split(":", 1)[0] for h in hits}
@@ -639,6 +677,14 @@ def candidates(repo: str, tree: Path) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def with_marker(lang: str, src: bytes, d: dict, markfile: str) -> bytes:
+    if lang == "php":
+        # `body` is the byte after `{` (ml/phpkeys.php). One line per test.
+        b = d["body"]
+        assert src[b - 1:b] == b"{", (d, src[b - 1:b])
+        m = (" if (isset($GLOBALS['__rfx_test']) && !isset($GLOBALS['__rfx_seen'][$GLOBALS['__rfx_test']])) {"
+             " $GLOBALS['__rfx_seen'][$GLOBALS['__rfx_test']] = 1;"
+             f" \\file_put_contents({php_str(markfile)}, $GLOBALS['__rfx_test'] . \"\\n\", \\FILE_APPEND); }}")
+        return src[:b] + m.encode() + src[b:]
     if lang == "java":
         # `body` is a char offset (javac's). Java 8 API only (jsoup builds for 8). One
         # line per test: a system property remembers the tests already written.
@@ -738,7 +784,7 @@ def run(repo: str, tree: Path, markfile: str) -> tuple[set[str] | None, str, dic
         return None, raw, {}
     # split("\n"), not splitlines(): a test name can hold U+2028.
     marks = Path(markfile).read_text().split("\n")[:-1] if Path(markfile).exists() else []
-    if r["lang"] == "java":
+    if r["lang"] in ("java", "php"):
         return set(marks), raw, {}
     if r["lang"] == "ts":
         reached = set()
@@ -800,6 +846,12 @@ def locate(repo: str, tree: Path, tid: str, locs: dict, cache: dict) -> str | No
         return f"{rel}:{hits[0] + 1}" if hits and (nested or len(hits) == 1) else None
     if lang == "kotlin":
         return kotlin_locate(tree, tid, cache)
+    if lang == "php":
+        # Class::method -> the name line in the class that declares it (inherited too).
+        if "php" not in cache:
+            rows = php_keys(tree, "tests", *[c for c in REPOS[repo]["count"] if c != REPOS[repo]["scope"]])
+            cache["php"] = {(t := json.loads(l))["id"]: f"{t['file']}:{t['line']}" for l in rows.splitlines()}
+        return cache["php"].get(tid)
     # python: tests/test_x.py::Class::test_name[params]
     # A parametrize id can hold `::` itself: drop the `[...]` part first.
     parts = re.sub(r"\[.*\]$", "", tid).split("::")
@@ -881,6 +933,8 @@ def checker_uses(repo: str, tree: Path) -> dict[str, list[dict]]:
         return kotlin_uses(repo, tree, candidates(repo, tree))
     if r["lang"] == "csharp":
         return json.loads(cs_keys(repo, tree, "uses"))
+    if r["lang"] == "php":
+        return json.loads(php_keys(tree, "uses", *r["count"]))
     if r["lang"] == "java":
         out = subprocess.run(["java", str(HERE / "ml" / "JavaUses.java"), "uses", str(tree), r["scope"],
                               java_classpath(tree), *r["count"]],
@@ -915,7 +969,7 @@ def callers_key(repo: str, tree: Path, d: dict, uses: dict | None) -> dict:
         us = [u for u in u_all if inside(u["file"])]
         sites = sorted({f"{u['file']}:{u['line']}" for u in us})
         extra = {"dispatch_sites": sorted({f"{u['file']}:{u['line']}" for u in dispatch if inside(u["file"])}
-                                          - set(sites))} if r["lang"] in ("java", "csharp") else {}
+                                          - set(sites))} if r["lang"] in ("java", "csharp", "php") else {}
         return {**base, "source": "checker", "sites": sites,
                 "callers": sorted({u["caller"] for u in us if u["caller"]}),
                 "site_callers": {f"{u['file']}:{u['line']}": u["caller"] for u in us}, **extra}
@@ -1005,11 +1059,13 @@ def main() -> None:
         clean(tree)
         if REPOS[repo]["lang"] == "java":
             java_probe_setup(tree)
+        if REPOS[repo]["lang"] == "php":
+            php_probe_setup(tree)
         probes = [p for p in done["probes"] if p["repo"] == repo]
         # A probe that failed to locate a test is tried again (the locator may be fixed).
         probes = [p for p in probes if p.get("skip") != "unlocated"]
-        # Kotlin names repeat (`max_defs`): a probe is known by its place there.
-        ident = ((lambda x: x["where"]) if REPOS[repo]["lang"] in ("kotlin", "csharp") else (lambda x: x["name"]))
+        # Kotlin, C# and PHP names repeat (`max_defs`): a probe is known by its place there.
+        ident = ((lambda x: x["where"]) if REPOS[repo]["lang"] in ("kotlin", "csharp", "php") else (lambda x: x["name"]))
         tried = {ident(p) for p in probes}
         keep = lambda p: "tests" in p and 1 <= len(p["tests"]) <= args.max_tests
         n = 0

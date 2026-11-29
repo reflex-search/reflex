@@ -12,6 +12,7 @@
 //! - `py`: the Python spec (L1 from its table, L2, L3).
 //! - `java`: the Java spec (L1 from its table, L2, L3).
 //! - `csharp`: the C# spec (L1, L2, L3).
+//! - `php`: the PHP spec (L1 from its table, L2, L3).
 //! - `table`: L1 for the other languages with a grammar, from a table per language.
 //! - `walk`: the `tests` walk, on top of a spec.
 //!
@@ -23,6 +24,7 @@ mod go;
 mod java;
 mod kotlin;
 mod model;
+mod php;
 mod py;
 mod rust;
 mod table;
@@ -94,7 +96,7 @@ pub trait Spec: Sync {
     ) -> Result<Binding> {
         let (at_path, _) = parse_at(at)?;
         bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin and C# definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C# and PHP definitions can be bound for now ({at_path})"
         )
     }
 
@@ -212,6 +214,12 @@ pub trait Spec: Sync {
         None
     }
 
+    /// L3: a string that spells the name is a use the walk follows (PHP's
+    /// `[$this, 'onEvent']` callable); `--at` still leaves strings out.
+    fn string_uses(&self) -> bool {
+        false
+    }
+
     /// L3: the deepest caller level the tests walk goes to.
     fn walk_depth(&self) -> usize {
         8
@@ -239,7 +247,7 @@ pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
         Language::Java => Some(&java::JAVA),
         Language::Kotlin => Some(&kotlin::KOTLIN),
         Language::CSharp => Some(&csharp::CSHARP),
-        Language::PHP => Some(&table::PHP),
+        Language::PHP => Some(&php::PHP),
         Language::Ruby => Some(&table::RUBY),
         Language::C => Some(&table::C),
         Language::Cpp => Some(&table::CPP),
@@ -317,7 +325,7 @@ pub fn bind(
     match spec_for(&at_path) {
         Some(s) => s.bind(root, at, name, lines, type_defs),
         None => bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin and C# definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C# and PHP definitions can be bound for now ({at_path})"
         ),
     }
 }

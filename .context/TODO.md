@@ -196,7 +196,7 @@ Open follow-ups (2026-11-10):
   rightly left out). The callers' argument words for a guard on a parameter
   (`if (inline)`) were checked on paper and not built: the callers are `CodeWriter`,
   `TypeSpec`, `FunSpec`, which almost every test names.
-- **in_progress — Step 6c: C# `--at` and the tests walk** (`src/bind/csharp.rs`,
+- **done, D5 not met — Step 6c: C# `--at` and the tests walk** (`src/bind/csharp.rs`,
   uncommitted, 2026-11-26). Corpus YamlDotNet v18.1.0; keys from Roslyn
   (`benches/efficacy/ml/cskeys`) and an xUnit marked run. Held, blind: `--at` F1 0.970
   (plain 0.527), recall 0.968; walk (≤ 60 tests) recall 0.960, F1 0.552 (gates met).
@@ -215,6 +215,28 @@ Open follow-ups (2026-11-10):
   2026-11-27; C# stops here with D5 not met. Not tried: a separate group, after the
   direct tests, for the tests only a default-built interface reaches (14 unused held
   probes left). Next: PHP (step 6d), then Ruby, C, C++, Zig.
+- **in_progress — Step 6d: PHP `--at` and the tests walk** (started 2026-11-27, 2.3.1
+  dev). Corpus league/commonmark 2.10.10; keys from PHPStan 2.3.7 (`ml/phpkeys.php`,
+  `ml/php/RfxCallsRule.php`) and a PHPUnit 13 marked run (`ml/php/RfxProbe.php`): 195
+  callers keys with 1–25 sites (101 tune, 94 held), 182 tests probes with ≤ 60 tests (93
+  tune, 89 held). Baseline plain refs F1 0.724 tune, 0.727 held. Arm L: intelephense
+  1.18.5 (`plugins/lsp-php`). Gates in the plan, step 6d. The spec
+  (`src/bind/php.rs`, `rfx-step6o`, uncommitted) on held, blind, 2026-11-28: `--at` F1
+  0.980 (plain 0.727), recall 0.968; walk recall (≤ 60) 0.994, F1 0.611: **L2 and L3
+  met**. Byte gate 0 of 938; other corpora unchanged; 1,610 tests pass. Live round 1
+  (held sessions 1–2, Sonnet 5.5, 6 trials): S 0.84× A's cost at 0.876 vs A 0.898, L
+  0.930: **D5 not met**. The loss: 7 of 96 S answers copy a 104–135-test walk list
+  (tests that call `convert` / `parse` and reach the target through guards that read
+  the Markdown input); the agent names the guard and does not check the inputs. An
+  offline split of tests by entry point (`convert`) gave no gain (commonmark tune copy
+  F1 0.586 → 0.565, recall 1.000 → 0.683). The user chose a text fix (`rfx-step6p`,
+  uncommitted): past 50 tests the walk says `check before you list` (JSON `check`;
+  SKILL.md and routing.md too), and `new class extends X {}` is an X. Byte gate: 162 of
+  938 differ, all only by `check`; 1,611 tests pass. Live (new held questions): PHP
+  round 2 S 0.976 vs A 0.926 at 1.08×; C# round 3 S 0.971 vs 0.948 at 1.01×; Rust
+  check S 0.983 vs 0.931 at 0.87×. Copied lists 7 → 0 (PHP), 10 → 1 (C#). **D5 not
+  met** on PHP and C# (accuracy up, cost at parity); no Rust loss. Docs done. Waiting:
+  the user's call on committing and on Ruby (step 6e).
 
 ---
 

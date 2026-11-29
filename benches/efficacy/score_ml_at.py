@@ -44,7 +44,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
-          "yamldotnet": "."}
+          "yamldotnet": ".", "commonmark": "."}
 JAVA_CARE = ("src/main/java/", "src/test/java/")
 # kotlinpoet: the JVM target's sources and Kotlin tests (the key's `count`); the JS and
 # Wasm sources, the Java tests and the interop modules are don't-care.
@@ -55,6 +55,9 @@ PY_CARE = ("src/", "tests/")
 # yamldotnet: the library and its xUnit tests (the key's `count`); the samples,
 # benchmarks, analyzers and the F# and AoT test projects are don't-care.
 CS_CARE = ("YamlDotNet/", "YamlDotNet.Test/")
+# commonmark: the library and its unit and functional tests (the key's `count`); the
+# PHPStan fixtures, benchmarks and pathological tests are don't-care.
+PHP_CARE = ("src/", "tests/unit/", "tests/functional/")
 TS_TEST = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
 
 
@@ -114,7 +117,8 @@ def main() -> None:
         care = {"python": lambda f: f.startswith(PY_CARE),
                 "java": lambda f: f.startswith(JAVA_CARE),
                 "kotlin": lambda f: f.startswith(KT_CARE),
-                "csharp": lambda f: f.startswith(CS_CARE)}.get(k["lang"], lambda f: True)
+                "csharp": lambda f: f.startswith(CS_CARE),
+                "php": lambda f: f.startswith(PHP_CARE)}.get(k["lang"], lambda f: True)
         dispatch = set(k.get("dispatch_sites", []))
         dc = lambda xs: {x for x in xs if x.rsplit(":", 1)[0] not in ign and care(x) and x not in dispatch}
         want = dc(k["sites"])
