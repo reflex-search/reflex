@@ -32,6 +32,7 @@ recipe. Every `repo_sha` in `tasks/*.yaml` MUST match a SHA below.
 | `yamldotnet` | `aaubry/YamlDotNet` | `v18.1.0` | `748334a8fa7c227740018b284b71ad95cc6b7fc7` | C#, 30.4k lines of main code (`YamlDotNet/`), 969 xUnit 2.9 tests (`YamlDotNet.Test`; the 2 `ConformsWithYamlSpec` theories need the `yaml-test-suite` submodule and are don't-care). Multi-language keys, step 6c (2026-11-26). |
 | `commonmark` | `thephpleague/commonmark` | `2.10.10` | `3e956235b26ea34ea721a302e27eae9a32cb9ef0` | PHP, 21.5k lines of main code (`src/`), 4,712 PHPUnit 13 tests with data sets (`tests/unit`, `tests/functional`; `tests/phpstan`, `tests/benchmark`, `tests/pathological` are don't-care). Multi-language keys, step 6d (2026-11-27). |
 | `liquid` | `Shopify/liquid` | `v5.14.0` | `4e39ae4cc3da73921923c0669e0fc84a66b2f696` | Ruby, 7.1k lines of main code (`lib/`), 1,062 minitest 5.25.4 tests (0.5 s; `test/integration`, `test/unit`). Multi-language keys, step 6e (2026-11-28). |
+| `nghttp2` | `nghttp2/nghttp2` | `v1.71.0` | `80dcb8140af050fac91a7e6af4fc6dd013404bd1` | C, 34.9k lines of library code (`lib/`), 202 munit tests (0.04 s; `tests/`, two binaries; munit is a submodule, not in the corpus). Multi-language keys, step 6f (2026-11-29). |
 | `gin`     | `gin-gonic/gin`         | `v1.12.0`      | `73726dc606796a025971fe451f0aa6f1b9b847f6` | Go, 23.7k lines with tests, one module. Second Go corpus for step 3 (2026-11-24): `--at` keys blind, tests keys scored once blind, then tuned on. |
 
 ### Notes on the `reflex` pin
@@ -117,6 +118,23 @@ nix build nixpkgs#ruby_3_4 -o /scratch/cache/ruby
 # Arm L's ruby-lsp 0.26.3 (plugins/lsp-ruby/bin/ruby-lsp runs it with an empty Gemfile:
 # liquid has no Gemfile.lock, and without one the server stops).
 nix build nixpkgs#ruby-lsp -o /scratch/cache/ruby-lsp
+
+# nghttp2 @ v1.71.0 (step 6f). The corpus has no submodules. The key work copy has the
+# munit submodule (tests/munit); ml_keys.py builds it with GCC 16.2 (-finstrument-functions
+# and ml/c/rfx_probe.c) in /scratch/cache/compiler-keys/nghttp2-build, and ml/ckeys.py
+# reads clang 21.1.8's JSON AST of every file in that build's compile_commands.json.
+git clone --filter=blob:none https://github.com/nghttp2/nghttp2.git corpus/nghttp2
+git -C corpus/nghttp2 checkout 80dcb8140af050fac91a7e6af4fc6dd013404bd1
+git clone corpus/nghttp2 /scratch/cache/compiler-keys/nghttp2
+git -C /scratch/cache/compiler-keys/nghttp2 checkout 80dcb8140af050fac91a7e6af4fc6dd013404bd1
+git -C /scratch/cache/compiler-keys/nghttp2 -c protocol.file.allow=always submodule update --init tests/munit
+# Arm L's clangd 21.1.8 (plugins/lsp-c/bin/clangd writes a compile database for the
+# trial's tree). It reads the headers the build generates and munit from one directory.
+nix build nixpkgs#clang-tools -o /scratch/cache/clang-tools
+mkdir -p /scratch/cache/lsp-c/include/nghttp2 /scratch/cache/lsp-c/include/munit
+cp /scratch/cache/compiler-keys/nghttp2-build/config.h /scratch/cache/lsp-c/include/
+cp /scratch/cache/compiler-keys/nghttp2-build/lib/includes/nghttp2/nghttp2ver.h /scratch/cache/lsp-c/include/nghttp2/
+cp /scratch/cache/compiler-keys/nghttp2/tests/munit/munit*.h /scratch/cache/lsp-c/include/munit/
 ```
 
 For the `reflex` repo, the corpus checkout is this repository itself at `d2935f4`; the

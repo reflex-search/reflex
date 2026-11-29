@@ -147,11 +147,25 @@ fn ruby_test(f: Node, _src: &str, name: &str, path: &str) -> bool {
         && (file_name(path).starts_with("test_") || path.ends_with("_test.rb"))
 }
 
-fn c_test(_f: Node, _src: &str, name: &str, _path: &str) -> bool {
+/// C and C++ tests: a gtest / Catch2 / Check / Criterion test macro, or a `test_…` /
+/// `test…` function in test code (munit, Unity, CMocka, a hand-written runner list).
+fn c_test(_f: Node, _src: &str, name: &str, path: &str) -> bool {
     matches!(
         name,
-        "TEST" | "TEST_F" | "TEST_P" | "TYPED_TEST" | "TYPED_TEST_P" | "TEST_CASE" | "SCENARIO"
-    )
+        "TEST"
+            | "TEST_F"
+            | "TEST_P"
+            | "TYPED_TEST"
+            | "TYPED_TEST_P"
+            | "TEST_CASE"
+            | "SCENARIO"
+            | "START_TEST"
+            | "Test"
+            | "ParameterizedTest"
+    ) || (test_file(path)
+        && name
+            .strip_prefix("test")
+            .is_some_and(|r| r.starts_with('_') || r.starts_with(|c: char| c.is_ascii_uppercase())))
 }
 
 fn zig_test(f: Node, _src: &str, _name: &str, _path: &str) -> bool {

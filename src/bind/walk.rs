@@ -114,6 +114,10 @@ fn guard_words(g: &str, bound: &std::collections::HashSet<String>) -> Vec<String
     let is_word = |c: char| c.is_alphanumeric() || c == '_';
     let mut out = Vec::new();
     let mut i = 0;
+    // Where the last word of a chain on a C local ended (`frame->hd`): its next member
+    // (`.type`) is the local's data too. nghttp2's `switch frame->hd.type` made
+    // `type` a likely word (2026-11-29).
+    let mut chain_end: Option<usize> = None;
     while i < g.len() {
         let rest = &g[i..];
         let len = rest.find(|c: char| !is_word(c)).unwrap_or(rest.len());
@@ -122,13 +126,19 @@ fn guard_words(g: &str, bound: &std::collections::HashSet<String>) -> Vec<String
             continue;
         }
         let w = &rest[..len];
+        let chained = chain_end.is_some_and(|e| matches!(&g[e..i], "." | "->"));
         let path = rest[len..].starts_with("::") && !w.starts_with(|c: char| c.is_uppercase());
         // `x.w` with `x` bound: the receiver is a local.
-        let on_local = i > 0 && b[i - 1] == b'.' && {
-            let before = &g[..i - 1];
+        // C `x->w` too; not PHP's `$x->w` (its bound names have no `$`).
+        let arrow = i > 1 && &g[i - 2..i] == "->";
+        let on_local = ((i > 0 && b[i - 1] == b'.') || arrow) && {
+            let before = &g[..i - if arrow { 2 } else { 1 }];
             let r = before.trim_end_matches(is_word);
-            bound.contains(&before[r.len()..])
+            !(arrow && r.ends_with('$')) && bound.contains(&before[r.len()..])
         };
+        let in_chain = (arrow && on_local) || chained;
+        chain_end = in_chain.then_some(i + len);
+        let on_local = on_local || chained;
         if w.len() > 2
             && !w.starts_with(|c: char| c.is_ascii_digit())
             && !GUARD_STOP_WORDS.contains(&w)
@@ -2385,6 +2395,17 @@ mod tests {
         assert_eq!(
             guard_words("BinaryDetection::Quit(b) => return", &bound),
             ["BinaryDetection", "Quit"]
+        );
+        // C: a member chain on a local is its data; PHP's `$this->x` is not a local.
+        let c_bound: std::collections::HashSet<String> =
+            ["frame", "this"].into_iter().map(String::from).collect();
+        assert_eq!(
+            guard_words("switch frame->hd.type => case NGHTTP2_PRIORITY", &c_bound),
+            ["switch", "case", "NGHTTP2_PRIORITY"]
+        );
+        assert_eq!(
+            guard_words("if $this->options->strict", &c_bound),
+            ["options", "strict"]
         );
     }
 }

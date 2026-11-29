@@ -62,6 +62,8 @@ CORPUS_REPOS: dict[str, Path] = {
     "commonmark": CORPUS_DIR / "commonmark",
     # Ruby (step 6e).
     "liquid": CORPUS_DIR / "liquid",
+    # C (step 6f).
+    "nghttp2": CORPUS_DIR / "nghttp2",
 }
 
 # Search-specific tool names for metrics extraction (used here for verification).
@@ -179,7 +181,7 @@ ARMS = {
         "append_system_prompt": None,
     },
     "L": {
-        "description": "LSP: Claude Code's LSP tool with rust-analyzer (plugins/lsp-rust, the official rust-analyzer-lsp server entry), gopls (plugins/lsp-go), typescript-language-server (plugins/lsp-ts), pyright (plugins/lsp-py), JDT.LS (plugins/lsp-java), kotlin-lsp (plugins/lsp-kotlin), csharp-ls (plugins/lsp-csharp), intelephense (plugins/lsp-php) and ruby-lsp (plugins/lsp-ruby); Grep/Glob stay allowed; no Reflex",
+        "description": "LSP: Claude Code's LSP tool with rust-analyzer (plugins/lsp-rust, the official rust-analyzer-lsp server entry), gopls (plugins/lsp-go), typescript-language-server (plugins/lsp-ts), pyright (plugins/lsp-py), JDT.LS (plugins/lsp-java), kotlin-lsp (plugins/lsp-kotlin), csharp-ls (plugins/lsp-csharp), intelephense (plugins/lsp-php), ruby-lsp (plugins/lsp-ruby) and clangd (plugins/lsp-c); Grep/Glob stay allowed; no Reflex",
         "mcp_command": None,
         # rust-analyzer starts with the session and indexes the fresh copy each trial;
         # its warm-up is wall time, not tokens (measured apart: AGENT_EDGE_RESEARCH.md).
@@ -192,7 +194,8 @@ ARMS = {
                         "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-kotlin"),
                         "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-csharp"),
                         "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-php"),
-                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-ruby")],
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-ruby"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-c")],
         # typescript-language-server and its typescript (npm install -g --prefix
         # /scratch/cache/npm-ts typescript-language-server@6.1.0 typescript@6.0.3);
         # pyright (npm install -g --prefix /scratch/cache/npm-py pyright@1.1.414); the
@@ -200,14 +203,16 @@ ARMS = {
         # kotlin-lsp wrapper (plugins/lsp-kotlin/bin; kotlin-lsp 271.2085.0 on JDK 21); the
         # csharp-ls wrapper (plugins/lsp-csharp/bin; csharp-ls 0.28.0 on the .NET 10 SDK);
         # intelephense (npm install -g --prefix /scratch/cache/npm-php intelephense@1.18.5);
-        # the ruby-lsp wrapper (plugins/lsp-ruby/bin; ruby-lsp 0.26.3 from nixpkgs).
+        # the ruby-lsp wrapper (plugins/lsp-ruby/bin; ruby-lsp 0.26.3 from nixpkgs); the
+        # clangd wrapper (plugins/lsp-c/bin; clangd 21.1.8 from nixpkgs#clang-tools).
         "path_prepend": [os.environ.get("TS_LSP_BIN", "/scratch/cache/npm-ts/bin"),
                          os.environ.get("PY_LSP_BIN", "/scratch/cache/npm-py/bin"),
                          os.environ.get("JAVA_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-java" / "bin")),
                          os.environ.get("KOTLIN_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-kotlin" / "bin")),
                          os.environ.get("CSHARP_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-csharp" / "bin")),
                          os.environ.get("PHP_LSP_BIN", "/scratch/cache/npm-php/bin"),
-                         os.environ.get("RUBY_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-ruby" / "bin"))],
+                         os.environ.get("RUBY_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-ruby" / "bin")),
+                         os.environ.get("C_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-c" / "bin"))],
         "disallowed_tools": [],
         "allowed_tools": BUILTIN_TOOLS_MCP_ARMS + ["LSP"],
         "append_system_prompt": None,

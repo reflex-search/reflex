@@ -41,7 +41,7 @@
   caller (`[in f]`, `[in test f]`) and `--tests` keeps the uses inside tests, in every
   language with a grammar except Swift, Vue and Svelte. `--at path:line` and
   `--at … --tests` (the walk up to the tests) work in Go, TypeScript, JavaScript,
-  Python, Java, Kotlin, C#, PHP and Ruby. Java reads the declared types: overloads by argument types, a call
+  Python, Java, Kotlin, C#, PHP, Ruby and C. Java reads the declared types: overloads by argument types, a call
   on a base type that the method overrides, constructors, and JUnit `@BeforeEach`
   hooks, which run for each test of their class. On jsoup (Java), `--at` matches
   javac's call sites at F1 0.989 on unseen names (0.885 without), and the walk finds
@@ -75,7 +75,13 @@
   that runs it, or the key a registry keeps it under (`'cycle' => Cycle`). On
   Shopify/liquid, `--at` matches a traced run's call sites at F1 0.901 on unseen names
   (0.714 without; recall 0.907), and the walk finds 0.916 of the tests that run the
-  method.
+  method. C follows linkage: a `static` function is its file's own, an external one is
+  every file's that does not define or declare its own; a field, a parameter or local
+  of the same name, or a macro named the same is not a use, and a `#define` body that
+  calls it is. The walk reads C's guards, `switch … case` among them, and takes a
+  `test_…` function in test code (munit, Unity, CMocka) as a test. On nghttp2, `--at`
+  matches clang's call sites at F1 1.000 on unseen names (0.994 without: its names are
+  unique), and the walk finds 0.982 of the tests that run the function.
 - **A tests walk past 50 tests says to check it before listing it** (`check before you
   list:`; JSON `check`). The walk checks only the settings a guard needs, not what each
   test feeds in, so a guard that reads the input (the Markdown a parser gets) holds for

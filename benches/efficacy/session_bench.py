@@ -73,7 +73,9 @@ SESSIONS_JSON = HERE / "tasks" / "sessions.json"
 WORK = Path(os.environ.get("SESSION_BENCH_WORK", "/scratch/cache/session-bench"))
 SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "src", "gin": ".",
           "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
-          "yamldotnet": ".", "commonmark": ".", "liquid": "."}
+          "yamldotnet": ".", "commonmark": ".", "liquid": ".",
+          # C (step 6f): the tests questions name tests/ (src/ holds the C++ apps' tests).
+          "nghttp2": "tests"}
 # A TypeScript test: an `it(…)` / `test(…)` call (`it.each(t)("x", fn)`, `test.skip(…)`).
 TS_TEST_START = re.compile(r"^\s*(it|test|specify)\b[\w.]*\s*[(`]")
 # Where `run` writes transcripts; set SESSION_BENCH_RESULTS to run two waves at once.
@@ -527,6 +529,7 @@ def tests_prompt(key: dict, scope: str) -> str:
                 "line of its name"),
         "ruby": ("(a minitest `def test_…` method; a test a base class or module defines counts "
                  "once, at its line there) by the line of its `def`"),
+        "c": "(a `void test_…(void)` function that a munit suite lists) by the line of its name",
     }[key.get("lang", "rust")]
     return (f"I plan to change the function `{key['name']}` defined at `{key['where']}`. Which "
             f"unit tests under {where} run it, directly or through other functions? List each "
@@ -587,6 +590,8 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
         return grade_py_tests(want, ans, tree)
     if step.get("key", {}).get("lang") == "ruby":
         return grade_py_tests(want, ans, tree, RB_DEF)
+    if step.get("key", {}).get("lang") == "c":
+        return grade_py_tests(want, ans, tree, C_DEF)
     if step.get("key", {}).get("lang") == "java":
         return grade_java_tests(want, ans, tree)
     if step.get("key", {}).get("lang") == "kotlin":
@@ -638,6 +643,8 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
 PY_DEF = re.compile(r"^(\s*)(?:async\s+)?def\s+(\w+)")
 # Ruby: `def test_x`, `def self.x`; minitest has no decorators (an `@` line is an ivar).
 RB_DEF = re.compile(r"^(\s*)def\s+(?:self\.)?([\w?!]+)")
+# A C test: `void test_x(void) {` at column 0; its body is indented.
+C_DEF = re.compile(r"^(\s*)(?:static\s+)?void\s+(test_\w+)\s*\(")
 
 
 def grade_py_tests(want: set[str], ans, tree: Path, def_re: re.Pattern = PY_DEF) -> float:

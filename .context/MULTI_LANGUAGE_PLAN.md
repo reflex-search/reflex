@@ -1417,3 +1417,122 @@ not tuned.
 **Pooled, 4 sessions × 6 trials:** S 0.950 vs A 0.902 (+0.048), L 0.890; S cost 1.03×
 A (per session 1.02, 1.02, 1.05, 1.05), L 0.96×. **Ruby: L2 and L3 landed; D5 not met
 (accuracy up, cost at parity)**, as PHP and C#. Arm L made 0 LSP calls in both rounds.
+
+## Step 6f: C L2 and L3 (started 2026-11-29, 2.3.1 dev)
+
+### Corpus and keys (`ml_keys.py`, `ml/ckeys.py`, `ml/c/rfx_probe.c`, 2026-11-29)
+
+- **nghttp2** `v1.71.0` (`80dcb8140af050fac91a7e6af4fc6dd013404bd1`): 34.9k lines of
+  library code (`lib/`), 202 munit tests in `tests/` (two binaries, `main` and
+  `failmalloc`; munit is a submodule, not in the corpus). `src/` (the C++ apps),
+  `examples/` and `bindings/` are don't-care. GCC 16.2, clang 21.1.8.
+- **Callers key** (`ckeys.py`): clang's JSON AST of every file in the build's
+  `compile_commands.json`. A use is a `DeclRefExpr` naming a function, resolved by
+  linkage: a name the file declares `static` is that file's function, any other name the
+  one external definition. The site is the spelling line (a call in a macro body is on
+  the `#define` line). Prototypes are don't-care (`decl_sites`). 225 keys, 1,591 sites;
+  3 keys have a site in a `#define` (4 sites, all test helper macros). Check: 5 of 5 by
+  hand.
+- **Tests key** (`rfx_probe.c`): the tests built with GCC `-finstrument-functions`,
+  munit, `main.c` and `failmalloc.c` excluded. The function entered at depth 0 is the
+  running test (or munit's `wrap_<test>`, mapped to the test); each test lists every
+  function it entered. 225 probes, 212 with tests (166 with ≤ 60). Check: 17 of 17 key
+  tests enter the function when run alone, 0 of 5 non-key tests do.
+- Baseline (HEAD, `rfx-c0`): plain `refs` site F1 **0.995** tune: no library name is
+  defined twice (an `nghttp2_` prefix), so `--at` has little to add over plain refs on
+  this corpus. `--at` and the walk error on every key (no C spec).
+
+### Gates, stated before the held scores (2026-11-29)
+
+- **L2 (held, scored once, blind):** `--at` site recall ≥ **0.95** and site F1 ≥ **0.90**
+  against the clang key. "Above plain refs" cannot be met here (plain 0.995 on tune);
+  record it as not applicable, and not below plain by more than 0.01.
+- **L3 (held, blind first score reported):** walk recall (≤ 60 tests) ≥ **0.90**.
+- **Live (deciding):** a Sonnet 5.5 round, S vs A and L (clangd), meets D5.
+
+### Results: the C spec (`src/bind/c.rs`, `rfx-step6f1`, 2026-11-29, 2.3.1 dev; uncommitted)
+
+The bind follows C's linkage. A bare `f` in the target's file is `This`. A `static`
+target in a `.c` file is that file's own; in a header (`static inline`) it is the target
+of every file that defines no `f`. An external target is the target of every file that
+neither defines `f` nor declares a `static f`; with several external definitions, a file
+that defines none is `possible`. Never: a field (`s.f`, `s->f`, `.f =`), another
+definition, a variable or parameter named `f` and its uses in scope, a macro named `f`,
+`#ifdef f`. A `#define` body counts as a bare use; a prototype is an `import`. A C++
+line is `possible` for a bare `f`. A store (`cb->f = f`, `{ .f = f }`) is `stored`.
+L1: `c_test` also takes a `test_…` / `testX…` function in test code and Check's
+`START_TEST`, Criterion's `Test`.
+
+The walk got C guards (`go::guard_of` in C's syntax): `if` / `while` / `for`, `?:`,
+`&&` / `||`, early exits (`if (rv != 0) return rv;` → `unless rv != 0`), and `switch …
+=> case X`, which counts like an `if` (C dispatches on a frame type or a parser state:
+`session_mem_recv` calls `session_process_goaway_frame` under `case
+NGHTTP2_IB_READ_GOAWAY_DEBUG`). `guard_words` now also drops `x->w` when `x` is bound
+(not after `$`, so PHP's `$this->w` is unchanged). Per-file caches (line starts, the
+names each file defines) took the slowest walk from 13.6 s to 1.1 s.
+
+| score | tune | held (blind, once) |
+| --- | --- | --- |
+| plain `refs` site F1 | 0.995 | 0.994 |
+| `--at` site F1 | 1.000 | **1.000** |
+| `--at` site recall | 1.000 | **1.000** |
+| `in` caller | 0.983 | 0.960 |
+| walk recall (≤ 60 tests) | 0.998 | **0.982** |
+| walk F1 (≤ 60) | 0.570 | 0.611 |
+| likely-first F1 (≤ 60) | 0.588 | 0.631 |
+
+**L2 met** (recall 1.000 ≥ 0.95, F1 1.000 ≥ 0.90, not below plain). **L3 met** (0.982 ≥
+0.90). The walk's weak point is precision: the receive loop. 55 tests feed bytes to
+`nghttp2_session_mem_recv2`, so every frame handler lists them all (`on_goaway_received`:
+56 listed for 1). No walk lists more than 137 tests (Ruby's `unknown_tag`: 354).
+1,626 tests pass.
+
+Arm L: clangd 21.1.8 (`plugins/lsp-c`; the wrapper writes a compile database for the
+trial's tree with the build's defines, the generated headers and munit from
+`/scratch/cache/lsp-c/include`). `clangd --check` parses `lib/nghttp2_session.c` and
+`tests/nghttp2_session_test.c` with 0 errors.
+
+### Live round 1: Sonnet 5.5, held sessions 1–2 (2 × 8 questions), `rfx-step6f1`, 6 trials per arm (2026-11-29, 10:10–10:19 EST)
+
+`results-sessions/sonnet55-c-tests1`.
+
+| arm | sessions | turns | calls | reflex | grep | lsp | cost $ | acc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 12 | 50 | 42 | 0 | 36 | 0 | 1.021 | 0.934 |
+| L | 12 | 50 | 42 | 0 | 34 | 0 | 1.086 | 0.912 |
+| S | 12 | 40 | 32 | 8 | 19 | 0 | 0.955 | 0.941 |
+
+S cost 0.96× A (per session 1.06, 0.87), weighted 0.93×, turns 0.85×; L 1.00×.
+**D5 not met** (+0.007 at 0.96×). Arm L made 0 LSP calls (as in every earlier round).
+S ran the walk once per question and then checked it with `grep` / `sed` (the `check`
+text). Its two losses (Q1 `nghttp2_frame_priority_free` 0.80 vs A 0.93, Q3
+`nghttp2_frame_window_update_free` 0.88 vs 0.96) are one trial each that copied the
+`likely` list: 55 tests named `NGHTTP2_PRIORITY`, the function or `type`. `type` came
+from `switch frame->hd.type`, a member of a local. The fix (`rfx-step6f2`):
+`guard_words` drops the rest of a member chain that starts with `->` on a bound name
+(`frame->hd.type`); a chain with no `->` (Rust's `self.config.binary`) and PHP's
+`$this->x` are unchanged. Tune likely-first F1 (≤ 60) 0.588 → 0.618, recall 0.998.
+Q1's `likely` is now the 3 key tests. Judged on tune; round 2 uses new held sessions.
+
+### Live round 2: held sessions 3–4 (16 new questions), `rfx-step6f2`, 6 trials per arm (2026-11-29, 10:28–11:03 EST)
+
+`results-sessions/sonnet55-c-tests2`. Held walk with the chain fix (not blind):
+likely-first F1 (≤ 60) 0.631 → 0.729, recall 0.982.
+
+| arm | sessions | turns | calls | reflex | grep | lsp | cost $ | acc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 12 | 54 | 46 | 0 | 34 | 0 | 0.982 | 0.926 |
+| L | 12 | 50 | 42 | 0 | 32 | 0 | 0.959 | 0.927 |
+| S | 12 | 37 | 29 | 9 | 15 | 0 | 0.826 | 0.924 |
+
+S cost 0.82× A (per session 0.94, 0.70), weighted 0.76×, turns 0.73×; L 1.03×. The
+cost side of D5 is met, but accuracy is 0.002 below A: **D5 not met** (it needs equal or
+better). S's losses are input guards: on `nghttp2_session_add_window_update` all 6 S
+trials added the two `consume_stream` tests, which the walk reaches through
+`nghttp2_session_consume` but a window-size condition stops at run time (0.90 vs 0.97);
+`nghttp2_ratelim_update` is noisy in both arms (S 0.78, A 0.84).
+
+**Pooled, 4 sessions × 6 trials (two binaries; the fix changed only `likely`):** S 0.933
+vs A 0.930 (+0.003), L 0.919; S cost 0.90× A (per session 1.06, 0.87, 0.94, 0.70), L
+1.03×. **C: L2 and L3 landed; D5 not met (accuracy at parity, cost 0.90×)**. The best
+step-6 result so far (PHP, C# and Ruby: cost at parity). Arm L made 0 LSP calls.

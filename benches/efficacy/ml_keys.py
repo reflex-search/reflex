@@ -22,6 +22,11 @@ How each runner names the test that ran the marker:
   `phpunit.rfx.xml` beside the corpus' own) names the running test (`Class::method`)
   from the start of its preparation: its `setUp` counts for it, a data set counts as
   its method. Code run by a data provider or `setUpBeforeClass` names no test.
+- C (munit, step 6f): GCC builds the tests with `-finstrument-functions`; the probe
+  (`ml/c/rfx_probe.c`) is linked in. munit and `main()` are built without it, so the first
+  function entered at call depth 0 is the running test. One `--no-fork` run per test
+  binary names every (test, function) pair; `nm -l` maps addresses to functions. The
+  callers key is clang's AST (`ml/ckeys.py`): every use, resolved by linkage.
 - Java (JUnit 5, step 6): an auto-detected extension (`ml/RfxProbe.java`, copied into
   the key work copy's tests) puts the running test's `Class#method` in the system
   property `rfx.test` before each test (its `@BeforeEach` methods count for it); the
@@ -107,8 +112,17 @@ REPOS = {
                "test": ["ruby", "-Ilib", "-Itest", "-e",
                         'Dir["test/{integration,unit}/**/*_test.rb"].sort.each { |f| require "./#{f}" }',
                         "--", "--seed", "1"]},
+    # C (step 6f): the library in lib/, its munit tests in tests/ (two binaries). The
+    # munit submodule (tests/munit) is built, not counted: the corpus has no submodules.
+    # The build is KEYS_WORK/nghttp2-build (GCC: clang has no instrumentation exclude list).
+    "nghttp2": {"lang": "c", "scope": "lib", "count": ["lib", "tests"], "rg": ["-g", "!tests/munit/**"],
+                "cmake": ["-DENABLE_LIB_ONLY=ON", "-DBUILD_STATIC_LIBS=ON", "-DBUILD_SHARED_LIBS=OFF",
+                          "-DBUILD_TESTING=ON", "-DENABLE_FAILMALLOC=ON"],
+                "no_probe": ["tests/munit/", "tests/main.c", "tests/failmalloc.c", "/nix/"],
+                "bins": ["tests/main", "tests/failmalloc"], "test": ["--no-fork"]},
 }
-RG_TYPE = {"go": "go", "ts": "ts", "python": "py", "java": "java", "kotlin": "kotlin", "csharp": "cs", "php": "php", "ruby": "ruby"}
+RG_TYPE = {"go": "go", "ts": "ts", "python": "py", "java": "java", "kotlin": "kotlin", "csharp": "cs", "php": "php",
+           "ruby": "ruby", "c": "c"}
 JAVA_HOME = os.environ.get("JAVA_HOME_21", "/scratch/cache/jdk21")
 GRADLE_HOME = os.environ.get("GRADLE_USER_HOME", "/scratch/cache/gradle")
 KOTLIN_VERSION = "2.4.20"  # kotlinpoet 2.4.0's (gradle/libs.versions.toml)
@@ -597,6 +611,101 @@ def rb_batch_probe(repo: str, tree: Path, cands: list[dict]) -> dict[str, dict]:
     return out
 
 
+C_KEYS: dict[str, dict] = {}
+C_RUNS: dict[str, dict] = {}
+
+
+def c_build(repo: str, tree: Path) -> Path:
+    """The instrumented test binaries (configured once, then `make`): the build dir."""
+    r = REPOS[repo]
+    b = KEYS_WORK / f"{repo}-build"
+    b.mkdir(exist_ok=True)
+    probe_o = b / "rfx_probe.o"
+    subprocess.run(["gcc", "-c", "-O1", "-fPIC", str(HERE / "ml" / "c" / "rfx_probe.c"), "-o", str(probe_o)],
+                   check=True)
+    if not (b / "CMakeCache.txt").exists():
+        subprocess.run(["cmake", str(tree), *r["cmake"], "-DCMAKE_C_COMPILER=gcc", "-DCMAKE_BUILD_TYPE=Debug",
+                        "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+                        "-DCMAKE_C_FLAGS=-O0 -finstrument-functions -finstrument-functions-exclude-file-list="
+                        + ",".join(r["no_probe"]), f"-DCMAKE_EXE_LINKER_FLAGS={probe_o} -ldl"],
+                       cwd=b, check=True, capture_output=True)
+    subprocess.run(["make", "-j16", *[Path(x).name for x in r["bins"]]], cwd=b, check=True, capture_output=True)
+    return b
+
+
+def c_keys(repo: str, tree: Path) -> dict:
+    """ml/ckeys.py's definitions, uses and prototypes (cached in the build dir)."""
+    if repo not in C_KEYS:
+        b = c_build(repo, tree)
+        out = b / "ckeys.json"
+        if not out.exists():
+            subprocess.run([sys.executable, str(HERE / "ml" / "ckeys.py"), str(b), str(tree), str(out),
+                            "--exclude", "tests/munit"], check=True)
+        C_KEYS[repo] = json.loads(out.read_text())
+    return C_KEYS[repo]
+
+
+def c_batch_run(repo: str, tree: Path) -> dict:
+    """One probed run of each test binary: {where: {test where: test name}} for every
+    definition a test reached, "_seconds": n. The depth-0 function is the test, or munit's
+    `wrap_<test>` (a macro expanded in the test's header: GCC instruments it); any other
+    stops the run (the probe's premise failed)."""
+    if repo in C_RUNS:
+        return C_RUNS[repo]
+    r = REPOS[repo]
+    b = c_build(repo, tree)
+    line_of = {(d["file"], d["name"]): d["line"] for d in c_keys(repo, tree)["defs"]}
+    test_file = {d["name"]: d["file"] for d in c_keys(repo, tree)["defs"]
+                 if d["file"].startswith("tests/") and d["name"].startswith("test_") and not d["macro"]}
+    out: dict = collections.defaultdict(dict)
+    t0 = time.time()
+    for rel in r["bins"]:
+        exe = b / rel
+        marks = b / f"marks.{exe.name}"
+        marks.unlink(missing_ok=True)
+        p = subprocess.run([str(exe), *r["test"]], cwd=exe.parent, capture_output=True, text=True,
+                           env={**os.environ, "RFX_MARKS": str(marks)})
+        if p.returncode:
+            sys.exit(f"{exe} failed:\n{p.stdout[-4000:]}{p.stderr[-2000:]}")
+        syms = {}
+        for l in subprocess.run(["nm", "-l", "--defined-only", str(exe)], capture_output=True, text=True,
+                                check=True).stdout.splitlines():
+            head, _, at = l.partition("\t")
+            h = head.split()
+            if len(h) == 3 and h[1] in "tTwW" and at:
+                f = os.path.relpath(at.rsplit(":", 1)[0], tree)
+                if not f.startswith(".."):
+                    syms[int(h[0], 16)] = (f, h[2])
+        for l in marks.read_text().splitlines():
+            kind, a, c = l.split()
+            if kind != "R":
+                continue
+            t, f = syms.get(int(a, 16)), syms.get(int(c, 16))
+            if t is not None and t[1].startswith("wrap_test_") and t[1][5:] in test_file:
+                t = (test_file[t[1][5:]], t[1][5:])
+            if t is None or not (t[1].startswith("test_") and t[0].startswith("tests/")):
+                sys.exit(f"{exe}: depth-0 function {t or a} is no test")
+            if f is not None and f in line_of and t in line_of:
+                out[f"{f[0]}:{line_of[f]}"][f"{t[0]}:{line_of[t]}"] = t[1]
+    out = dict(out)
+    out["_seconds"] = round(time.time() - t0)
+    C_RUNS[repo] = out
+    return out
+
+
+def c_batch_probe(repo: str, tree: Path, cands: list[dict]) -> dict[str, dict]:
+    """The tests key of every candidate, from the probed runs."""
+    run = c_batch_run(repo, tree)
+    out = {}
+    for d in cands:
+        where = f"{d['file']}:{d['line']}"
+        base = {"name": d["name"], "where": where, "recv": "", "lang": "c", "seconds": run["_seconds"]}
+        tests = run.get(where, {})
+        out[where] = ({**base, "tests": sorted(tests), "test_names": sorted(set(tests.values()))} if tests
+                      else {**base, "skip": "no test"})
+    return out
+
+
 def php_keys(tree: Path, what: str, *dirs: str) -> str:
     return subprocess.run(["php", "-d", "memory_limit=-1", str(HERE / "ml" / "phpkeys.php"), what, str(tree), *dirs],
                           capture_output=True, text=True, check=True).stdout
@@ -676,6 +785,10 @@ def defs(repo: str, tree: Path) -> list[dict]:
     r = REPOS[repo]
     if r["lang"] == "python":
         return py_defs(tree, r["scope"])
+    if r["lang"] == "c":
+        # A function a macro writes (`nghttp2_min_def(int8, …)`) has no name in the text.
+        return [{**d, "recv": "", "lang": "c"} for d in c_keys(repo, tree)["defs"]
+                if d["file"].startswith(r["scope"] + "/") and not d["macro"]]
     if r["lang"] == "java":
         out = subprocess.run(["java", str(HERE / "ml" / "JavaUses.java"), "defs", str(tree), r["scope"]],
                              capture_output=True, text=True, check=True, env=JAVA_ENV).stdout
@@ -741,8 +854,8 @@ def candidates(repo: str, tree: Path) -> list[dict]:
                                         or d["name"] in RUBY_HOOKS):
             continue
         fixed = ["-F"] if not re.fullmatch(r"\w+", d["name"]) else []  # Ruby `blank?`
-        hits = subprocess.run(["rg", "--no-heading", "-n", "-w", *fixed, "-t", RG_TYPE[r["lang"]], d["name"],
-                               *r["count"]], cwd=tree, capture_output=True, text=True).stdout.splitlines()
+        hits = subprocess.run(["rg", "--no-heading", "-n", "-w", *fixed, "-t", RG_TYPE[r["lang"]],
+                               *r.get("rg", []), d["name"], *r["count"]], cwd=tree, capture_output=True, text=True).stdout.splitlines()
         files = {h.split(":", 1)[0] for h in hits}
         if 5 <= len(hits) <= 30 and len(files) >= 2:
             out.append((hashlib.sha1(d["name"].encode()).hexdigest(), d))
@@ -1015,6 +1128,11 @@ def checker_uses(repo: str, tree: Path) -> dict[str, list[dict]]:
         return json.loads(php_keys(tree, "uses", *r["count"]))
     if r["lang"] == "ruby":
         return {w: o["uses"] for w, o in rb_batch_run(repo, tree).items() if w != "_seconds"}
+    if r["lang"] == "c":
+        k = c_keys(repo, tree)
+        return {f"{d['file']}:{d['line']}": {"uses": k["uses"].get(f"{d['file']}:{d['line']}", []), "dispatch": [],
+                                             "decls": k["decls"].get(f"{d['file']}:{d['line']}", [])}
+                for d in k["defs"]}
     if r["lang"] == "java":
         out = subprocess.run(["java", str(HERE / "ml" / "JavaUses.java"), "uses", str(tree), r["scope"],
                               java_classpath(tree), *r["count"]],
@@ -1049,13 +1167,18 @@ def callers_key(repo: str, tree: Path, d: dict, uses: dict | None) -> dict:
         u_all = uses.get(where, [])
         # Java: calls javac resolves to a method this one overrides may run it (a call
         # on a base type): `dispatch_sites`, don't-care for a scorer.
-        dispatch = []
+        dispatch, decls = [], []
         if isinstance(u_all, dict):
-            u_all, dispatch = u_all["uses"], u_all["dispatch"]
+            u_all, dispatch, decls = u_all["uses"], u_all["dispatch"], u_all.get("decls", [])
         us = [u for u in u_all if inside(u["file"])]
         sites = sorted({f"{u['file']}:{u['line']}" for u in us})
         extra = {"dispatch_sites": sorted({f"{u['file']}:{u['line']}" for u in dispatch if inside(u["file"])}
                                           - set(sites))} if r["lang"] in ("java", "csharp", "php") else {}
+        if r["lang"] == "c":
+            # C: a prototype is a line a signature change touches, but no use: don't-care.
+            # `value_sites`: the function as a value (a callback), not called there.
+            extra = {"decl_sites": sorted({x for x in decls if inside(x.rsplit(":", 1)[0])} - set(sites)),
+                     "value_sites": sorted({f"{u['file']}:{u['line']}" for u in us if not u["call"]})}
         return {**base, "source": "checker", "sites": sites,
                 "callers": sorted({u["caller"] for u in us if u["caller"]}),
                 "site_callers": {f"{u['file']}:{u['line']}": u["caller"] for u in us}, **extra}
@@ -1152,17 +1275,17 @@ def main() -> None:
         # A probe that failed to locate a test is tried again (the locator may be fixed).
         probes = [p for p in probes if p.get("skip") != "unlocated"]
         # Kotlin, C# and PHP names repeat (`max_defs`): a probe is known by its place there.
-        ident = ((lambda x: x["where"]) if REPOS[repo]["lang"] in ("kotlin", "csharp", "php", "ruby")
+        ident = ((lambda x: x["where"]) if REPOS[repo]["lang"] in ("kotlin", "csharp", "php", "ruby", "c")
                  else (lambda x: x["name"]))
         tried = {ident(p) for p in probes}
         keep = lambda p: "tests" in p and 1 <= len(p["tests"]) <= args.max_tests
         n = 0
         batch = None
-        if REPOS[repo]["lang"] in ("kotlin", "csharp", "ruby"):
+        if REPOS[repo]["lang"] in ("kotlin", "csharp", "ruby", "c"):
             cands = [d for d in candidates(repo, tree)
                      if f"{d['file']}:{d['line']}" not in tried][:args.max_probes]
             batch = {"kotlin": kotlin_batch_probe, "csharp": cs_batch_probe,
-                     "ruby": rb_batch_probe}[REPOS[repo]["lang"]](repo, tree, cands)
+                     "ruby": rb_batch_probe, "c": c_batch_probe}[REPOS[repo]["lang"]](repo, tree, cands)
         for d in candidates(repo, tree):
             if sum(map(keep, probes)) >= args.per_repo or n >= args.max_probes:
                 break

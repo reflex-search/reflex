@@ -218,8 +218,8 @@ Open follow-ups (2026-11-10):
 - **done — Step 6d: PHP `--at` and the tests walk** (2026-11-27 – 28, committed
   bda801a). L2 and L3 met on held; D5 not met (accuracy up, cost at parity; plan step
   6d). The `check before you list` text past 50 tests is in force for every language.
-- **in_progress — Step 6e: Ruby `--at` and the tests walk** (started 2026-11-28, 2.3.1
-  dev, uncommitted: `src/bind/ruby.rs`, `ruby_core.rs`). Corpus Shopify/liquid v5.14.0;
+- **done — Step 6e: Ruby `--at` and the tests walk** (2026-11-28 – 29, committed
+  47f81bf). Corpus Shopify/liquid v5.14.0;
   keys from one traced minitest run (`ml/rb/rfx_probe.rb`): 104 callers keys, 86 tests
   probes with ≤ 60 tests. Arm L: ruby-lsp 0.26.3 (`plugins/lsp-ruby`). Held, blind:
   `--at` F1 0.901 (plain 0.714), recall **0.907: the L2 recall gate (0.95) failed**;
@@ -229,8 +229,19 @@ Open follow-ups (2026-11-10):
   (2026-11-29, 03:13–03:23 EST): S 0.950 vs A 0.902, L 0.890; S cost 1.03× A: **D5 not
   met** (accuracy up, cost at parity, as PHP and C#). The loss: walks of 300–800 tests
   through guards that read the template (`unknown_tag` 354 for 4; after it the agent
-  used grep for the rest of the session). Waiting: the user's call on committing and on
-  C (step 6f), then C++, Zig.
+  used grep for the rest of the session).
+- **in_progress — Step 6f: C `--at` and the tests walk** (started 2026-11-29, 2.3.1 dev,
+  uncommitted: `src/bind/c.rs`, `benches/efficacy/ml/ckeys.py`, `ml/c/rfx_probe.c`).
+  Corpus nghttp2 v1.71.0 (`lib/` + munit `tests/`). Keys: callers from clang's JSON AST
+  by linkage (225 keys, 1,591 sites); tests from one `-finstrument-functions` run (225
+  probes, 166 with ≤ 60 tests); checks 17/17 and 5/5. Held, blind: `--at` site F1
+  **1.000** (plain 0.994: nghttp2 names are unique), recall 1.000: L2 met; walk recall
+  (≤ 60) **0.982**: L3 met. C guards (`switch … case` counts as an `if`); `guard_words`
+  drops a member chain on a local that starts with `->`. 1,626 tests pass. Arm L:
+  clangd 21.1.8 (`plugins/lsp-c`). Live, Sonnet 5.5, 2 rounds × 2 held sessions × 6
+  trials (2026-11-29, 10:10–11:03 EST): pooled S 0.933 vs A 0.930, S cost 0.90× A;
+  round 2 alone 0.82× at −0.002: **D5 not met** (accuracy at parity, cost 0.90×; the
+  best step-6 result). Waiting: the user's call on committing and on C++ (then Zig).
 
 ---
 

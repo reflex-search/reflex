@@ -1,0 +1,31 @@
+#!/bin/sh
+# Bench arm L on C: clangd 21.1.8 (/scratch/cache/clang-tools: nix build
+# nixpkgs#clang-tools). A trial's tree has no build, so this writes a compile database
+# for it (every .c file under it, with the defines of nghttp2's CMake build) in a
+# per-tree directory outside it. The headers CMake generates (config.h,
+# nghttp2/nghttp2ver.h) and munit (a submodule, not in the corpus) are read from
+# /scratch/cache/lsp-c/include (copied from the ml_keys.py build; repos.md).
+root=$(pwd)
+db=/scratch/cache/lsp-c/db/$(printf %s "$root" | sha1sum | cut -c1-16)
+mkdir -p "$db"
+python3 - "$root" "$db" <<'EOF'
+import json, os, sys
+root, db = sys.argv[1], sys.argv[2]
+inc = "/scratch/cache/lsp-c/include"
+out = []
+for d, dirs, files in os.walk(root):
+    dirs[:] = [x for x in dirs if not x.startswith(".")]
+    for f in files:
+        if not f.endswith(".c"):
+            continue
+        p = os.path.join(d, f)
+        args = ["clang", "-std=c99", "-DHAVE_CONFIG_H", "-DNGHTTP2_STATICLIB", f"-I{inc}",
+                f"-I{root}/lib/includes", f"-I{inc}/munit"]
+        if os.path.relpath(p, root).startswith("lib/"):
+            args.insert(2, "-DBUILDING_NGHTTP2")
+        else:
+            args += [f"-I{root}/lib", f"-I{root}/tests"]
+        out.append({"directory": d, "file": p, "arguments": args + ["-c", p]})
+json.dump(out, open(os.path.join(db, "compile_commands.json"), "w"))
+EOF
+exec /scratch/cache/clang-tools/bin/clangd --compile-commands-dir="$db" "$@"

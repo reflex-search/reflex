@@ -44,7 +44,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
-          "yamldotnet": ".", "commonmark": ".", "liquid": "."}
+          "yamldotnet": ".", "commonmark": ".", "liquid": ".", "nghttp2": "."}
 JAVA_CARE = ("src/main/java/", "src/test/java/")
 # kotlinpoet: the JVM target's sources and Kotlin tests (the key's `count`); the JS and
 # Wasm sources, the Java tests and the interop modules are don't-care.
@@ -61,6 +61,9 @@ PHP_CARE = ("src/", "tests/unit/", "tests/functional/")
 # liquid: the library and its tests (the key's `count`); the benchmarks and examples
 # are don't-care (no test runs them: the runtime key is silent there).
 RB_CARE = ("lib/", "test/")
+# nghttp2: the library and its munit tests (the key's `count`, from clang); the C++
+# apps in src/, the examples and the bindings are don't-care (not in the key's build).
+C_CARE = ("lib/", "tests/")
 TS_TEST = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
 
 
@@ -122,10 +125,14 @@ def main() -> None:
                 "kotlin": lambda f: f.startswith(KT_CARE),
                 "csharp": lambda f: f.startswith(CS_CARE),
                 "php": lambda f: f.startswith(PHP_CARE),
-                "ruby": lambda f: f.startswith(RB_CARE)}.get(k["lang"], lambda f: True)
+                "ruby": lambda f: f.startswith(RB_CARE),
+                "c": lambda f: f.startswith(C_CARE)}.get(k["lang"], lambda f: True)
         # A runtime site that does not name the function (`f.send(m)`, a bare `super`)
         # is a real call: found or not, it is don't-care, like a dispatch site.
-        dispatch = set(k.get("dispatch_sites", [])) | set(k.get("dynamic_sites", []))
+        # C: a prototype (`decl_sites`) is a line a signature change touches but no use:
+        # don't-care too.
+        dispatch = (set(k.get("dispatch_sites", [])) | set(k.get("dynamic_sites", []))
+                    | set(k.get("decl_sites", [])))
         dc = lambda xs: {x for x in xs if x.rsplit(":", 1)[0] not in ign and care(x) and x not in dispatch}
         want = dc(k["sites"])
         plain = refs(args.rfx, tree, k["name"], scope, None)

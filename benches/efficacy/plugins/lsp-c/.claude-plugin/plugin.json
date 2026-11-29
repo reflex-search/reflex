@@ -1,0 +1,16 @@
+{
+  "name": "lsp-c",
+  "version": "1.0.0",
+  "description": "Bench arm L on C: clangd 21.1.8 for Claude Code's LSP tool (the official clangd plugin's server entry, loaded with --plugin-dir next to the other lsp-* plugins). `clangd` is bin/clangd (the runner puts it on PATH): `nix build nixpkgs#clang-tools -o /scratch/cache/clang-tools`; the wrapper writes a compile database for the trial's tree, because the corpus has no build.",
+  "lspServers": {
+    "clangd": {
+      "command": "clangd",
+      "args": ["--background-index"],
+      "extensionToLanguage": {
+        ".c": "c",
+        ".h": "c"
+      },
+      "startupTimeout": 120000
+    }
+  }
+}
