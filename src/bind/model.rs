@@ -50,6 +50,9 @@ pub struct BoundLine {
     pub import: bool,
     /// A `Possible` line that calls through an interface the target's type satisfies
     /// (Go `r.ServeHTTP` with `r http.Handler`): the tests walk follows it as a call.
+    /// On a `This` line (Ruby): a call that is the target's only for some runtime
+    /// classes (`strict2_parse(markup)` in a module a base class includes); the walk
+    /// asks the tests for them (`Spec::dispatch_needs`).
     pub dispatch: bool,
     /// A `This` line that stores the function in a field or a map without calling it
     /// (Go `ptr.procFun[termEqual] = algo.EqualMatch`), or only compares it (TypeScript

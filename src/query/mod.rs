@@ -273,7 +273,7 @@ impl LineMatcher {
         if filter.use_contains {
             return Ok(Self::Contains(pattern.to_string()));
         }
-        match Regex::new(&format!(r"\b{}\b", regex::escape(pattern))) {
+        match Regex::new(&crate::query::filter::whole_word_regex(pattern)) {
             Ok(re) => Ok(Self::WordBoundary(re, pattern.to_string())),
             Err(_) => {
                 log::debug!(

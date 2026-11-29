@@ -13,6 +13,7 @@
 //! - `java`: the Java spec (L1 from its table, L2, L3).
 //! - `csharp`: the C# spec (L1, L2, L3).
 //! - `php`: the PHP spec (L1 from its table, L2, L3).
+//! - `ruby`: the Ruby spec (L1 from its table, L2, L3), with `ruby_core` (core method names).
 //! - `table`: L1 for the other languages with a grammar, from a table per language.
 //! - `walk`: the `tests` walk, on top of a spec.
 //!
@@ -26,6 +27,8 @@ mod kotlin;
 mod model;
 mod php;
 mod py;
+mod ruby;
+mod ruby_core;
 mod rust;
 mod table;
 mod ts;
@@ -96,7 +99,7 @@ pub trait Spec: Sync {
     ) -> Result<Binding> {
         let (at_path, _) = parse_at(at)?;
         bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C# and PHP definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP and Ruby definitions can be bound for now ({at_path})"
         )
     }
 
@@ -248,7 +251,7 @@ pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
         Language::Kotlin => Some(&kotlin::KOTLIN),
         Language::CSharp => Some(&csharp::CSHARP),
         Language::PHP => Some(&php::PHP),
-        Language::Ruby => Some(&table::RUBY),
+        Language::Ruby => Some(&ruby::RUBY),
         Language::C => Some(&table::C),
         Language::Cpp => Some(&table::CPP),
         Language::Zig => Some(&table::ZIG),
@@ -325,7 +328,7 @@ pub fn bind(
     match spec_for(&at_path) {
         Some(s) => s.bind(root, at, name, lines, type_defs),
         None => bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C# and PHP definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP and Ruby definitions can be bound for now ({at_path})"
         ),
     }
 }

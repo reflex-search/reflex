@@ -215,28 +215,22 @@ Open follow-ups (2026-11-10):
   2026-11-27; C# stops here with D5 not met. Not tried: a separate group, after the
   direct tests, for the tests only a default-built interface reaches (14 unused held
   probes left). Next: PHP (step 6d), then Ruby, C, C++, Zig.
-- **in_progress — Step 6d: PHP `--at` and the tests walk** (started 2026-11-27, 2.3.1
-  dev). Corpus league/commonmark 2.10.10; keys from PHPStan 2.3.7 (`ml/phpkeys.php`,
-  `ml/php/RfxCallsRule.php`) and a PHPUnit 13 marked run (`ml/php/RfxProbe.php`): 195
-  callers keys with 1–25 sites (101 tune, 94 held), 182 tests probes with ≤ 60 tests (93
-  tune, 89 held). Baseline plain refs F1 0.724 tune, 0.727 held. Arm L: intelephense
-  1.18.5 (`plugins/lsp-php`). Gates in the plan, step 6d. The spec
-  (`src/bind/php.rs`, `rfx-step6o`, uncommitted) on held, blind, 2026-11-28: `--at` F1
-  0.980 (plain 0.727), recall 0.968; walk recall (≤ 60) 0.994, F1 0.611: **L2 and L3
-  met**. Byte gate 0 of 938; other corpora unchanged; 1,610 tests pass. Live round 1
-  (held sessions 1–2, Sonnet 5.5, 6 trials): S 0.84× A's cost at 0.876 vs A 0.898, L
-  0.930: **D5 not met**. The loss: 7 of 96 S answers copy a 104–135-test walk list
-  (tests that call `convert` / `parse` and reach the target through guards that read
-  the Markdown input); the agent names the guard and does not check the inputs. An
-  offline split of tests by entry point (`convert`) gave no gain (commonmark tune copy
-  F1 0.586 → 0.565, recall 1.000 → 0.683). The user chose a text fix (`rfx-step6p`,
-  uncommitted): past 50 tests the walk says `check before you list` (JSON `check`;
-  SKILL.md and routing.md too), and `new class extends X {}` is an X. Byte gate: 162 of
-  938 differ, all only by `check`; 1,611 tests pass. Live (new held questions): PHP
-  round 2 S 0.976 vs A 0.926 at 1.08×; C# round 3 S 0.971 vs 0.948 at 1.01×; Rust
-  check S 0.983 vs 0.931 at 0.87×. Copied lists 7 → 0 (PHP), 10 → 1 (C#). **D5 not
-  met** on PHP and C# (accuracy up, cost at parity); no Rust loss. Docs done. Waiting:
-  the user's call on committing and on Ruby (step 6e).
+- **done — Step 6d: PHP `--at` and the tests walk** (2026-11-27 – 28, committed
+  bda801a). L2 and L3 met on held; D5 not met (accuracy up, cost at parity; plan step
+  6d). The `check before you list` text past 50 tests is in force for every language.
+- **in_progress — Step 6e: Ruby `--at` and the tests walk** (started 2026-11-28, 2.3.1
+  dev, uncommitted: `src/bind/ruby.rs`, `ruby_core.rs`). Corpus Shopify/liquid v5.14.0;
+  keys from one traced minitest run (`ml/rb/rfx_probe.rb`): 104 callers keys, 86 tests
+  probes with ≤ 60 tests. Arm L: ruby-lsp 0.26.3 (`plugins/lsp-ruby`). Held, blind:
+  `--at` F1 0.901 (plain 0.714), recall **0.907: the L2 recall gate (0.95) failed**;
+  hand check 5 of 5 real. After fixes (not blind) 0.953 / 0.962. Walk (dispatch rule,
+  2026-11-29) held, blind: recall (≤ 60) **0.916, L3 met**, F1 0.678. 1,622 tests
+  pass (`rfx-step6e1`). Live, Sonnet 5.5, 2 rounds × 2 held sessions × 6 trials
+  (2026-11-29, 03:13–03:23 EST): S 0.950 vs A 0.902, L 0.890; S cost 1.03× A: **D5 not
+  met** (accuracy up, cost at parity, as PHP and C#). The loss: walks of 300–800 tests
+  through guards that read the template (`unknown_tag` 354 for 4; after it the agent
+  used grep for the rest of the session). Waiting: the user's call on committing and on
+  C (step 6f), then C++, Zig.
 
 ---
 
@@ -408,7 +402,7 @@ Indexing and freshness:
 Line filter (`src/line_filter.rs`, rewritten 2026-10-24) — what one line cannot tell:
 - A block comment or a multi-line string that began on an earlier line: its inside
   counts as code (the match is kept). Fixing it needs the file, not the line.
-- Not modelled: Ruby `%q{}` / heredocs, PHP heredocs, `$"…"` raw C# strings with `$$`,
+- Not modelled: PHP heredocs, `$"…"` raw C# strings with `$$`,
   Rust format-string captures (`"{name}"`), HTML comments in Vue/Svelte templates.
 
 Query latency:

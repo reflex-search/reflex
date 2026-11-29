@@ -101,11 +101,22 @@ REPOS = {
                    "max_defs": 6,
                    "test": ["php", "vendor/bin/phpunit", "-c", "phpunit.rfx.xml", "--no-coverage",
                             "--do-not-cache-result", "--no-progress"]},
+    # Ruby (step 6e): minitest, run in one process. Names repeat (`render`, `parse` in
+    # each tag): up to 6 definitions, as Kotlin, C# and PHP.
+    "liquid": {"lang": "ruby", "scope": "lib", "count": ["lib", "test"], "max_defs": 6,
+               "test": ["ruby", "-Ilib", "-Itest", "-e",
+                        'Dir["test/{integration,unit}/**/*_test.rb"].sort.each { |f| require "./#{f}" }',
+                        "--", "--seed", "1"]},
 }
-RG_TYPE = {"go": "go", "ts": "ts", "python": "py", "java": "java", "kotlin": "kotlin", "csharp": "cs", "php": "php"}
+RG_TYPE = {"go": "go", "ts": "ts", "python": "py", "java": "java", "kotlin": "kotlin", "csharp": "cs", "php": "php", "ruby": "ruby"}
 JAVA_HOME = os.environ.get("JAVA_HOME_21", "/scratch/cache/jdk21")
 GRADLE_HOME = os.environ.get("GRADLE_USER_HOME", "/scratch/cache/gradle")
 KOTLIN_VERSION = "2.4.20"  # kotlinpoet 2.4.0's (gradle/libs.versions.toml)
+# Ruby 3.4 (`nix build nixpkgs#ruby_3_4 -o /scratch/cache/ruby`); test gems in GEM_HOME.
+RUBY_BIN = os.environ.get("RUBY_BIN", "/scratch/cache/ruby/bin")
+RUBY_ENV = {**os.environ, "GEM_HOME": os.environ.get("RUBY_GEM_HOME", "/scratch/cache/ruby-gems"),
+            "PATH": f"{RUBY_BIN}:" + os.environ.get("PATH", "")}
+RUBY_ENV.pop("GEM_PATH", None)
 JAVA_ENV = {**os.environ, "JAVA_HOME": JAVA_HOME, "GRADLE_USER_HOME": GRADLE_HOME,
             "PATH": f"{JAVA_HOME}/bin:" + os.environ.get("PATH", "")}
 
@@ -534,6 +545,58 @@ def cs_batch_probe(repo: str, tree: Path, cands: list[dict]) -> dict[str, dict]:
     return out
 
 
+RB_RUNS: dict[str, dict] = {}
+
+
+def rb_batch_run(repo: str, tree: Path) -> dict:
+    """One traced test run (ml/rb/rfx_probe.rb) for every candidate: {where: {tests:
+    {file:line: name}, uses: [{file, line, caller}]}, "_seconds": n}. Cached per repo."""
+    if repo in RB_RUNS:
+        return RB_RUNS[repo]
+    r = REPOS[repo]
+    cands = candidates(repo, tree)
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+        targets, marks = os.path.join(tmp, "targets"), os.path.join(tmp, "marks")
+        Path(targets).write_text("".join(f"{i}\t{d['file']}\t{d['line']}\n" for i, d in enumerate(cands)))
+        # The one test that counts object allocations fails under the trace: it is left out.
+        cmd = [f"{RUBY_BIN}/ruby", "-r", str(HERE / "ml" / "rb" / "rfx_probe.rb"), *r["test"][1:],
+               "--exclude", "test_interrupt_avoids_object_allocations"]
+        t0 = time.time()
+        proc = subprocess.run(cmd, cwd=tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              errors="replace", timeout=1800,
+                              env={**RUBY_ENV, "RFX_ROOT": str(tree), "RFX_TARGETS": targets, "RFX_MARKS": marks})
+        secs = round(time.time() - t0)
+        if proc.returncode:
+            sys.exit(f"the traced test run failed:\n{proc.stdout[-4000:]}")
+        rows = Path(marks).read_text().split("\n")[:-1]
+    out = {f"{d['file']}:{d['line']}": {"tests": {}, "uses": []} for d in cands}
+    for m in rows:
+        kind, i, loc, extra = m.split("\t")
+        d = cands[int(i)]
+        o = out[f"{d['file']}:{d['line']}"]
+        if kind == "T":
+            o["tests"][loc] = extra
+        else:
+            f, line = loc.rsplit(":", 1)
+            o["uses"].append({"file": f, "line": int(line), "caller": extra or None})
+    out["_seconds"] = secs
+    RB_RUNS[repo] = out
+    return out
+
+
+def rb_batch_probe(repo: str, tree: Path, cands: list[dict]) -> dict[str, dict]:
+    """The tests key of every candidate, from the traced run."""
+    run = rb_batch_run(repo, tree)
+    out = {}
+    for d in cands:
+        where = f"{d['file']}:{d['line']}"
+        base = {"name": d["name"], "where": where, "recv": d["recv"], "lang": "ruby", "seconds": run["_seconds"]}
+        tests = run[where]["tests"]
+        out[where] = ({**base, "tests": sorted(tests), "test_names": sorted(set(tests.values()))} if tests
+                      else {**base, "skip": "no test"})
+    return out
+
+
 def php_keys(tree: Path, what: str, *dirs: str) -> str:
     return subprocess.run(["php", "-d", "memory_limit=-1", str(HERE / "ml" / "phpkeys.php"), what, str(tree), *dirs],
                           capture_output=True, text=True, check=True).stdout
@@ -623,6 +686,10 @@ def defs(repo: str, tree: Path) -> list[dict]:
         return [{**json.loads(l), "lang": "csharp"} for l in cs_keys(repo, tree, "defs").splitlines()]
     if r["lang"] == "php":
         return [{**json.loads(l), "lang": "php"} for l in php_keys(tree, "defs", r["scope"]).splitlines()]
+    if r["lang"] == "ruby":
+        out = subprocess.run([f"{RUBY_BIN}/ruby", str(HERE / "ml" / "rbkeys.rb"), "defs", str(tree), r["scope"]],
+                             capture_output=True, text=True, check=True, env=RUBY_ENV).stdout
+        return [{**json.loads(l), "lang": "ruby"} for l in out.splitlines()]
     if r["lang"] == "go":
         cmd = ["go", "run", str(HERE / "ml" / "godefs.go"), str(tree / r["scope"])]
     else:
@@ -633,6 +700,11 @@ def defs(repo: str, tree: Path) -> list[dict]:
     for d in rows:
         d["file"] = os.path.relpath(d["file"], tree)
     return rows
+
+
+RUBY_HOOKS = {"initialize", "method_missing", "respond_to_missing?", "inherited", "included", "extended",
+              "prepended", "to_s", "to_str", "to_proc", "to_ary", "to_hash", "inspect", "hash", "eql?",
+              "each", "call", "coerce", "initialize_copy"}
 
 
 def candidates(repo: str, tree: Path) -> list[dict]:
@@ -663,7 +735,13 @@ def candidates(repo: str, tree: Path) -> list[dict]:
         # `override`); a magic method runs without its name; a deprecated one stays out.
         if d.get("lang") == "php" and (d["overrides"] or d["name"].startswith("__") or d["deprecated"]):
             continue
-        hits = subprocess.run(["rg", "--no-heading", "-n", "-w", "-t", RG_TYPE[r["lang"]], d["name"],
+        # Ruby: an override is called through its ancestor's name (PHP's rule); a setter
+        # (`x=`) or an operator is no word; a hook runs without its name.
+        if d.get("lang") == "ruby" and (d["overrides"] or not re.fullmatch(r"[a-z_]\w*[?!]?", d["name"])
+                                        or d["name"] in RUBY_HOOKS):
+            continue
+        fixed = ["-F"] if not re.fullmatch(r"\w+", d["name"]) else []  # Ruby `blank?`
+        hits = subprocess.run(["rg", "--no-heading", "-n", "-w", *fixed, "-t", RG_TYPE[r["lang"]], d["name"],
                                *r["count"]], cwd=tree, capture_output=True, text=True).stdout.splitlines()
         files = {h.split(":", 1)[0] for h in hits}
         if 5 <= len(hits) <= 30 and len(files) >= 2:
@@ -935,6 +1013,8 @@ def checker_uses(repo: str, tree: Path) -> dict[str, list[dict]]:
         return json.loads(cs_keys(repo, tree, "uses"))
     if r["lang"] == "php":
         return json.loads(php_keys(tree, "uses", *r["count"]))
+    if r["lang"] == "ruby":
+        return {w: o["uses"] for w, o in rb_batch_run(repo, tree).items() if w != "_seconds"}
     if r["lang"] == "java":
         out = subprocess.run(["java", str(HERE / "ml" / "JavaUses.java"), "uses", str(tree), r["scope"],
                               java_classpath(tree), *r["count"]],
@@ -959,6 +1039,12 @@ def callers_key(repo: str, tree: Path, d: dict, uses: dict | None) -> dict:
     where = f"{d['file']}:{d['line']}"
     base = {"name": d["name"], "where": where, "recv": d["recv"], "lang": r["lang"]}
     inside = lambda f: any(c == "." or f == c or f.startswith(c + "/") for c in r["count"])
+    if r["lang"] == "ruby":
+        # The calls the test run made (a lower bound, as Python's).
+        us = [u for u in uses.get(where, []) if inside(u["file"])]
+        sites = {f"{u['file']}:{u['line']}" for u in us}
+        callers = {u["caller"] for u in us if u["caller"]}
+        return {**base, "source": "runtime", **split_dynamic(tree, d["name"], sites, callers)}
     if r["lang"] != "python":
         u_all = uses.get(where, [])
         # Java: calls javac resolves to a method this one overrides may run it (a call
@@ -1003,7 +1089,8 @@ def split_dynamic(tree: Path, name: str, sites: set, callers: set) -> dict:
     """A runtime caller line that does not name the function (`callback(*args)`, a `for`
     over a generator, `__del__` from the collector) is a real call no static reader
     can see: it goes to `dynamic_sites`, out of the key, like the checker keys."""
-    word = re.compile(rf"\b{re.escape(name)}\b")
+    # `\b` only at a word edge: Ruby's `blank?` ends in a non-word character.
+    word = re.compile(rf"\b{re.escape(name)}" + (r"\b" if re.match(r".*\w$", name) else ""))
     keep, dyn = [], []
     for s in sorted(sites):
         p, n = s.rsplit(":", 1)
@@ -1065,15 +1152,17 @@ def main() -> None:
         # A probe that failed to locate a test is tried again (the locator may be fixed).
         probes = [p for p in probes if p.get("skip") != "unlocated"]
         # Kotlin, C# and PHP names repeat (`max_defs`): a probe is known by its place there.
-        ident = ((lambda x: x["where"]) if REPOS[repo]["lang"] in ("kotlin", "csharp", "php") else (lambda x: x["name"]))
+        ident = ((lambda x: x["where"]) if REPOS[repo]["lang"] in ("kotlin", "csharp", "php", "ruby")
+                 else (lambda x: x["name"]))
         tried = {ident(p) for p in probes}
         keep = lambda p: "tests" in p and 1 <= len(p["tests"]) <= args.max_tests
         n = 0
         batch = None
-        if REPOS[repo]["lang"] in ("kotlin", "csharp"):
+        if REPOS[repo]["lang"] in ("kotlin", "csharp", "ruby"):
             cands = [d for d in candidates(repo, tree)
                      if f"{d['file']}:{d['line']}" not in tried][:args.max_probes]
-            batch = (kotlin_batch_probe if REPOS[repo]["lang"] == "kotlin" else cs_batch_probe)(repo, tree, cands)
+            batch = {"kotlin": kotlin_batch_probe, "csharp": cs_batch_probe,
+                     "ruby": rb_batch_probe}[REPOS[repo]["lang"]](repo, tree, cands)
         for d in candidates(repo, tree):
             if sum(map(keep, probes)) >= args.per_repo or n >= args.max_probes:
                 break

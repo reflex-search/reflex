@@ -41,7 +41,7 @@
   caller (`[in f]`, `[in test f]`) and `--tests` keeps the uses inside tests, in every
   language with a grammar except Swift, Vue and Svelte. `--at path:line` and
   `--at … --tests` (the walk up to the tests) work in Go, TypeScript, JavaScript,
-  Python, Java, Kotlin, C# and PHP. Java reads the declared types: overloads by argument types, a call
+  Python, Java, Kotlin, C#, PHP and Ruby. Java reads the declared types: overloads by argument types, a call
   on a base type that the method overrides, constructors, and JUnit `@BeforeEach`
   hooks, which run for each test of their class. On jsoup (Java), `--at` matches
   javac's call sites at F1 0.989 on unseen names (0.885 without), and the walk finds
@@ -63,7 +63,19 @@
   PHPUnit `setUp` runs for each test of its class, and the walk follows string
   callables (`[$this, 'onEvent']`). A heredoc is read as a string. On league/commonmark,
   `--at` matches PHPStan's call sites at F1 0.980 on unseen names (0.727 without), and
-  the walk finds 0.994 of the tests that run the method.
+  the walk finds 0.994 of the tests that run the method. Ruby, which writes no types,
+  types a receiver from what the code assigns (`Foo.new`, `@x = …` in the class and its
+  ancestors, what a method returns) and from a name that matches a constant
+  (`parse_context` is a `ParseContext`); it follows reopened classes, `include` /
+  `prepend` / `extend`, `class << self`, `attr_*`, `alias_method` and `define_method`.
+  An untyped call is the method's when no other definition and no core class has the
+  name. The walk follows a test's string that names the method (a filter named in a
+  Liquid template), `X.instance_methods(false)` + `send`, minitest `setup`, and `X.new`
+  to `initialize`; a call through a base class only for the tests that name a class
+  that runs it, or the key a registry keeps it under (`'cycle' => Cycle`). On
+  Shopify/liquid, `--at` matches a traced run's call sites at F1 0.901 on unseen names
+  (0.714 without; recall 0.907), and the walk finds 0.916 of the tests that run the
+  method.
 - **A tests walk past 50 tests says to check it before listing it** (`check before you
   list:`; JSON `check`). The walk checks only the settings a guard needs, not what each
   test feeds in, so a guard that reads the input (the Markdown a parser gets) holds for
@@ -102,6 +114,16 @@
 
 ### Fixed
 
+### Fixed
+
+- **A whole-identifier search for a name ending in `?` or `!` finds it.** `rfx
+  locations 'blank?'` found 0 of 32 lines: the pattern was wrapped in `\b…\b`, and no
+  word boundary follows `?`. `\b` now goes only at an edge that is a word character
+  (`::new` still matches `Foo::new`). Plain `rfx refs` on liquid (Ruby) matched the
+  traced call sites at F1 0.570 → 0.663.
+- **Ruby heredocs and `%` literals are strings** (`<<~SQL`, `<<-X`, `%q(…)`, `%w[…]`,
+  `%r{…}`; `#{…}` inside stays code). A name inside one was counted as code, so `rfx
+  refs` listed template text as a call.
 - **Kotlin: a nested class whose primary constructor is on the next line**
   (`class Builder` + newline + `internal constructor(…)`) no longer turns the rest of
   the file into one parse error. Its symbols, `--ast` matches and callers were lost:

@@ -1,0 +1,17 @@
+{
+  "name": "lsp-ruby",
+  "version": "1.0.0",
+  "description": "Bench arm L on Ruby: ruby-lsp 0.26.3 for Claude Code's LSP tool (the official ruby-lsp plugin's server entry, loaded with --plugin-dir next to the other lsp-* plugins). `ruby-lsp` is bin/ruby-lsp (the runner puts it on PATH): `nix build nixpkgs#ruby-lsp -o /scratch/cache/ruby-lsp`, run with BUNDLE_GEMFILE set to an empty Gemfile, because the corpus has no Gemfile.lock and the trial has no gems to bundle.",
+  "lspServers": {
+    "ruby-lsp": {
+      "command": "ruby-lsp",
+      "extensionToLanguage": {
+        ".rb": "ruby",
+        ".rake": "ruby",
+        ".gemspec": "ruby",
+        ".ru": "ruby"
+      },
+      "startupTimeout": 120000
+    }
+  }
+}

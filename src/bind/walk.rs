@@ -488,7 +488,8 @@ pub(crate) fn walk_tests(
                                     caller_test: true,
                                     path: l.path.clone(),
                                     line: l.line,
-                                    dispatch: l.verdict == crate::bind::Verdict::Possible,
+                                    dispatch: l.verdict == crate::bind::Verdict::Possible
+                                        || l.dispatch,
                                 });
                             }
                             continue;
@@ -499,7 +500,9 @@ pub(crate) fn walk_tests(
                             caller_test: l.caller_test,
                             path: l.path.clone(),
                             line: l.line,
-                            dispatch: l.verdict == crate::bind::Verdict::Possible,
+                            // A `This` line with `dispatch` runs the target only for some
+                            // runtime classes (Ruby: a call through a base class).
+                            dispatch: l.verdict == crate::bind::Verdict::Possible || l.dispatch,
                         });
                     }
                     crate::bind::Verdict::Possible => {

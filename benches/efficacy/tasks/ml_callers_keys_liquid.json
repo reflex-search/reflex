@@ -1,0 +1,3041 @@
+{
+ "keys": [
+  {
+   "repo": "liquid",
+   "name": "rstrip",
+   "where": "lib/liquid/standardfilters.rb:349",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "safe_parse_expression",
+   "where": "lib/liquid/parse_context.rb:53",
+   "recv": "ParseContext",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tag.rb:72",
+    "lib/liquid/variable.rb:185",
+    "lib/liquid/variable.rb:188",
+    "lib/liquid/variable.rb:72",
+    "lib/liquid/variable.rb:87",
+    "test/unit/parse_context_unit_test.rb:10",
+    "test/unit/parse_context_unit_test.rb:13",
+    "test/unit/parse_context_unit_test.rb:29",
+    "test/unit/parse_context_unit_test.rb:34",
+    "test/unit/parse_context_unit_test.rb:91",
+    "test/unit/parse_context_unit_test.rb:98"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "argument",
+    "safe_parse_expression",
+    "strict2_parse",
+    "strict_parse",
+    "test_safe_parse_expression_advances_parser_pointer",
+    "test_safe_parse_expression_raises_syntax_error_for_invalid_expression",
+    "test_safe_parse_expression_with_variable_lookup"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "safe_parse_expression",
+   "where": "lib/liquid/tag.rb:71",
+   "recv": "Tag",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/case.rb:91",
+    "lib/liquid/tags/cycle.rb:66",
+    "lib/liquid/tags/cycle.rb:73",
+    "lib/liquid/tags/cycle.rb:83",
+    "lib/liquid/tags/include.rb:95",
+    "lib/liquid/tags/include.rb:97",
+    "lib/liquid/tags/table_row.rb:46",
+    "lib/liquid/tags/table_row.rb:58"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "strict2_parse"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "markup_context",
+   "where": "lib/liquid/parser_switching.rb:74",
+   "recv": "ParserSwitching",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/parser_switching.rb:62",
+    "lib/liquid/parser_switching.rb:70"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "strict2_parse_with_error_context",
+    "strict_parse_with_error_context"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "argument",
+   "where": "lib/liquid/parser.rb:78",
+   "recv": "Parser",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/variable.rb:94",
+    "lib/liquid/variable.rb:96",
+    "test/unit/parser_unit_test.rb:73",
+    "test/unit/parser_unit_test.rb:75"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "parse_filterargs",
+    "test_arguments"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "argument",
+   "where": "lib/liquid/variable.rb:181",
+   "recv": "Variable",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/variable.rb:170",
+    "lib/liquid/variable.rb:173"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "strict2_parse_filter_expressions"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "attach",
+   "where": "lib/liquid/condition.rb:96",
+   "recv": "Condition",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/case.rb:123",
+    "lib/liquid/tags/case.rb:141",
+    "lib/liquid/tags/case.rb:152",
+    "lib/liquid/tags/if.rb:81"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "parse_lax_when",
+    "parse_strict2_when",
+    "push_block",
+    "record_else_condition"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "merge",
+   "where": "lib/liquid/context.rb:119",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/context_test.rb:235",
+    "test/integration/context_test.rb:237",
+    "test/integration/context_test.rb:332",
+    "test/integration/context_test.rb:337",
+    "test/integration/context_test.rb:340",
+    "test/integration/context_test.rb:345",
+    "test/integration/context_test.rb:350",
+    "test/integration/context_test.rb:355",
+    "test/integration/context_test.rb:360",
+    "test/integration/context_test.rb:365",
+    "test/integration/context_test.rb:379",
+    "test/integration/context_test.rb:382"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "test_cents",
+    "test_cents_through_drop",
+    "test_cents_through_drop_nestedly",
+    "test_context_from_within_drop",
+    "test_drop_methods_with_question_marks",
+    "test_merge",
+    "test_nested_cents",
+    "test_nested_cents_through_drop",
+    "test_nested_context_from_within_drop"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "tag_disabled?",
+   "where": "lib/liquid/context.rb:259",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tag/disableable.rb:7",
+    "test/integration/context_test.rb:589",
+    "test/integration/context_test.rb:590",
+    "test/integration/context_test.rb:591",
+    "test/integration/context_test.rb:599",
+    "test/integration/context_test.rb:600",
+    "test/integration/context_test.rb:603",
+    "test/integration/context_test.rb:604",
+    "test/integration/context_test.rb:606",
+    "test/integration/context_test.rb:607",
+    "test/integration/context_test.rb:610",
+    "test/integration/context_test.rb:611"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_to_output_buffer",
+    "test_disables_nested_tags",
+    "test_disables_tag_specified"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "render_node",
+   "where": "lib/liquid/block_body.rb:86",
+   "recv": "BlockBody",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block_body.rb:247"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_node"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "render_node",
+   "where": "lib/liquid/block_body.rb:246",
+   "recv": "BlockBody",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/profiler/hooks.rb:11",
+    "lib/liquid/profiler/hooks.rb:8"
+   ],
+   "callers": [
+    "render_node"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "render_node",
+   "where": "lib/liquid/profiler/hooks.rb:5",
+   "recv": "BlockBodyProfilingHook",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block_body.rb:230"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_to_output_buffer"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "safe_parse",
+   "where": "lib/liquid/expression.rb:33",
+   "recv": "Expression",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/parse_context.rb:54",
+    "test/integration/expression_test.rb:158",
+    "test/integration/expression_test.rb:168",
+    "test/integration/expression_test.rb:178"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "safe_parse_expression",
+    "test_safe_parse_raises_syntax_error_for_invalid_expression",
+    "test_safe_parse_with_number",
+    "test_safe_parse_with_variable_lookup"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "strip",
+   "where": "lib/liquid/standardfilters.rb:325",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "modulo",
+   "where": "lib/liquid/standardfilters.rb:876",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "increment_assign_score",
+   "where": "lib/liquid/resource_limits.rb:33",
+   "recv": "ResourceLimits",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/resource_limits.rb:46",
+    "lib/liquid/tags/assign.rb:68",
+    "test/unit/resource_limits_unit_test.rb:36",
+    "test/unit/resource_limits_unit_test.rb:73",
+    "test/unit/resource_limits_unit_test.rb:77"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "increment_write_score",
+    "render_to_output_buffer",
+    "test_cumulative_assign_score_limit_raises",
+    "test_cumulative_scores_survive_reset"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "read_template_file",
+   "where": "lib/liquid/file_system.rb:19",
+   "recv": "BlankFileSystem",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/unit/file_system_unit_test.rb:10"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "test_default"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "read_template_file",
+   "where": "lib/liquid/file_system.rb:54",
+   "recv": "LocalFileSystem",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [],
+   "callers": [],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "truncatewords",
+   "where": "lib/liquid/standardfilters.rb:272",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:268",
+    "test/integration/standard_filter_test.rb:269",
+    "test/integration/standard_filter_test.rb:270",
+    "test/integration/standard_filter_test.rb:273",
+    "test/integration/standard_filter_test.rb:275",
+    "test/integration/standard_filter_test.rb:276",
+    "test/integration/standard_filter_test.rb:277",
+    "test/integration/standard_filter_test.rb:278",
+    "test/integration/standard_filter_test.rb:279",
+    "test/integration/standard_filter_test.rb:280",
+    "test/integration/standard_filter_test.rb:281"
+   ],
+   "dynamic_sites": [
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_truncatewords"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "replace_last",
+   "where": "lib/liquid/standardfilters.rb:633",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/standardfilters.rb:677",
+    "test/integration/standard_filter_test.rb:682",
+    "test/integration/standard_filter_test.rb:683",
+    "test/integration/standard_filter_test.rb:684"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "remove_last",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_replace"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "floor",
+   "where": "lib/liquid/standardfilters.rb:918",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "for_loop?",
+   "where": "lib/liquid/tags/include.rb:88",
+   "recv": "Include",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/tags/include_tag_test.rb:448",
+    "test/integration/tags/include_tag_test.rb:457",
+    "test/integration/tags/include_tag_test.rb:466",
+    "test/integration/tags/include_tag_test.rb:475",
+    "test/integration/tags/include_tag_test.rb:484"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "test_include_for_loop_false_with_with_keyword",
+    "test_include_for_loop_false_without_keyword",
+    "test_include_for_loop_true_with_for_keyword",
+    "test_include_for_loop_with_alias",
+    "test_include_with_keyword_and_alias"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "for_loop?",
+   "where": "lib/liquid/tags/render.rb:41",
+   "recv": "Render",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [],
+   "callers": [],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "invokable?",
+   "where": "lib/liquid/drop.rb:66",
+   "recv": "Drop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/drop.rb:40"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "invoke_drop"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "invokable?",
+   "where": "lib/liquid/strainer_template.rb:30",
+   "recv": "StrainerTemplate",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/strainer_template.rb:20",
+    "lib/liquid/strainer_template.rb:51",
+    "test/unit/environment_filter_test.rb:64",
+    "test/unit/environment_filter_test.rb:65",
+    "test/unit/environment_filter_test.rb:66",
+    "test/unit/environment_filter_test.rb:67",
+    "test/unit/environment_filter_test.rb:68"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "add_filter",
+    "invoke",
+    "test_strainer_only_invokes_public_filter_methods"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "upcase",
+   "where": "lib/liquid/standardfilters.rb:85",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:89",
+    "test/integration/standard_filter_test.rb:90"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_upcase"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "replace",
+   "where": "lib/liquid/standardfilters.rb:605",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/standardfilters.rb:655",
+    "test/integration/standard_filter_test.rb:672",
+    "test/integration/standard_filter_test.rb:673",
+    "test/integration/standard_filter_test.rb:674"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "remove",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_replace"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "translate",
+   "where": "lib/liquid/i18n.rb:17",
+   "recv": "I18n",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/unit/i18n_unit_test.rb:13",
+    "test/unit/i18n_unit_test.rb:17",
+    "test/unit/i18n_unit_test.rb:21",
+    "test/unit/i18n_unit_test.rb:32"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/block.rb:44",
+    "lib/liquid/block.rb:51",
+    "lib/liquid/block.rb:56",
+    "lib/liquid/block_body.rb:77",
+    "lib/liquid/block_body.rb:82",
+    "lib/liquid/document.rb:34",
+    "lib/liquid/document.rb:36",
+    "lib/liquid/tag/disableable.rb:16",
+    "lib/liquid/tags/assign.rb:27",
+    "lib/liquid/tags/capture.rb:38",
+    "lib/liquid/tags/case.rb:135",
+    "lib/liquid/tags/cycle.rb:109",
+    "lib/liquid/tags/doc.rb:73",
+    "lib/liquid/tags/doc.rb:78",
+    "lib/liquid/tags/include.rb:39",
+    "lib/liquid/tags/inline_comment.rb:16",
+    "lib/liquid/tags/raw.rb:55",
+    "lib/liquid/tags/render.rb:119",
+    "lib/liquid/tags/table_row.rb:43",
+    "lib/liquid/tags/table_row.rb:54",
+    "lib/liquid/template.rb:103"
+   ],
+   "callers": [
+    "disabled_error",
+    "ensure_valid_markup",
+    "initialize",
+    "lax_parse",
+    "parse",
+    "parse_lax_when",
+    "raise_missing_tag_terminator",
+    "raise_missing_variable_terminator",
+    "raise_nested_doc_error",
+    "raise_syntax_error",
+    "raise_tag_never_closed",
+    "raise_unknown_tag",
+    "render_to_output_buffer",
+    "strict2_parse",
+    "test_nested_translate_string",
+    "test_raises_unknown_translation",
+    "test_simple_translate_string",
+    "test_single_string_interpolation",
+    "unknown_tag"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "uniq",
+   "where": "lib/liquid/standardfilters.rb:519",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:1350",
+    "test/integration/standard_filter_test.rb:1358",
+    "test/integration/standard_filter_test.rb:430",
+    "test/integration/standard_filter_test.rb:431",
+    "test/integration/standard_filter_test.rb:432",
+    "test/integration/standard_filter_test.rb:435",
+    "test/integration/standard_filter_test.rb:439",
+    "test/integration/standard_filter_test.rb:450"
+   ],
+   "dynamic_sites": [
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_uniq",
+    "test_uniq_empty_array",
+    "test_uniq_invalid_property",
+    "test_uniq_with_to_liquid_value",
+    "test_uniq_with_to_liquid_value_pick_correct_classes"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "uniq",
+   "where": "lib/liquid/standardfilters.rb:1097",
+   "recv": "InputIterator",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/standardfilters.rb:523",
+    "lib/liquid/standardfilters.rb:527"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "uniq"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "parse_with_selected_parser",
+   "where": "lib/liquid/parser_switching.rb:32",
+   "recv": "ParserSwitching",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/assign.rb:34",
+    "lib/liquid/tags/capture.rb:31",
+    "lib/liquid/tags/case.rb:34",
+    "lib/liquid/tags/cycle.rb:26",
+    "lib/liquid/tags/decrement.rb:32",
+    "lib/liquid/tags/for.rb:35",
+    "lib/liquid/tags/if.rb:77",
+    "lib/liquid/tags/include.rb:31",
+    "lib/liquid/tags/increment.rb:32",
+    "lib/liquid/tags/render.rb:38",
+    "lib/liquid/tags/table_row.rb:34"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "initialize",
+    "push_block"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "where",
+   "where": "lib/liquid/standardfilters.rb:456",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:1136",
+    "test/integration/standard_filter_test.rb:1152",
+    "test/integration/standard_filter_test.rb:1153",
+    "test/integration/standard_filter_test.rb:1157",
+    "test/integration/standard_filter_test.rb:1158",
+    "test/integration/standard_filter_test.rb:1162",
+    "test/integration/standard_filter_test.rb:1163",
+    "test/integration/standard_filter_test.rb:1173",
+    "test/integration/standard_filter_test.rb:1174",
+    "test/integration/standard_filter_test.rb:1175",
+    "test/integration/standard_filter_test.rb:1179",
+    "test/integration/standard_filter_test.rb:1180",
+    "test/integration/standard_filter_test.rb:1231"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_where_array_of_only_unindexable_values",
+    "test_where_indexable_but_non_map_value",
+    "test_where_no_key_set",
+    "test_where_no_target_value",
+    "test_where_non_array_map_input",
+    "test_where_non_boolean_value",
+    "test_where_string_keys"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "block_name",
+   "where": "lib/liquid/block.rb:59",
+   "recv": "Block",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block.rb:33",
+    "lib/liquid/block.rb:64",
+    "lib/liquid/block.rb:85",
+    "lib/liquid/tags/comment.rb:72",
+    "lib/liquid/tags/doc.rb:54",
+    "lib/liquid/tags/raw.rb:35"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "block_delimiter",
+    "parse",
+    "parse_body",
+    "unknown_tag"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "concat",
+   "where": "lib/liquid/standardfilters.rb:704",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:850",
+    "test/integration/standard_filter_test.rb:851",
+    "test/integration/standard_filter_test.rb:852",
+    "test/integration/standard_filter_test.rb:855"
+   ],
+   "dynamic_sites": [
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_concat"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "concat",
+   "where": "lib/liquid/standardfilters.rb:1089",
+   "recv": "InputIterator",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/standardfilters.rb:708"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "concat"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "strip_html",
+   "where": "lib/liquid/standardfilters.rb:361",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:285",
+    "test/integration/standard_filter_test.rb:286",
+    "test/integration/standard_filter_test.rb:287",
+    "test/integration/standard_filter_test.rb:288",
+    "test/integration/standard_filter_test.rb:289",
+    "test/integration/standard_filter_test.rb:290",
+    "test/integration/standard_filter_test.rb:291",
+    "test/integration/standard_filter_test.rb:294"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_strip_html"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "warn",
+   "where": "lib/liquid/deprecations.rb:12",
+   "recv": "Deprecations",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [],
+   "callers": [],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "col_last",
+   "where": "lib/liquid/tablerowloop_drop.rb:104",
+   "recv": "TablerowloopDrop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/table_row.rb:113"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/drop.rb:41"
+   ],
+   "callers": [
+    "invoke_drop",
+    "render_to_output_buffer"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "compact",
+   "where": "lib/liquid/standardfilters.rb:579",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:455",
+    "test/integration/standard_filter_test.rb:466"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_compact_empty_array",
+    "test_compact_invalid_property"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "compact",
+   "where": "lib/liquid/standardfilters.rb:1104",
+   "recv": "InputIterator",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/standardfilters.rb:583"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "compact"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "add_filter",
+   "where": "lib/liquid/strainer_template.rb:17",
+   "recv": "StrainerTemplate",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/environment.rb:103",
+    "lib/liquid/environment.rb:112",
+    "lib/liquid/environment.rb:129",
+    "lib/liquid/environment.rb:80",
+    "test/integration/standard_filter_test.rb:69",
+    "test/unit/strainer_template_unit_test.rb:14",
+    "test/unit/strainer_template_unit_test.rb:83",
+    "test/unit/strainer_template_unit_test.rb:84"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "create_strainer",
+    "initialize",
+    "register_filter",
+    "register_filters",
+    "test_add_filter_does_not_include_already_included_module",
+    "test_add_filter_when_wrong_filter_class"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "find_variable",
+   "where": "lib/liquid/context.rb:204",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/context.rb:187",
+    "lib/liquid/self_drop.rb:25",
+    "lib/liquid/tags/include.rb:52",
+    "lib/liquid/variable_lookup.rb:49",
+    "test/integration/self_drop_context_test.rb:82",
+    "test/integration/self_drop_context_test.rb:83"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "[]",
+    "evaluate",
+    "key?",
+    "render_to_output_buffer",
+    "test_self_drop_repeated_lookups_compare_equal_for_same_context"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "raise_tag_never_closed",
+   "where": "lib/liquid/block.rb:55",
+   "recv": "Block",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block.rb:85",
+    "lib/liquid/tags/comment.rb:72",
+    "lib/liquid/tags/comment.rb:85",
+    "lib/liquid/tags/doc.rb:54",
+    "lib/liquid/tags/raw.rb:35"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "parse",
+    "parse_body",
+    "parse_raw_tag_body"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "squish",
+   "where": "lib/liquid/standardfilters.rb:312",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "register_tag",
+   "where": "lib/liquid/environment.rb:93",
+   "recv": "Environment",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/test_helper.rb:106",
+    "test/unit/environment_test.rb:16"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "test_custom_tag",
+    "with_custom_tag"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "register_tag",
+   "where": "lib/liquid/template.rb:60",
+   "recv": "Template",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [],
+   "callers": [],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "minus",
+   "where": "lib/liquid/standardfilters.rb:841",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "lookup_and_evaluate",
+   "where": "lib/liquid/context.rb:234",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/context.rb:212",
+    "lib/liquid/context.rb:273",
+    "lib/liquid/context.rb:279",
+    "lib/liquid/context.rb:306",
+    "lib/liquid/variable_lookup.rb:64"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "evaluate",
+    "find_variable",
+    "squash_instance_assigns_with_environments",
+    "try_variable_find_in_environments"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "profile",
+   "where": "lib/liquid/profiler.rb:81",
+   "recv": "Profiler",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/profiler/hooks.rb:20"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_to_output_buffer"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "load",
+   "where": "lib/liquid/partial_cache.rb:5",
+   "recv": "PartialCache",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/include.rb:41",
+    "lib/liquid/tags/render.rb:54",
+    "test/unit/partial_cache_unit_test.rb:101",
+    "test/unit/partial_cache_unit_test.rb:119",
+    "test/unit/partial_cache_unit_test.rb:13",
+    "test/unit/partial_cache_unit_test.rb:144",
+    "test/unit/partial_cache_unit_test.rb:150",
+    "test/unit/partial_cache_unit_test.rb:169",
+    "test/unit/partial_cache_unit_test.rb:188",
+    "test/unit/partial_cache_unit_test.rb:29",
+    "test/unit/partial_cache_unit_test.rb:56",
+    "test/unit/partial_cache_unit_test.rb:63",
+    "test/unit/partial_cache_unit_test.rb:78",
+    "test/unit/partial_cache_unit_test.rb:83"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_tag",
+    "render_to_output_buffer",
+    "test_cache_is_not_broken_when_a_different_parse_context_is_used",
+    "test_cache_state_is_shared_for_subcontexts",
+    "test_cache_state_is_stored_per_context",
+    "test_includes_error_mode_into_template_cache",
+    "test_reads_from_the_file_system_only_once_per_file",
+    "test_uses_default_template_factory_when_no_template_factory_found_in_register",
+    "test_uses_template_factory_register_if_present",
+    "test_uses_template_name_from_template_factory",
+    "test_uses_the_file_system_register_if_present"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "unknown_tag",
+   "where": "lib/liquid/block.rb:32",
+   "recv": "Block",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/tags/case.rb:61",
+    "lib/liquid/tags/for.rb:57",
+    "lib/liquid/tags/if.rb:49"
+   ],
+   "callers": [
+    "unknown_tag"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "unknown_tag",
+   "where": "lib/liquid/document.rb:31",
+   "recv": "Document",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/document.rb:57"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "parse_body"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "index0",
+   "where": "lib/liquid/forloop_drop.rb:47",
+   "recv": "ForloopDrop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/drop.rb:41"
+   ],
+   "callers": [
+    "invoke_drop"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "index0",
+   "where": "lib/liquid/tablerowloop_drop.rb:48",
+   "recv": "TablerowloopDrop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/drop.rb:41"
+   ],
+   "callers": [
+    "invoke_drop"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "ceil",
+   "where": "lib/liquid/standardfilters.rb:905",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "with_disabled_tags",
+   "where": "lib/liquid/context.rb:248",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tag/disabler.rb:7",
+    "test/integration/context_test.rb:588",
+    "test/integration/context_test.rb:597",
+    "test/integration/context_test.rb:598",
+    "test/integration/context_test.rb:602",
+    "test/integration/context_test.rb:605"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_to_output_buffer",
+    "test_disables_nested_tags",
+    "test_disables_tag_specified"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "key?",
+   "where": "lib/liquid/context.rb:186",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/context_test.rb:637",
+    "test/integration/context_test.rb:653"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "test_has_key_will_not_add_an_error_for_missing_keys",
+    "test_has_key_will_not_raise_for_missing_keys_when_strict_variables_is_enabled"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "key?",
+   "where": "lib/liquid/drop.rb:47",
+   "recv": "Drop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/context.rb:235",
+    "lib/liquid/variable_lookup.rb:60"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "evaluate",
+    "lookup_and_evaluate"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "key?",
+   "where": "lib/liquid/registers.rb:44",
+   "recv": "Registers",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/unit/registers_unit_test.rb:68",
+    "test/unit/registers_unit_test.rb:69",
+    "test/unit/registers_unit_test.rb:70",
+    "test/unit/registers_unit_test.rb:71"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "test_key"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "rindex0",
+   "where": "lib/liquid/forloop_drop.rb:63",
+   "recv": "ForloopDrop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/drop.rb:41"
+   ],
+   "callers": [
+    "invoke_drop"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "rindex0",
+   "where": "lib/liquid/tablerowloop_drop.rb:72",
+   "recv": "TablerowloopDrop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/drop.rb:41"
+   ],
+   "callers": [
+    "invoke_drop"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "increment_write_score",
+   "where": "lib/liquid/resource_limits.rb:41",
+   "recv": "ResourceLimits",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block_body.rb:238",
+    "lib/liquid/tags/table_row.rb:105",
+    "lib/liquid/tags/table_row.rb:115",
+    "lib/liquid/tags/table_row.rb:123",
+    "lib/liquid/tags/table_row.rb:94"
+   ],
+   "dynamic_sites": [
+    "test/integration/tags/table_row_test.rb:500"
+   ],
+   "callers": [
+    "render_to_output_buffer",
+    "test_tablerow_checks_generated_output_during_empty_body_iteration"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "new_tokenizer",
+   "where": "lib/liquid/parse_context.rb:44",
+   "recv": "ParseContext",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block_body.rb:111",
+    "lib/liquid/template.rb:106",
+    "test/unit/tokenizer_unit_test.rb:54"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "new_tokenizer",
+    "parse",
+    "parse_liquid_tag"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "filter_methods",
+   "where": "lib/liquid/strainer_template.rb:45",
+   "recv": "StrainerTemplate",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/strainer_template.rb:27",
+    "lib/liquid/strainer_template.rb:31",
+    "test/unit/strainer_template_unit_test.rb:68"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "add_filter",
+    "invokable?",
+    "test_add_filter_does_not_raise_when_module_overrides_previously_registered_method"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "operators",
+   "where": "lib/liquid/condition.rb:47",
+   "recv": "Condition",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/condition.rb:186",
+    "test/integration/tags/if_else_tag_test.rb:151",
+    "test/integration/tags/if_else_tag_test.rb:152",
+    "test/integration/tags/if_else_tag_test.rb:157",
+    "test/integration/tags/if_else_tag_test.rb:161",
+    "test/integration/tags/if_else_tag_test.rb:162",
+    "test/integration/tags/if_else_tag_test.rb:169",
+    "test/unit/condition_unit_test.rb:140",
+    "test/unit/condition_unit_test.rb:145"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "interpret_condition",
+    "test_if_with_custom_condition",
+    "test_operators_are_ignored_unless_isolated",
+    "test_should_allow_custom_proc_operator"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "plus",
+   "where": "lib/liquid/standardfilters.rb:830",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "reached?",
+   "where": "lib/liquid/resource_limits.rb:57",
+   "recv": "ResourceLimits",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/assign_test.rb:60",
+    "test/integration/assign_test.rb:72",
+    "test/integration/tags/for_tag_test.rb:476",
+    "test/integration/tags/table_row_test.rb:476",
+    "test/integration/tags/table_row_test.rb:504",
+    "test/integration/template_test.rb:118",
+    "test/integration/template_test.rb:128",
+    "test/integration/template_test.rb:133",
+    "test/integration/template_test.rb:144",
+    "test/integration/template_test.rb:203",
+    "test/integration/template_test.rb:243",
+    "test/unit/resource_limits_unit_test.rb:68",
+    "test/unit/resource_limits_unit_test.rb:79"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "test_assign_score_exceeding_limit_from_composite_object",
+    "test_assign_score_exceeding_resource_limit",
+    "test_cumulative_assign_score_limit_across_include_tags",
+    "test_cumulative_assign_score_limit_raises",
+    "test_cumulative_render_score_limit_across_render_tags",
+    "test_cumulative_render_score_limit_raises",
+    "test_integer_range_is_not_materialized_and_charges_empty_iterations",
+    "test_resource_limits_aborts_rendering_after_first_error",
+    "test_resource_limits_render_length",
+    "test_resource_limits_render_score",
+    "test_tablerow_checks_generated_output_during_empty_body_iteration"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "times",
+   "where": "lib/liquid/standardfilters.rb:852",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "reverse",
+   "where": "lib/liquid/standardfilters.rb:545",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:471",
+    "test/integration/standard_filter_test.rb:475"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_legacy_reverse_hash",
+    "test_reverse"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "reverse",
+   "where": "lib/liquid/standardfilters.rb:1093",
+   "recv": "InputIterator",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/standardfilters.rb:547"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "reverse"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "to_liquid_value",
+   "where": "lib/liquid/utils.rb:157",
+   "recv": "Utils",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/condition.rb:183",
+    "lib/liquid/condition.rb:184",
+    "lib/liquid/condition.rb:75",
+    "lib/liquid/condition.rb:77",
+    "lib/liquid/standardfilters.rb:1099",
+    "lib/liquid/standardfilters.rb:968",
+    "lib/liquid/tags/case.rb:74",
+    "lib/liquid/tags/if.rb:55",
+    "lib/liquid/tags/unless.rb:25",
+    "lib/liquid/tags/unless.rb:35",
+    "lib/liquid/variable_lookup.rb:55",
+    "test/test_helper.rb:185"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "default",
+    "evaluate",
+    "interpret_condition",
+    "render_to_output_buffer",
+    "uniq"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "lstrip",
+   "where": "lib/liquid/standardfilters.rb:337",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "to_number",
+   "where": "lib/liquid/utils.rb:120",
+   "recv": "Utils",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/standardfilters.rb:1030",
+    "lib/liquid/standardfilters.rb:819",
+    "lib/liquid/standardfilters.rb:890",
+    "lib/liquid/standardfilters.rb:906",
+    "lib/liquid/standardfilters.rb:919",
+    "lib/liquid/standardfilters.rb:932",
+    "lib/liquid/standardfilters.rb:934",
+    "lib/liquid/standardfilters.rb:947",
+    "lib/liquid/standardfilters.rb:949",
+    "lib/liquid/standardfilters.rb:996"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "abs",
+    "apply_operation",
+    "at_least",
+    "at_most",
+    "ceil",
+    "floor",
+    "round",
+    "sum"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "assign_score_of",
+   "where": "lib/liquid/tags/assign.rb:78",
+   "recv": "Assign",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/assign.rb:68",
+    "lib/liquid/tags/assign.rb:84",
+    "lib/liquid/tags/assign.rb:89",
+    "lib/liquid/tags/assign.rb:90"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "assign_score_of",
+    "render_to_output_buffer"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "at_least",
+   "where": "lib/liquid/standardfilters.rb:931",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "replace_first",
+   "where": "lib/liquid/standardfilters.rb:619",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/standardfilters.rb:666",
+    "test/integration/standard_filter_test.rb:677",
+    "test/integration/standard_filter_test.rb:678",
+    "test/integration/standard_filter_test.rb:679"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "remove_first",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_replace"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "default_resource_limits",
+   "where": "lib/liquid/template.rb:77",
+   "recv": "Template",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [],
+   "callers": [],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "raise_syntax_error",
+   "where": "lib/liquid/lexer.rb:172",
+   "recv": "Lexer",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/lexer.rb:137",
+    "lib/liquid/lexer.rb:158"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "tokenize"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "raise_syntax_error",
+   "where": "lib/liquid/tags/assign.rb:26",
+   "recv": "Assign",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/assign.rb:42"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "lax_parse"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "handle_error",
+   "where": "lib/liquid/context.rb:100",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block_body.rb:101",
+    "lib/liquid/block_body.rb:99",
+    "lib/liquid/tag/disableable.rb:18",
+    "lib/liquid/template.rb:199",
+    "test/integration/context_test.rb:546"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "disabled_error",
+    "render",
+    "rescue_render_node",
+    "test_new_isolated_subcontext_inherits_exception_renderer"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "reject",
+   "where": "lib/liquid/standardfilters.rb:469",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "reset",
+   "where": "lib/liquid/resource_limits.rb:61",
+   "recv": "ResourceLimits",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/resource_limits.rb:23",
+    "lib/liquid/template.rb:184",
+    "test/unit/resource_limits_unit_test.rb:38",
+    "test/unit/resource_limits_unit_test.rb:49",
+    "test/unit/resource_limits_unit_test.rb:51",
+    "test/unit/resource_limits_unit_test.rb:61",
+    "test/unit/resource_limits_unit_test.rb:63",
+    "test/unit/resource_limits_unit_test.rb:74"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "initialize",
+    "render",
+    "test_cumulative_assign_score_limit_raises",
+    "test_cumulative_render_score_limit_raises",
+    "test_cumulative_scores_accumulate_across_resets",
+    "test_cumulative_scores_survive_reset"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "delete",
+   "where": "lib/liquid/registers.rb:24",
+   "recv": "Registers",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/unit/registers_unit_test.rb:29",
+    "test/unit/registers_unit_test.rb:31",
+    "test/unit/registers_unit_test.rb:33",
+    "test/unit/registers_unit_test.rb:36"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "test_delete"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "split",
+   "where": "lib/liquid/standardfilters.rb:299",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:160",
+    "test/integration/standard_filter_test.rb:161",
+    "test/integration/standard_filter_test.rb:162",
+    "test/integration/standard_filter_test.rb:163",
+    "test/integration/standard_filter_test.rb:164"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_split"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "prepend",
+   "where": "lib/liquid/standardfilters.rb:718",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "sort_natural",
+   "where": "lib/liquid/standardfilters.rb:429",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:336",
+    "test/integration/standard_filter_test.rb:337",
+    "test/integration/standard_filter_test.rb:341",
+    "test/integration/standard_filter_test.rb:342",
+    "test/integration/standard_filter_test.rb:360",
+    "test/integration/standard_filter_test.rb:382",
+    "test/integration/standard_filter_test.rb:383",
+    "test/integration/standard_filter_test.rb:403",
+    "test/integration/standard_filter_test.rb:414"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_sort_natural",
+    "test_sort_natural_case_check",
+    "test_sort_natural_empty_array",
+    "test_sort_natural_invalid_property",
+    "test_sort_natural_when_property_is_sometimes_missing_puts_nils_last",
+    "test_sort_natural_with_nils"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "block_delimiter",
+   "where": "lib/liquid/block.rb:63",
+   "recv": "Block",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block.rb:33",
+    "lib/liquid/block.rb:84",
+    "lib/liquid/tags/doc.rb:46",
+    "lib/liquid/tags/raw.rb:27"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "parse",
+    "parse_body",
+    "unknown_tag"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "liquid_method_missing",
+   "where": "lib/liquid/drop.rb:33",
+   "recv": "Drop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/drop.rb:43"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "invoke_drop"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "at_most",
+   "where": "lib/liquid/standardfilters.rb:946",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "register_filter",
+   "where": "lib/liquid/environment.rb:101",
+   "recv": "Environment",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/unit/environment_filter_test.rb:104",
+    "test/unit/environment_filter_test.rb:27",
+    "test/unit/strainer_template_unit_test.rb:30",
+    "test/unit/strainer_template_unit_test.rb:31",
+    "test/unit/strainer_template_unit_test.rb:49",
+    "test/unit/strainer_template_unit_test.rb:50"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "setup",
+    "test_add_filter_raises_when_module_overrides_registered_public_method_as_protected",
+    "test_add_filter_raises_when_module_privately_overrides_registered_public_methods",
+    "test_add_global_filter_clears_cache"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "register_filter",
+   "where": "lib/liquid/template.rb:67",
+   "recv": "Template",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [],
+   "callers": [],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "increment!",
+   "where": "lib/liquid/forloop_drop.rb:85",
+   "recv": "ForloopDrop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/for.rb:166",
+    "lib/liquid/tags/render.rb:73"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_segment",
+    "render_tag"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "increment!",
+   "where": "lib/liquid/tablerowloop_drop.rb:110",
+   "recv": "TablerowloopDrop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/table_row.rb:118"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_to_output_buffer"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "fetch",
+   "where": "lib/liquid/registers.rb:30",
+   "recv": "Registers",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/unit/registers_unit_test.rb:44",
+    "test/unit/registers_unit_test.rb:45",
+    "test/unit/registers_unit_test.rb:46",
+    "test/unit/registers_unit_test.rb:47",
+    "test/unit/registers_unit_test.rb:48",
+    "test/unit/registers_unit_test.rb:49",
+    "test/unit/registers_unit_test.rb:52",
+    "test/unit/registers_unit_test.rb:54",
+    "test/unit/registers_unit_test.rb:56",
+    "test/unit/registers_unit_test.rb:59"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "test_fetch"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "consume?",
+   "where": "lib/liquid/parser.rb:28",
+   "recv": "Parser",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/case.rb:126",
+    "lib/liquid/tags/cycle.rb:80",
+    "lib/liquid/tags/for.rb:102",
+    "lib/liquid/tags/if.rb:128",
+    "lib/liquid/tags/include.rb:101",
+    "lib/liquid/tags/render.rb:97",
+    "lib/liquid/tags/table_row.rb:48",
+    "lib/liquid/tags/table_row.rb:59",
+    "lib/liquid/variable.rb:168",
+    "lib/liquid/variable.rb:173",
+    "lib/liquid/variable.rb:73",
+    "lib/liquid/variable.rb:75",
+    "lib/liquid/variable.rb:88",
+    "lib/liquid/variable.rb:96",
+    "test/unit/parser_unit_test.rb:23",
+    "test/unit/parser_unit_test.rb:24",
+    "test/unit/parser_unit_test.rb:26"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "parse_comparison",
+    "parse_filterargs",
+    "parse_strict2_when",
+    "strict2_parse",
+    "strict2_parse_filter_expressions",
+    "strict_parse",
+    "test_consume?"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "parse_body",
+   "where": "lib/liquid/block.rb:75",
+   "recv": "Block",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block.rb:14",
+    "lib/liquid/tags/case.rb:39",
+    "lib/liquid/tags/for.rb:41",
+    "lib/liquid/tags/for.rb:42",
+    "lib/liquid/tags/if.rb:34"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "parse"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "parse_body",
+   "where": "lib/liquid/document.rb:54",
+   "recv": "Document",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/document.rb:23"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "parse"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "stack",
+   "where": "lib/liquid/context.rb:137",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/for.rb:155",
+    "lib/liquid/tags/include.rb:62",
+    "lib/liquid/tags/table_row.rb:95"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_segment",
+    "render_to_output_buffer"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "default_exception_renderer",
+   "where": "lib/liquid/template.rb:43",
+   "recv": "Template",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [],
+   "callers": [],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "increment_render_score",
+   "where": "lib/liquid/resource_limits.rb:26",
+   "recv": "ResourceLimits",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block_body.rb:223",
+    "lib/liquid/range_slice.rb:30",
+    "lib/liquid/utils.rb:97",
+    "test/unit/resource_limits_unit_test.rb:35",
+    "test/unit/resource_limits_unit_test.rb:48",
+    "test/unit/resource_limits_unit_test.rb:50",
+    "test/unit/resource_limits_unit_test.rb:52",
+    "test/unit/resource_limits_unit_test.rb:60",
+    "test/unit/resource_limits_unit_test.rb:62",
+    "test/unit/resource_limits_unit_test.rb:66",
+    "test/unit/resource_limits_unit_test.rb:88"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "each",
+    "render_to_output_buffer",
+    "slice_collection_for_iteration_using_each",
+    "test_cumulative_render_score_limit_raises",
+    "test_cumulative_scores_accumulate_across_resets",
+    "test_cumulative_scores_survive_reset",
+    "test_per_template_limits_still_work_with_cumulative"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "base64_url_safe_decode",
+   "where": "lib/liquid/standardfilters.rb:198",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:226",
+    "test/integration/standard_filter_test.rb:233",
+    "test/integration/standard_filter_test.rb:237",
+    "test/integration/standard_filter_test.rb:242"
+   ],
+   "dynamic_sites": [
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_base64_url_safe_decode"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "slice_collection_for_iteration",
+   "where": "lib/liquid/utils.rb:18",
+   "recv": "Utils",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/for.rb:141",
+    "lib/liquid/tags/table_row.rb:88",
+    "test/unit/range_slice_unit_test.rb:34",
+    "test/unit/range_slice_unit_test.rb:39",
+    "test/unit/range_slice_unit_test.rb:46",
+    "test/unit/range_slice_unit_test.rb:48",
+    "test/unit/range_slice_unit_test.rb:55",
+    "test/unit/range_slice_unit_test.rb:69"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "collection_segment",
+    "render_to_output_buffer",
+    "test_custom_range_to_a_is_sliced_with_a_budget",
+    "test_non_integer_range_empty_windows_do_not_visit_a_sentinel_value",
+    "test_non_integer_ranges_are_sliced_without_to_a_and_charge_visited_values",
+    "test_standard_beginless_range_raises_for_empty_windows"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "remove_blank_strings",
+   "where": "lib/liquid/block_body.rb:211",
+   "recv": "BlockBody",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/case.rb:43",
+    "lib/liquid/tags/for.rb:46",
+    "lib/liquid/tags/if.rb:37"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "parse"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "new_isolated_subcontext",
+   "where": "lib/liquid/context.rb:146",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/profiler/hooks.rb:29"
+   ],
+   "callers": [
+    "new_isolated_subcontext"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "new_isolated_subcontext",
+   "where": "lib/liquid/profiler/hooks.rb:28",
+   "recv": "ContextProfilingHook",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/render.rb:63",
+    "test/integration/context_test.rb:523",
+    "test/integration/context_test.rb:530",
+    "test/integration/context_test.rb:538",
+    "test/integration/context_test.rb:545",
+    "test/integration/context_test.rb:555",
+    "test/integration/context_test.rb:561",
+    "test/integration/context_test.rb:567",
+    "test/integration/context_test.rb:581",
+    "test/integration/context_test.rb:694",
+    "test/unit/partial_cache_unit_test.rb:139"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_tag",
+    "test_cache_state_is_shared_for_subcontexts",
+    "test_new_isolated_context_inherits_parent_environment",
+    "test_new_isolated_subcontext_does_not_inherit_non_static_registers",
+    "test_new_isolated_subcontext_does_not_inherit_variables",
+    "test_new_isolated_subcontext_inherits_exception_renderer",
+    "test_new_isolated_subcontext_inherits_filters",
+    "test_new_isolated_subcontext_inherits_resource_limits",
+    "test_new_isolated_subcontext_inherits_static_environment",
+    "test_new_isolated_subcontext_inherits_static_registers",
+    "test_new_isolated_subcontext_registers_do_not_pollute_context"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "warnings",
+   "where": "lib/liquid/context.rb:63",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/context.rb:160"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "new_isolated_subcontext"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "new_body",
+   "where": "lib/liquid/block.rb:70",
+   "recv": "Block",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block.rb:13",
+    "lib/liquid/tags/case.rb:108",
+    "lib/liquid/tags/case.rb:152",
+    "lib/liquid/tags/case.rb:38",
+    "lib/liquid/tags/for.rb:36",
+    "lib/liquid/tags/for.rb:58",
+    "lib/liquid/tags/if.rb:81"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "initialize",
+    "parse",
+    "push_block",
+    "record_else_condition",
+    "record_when_condition",
+    "unknown_tag"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "new_body",
+   "where": "lib/liquid/document.rb:50",
+   "recv": "Document",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/document.rb:15"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "initialize"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "to_integer",
+   "where": "lib/liquid/range_lookup.rb:40",
+   "recv": "RangeLookup",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/range_lookup.rb:33",
+    "lib/liquid/range_lookup.rb:34"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "evaluate"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "to_integer",
+   "where": "lib/liquid/tags/table_row.rb:135",
+   "recv": "TableRow",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tags/table_row.rb:85",
+    "lib/liquid/tags/table_row.rb:86",
+    "lib/liquid/tags/table_row.rb:91"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_to_output_buffer"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "to_integer",
+   "where": "lib/liquid/utils.rb:110",
+   "recv": "Utils",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/range_lookup.rb:47",
+    "lib/liquid/standardfilters.rb:216",
+    "lib/liquid/standardfilters.rb:217",
+    "lib/liquid/standardfilters.rb:248",
+    "lib/liquid/standardfilters.rb:275",
+    "lib/liquid/tags/for.rb:128",
+    "lib/liquid/tags/for.rb:138"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "collection_segment",
+    "slice",
+    "to_integer",
+    "truncate",
+    "truncatewords"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "add_filters",
+   "where": "lib/liquid/context.rb:75",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/template.rb:180",
+    "lib/liquid/template.rb:242",
+    "test/integration/context_test.rb:173",
+    "test/integration/context_test.rb:179",
+    "test/integration/context_test.rb:193",
+    "test/integration/context_test.rb:580",
+    "test/integration/filter_test.rb:148",
+    "test/integration/filter_test.rb:42",
+    "test/integration/filter_test.rb:49",
+    "test/integration/filter_test.rb:55",
+    "test/integration/filter_test.rb:56",
+    "test/unit/strainer_template_unit_test.rb:66"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "apply_options_to_context",
+    "render",
+    "test_add_filter",
+    "test_add_filter_does_not_raise_when_module_overrides_previously_registered_method",
+    "test_filter_with_keyword_arguments",
+    "test_local_filter",
+    "test_new_isolated_subcontext_inherits_filters",
+    "test_only_intended_filters_make_it_there",
+    "test_second_filter_overwrites_first",
+    "test_underscore_in_filter_name"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "add_callback_for",
+   "where": "lib/liquid/parse_tree_visitor.rb:18",
+   "recv": "ParseTreeVisitor",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/unit/parse_tree_visitor_test.rb:269",
+    "test/unit/tags/doc_tag_unit_test.rb:140",
+    "test/unit/tags/doc_tag_unit_test.rb:205",
+    "test/unit/tags/doc_tag_unit_test.rb:219",
+    "test/unit/tags/doc_tag_unit_test.rb:233",
+    "test/unit/tags/doc_tag_unit_test.rb:248",
+    "test/unit/tags/doc_tag_unit_test.rb:264",
+    "test/unit/tags/doc_tag_unit_test.rb:278",
+    "test/unit/tags/doc_tag_unit_test.rb:30"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "test_doc_tag_blank_with_content",
+    "test_doc_tag_blank_with_empty_content",
+    "test_doc_tag_blank_with_whitespace_only",
+    "test_doc_tag_body_content",
+    "test_doc_tag_captures_token_before_enddoc",
+    "test_doc_tag_nodelist_returns_array_with_body",
+    "test_doc_tag_nodelist_with_empty_content",
+    "traversal"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "url_encode",
+   "where": "lib/liquid/standardfilters.rb:134",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:248",
+    "test/integration/standard_filter_test.rb:249",
+    "test/integration/standard_filter_test.rb:250",
+    "test/integration/standard_filter_test.rb:251"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_url_encode"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "create_strainer",
+   "where": "lib/liquid/environment.rb:124",
+   "recv": "Environment",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/context.rb:68",
+    "test/unit/environment_filter_test.rb:102",
+    "test/unit/environment_filter_test.rb:106",
+    "test/unit/environment_filter_test.rb:34",
+    "test/unit/environment_filter_test.rb:40",
+    "test/unit/environment_filter_test.rb:47",
+    "test/unit/environment_filter_test.rb:63",
+    "test/unit/environment_filter_test.rb:72",
+    "test/unit/environment_filter_test.rb:78",
+    "test/unit/environment_filter_test.rb:83",
+    "test/unit/environment_filter_test.rb:93"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "strainer",
+    "test_add_global_filter_clears_cache",
+    "test_strainer",
+    "test_strainer_argument_error_contains_backtrace",
+    "test_strainer_only_allows_methods_defined_in_filters",
+    "test_strainer_only_invokes_public_filter_methods",
+    "test_strainer_raises_argument_error",
+    "test_strainer_returns_first_argument_if_no_method_and_arguments_given",
+    "test_strainer_returns_nil_if_no_filter_method_found",
+    "test_strainer_uses_a_class_cache_to_avoid_method_cache_invalidation"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "escape",
+   "where": "lib/liquid/standardfilters.rb:107",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:175",
+    "test/integration/standard_filter_test.rb:176",
+    "test/integration/standard_filter_test.rb:177",
+    "test/integration/standard_filter_test.rb:178"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216",
+    "test/integration/standard_filter_test.rb:182",
+    "test/integration/standard_filter_test.rb:183",
+    "test/integration/standard_filter_test.rb:184",
+    "test/integration/standard_filter_test.rb:185"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_escape",
+    "test_h"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "invoke",
+   "where": "lib/liquid/context.rb:108",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/variable.rb:105",
+    "test/integration/context_test.rb:174",
+    "test/integration/context_test.rb:177",
+    "test/integration/context_test.rb:180",
+    "test/integration/context_test.rb:191",
+    "test/integration/context_test.rb:194"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render",
+    "test_add_filter",
+    "test_only_intended_filters_make_it_there"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "invoke",
+   "where": "lib/liquid/strainer_template.rb:50",
+   "recv": "StrainerTemplate",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/context.rb:109",
+    "test/unit/environment_filter_test.rb:102",
+    "test/unit/environment_filter_test.rb:106",
+    "test/unit/environment_filter_test.rb:35",
+    "test/unit/environment_filter_test.rb:36",
+    "test/unit/environment_filter_test.rb:42",
+    "test/unit/environment_filter_test.rb:50",
+    "test/unit/environment_filter_test.rb:73",
+    "test/unit/environment_filter_test.rb:74",
+    "test/unit/environment_filter_test.rb:79",
+    "test/unit/environment_filter_test.rb:84",
+    "test/unit/environment_filter_test.rb:85",
+    "test/unit/environment_filter_test.rb:86"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "invoke",
+    "test_add_global_filter_clears_cache",
+    "test_strainer",
+    "test_strainer_argument_error_contains_backtrace",
+    "test_strainer_only_allows_methods_defined_in_filters",
+    "test_strainer_raises_argument_error",
+    "test_strainer_returns_first_argument_if_no_method_and_arguments_given",
+    "test_strainer_returns_nil_if_no_filter_method_found"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "append",
+   "where": "lib/liquid/standardfilters.rb:687",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "remove",
+   "where": "lib/liquid/standardfilters.rb:654",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:689"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_remove"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "shift",
+   "where": "lib/liquid/tokenizer.rb:37",
+   "recv": "Tokenizer",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block_body.rb:130",
+    "lib/liquid/block_body.rb:40",
+    "lib/liquid/tags/comment.rb:43",
+    "lib/liquid/tags/comment.rb:81",
+    "lib/liquid/tags/doc.rb:41",
+    "lib/liquid/tags/raw.rb:26",
+    "test/unit/tokenizer_unit_test.rb:61",
+    "test/unit/tokenizer_unit_test.rb:72"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "parse",
+    "parse_body",
+    "parse_for_document",
+    "parse_for_liquid_tag",
+    "parse_raw_tag_body",
+    "tokenize",
+    "tokenize_line_numbers"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "push",
+   "where": "lib/liquid/context.rb:113",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/context.rb:138",
+    "test/integration/context_test.rb:127",
+    "test/integration/context_test.rb:135",
+    "test/integration/context_test.rb:199",
+    "test/integration/context_test.rb:206"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "stack",
+    "test_add_item_in_inner_scope",
+    "test_add_item_in_outer_scope",
+    "test_scoping"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "divided_by",
+   "where": "lib/liquid/standardfilters.rb:863",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "find",
+   "where": "lib/liquid/standardfilters.rb:495",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:137"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_find_on_empty_array"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "look",
+   "where": "lib/liquid/parser.rb:44",
+   "recv": "Parser",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/parser.rb:81",
+    "lib/liquid/parser.rb:92",
+    "lib/liquid/parser.rb:96",
+    "lib/liquid/tags/cycle.rb:64",
+    "lib/liquid/tags/cycle.rb:67",
+    "lib/liquid/tags/cycle.rb:81",
+    "lib/liquid/tags/for.rb:101",
+    "lib/liquid/tags/include.rb:104",
+    "lib/liquid/tags/render.rb:100",
+    "lib/liquid/tags/table_row.rb:51",
+    "lib/liquid/variable.rb:182",
+    "lib/liquid/variable.rb:193",
+    "lib/liquid/variable.rb:70",
+    "lib/liquid/variable.rb:85",
+    "test/unit/parser_unit_test.rb:40",
+    "test/unit/parser_unit_test.rb:42",
+    "test/unit/parser_unit_test.rb:43",
+    "test/unit/parser_unit_test.rb:44",
+    "test/unit/parser_unit_test.rb:45"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "argument",
+    "end_of_arguments?",
+    "strict2_parse",
+    "strict_parse",
+    "test_look",
+    "variable_lookups"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "downcase",
+   "where": "lib/liquid/standardfilters.rb:74",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:84",
+    "test/integration/standard_filter_test.rb:85"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_downcase"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "disabled_tags",
+   "where": "lib/liquid/tag.rb:29",
+   "recv": "Tag",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/tag.rb:20"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "disable_tags"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "disabled_tags",
+   "where": "lib/liquid/variable.rb:134",
+   "recv": "Variable",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [],
+   "callers": [],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "url_decode",
+   "where": "lib/liquid/standardfilters.rb:146",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:255",
+    "test/integration/standard_filter_test.rb:256",
+    "test/integration/standard_filter_test.rb:257",
+    "test/integration/standard_filter_test.rb:258",
+    "test/integration/standard_filter_test.rb:259",
+    "test/integration/standard_filter_test.rb:260",
+    "test/integration/standard_filter_test.rb:262"
+   ],
+   "dynamic_sites": [
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_url_decode"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "invokable_methods",
+   "where": "lib/liquid/drop.rb:70",
+   "recv": "Drop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/drop.rb:67",
+    "test/integration/drop_test.rb:252",
+    "test/integration/drop_test.rb:253",
+    "test/integration/drop_test.rb:254",
+    "test/integration/drop_test.rb:255"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "invokable?",
+    "test_invokable_methods"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "rindex",
+   "where": "lib/liquid/forloop_drop.rb:55",
+   "recv": "ForloopDrop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/drop.rb:41"
+   ],
+   "callers": [
+    "invoke_drop"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "rindex",
+   "where": "lib/liquid/tablerowloop_drop.rb:64",
+   "recv": "TablerowloopDrop",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/drop.rb:41"
+   ],
+   "callers": [
+    "invoke_drop"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "round",
+   "where": "lib/liquid/standardfilters.rb:889",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "interrupt?",
+   "where": "lib/liquid/context.rb:86",
+   "recv": "Context",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "lib/liquid/block_body.rb:234",
+    "lib/liquid/tags/for.rb:169",
+    "lib/liquid/tags/table_row.rb:108"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "render_segment",
+    "render_to_output_buffer"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "base64_decode",
+   "where": "lib/liquid/standardfilters.rb:173",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:198",
+    "test/integration/standard_filter_test.rb:202",
+    "test/integration/standard_filter_test.rb:206",
+    "test/integration/standard_filter_test.rb:211"
+   ],
+   "dynamic_sites": [
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_base64_decode"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "truncate",
+   "where": "lib/liquid/standardfilters.rb:245",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:149",
+    "test/integration/standard_filter_test.rb:150",
+    "test/integration/standard_filter_test.rb:151",
+    "test/integration/standard_filter_test.rb:152",
+    "test/integration/standard_filter_test.rb:153",
+    "test/integration/standard_filter_test.rb:154",
+    "test/integration/standard_filter_test.rb:155",
+    "test/integration/standard_filter_test.rb:156"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_truncate"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "find_index",
+   "where": "lib/liquid/standardfilters.rb:508",
+   "recv": "StandardFilters",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/integration/standard_filter_test.rb:141"
+   ],
+   "dynamic_sites": [
+    "lib/liquid/strainer_template.rb:52",
+    "test/integration/standard_filter_test.rb:1216"
+   ],
+   "callers": [
+    "invoke",
+    "test_all_filters_never_raise_non_liquid_exception",
+    "test_find_index_on_empty_array"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  },
+  {
+   "repo": "liquid",
+   "name": "full_path",
+   "where": "lib/liquid/file_system.rb:61",
+   "recv": "LocalFileSystem",
+   "lang": "ruby",
+   "source": "runtime",
+   "sites": [
+    "test/unit/file_system_unit_test.rb:16",
+    "test/unit/file_system_unit_test.rb:17",
+    "test/unit/file_system_unit_test.rb:20",
+    "test/unit/file_system_unit_test.rb:24",
+    "test/unit/file_system_unit_test.rb:28",
+    "test/unit/file_system_unit_test.rb:34",
+    "test/unit/file_system_unit_test.rb:35"
+   ],
+   "dynamic_sites": [],
+   "callers": [
+    "test_custom_template_filename_patterns",
+    "test_local"
+   ],
+   "note": "lower bound: only the callers the tests run"
+  }
+ ]
+}

@@ -73,7 +73,7 @@ SESSIONS_JSON = HERE / "tasks" / "sessions.json"
 WORK = Path(os.environ.get("SESSION_BENCH_WORK", "/scratch/cache/session-bench"))
 SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "src", "gin": ".",
           "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
-          "yamldotnet": ".", "commonmark": "."}
+          "yamldotnet": ".", "commonmark": ".", "liquid": "."}
 # A TypeScript test: an `it(…)` / `test(…)` call (`it.each(t)("x", fn)`, `test.skip(…)`).
 TS_TEST_START = re.compile(r"^\s*(it|test|specify)\b[\w.]*\s*[(`]")
 # Where `run` writes transcripts; set SESSION_BENCH_RESULTS to run two waves at once.
@@ -525,6 +525,8 @@ def tests_prompt(key: dict, scope: str) -> str:
         "php": ("(a PHPUnit `test…` method or one marked `#[Test]`; a test with a data provider "
                 "counts once; a test a base class defines counts once, at its line there) by the "
                 "line of its name"),
+        "ruby": ("(a minitest `def test_…` method; a test a base class or module defines counts "
+                 "once, at its line there) by the line of its `def`"),
     }[key.get("lang", "rust")]
     return (f"I plan to change the function `{key['name']}` defined at `{key['where']}`. Which "
             f"unit tests under {where} run it, directly or through other functions? List each "
@@ -583,6 +585,8 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
         return grade_ts_tests(want, ans, tree)
     if step.get("key", {}).get("lang") == "python":
         return grade_py_tests(want, ans, tree)
+    if step.get("key", {}).get("lang") == "ruby":
+        return grade_py_tests(want, ans, tree, RB_DEF)
     if step.get("key", {}).get("lang") == "java":
         return grade_java_tests(want, ans, tree)
     if step.get("key", {}).get("lang") == "kotlin":
@@ -632,12 +636,15 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
 
 
 PY_DEF = re.compile(r"^(\s*)(?:async\s+)?def\s+(\w+)")
+# Ruby: `def test_x`, `def self.x`; minitest has no decorators (an `@` line is an ivar).
+RB_DEF = re.compile(r"^(\s*)def\s+(?:self\.)?([\w?!]+)")
 
 
-def grade_py_tests(want: set[str], ans, tree: Path) -> float:
+def grade_py_tests(want: set[str], ans, tree: Path, def_re: re.Pattern = PY_DEF) -> float:
     """F1 for a Python tests question. A test is its `def test_…` line (a method of a
     `Test…` class too). An answered decorator line counts as the `def` below it; a line
-    inside a test (in a function nested in it too) counts as that test."""
+    inside a test (in a function nested in it too) counts as that test. Ruby (`def_re`
+    RB_DEF) is read the same way: its code is indented by block."""
     files: dict[str, list[str]] = {}
     got = set()
     indent = lambda s: len(s) - len(s.lstrip())
@@ -655,19 +662,21 @@ def grade_py_tests(want: set[str], ans, tree: Path) -> float:
         if f"{path}:{n}" in want or not lines or not 0 < n <= len(lines):
             got.add(f"{path}:{n}")
             continue
-        if lines[n - 1].lstrip().startswith("@"):
+        if def_re is PY_DEF and lines[n - 1].lstrip().startswith("@"):
             n = next((k for k in range(n, min(n + 12, len(lines) + 1)) if PY_DEF.match(lines[k - 1])), n)
         # The outermost enclosing `def test…`: up through defs of smaller indent (a
         # function nested in a test is part of it, `def test_callback` too).
         found, lim = None, indent(lines[n - 1]) + 1
-        for k in range(n, 0, -1):
+        # A Ruby `end` closes the block at its own indent: start the walk above it.
+        top = n - 1 if def_re is RB_DEF and lines[n - 1].strip() == "end" else n
+        for k in range(top, 0, -1):
             t = lines[k - 1]
             if not t.strip():
                 continue
             ind = indent(t)
             if ind >= lim:
                 continue
-            m = PY_DEF.match(t)
+            m = def_re.match(t)
             if m and m.group(2).startswith("test"):
                 found = k
             lim = ind

@@ -31,6 +31,7 @@ recipe. Every `repo_sha` in `tasks/*.yaml` MUST match a SHA below.
 | `kotlinpoet` | `square/kotlinpoet` | `2.4.0` | `97e504bbcece8100b653c5d7d7cd1bba0a55b0b3` | Kotlin Multiplatform (JVM target), 9.0k lines of main code, 1,006 JUnit 4 tests (`kotlinpoet/src/jvmTest`). Multi-language keys, step 6b (2026-11-26). |
 | `yamldotnet` | `aaubry/YamlDotNet` | `v18.1.0` | `748334a8fa7c227740018b284b71ad95cc6b7fc7` | C#, 30.4k lines of main code (`YamlDotNet/`), 969 xUnit 2.9 tests (`YamlDotNet.Test`; the 2 `ConformsWithYamlSpec` theories need the `yaml-test-suite` submodule and are don't-care). Multi-language keys, step 6c (2026-11-26). |
 | `commonmark` | `thephpleague/commonmark` | `2.10.10` | `3e956235b26ea34ea721a302e27eae9a32cb9ef0` | PHP, 21.5k lines of main code (`src/`), 4,712 PHPUnit 13 tests with data sets (`tests/unit`, `tests/functional`; `tests/phpstan`, `tests/benchmark`, `tests/pathological` are don't-care). Multi-language keys, step 6d (2026-11-27). |
+| `liquid` | `Shopify/liquid` | `v5.14.0` | `4e39ae4cc3da73921923c0669e0fc84a66b2f696` | Ruby, 7.1k lines of main code (`lib/`), 1,062 minitest 5.25.4 tests (0.5 s; `test/integration`, `test/unit`). Multi-language keys, step 6e (2026-11-28). |
 | `gin`     | `gin-gonic/gin`         | `v1.12.0`      | `73726dc606796a025971fe451f0aa6f1b9b847f6` | Go, 23.7k lines with tests, one module. Second Go corpus for step 3 (2026-11-24): `--at` keys blind, tests keys scored once blind, then tuned on. |
 
 ### Notes on the `reflex` pin
@@ -106,6 +107,16 @@ git clone --filter=blob:none https://github.com/thephpleague/commonmark.git corp
 git -C corpus/commonmark checkout 3e956235b26ea34ea721a302e27eae9a32cb9ef0
 # Arm L's intelephense (plugins/lsp-php; runner.py puts PHP_LSP_BIN on PATH).
 npm install -g --prefix /scratch/cache/npm-php intelephense@1.18.5
+
+# liquid @ v5.14.0 (step 6e). Keys need Ruby 3.4.12 and the gems lru_redux and stackprof
+# in GEM_HOME=/scratch/cache/ruby-gems (ml_keys.py runs one traced minitest run with
+# ml/rb/rfx_probe.rb; ml/rbkeys.rb reads the defs with Prism 1.5.3).
+git clone --filter=blob:none https://github.com/Shopify/liquid.git corpus/liquid
+git -C corpus/liquid checkout 4e39ae4cc3da73921923c0669e0fc84a66b2f696
+nix build nixpkgs#ruby_3_4 -o /scratch/cache/ruby
+# Arm L's ruby-lsp 0.26.3 (plugins/lsp-ruby/bin/ruby-lsp runs it with an empty Gemfile:
+# liquid has no Gemfile.lock, and without one the server stops).
+nix build nixpkgs#ruby-lsp -o /scratch/cache/ruby-lsp
 ```
 
 For the `reflex` repo, the corpus checkout is this repository itself at `d2935f4`; the

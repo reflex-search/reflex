@@ -1255,3 +1255,165 @@ cost is API-equivalent plan usage, ratio = median of per-session medians:
   A's cost; the other 8: S 0.984 vs 0.951 at 0.90×. Round 1 (old text), past 50: S
   0.784 vs 0.866 at 0.77×.
 - Arm L made 0 LSP calls in every PHP and C# round.
+
+## Step 6e: Ruby L2 and L3 (started 2026-11-28, 2.3.1 dev)
+
+### Corpus and keys (`ml_keys.py`, `ml/rbkeys.rb`, `ml/rb/rfx_probe.rb`, 2026-11-28)
+
+- **liquid** (`Shopify/liquid` `v5.14.0`, `4e39ae4cc3da73921923c0669e0fc84a66b2f696`):
+  7.1k lines of code (`lib/`), 12.4k of tests (`test/integration`, `test/unit`);
+  minitest 5.25.4, 1,062 tests in 0.5 s on Ruby 3.4.12 (`nix build nixpkgs#ruby_3_4`;
+  `lru_redux` and `stackprof` in `GEM_HOME=/scratch/cache/ruby-gems`). Tests reach the
+  tags, filters and drops through `Template.parse(…).render` and `assert_template_result`,
+  as commonmark's reach its parsers. Tried and dropped: rdoc (a 16.9k-line generated
+  parser in `lib/`, a V8 gem), rack (`describe`/`it` blocks: 877 of 938 tests), rexml,
+  net-imap, irb (measured, not keyed).
+- **L1 fix found here:** a whole-identifier search wrapped the pattern in `\b…\b`, and
+  no word boundary follows `?` or `!`: `rfx locations 'blank?'` found 0 of 32 lines.
+  `filter::whole_word_regex` puts `\b` only at an edge that is a word character
+  (`::new` still matches `Foo::new`). Plain `refs` site F1 on liquid: tune 0.570 →
+  0.663, held 0.667 → 0.714.
+- **Definitions** (`ml/rbkeys.rb`, Prism 1.5.3): 531 `def`s in `lib/` (`def self.x` and
+  `class << self` are singletons); `overrides`: a superclass or included module in
+  `lib/` declares the name too (84).
+- **Candidates:** 5–30 whole-word uses (`rg -w -F` for `?`/`!` names) in 2+ files, a
+  name defined up to 6 times. Left out: overrides, setters and operators, hooks that run
+  without their name (`initialize`, `method_missing`, `to_s`, `each`, `call`, …). 138.
+- **Keys from one traced run** (`ml/rb/rfx_probe.rb`, loaded with `ruby -r`, 9 s): a
+  `TracePoint(:call)` on every candidate's `def` line; the running test comes from a
+  `Minitest::Test#run` prepend (setup and teardown count), at the `def` line of the
+  class or module that declares it. The one test that counts object allocations
+  (`test_interrupt_avoids_object_allocations`) fails under the trace and is left out.
+  - Tests (`tasks/ml_tests_keys_liquid.json`): 129 of 138 probes reach a test (median
+    11, max 965), 86 with ≤ 60 (41 tune, 45 held). All 1,023 key tests are `def test_`
+    lines in test files. The 9 "no test" probes run at load time or not at all
+    (`register_tag`, `default_resource_limits`).
+  - Callers (`tasks/ml_callers_keys_liquid.json`): the call site is the caller's frame
+    (a C frame such as `Array#each` or `public_send` repeats the caller's line, so the
+    caller is the first frame whose next one is on another line). 104 keys with 1–25
+    sites (52 tune, 52 held). A runtime key is a lower bound, as Python's. 113 sites in
+    52 keys do not name the method (`public_send` in `StrainerTemplate#invoke`, which
+    runs a filter named in a template): `dynamic_sites`, out of the key. So the filters
+    (`rstrip`, `modulo`) have no callers key, only a tests key.
+- **Grading** (`session_bench.grade_py_tests` with `RB_DEF`): a line inside a test
+  counts as its `def` (by indentation; a test's `end` line too). 8,632 of 8,656 body
+  lines of the key tests map to their test; the 24 others are inside multi-line strings
+  that start at column 0.
+- **Arm L:** ruby-lsp 0.26.3 (`plugins/lsp-ruby`; Claude Code's official ruby-lsp
+  server). It stops when a `Gemfile` has no `Gemfile.lock`; the wrapper sets
+  `BUNDLE_GEMFILE` to an empty one. A references query answers in 0.1 s.
+
+### Gates, stated before the Ruby spec exists (2026-11-28)
+
+- Baseline (with the `?` fix): plain `refs` site F1 **0.663** tune, **0.714** held;
+  `--at` errors on all 104.
+- **L2 (held, scored once, blind):** `--at` site recall ≥ **0.95** against the runtime
+  key; site F1 above plain refs; a hand check of up to 20 `This` lines outside the key
+  (seeded sample): ≥ 90 % are uses of that definition. (Python's gates: a runtime key
+  punishes a correct `This` that no test runs.)
+- **L3 (held, blind first score reported):** walk recall (≤ 60 tests) ≥ **0.90**
+  (Python's gate). Ruby writes no types, and liquid runs its filters by name from the
+  template text (`{{ x | rstrip }}` → `public_send`), which no static walk sees without
+  a string rule.
+- **Live (deciding):** a Sonnet 5.5 round S vs A and L (ruby-lsp) meets D5.
+
+### Results: the Ruby spec (`src/bind/ruby.rs`, 2026-11-29, 2.3.1 dev; uncommitted)
+
+| Score | Tune, final | Held, blind (once) | Held, after fixes (not blind) |
+| --- | --- | --- | --- |
+| `--at` site F1 (plain refs) | **0.964** (0.669) | 0.901 (0.714) | 0.953 (0.735) |
+| `--at` site F1 with `possible` | 0.877 | 0.853 | 0.911 |
+| `--at` recall | 0.976 | **0.907** | 0.962 |
+| callers | 0.928 | 0.814 | 0.918 |
+| possible lines | 66 | 37 | 37 |
+| walk recall, ≤ 60 tests | 0.954 (41 probes) | **0.916** (45 probes) | — |
+| walk F1, ≤ 60 tests | 0.871 | 0.678 | — |
+| walk likely-first F1, ≤ 60 | 0.872 | 0.662 | — |
+| walk recall, all probes | 0.908 (64) | 0.909 (65) | — |
+| slowest walk | 4.4 s | 3.1 s | — |
+
+- **L2 recall gate failed** (0.907 blind against 0.95). Site F1 is above plain refs and
+  the hand check passed: 5 of 5 held `This` lines outside the key are real uses
+  (`limits.method(:increment_write_score)`, `self.class.raise_syntax_error`, …). The held
+  misses were a parameter typed only by its call sites (`p.argument`), and `Possible`
+  lines (`include_node.for_loop?`: Render defines it too; `forloop&.send(:increment!)`).
+- **L3 gate met** on held (0.916 ≥ 0.90). Held misses: `translate` (recall 0.09),
+  `Lexer#raise_syntax_error` (0.15), `RangeLookup` `to_integer` (0). Held precision is
+  low on hubs whose tests a guard or the template text selects (`markup_context` 47 of
+  810, `with_disabled_tags` 44 of 679, `add_filters` 23 of 680): the `check` text case.
+- **Scorer change** (`score_ml_at.py`): a key's `dynamic_sites` (a `send(m)`, a bare
+  `super`) are don't-care, like dispatch sites. fzf, hono, click, gin, jsoup, kotlinpoet
+  and yamldotnet scores do not change.
+- **`line_filter`:** Ruby heredocs (`<<~X`, `<<-X`, `<<X`, quoted names) and `%` literals
+  (`%q() %w[] %i{} %r||` …, interpolation kept as code) are strings. Before, template
+  text in `%(…)` reached `--at` once strings were uses. Plain refs tune 0.663 → 0.669.
+
+Walk recall on tune (≤ 60 tests): 0.473 (first walk) → 0.683 → 0.886 (F1 0.799) with
+string uses in test files (`{{ x | rstrip }}` runs `rstrip`), `setup` hooks, class-body
+setup and reflective sends (`X.instance_methods(false)` + `send`); → 0.954 (F1 0.871)
+with dispatch.
+
+The dispatch rule (`BoundLine.dispatch` on a `This` line, a walk edge's need):
+- A call that is the target's only through the subclass rule (`strict2_parse(markup)` in
+  `ParserSwitching`, which `Tag` includes, runs `Cycle#strict2_parse` only on a Cycle)
+  needs a runtime class: a class whose lookup of the name finds the target (at most 32).
+- `X.new` is a use of `X#initialize` (`implicit_words`), and a bare `new` in
+  `Tag.parse` a hop to each subclass's `initialize`.
+- An untyped call is a dispatch only when no core class has the name. With core names
+  too (`key?`, `split`, `fetch`), 9 tune probes went from exact to 47–858 tests.
+- The need is met by the class name as a constant or identifier in code (not in a
+  comment: `BlockBody#render_to_output_buffer` says "Block or Include tags"), or by a
+  registry key (`'cycle' => Cycle`, `register_tag("render", Render)`) in a string or
+  symbol on the test side (`test/`, `spec/`, minitest files). A library string names
+  keys by accident (`"errors.argument.include"`). `setup` counts for each test of its
+  class (`Spec::setup_groups`).
+- `Tag#safe_parse_expression`: recall 0 → 1.00, 773 → 168 tests for 28 wanted. The rest
+  are tag tests that do not parse in `strict2` mode: a guard, not a dispatch.
+
+Other specs: `walk.rs` reads `dispatch` on a `This` line, and every other spec sets it
+only on `Possible` lines, so their output cannot change. Before the live round: 1,622
+tests pass; `cargo fmt` clean (the generated `ruby_core.rs` tables are
+`#[rustfmt::skip]`); no clippy warning in the changed files. Binary `rfx-step6e1`.
+
+### Live round 1: Sonnet 5.5, held sessions 1–2 (2 × 8 questions), `rfx-step6e1`, 6 trials per arm (2026-11-29, 03:13–03:18 EST)
+
+`results-sessions/sonnet55-rb-tests1`. Cost is API-equivalent plan usage (Max plan).
+
+| arm | sessions | turns | calls | reflex | grep | lsp | cost $ | acc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 12 | 44 | 36 | 0 | 24 | 0 | 0.800 | 0.909 |
+| L | 12 | 36 | 28 | 0 | 21 | 0 | 0.591 | 0.896 |
+| S | 12 | 42 | 34 | 8 | 16 | 0 | 0.788 | 0.972 |
+
+Ratio vs A (median of per-session medians): L cost 0.79×; S cost **1.02×**, weighted
+0.99×, turns 1.02×. **D5 not met**: +0.063 accuracy at 1.02× (the gate is ≤ 1.0×).
+Arm L made 0 LSP calls and cost 0.79× A: the noise between two equal arms here.
+
+Per question: S wins the small filter questions (`rstrip`, `truncatewords` 0.67 → 1.00:
+A misses the test that names the filter in a template). Half of every arm's cost is two
+questions: `translate` (46 tests; the walk found 0.09 of them on held: S 0.76 at $0.425
+vs A 0.67 at $0.337, one trial made 8 `rfx` calls) and `markup_context` (47 tests; the
+walk listed 810: S 0.93 at $0.410 vs A 0.99 at $0.394). Both are held probes: not tuned.
+
+### Live round 2: held sessions 3–4 (16 new questions), `rfx-step6e1`, 6 trials per arm (2026-11-29, 03:19–03:23 EST)
+
+`results-sessions/sonnet55-rb-tests2`.
+
+| arm | sessions | turns | calls | reflex | grep | lsp | cost $ | acc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 12 | 34 | 26 | 0 | 20 | 0 | 0.486 | 0.896 |
+| L | 12 | 36 | 28 | 0 | 22 | 0 | 0.514 | 0.884 |
+| S | 12 | 32 | 24 | 6 | 16 | 0 | 0.512 | 0.929 |
+
+S cost 1.05× A, weighted 1.03×; L 1.10×. **D5 not met** (+0.033 at 1.05×).
+
+Session 3: S made 1–2 `rfx` calls per trial (7–15 in the other sessions). Its first
+question, `Block#unknown_tag`, got a 354-test walk for 4 wanted tests with the `check`
+line (a guard reads the template: only a tag that a block does not know runs it); the
+agent read the templates by hand ($0.21 of the session's $0.61) and used grep for the
+next 7 questions. PHP round 1's shape: a large walk through input guards. Held probe:
+not tuned.
+
+**Pooled, 4 sessions × 6 trials:** S 0.950 vs A 0.902 (+0.048), L 0.890; S cost 1.03×
+A (per session 1.02, 1.02, 1.05, 1.05), L 0.96×. **Ruby: L2 and L3 landed; D5 not met
+(accuracy up, cost at parity)**, as PHP and C#. Arm L made 0 LSP calls in both rounds.

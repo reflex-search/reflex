@@ -44,7 +44,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
-          "yamldotnet": ".", "commonmark": "."}
+          "yamldotnet": ".", "commonmark": ".", "liquid": "."}
 JAVA_CARE = ("src/main/java/", "src/test/java/")
 # kotlinpoet: the JVM target's sources and Kotlin tests (the key's `count`); the JS and
 # Wasm sources, the Java tests and the interop modules are don't-care.
@@ -58,6 +58,9 @@ CS_CARE = ("YamlDotNet/", "YamlDotNet.Test/")
 # commonmark: the library and its unit and functional tests (the key's `count`); the
 # PHPStan fixtures, benchmarks and pathological tests are don't-care.
 PHP_CARE = ("src/", "tests/unit/", "tests/functional/")
+# liquid: the library and its tests (the key's `count`); the benchmarks and examples
+# are don't-care (no test runs them: the runtime key is silent there).
+RB_CARE = ("lib/", "test/")
 TS_TEST = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
 
 
@@ -118,8 +121,11 @@ def main() -> None:
                 "java": lambda f: f.startswith(JAVA_CARE),
                 "kotlin": lambda f: f.startswith(KT_CARE),
                 "csharp": lambda f: f.startswith(CS_CARE),
-                "php": lambda f: f.startswith(PHP_CARE)}.get(k["lang"], lambda f: True)
-        dispatch = set(k.get("dispatch_sites", []))
+                "php": lambda f: f.startswith(PHP_CARE),
+                "ruby": lambda f: f.startswith(RB_CARE)}.get(k["lang"], lambda f: True)
+        # A runtime site that does not name the function (`f.send(m)`, a bare `super`)
+        # is a real call: found or not, it is don't-care, like a dispatch site.
+        dispatch = set(k.get("dispatch_sites", [])) | set(k.get("dynamic_sites", []))
         dc = lambda xs: {x for x in xs if x.rsplit(":", 1)[0] not in ign and care(x) and x not in dispatch}
         want = dc(k["sites"])
         plain = refs(args.rfx, tree, k["name"], scope, None)
