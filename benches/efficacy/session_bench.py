@@ -77,7 +77,9 @@ SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "sr
           # C (step 6f): the tests questions name tests/ (src/ holds the C++ apps' tests).
           "nghttp2": "tests",
           # C++ (step 6g): gtest files sit next to the code (db/db_test.cc).
-          "leveldb": "."}
+          "leveldb": ".",
+          # Zig (step 6h): `test` blocks sit in src/ and tests/.
+          "zigimg": "."}
 # A TypeScript test: an `it(…)` / `test(…)` call (`it.each(t)("x", fn)`, `test.skip(…)`).
 TS_TEST_START = re.compile(r"^\s*(it|test|specify)\b[\w.]*\s*[(`]")
 # Where `run` writes transcripts; set SESSION_BENCH_RESULTS to run two waves at once.
@@ -534,6 +536,7 @@ def tests_prompt(key: dict, scope: str) -> str:
         "c": "(a `void test_…(void)` function that a munit suite lists) by the line of its name",
         "cpp": ("(a googletest `TEST`, `TEST_F` or `TEST_P` macro; a parameterized test counts "
                 "once) by the line of that macro"),
+        "zig": "(a `test \"…\" { … }` block, or an unnamed `test { … }`) by the line of its `test`",
     }[key.get("lang", "rust")]
     return (f"I plan to change the function `{key['name']}` defined at `{key['where']}`. Which "
             f"unit tests under {where} run it, directly or through other functions? List each "
@@ -598,6 +601,8 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
         return grade_py_tests(want, ans, tree, C_DEF)
     if step.get("key", {}).get("lang") == "cpp":
         return grade_cpp_tests(want, ans, tree)
+    if step.get("key", {}).get("lang") == "zig":
+        return grade_cpp_tests(want, ans, tree, ZIG_TEST, ())
     if step.get("key", {}).get("lang") == "java":
         return grade_java_tests(want, ans, tree)
     if step.get("key", {}).get("lang") == "kotlin":
@@ -654,14 +659,20 @@ C_DEF = re.compile(r"^(\s*)(?:static\s+)?void\s+(test_\w+)\s*\(")
 
 
 CPP_TEST = re.compile(r"^(TEST|TEST_F|TEST_P|TYPED_TEST|TYPED_TEST_P)\s*\(")
+# A Zig test: `test "name" {` or `test {` (zig fmt puts a top-level one at column 0).
+ZIG_TEST = re.compile(r"^\s*test\b\s*(\"|\{|\w)")
 
 
-def grade_cpp_tests(want: set[str], ans, tree: Path) -> float:
+def grade_cpp_tests(want: set[str], ans, tree: Path, test_re: re.Pattern = CPP_TEST,
+                    unbuilt: tuple | None = None) -> float:
     """F1 for a C++ tests question. A test is its gtest macro line (`TEST_F(DBTest, Get)
     {`, the line `TestInfo::line()` names). A line inside a test's body counts as that
     test. Files the key's build does not compile (`CPP_UNBUILT`: `issues/`,
-    `fault_injection_test.cc` …) never run, so they count neither way."""
+    `fault_injection_test.cc` …) never run, so they count neither way. Zig (`test_re`
+    ZIG_TEST, no unbuilt files) is read the same way: a test is its `test` line."""
     from score_ml_at import CPP_UNBUILT
+    if unbuilt is None:
+        unbuilt = CPP_UNBUILT
     files: dict[str, list[str]] = {}
     got = set()
     for a in ans if isinstance(ans, list) else []:
@@ -669,7 +680,7 @@ def grade_cpp_tests(want: set[str], ans, tree: Path) -> float:
         if ":" not in loc:
             continue
         path, line = loc.rsplit(":", 1)
-        if path.startswith(CPP_UNBUILT):
+        if unbuilt and path.startswith(unbuilt):
             continue
         if path not in files:
             try:
@@ -683,7 +694,7 @@ def grade_cpp_tests(want: set[str], ans, tree: Path) -> float:
         # Up to the macro; a `}` in column 0 above the line closes another body first.
         for k in range(n, 0, -1):
             t = lines[k - 1]
-            if CPP_TEST.match(t):
+            if test_re.match(t):
                 n = k
                 break
             if k < n and t.startswith("}"):

@@ -16,6 +16,7 @@
 //! - `ruby`: the Ruby spec (L1 from its table, L2, L3), with `ruby_core` (core method names).
 //! - `c`: the C spec (L1 from its table, L2 by linkage, L3).
 //! - `cpp`: the C++ spec (L1 from its table, L2 by class and namespace, L3 with gtest fixtures).
+//! - `zig`: the Zig spec (L1 from its table, L2 by a resolver of Zig's names and types).
 //! - `table`: L1 for the other languages with a grammar, from a table per language.
 //! - `walk`: the `tests` walk, on top of a spec.
 //!
@@ -37,6 +38,7 @@ mod rust;
 mod table;
 mod ts;
 pub(crate) mod walk;
+mod zig;
 
 use anyhow::{Result, bail};
 use std::collections::HashSet;
@@ -103,7 +105,7 @@ pub trait Spec: Sync {
     ) -> Result<Binding> {
         let (at_path, _) = parse_at(at)?;
         bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C and C++ definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C, C++ and Zig definitions can be bound for now ({at_path})"
         )
     }
 
@@ -297,7 +299,7 @@ pub fn spec_for(root: &Path, path: &str) -> Option<&'static dyn Spec> {
         Language::Ruby => Some(&ruby::RUBY),
         Language::C => Some(&c::C),
         Language::Cpp => Some(&cpp::CPP),
-        Language::Zig => Some(&table::ZIG),
+        Language::Zig => Some(&zig::ZIG),
         _ => None,
     }
 }
@@ -372,7 +374,7 @@ pub fn bind(
     match spec_for(root, &at_path) {
         Some(s) => s.bind(root, at, name, lines, type_defs),
         None => bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C and C++ definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C, C++ and Zig definitions can be bound for now ({at_path})"
         ),
     }
 }

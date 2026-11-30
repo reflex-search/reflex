@@ -1,0 +1,15 @@
+{
+  "name": "lsp-zig",
+  "version": "1.0.0",
+  "description": "Bench arm L on Zig: ZLS 0.17.0 for Claude Code's LSP tool (loaded with --plugin-dir next to the other lsp-* plugins). `zls` is bin/zls (the runner puts it on PATH): `nix build nixpkgs#zls -o /scratch/cache/zls-0.17`, with zig 0.17.1 (`nix build nixpkgs#zig -o /scratch/cache/zig-0.17`) on PATH so ZLS finds the standard library and runs build.zig for the module names.",
+  "lspServers": {
+    "zls": {
+      "command": "zls",
+      "extensionToLanguage": {
+        ".zig": "zig",
+        ".zon": "zig"
+      },
+      "startupTimeout": 120000
+    }
+  }
+}

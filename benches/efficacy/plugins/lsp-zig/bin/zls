@@ -1,0 +1,8 @@
+#!/bin/sh
+# Bench arm L on Zig: ZLS 0.17.0 (/scratch/cache/zls-0.17) with zig 0.17.1 on PATH: ZLS
+# reads the standard library from it and runs build.zig to learn the module names
+# (`@import("zigimg")` in tests/). Its caches and zig's stay under /scratch/cache.
+PATH=/scratch/cache/zig-0.17/bin:$PATH; export PATH
+ZIG_GLOBAL_CACHE_DIR=/scratch/cache/zig-cache; export ZIG_GLOBAL_CACHE_DIR
+XDG_CACHE_HOME=/scratch/cache/lsp-zig/cache; export XDG_CACHE_HOME
+exec /scratch/cache/zls-0.17/bin/zls "$@"

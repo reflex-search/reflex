@@ -34,6 +34,7 @@ recipe. Every `repo_sha` in `tasks/*.yaml` MUST match a SHA below.
 | `liquid` | `Shopify/liquid` | `v5.14.0` | `4e39ae4cc3da73921923c0669e0fc84a66b2f696` | Ruby, 7.1k lines of main code (`lib/`), 1,062 minitest 5.25.4 tests (0.5 s; `test/integration`, `test/unit`). Multi-language keys, step 6e (2026-11-28). |
 | `nghttp2` | `nghttp2/nghttp2` | `v1.71.0` | `80dcb8140af050fac91a7e6af4fc6dd013404bd1` | C, 34.9k lines of library code (`lib/`), 202 munit tests (0.04 s; `tests/`, two binaries; munit is a submodule, not in the corpus). Multi-language keys, step 6f (2026-11-29). |
 | `leveldb` | `google/leveldb` | `1.23-94-g2946558` | `29465588d3dfdc80fba5e198037582b8fdb5dd60` | C++, 20.1k lines of library code (`db/`, `table/`, `util/`, `helpers/`, `include/`, `port/`), gtest tests (one `leveldb_tests` binary and `env_posix_test`; googletest is a submodule, not in the corpus). Multi-language keys, step 6g (2026-11-29). |
+| `zigimg` | `zigimg/zigimg` | `zigimg_zig_0.17.0-32-g319e40d` | `319e40dffb06d2873f68072dd8a8170f34654f7f` | Zig 0.17, 38.7k lines (`src/` 1,005 functions), 526 `test` blocks in `src/` and `tests/` (523 pass, 3 skip; fixtures from `zigimg/test-suite`, not in the corpus). Multi-language keys, step 6h (2026-11-29). |
 | `gin`     | `gin-gonic/gin`         | `v1.12.0`      | `73726dc606796a025971fe451f0aa6f1b9b847f6` | Go, 23.7k lines with tests, one module. Second Go corpus for step 3 (2026-11-24): `--at` keys blind, tests keys scored once blind, then tuned on. |
 
 ### Notes on the `reflex` pin
@@ -154,6 +155,21 @@ mkdir -p /scratch/cache/lsp-c/include-leveldb/port
 cp /scratch/cache/compiler-keys/leveldb-build/include/port/port_config.h /scratch/cache/lsp-c/include-leveldb/port/
 cp -r /scratch/cache/compiler-keys/leveldb/third_party/googletest/googletest/include/gtest /scratch/cache/lsp-c/include-leveldb/
 cp -r /scratch/cache/compiler-keys/leveldb/third_party/googletest/googlemock/include/gmock /scratch/cache/lsp-c/include-leveldb/
+
+# zigimg @ 319e40d (step 6h). The tests read their fixtures from ../test-suite
+# (zigimg/test-suite @ 997649be83577df3320cd4a6e7031b81fa2241c7, beside the key work
+# copy). ml_keys.py builds ml/zig/zigdefs and the tests with Zig 0.17.1 in
+# /scratch/cache/compiler-keys/zigimg-build (`plain/`: the callers key's Debug binary;
+# `probe/`: the probed copy with ml/zig/rfx_runner.zig); ml/zigkeys.py reads the DWARF
+# with pyelftools 0.33.
+nix build nixpkgs#zig -o /scratch/cache/zig-0.17   # zig 0.17.1; arm L: nixpkgs#zls -o /scratch/cache/zls-0.17 (ZLS 0.17.0)
+python3 -m venv /scratch/cache/py-elf && /scratch/cache/py-elf/bin/pip install pyelftools==0.33
+git clone --filter=blob:none https://github.com/zigimg/zigimg.git corpus/zigimg
+git -C corpus/zigimg checkout 319e40dffb06d2873f68072dd8a8170f34654f7f
+git clone corpus/zigimg /scratch/cache/compiler-keys/zigimg
+git -C /scratch/cache/compiler-keys/zigimg checkout 319e40dffb06d2873f68072dd8a8170f34654f7f
+git clone https://github.com/zigimg/test-suite.git /scratch/cache/compiler-keys/test-suite
+git -C /scratch/cache/compiler-keys/test-suite checkout 997649be83577df3320cd4a6e7031b81fa2241c7
 ```
 
 For the `reflex` repo, the corpus checkout is this repository itself at `d2935f4`; the

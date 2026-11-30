@@ -44,7 +44,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
-          "yamldotnet": ".", "commonmark": ".", "liquid": ".", "nghttp2": ".", "leveldb": "."}
+          "yamldotnet": ".", "commonmark": ".", "liquid": ".", "nghttp2": ".", "leveldb": ".",
+          "zigimg": "."}
 JAVA_CARE = ("src/main/java/", "src/test/java/")
 # kotlinpoet: the JVM target's sources and Kotlin tests (the key's `count`); the JS and
 # Wasm sources, the Java tests and the interop modules are don't-care.
@@ -69,6 +70,10 @@ C_CARE = ("lib/", "tests/")
 # the benchmarks, the Windows port and port_example.h are not built: don't-care.
 CPP_UNBUILT = ("benchmarks/", "issues/", "db/fault_injection_test.cc", "util/env_test.cc", "util/env_windows",
                "util/windows_logger.h", "util/histogram.", "port/port_example.h", "port/port_config.h.in")
+# zigimg: the library, its tests and the root file (the key's `count`); build.zig is not
+# in the test binary: don't-care. A line with no code in the binary is don't-care too
+# (the key's `decl_sites`: a `comptime` value, a function no test build references).
+ZIG_CARE = ("src/", "tests/", "zigimg.zig")
 TS_TEST = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
 
 
@@ -132,7 +137,8 @@ def main() -> None:
                 "php": lambda f: f.startswith(PHP_CARE),
                 "ruby": lambda f: f.startswith(RB_CARE),
                 "c": lambda f: f.startswith(C_CARE),
-                "cpp": lambda f: not f.startswith(CPP_UNBUILT)}.get(k["lang"], lambda f: True)
+                "cpp": lambda f: not f.startswith(CPP_UNBUILT),
+                "zig": lambda f: f.startswith(ZIG_CARE)}.get(k["lang"], lambda f: True)
         # A runtime site that does not name the function (`f.send(m)`, a bare `super`)
         # is a real call: found or not, it is don't-care, like a dispatch site.
         # C: a prototype (`decl_sites`) is a line a signature change touches but no use:

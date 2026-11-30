@@ -1709,3 +1709,204 @@ blind recall missed by 0.003); D5 not met, and accuracy is below A** (the first
 step-6 language below A). leveldb is the hard case for a static walk: one virtual
 iterator hierarchy joins every read path, and most keys turn on how much data a test
 writes. Arm L made 0 LSP calls. `--at` (L2) stays, as for every step-6 language.
+
+## Step 6h: Zig L2 and L3 (started 2026-11-29, 2.3.1 dev)
+
+L1 is in place: `in`, `in_test` and `--tests` name a `test "x" { … }` block by its string.
+
+### Corpus and keys (`ml_keys.py`, `ml/zigkeys.py`, `ml/zig/`, 2026-11-29)
+
+- **zigimg** `319e40dffb06d2873f68072dd8a8170f34654f7f` (zigimg_zig_0.17.0-32): Zig 0.17,
+  38.7k lines, 82 `.zig` files, 1,005 functions in `src/`, 526 `test` blocks in `src/`
+  and `tests/` (523 pass, 3 skip in 9 s; fixtures from `zigimg/test-suite` @ 997649b,
+  beside the key work copy, not in the corpus). Zig 0.17.1 (nixpkgs), LLVM backend.
+  Don't-care: `build.zig` (not in the test binary).
+- **Definitions** (`ml/zig/zigdefs.zig`): the compiler's own parser (`std.zig.Ast`), every
+  function with a body. Its container (`recv`) is the variable a struct is the value of,
+  the function a struct is returned by (`fn Foo(comptime T: type) type`), or the file's
+  stem for a file with top-level fields (`Image` in `src/Image.zig`).
+- **Callers key** (`ml/zigkeys.py`, pyelftools 0.33): the Debug test binary's DWARF.
+  After semantic analysis a call names one function, so the compiler is the type checker.
+  A use is a direct `call` / `jmp` to a function's first address, an instruction operand
+  that is one (the function as a value), at the line-table line of the instruction, or a
+  `DW_TAG_inlined_subroutine` at its `call_line` (`inline fn` is always inlined). The
+  callee is the subprogram's `decl_file` / `decl_line` (always the definition's `fn`
+  line: 0 of 1,038 differ). A use line that does not name the function moves to the
+  nearest line within 4 that does, else it is don't-care (`dispatch_sites`: a call through
+  an alias, `const toU8 = scaleValue(u8)`). A line that names it in code but has no code
+  in the binary is don't-care (`decl_sites`): a `comptime` value (`.to_linear =
+  AdobeRGB_TransferFunctions.toLinear`) or a function nothing references
+  (`makeAnimatedTestImage`: Zig compiles only what is referenced). Checked against `rg`
+  on names defined once: 3,962 key lines; of 1,981 lines with code that name the
+  function but are not in the key, 650 are `conversionId(…) =>` switch prongs (a
+  compile-time call; 650+ lines, never a candidate) and the rest are fields, locals,
+  std methods (`writer.writeByte`) and strings: true non-uses.
+- **Tests key** (`ml/zig/rfx_runner.zig`): a probed copy gets
+  `if (!@inComptime()) @import("root").rfx_hit(@src());` right after the `{` of every
+  function and test body (after a leading `@branchHint`; no line moves), and builds with
+  this runner (`.test_runner` in `build.zig`). Each probe site is its own `rfx_hit`
+  instantiation with its own `last` (the struct must capture `src`: a type that captures
+  nothing is one type for every instantiation). One run, 9 s, 14,315 marks.
+- **Candidates:** a function in `src/`, name defined ≤ 6 times, ≥ 4 characters, 5–30
+  `rg -w` lines in 2+ files of `src`, `tests`, `zigimg.zig`; not `fn … type` and with code
+  in the binary. 170 candidates. Tests keys: 166 with tests (4 run in no test), 160 with
+  ≤ 60 tests, 138 with ≤ 20, median 8. Callers keys: 160 with 1–25 sites (545 sites,
+  277 no-code lines, 117 alias lines).
+- **Baseline** (`/scratch/cache/target/release/rfx`, 42fe012): plain `refs` site F1
+  **0.610** tune (67 keys). `--at` and the walk error (no Zig spec).
+
+### Gates, stated before the Zig spec exists (2026-11-29, 21:42 EST)
+
+- **L2 (held, scored once, blind):** `--at` site recall ≥ **0.95**, site F1 ≥ **0.90**,
+  and above plain `refs`.
+- **L3 (held, blind first score reported):** walk recall (≤ 60 tests) ≥ **0.90**.
+- **Live (deciding):** a Sonnet 5.5 round, S vs A and L (ZLS 0.17.0), meets D5.
+
+### L2 results (2.3.1 dev, 2026-11-29)
+
+`src/bind/zig.rs`: a resolver of Zig's names and types on tree-sitter-zig. A bare name
+by Zig's scopes (locals, parameters, captures, then the containers around it); `Q.f` by
+what `Q` is: a type (`Self`, `@This()`, an `@import`ed file, `build.zig`'s module names,
+`Gen(u8)` through the `return struct {…}` of a `fn … type`, `from: FromMethods(@This())`)
+or a value (a parameter's type, a local's initializer, a field's type, `for` / `if` /
+`while` captures, a tagged union's `switch` prong, `xs[i]`). `std` and other outside
+code hold no project function; `std.ArrayList(T).items` is a `T`; a `std` call with a
+project type argument returns that type (`reader.takeStruct(png.HeaderData, .big)`). A
+`switch` / `if` value, and a function with several `return`s, is a set of
+alternatives (`possible` when only some are the target). A decl literal `.init(…)` takes
+its result type. An untyped receiver (`anytype`, `comptime T: type`): the target's when
+no other function, field or declaration of the project has the name, else `possible`.
+tree-sitter-zig reads `!x.f()` as the type `!x`: in an expression it is read as `x`.
+
+| score | tune, final | held, blind (once, 22:15 EST) | held after fixes (not blind, 22:54 EST) |
+| --- | --- | --- | --- |
+| plain `refs` site F1 | 0.610 | 0.630 | 0.630 |
+| `--at` site F1 | **0.985** | **0.952** | 0.961 |
+| `--at` site F1 with `possible` | 0.983 | 0.997 | 0.999 |
+| `--at` site recall | 0.985 | **0.948** | 0.959 |
+| `in` caller | 0.924 | 0.906 | 0.910 |
+| possible lines | 10 | 20 | 15 |
+
+**Blind first score: L2 recall missed by 0.002** (0.948 < 0.95; F1 0.952 ≥ 0.90 and above
+plain 0.630). Every held miss is a `possible` line (with `possible`, F1 0.997). The
+`in` caller misses are callers whose code the binary does not have (no test reaches
+them: `makeAnimatedTestImage`), so the key cannot name them. Fixed after the blind
+score (general rules, found on held misses): a comptime generic's parameter is
+substituted from its call (`FromMethods(@This())` → the struct), `std.meta.activeTag(u)`
+and `Tag(U)` give the union's tag type, a `fn` that returns a function gives the set of
+the functions it returns (`scaleValue(u8)` → `possible`). Left: `processor` ×2 (a
+`comptime` processor: `possible`, honest) and `scaleValue` at color.zig:30 (`possible`).
+
+### L3 results (2.3.1 dev, 2026-11-29)
+
+The walk (`Spec::walks`): guards from `if` / `if` values / `while` / `for` / `switch`
+prongs (`switch S => pats`, `else`), `and` / `or`, `x orelse …` (`if X == null`),
+`x catch …` (`if X fails`), and early exits in the block before the call
+(`if (C) return` → `unless C`; `x orelse return` → `unless x == null`). Bound names:
+parameters, locals and `|x|` captures. Depth 16 (`WALK_DEPTH`: zigimg's PNG tests
+reach `SlidingWindow.lookahead` through 13 callers; 8 and 12 stopped short).
+
+Function values. A function that goes into a field is `stored`: the walk does not go
+up from the function that stores it. Three exceptions, found on the tune half:
+1. A store into an initializer of an outside type (`std.Io.Writer.VTable{ .drain =
+   drain }`) is not `stored`: `std` runs it for whoever builds the value, so the walk
+   goes up from the builder (`Deflate.init`).
+2. A store in a container's `const` (`const vtable: std.Io.Writer.VTable = .{ .drain =
+   drain }`, `const sRGB = RgbColorspace{ .to_gamma = … }`) has that `const` as its `in`.
+   `--at` binds a container `const` too, so the walk goes on through `&vtable` / `sRGB`.
+3. A store into a field of a project type (`FormatInterface{ .writeImage = writeImage }`)
+   makes each call of that field on a value of the type (`format_interface.writeImage(…)`
+   in `Image.internalWrite`) a `possible` line with `dispatch`: the walk follows it.
+
+| walk score | tune, first | tune, final | held, blind (once, 22:54 EST) |
+| --- | --- | --- | --- |
+| recall, ≤ 60 tests | 0.733 (67 probes) | 1.000 | **0.990** (93 probes) |
+| F1, ≤ 60 | 0.624 | 0.572 | 0.614 |
+| likely-first F1, ≤ 60 | 0.629 | 0.573 | 0.652 |
+| recall, all probes | 0.729 (69) | 0.999 | 0.990 (97) |
+| slowest probe | 0.5 s | 1.8 s | 1.8 s |
+
+**Blind first score: L3 met** (0.990 ≥ 0.90). Precision is the walk's breadth: the key
+is the tests that ran the function, the walk the tests that can reach it.
+`Image.internalRead` picks the format from the file's bytes (`format_interface.readImage`),
+so every image-loading test can reach every format's reader (`ccitt` `decode`: 4 run,
+91 reach it). `PixelFormatConverter.convert` is a 75-way switch on two formats, so every
+conversion test can reach every converter (`addColor`: 10 run, 146 reach it).
+
+Arm L: ZLS 0.17.0 (`plugins/lsp-zig`; the wrapper puts Zig 0.17 first on `PATH`).
+Measured with a minimal LSP client (2026-11-29, 20 s after open): `references` on
+`isIndexed` (pixel_format.zig:70) returns its 2 lines in the same file, of 10 key sites;
+from `tests/`, go-to-definition does not resolve `@import("zigimg")` (`Image.create`: 0
+results). `build.zig` loads with no error (`zls.log`).
+
+### Live round 1: Sonnet 5.5, held sessions 1–2 (2 × 8 questions), `rfx-step6h1`, 6 trials per arm (2026-11-29, 22:55–22:59 EST)
+
+`results-sessions/sonnet55-zig-tests1`. Sessions: the held probes with ≤ 60 tests, in
+order (`zigimg-session-tests`, `-2`, `-3`, `-4`, 8 each). Grading as C++
+(`grade_cpp_tests` with `ZIG_TEST`: a test is its `test` line).
+
+| arm | sessions | turns | calls | reflex | grep | lsp | cost $ | acc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 12 | 46 | 38 | 0 | 32 | 0 | 0.647 | 0.942 |
+| L | 12 | 40 | 32 | 0 | 32 | 0 | 0.613 | 0.887 |
+| S | 12 | 30 | 22 | 8 | 11 | 0 | 0.469 | 0.892 |
+
+S cost **0.66×** A (weighted 0.61×, turns 0.63×); L 0.90×. **D5 not met**: accuracy
+−0.050. S tied or beat A on 14 of 16 questions. It lost on two `Matrix` methods,
+`identity` (S 0.21, A 0.56) and `inverse` (S 0.12, A 0.56): the walk listed 52 and 49
+tests through `pub const sRGB = RgbColorspace.init(…)`, where the keys have 6 and 3.
+A container-level `const` is evaluated at compile time, so `init → inverse` runs in no
+test (both keys agree: the runtime marks, and `decl_sites` in the callers key). The
+fault was mine: rule 2 above gave the `const` as the caller of every use, calls too.
+Arm L made 0 LSP calls (ZLS does not resolve the tests' `@import("zigimg")`).
+
+Fix after round 1 (general: Zig's compile-time evaluation of container declarations):
+the container `const` is the caller of a function **value** only (`.to_gamma = …`,
+`.drain = drain`); a call in its initializer has no caller, so the walk stops there.
+A second general fix, found on the same probe: `fn_ret` of a `fn … type` now keeps a
+returned generic (`fn Compressor(c) type { return Deflate(c); }`), so
+`Compressor(c).init(…)` binds to `Deflate.init` instead of a `possible` line. With no
+sure caller left, the walk took `RgbColorspace.init`'s `possible` lines (the three
+`Compressor(c).init`) and reached the PNG tests. After both fixes (`rfx-step6h2`, not
+blind for the held half): tune walk recall (≤ 60) 1.000, F1 0.572; held recall 0.990,
+F1 0.637 (was 0.613), likely-first F1 0.662, slowest probe 0.5 s (was 1.8 s); `--at`
+held F1 0.961, recall 0.959. The `in` caller score moves 0.913 → 0.909: `compress`
+(deflate.zig:56) now types `c` and is named as the caller of `Deflate.compress` and
+`finish`, but no test references it, so the key cannot name it.
+
+### Live round 2: held sessions 3–4 (16 new questions), `rfx-step6h2`, 6 trials per arm (2026-11-29, 23:14–23:18 EST)
+
+`results-sessions/sonnet55-zig-tests2`.
+
+| arm | sessions | turns | calls | reflex | grep | lsp | cost $ | acc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 12 | 45 | 37 | 0 | 30 | 0 | 0.646 | 0.955 |
+| L | 12 | 43 | 35 | 0 | 30 | 0 | 0.653 | 0.959 |
+| S | 12 | 28 | 20 | 8 | 7 | 0 | 0.380 | **0.992** |
+
+S cost **0.58×** A (weighted 0.53×, turns 0.64×) at **+0.037**; L 1.01× at +0.004.
+**D5 met.** S tied or beat A on 15 of 16 questions; it lost only `writePixels` (11
+tests: 0.92 vs 0.96). A scored lowest on `rawBytes` (0.78) and the first `toLCHuv` (0.83;
+3 functions of that name in `color.zig`). Arm L again made 0 LSP calls.
+
+### Live round 3: sessions 1–2 again (check, not blind) and 5–6 (16 fresh held questions), `rfx-step6h2`, 6 trials per arm (2026-11-29, 23:18–23:27 EST)
+
+`results-sessions/sonnet55-zig-tests3`. Sessions 1–4 kept their questions when 5–6 were
+added (`generate-tests --sessions 6`).
+
+| sessions | arm | acc | cost vs A | weighted vs A |
+| --- | --- | --- | --- | --- |
+| 1–2 (check) | A | 0.927 | 1.00× | 1.00× |
+| 1–2 (check) | L | 0.917 | 0.93× | 0.91× |
+| 1–2 (check) | S | **0.997** | **0.66×** | 0.62× |
+| 5–6 (fresh) | A | 0.978 | 1.00× | 1.00× |
+| 5–6 (fresh) | L | 0.977 | 1.03× | 1.03× |
+| 5–6 (fresh) | S | **0.994** | **0.76×** | 0.73× |
+
+**D5 met on the fresh sessions** (0.76× at +0.016). The check: S now scores 1.00 on
+`identity` and `inverse` (A 0.47 and 0.41). S tied or beat A on all 32 questions.
+
+**Pooled, every held session on `rfx-step6h2`** (sessions 1–6, 36 sessions per arm): S
+0.994, A 0.953, L 0.951; S cost 0.66× A (API-equivalent $17.80 vs $26.42), L 1.02×.
+**Zig: D5 met** (rounds 2 and 3; round 1, before the compile-time fix, did not).
+Arm L (ZLS 0.17.0) made 0 LSP calls in all 108 sessions.

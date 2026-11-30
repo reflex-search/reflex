@@ -27,6 +27,10 @@ How each runner names the test that ran the marker:
   function entered at call depth 0 is the running test. One `--no-fork` run per test
   binary names every (test, function) pair; `nm -l` maps addresses to functions. The
   callers key is clang's AST (`ml/ckeys.py`): every use, resolved by linkage.
+- Zig (step 6h): a copy of the corpus gets `rfx_hit(@src())` after the `{` of every
+  function and test body (`ml/zig/rfx_runner.zig`, the test runner, says how); one run
+  of the test binary names every (test, function) pair. The callers key is the Debug
+  test binary's DWARF (`ml/zigkeys.py`): every call the compiler resolved.
 - Java (JUnit 5, step 6): an auto-detected extension (`ml/RfxProbe.java`, copied into
   the key work copy's tests) puts the running test's `Class#method` in the system
   property `rfx.test` before each test (its `@BeforeEach` methods count for it); the
@@ -48,6 +52,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -130,9 +135,18 @@ REPOS = {
                 "cmake": ["-DLEVELDB_BUILD_TESTS=ON", "-DLEVELDB_BUILD_BENCHMARKS=OFF"],
                 "no_probe": ["third_party/", "/nix/"],
                 "bins": ["leveldb_tests", "env_posix_test"], "test": ["--gtest_brief=1"]},
+    # Zig (step 6h): the library in src/ (its `test` blocks sit beside the code), more
+    # tests in tests/, one test binary (zigimgtest) built by `zig build`. The fixtures
+    # are zigimg/test-suite (KEYS_WORK/test-suite: the tests read `../test-suite`). Names
+    # repeat (each format's `formatDetect`, `readImage`): up to 6 definitions.
+    "zigimg": {"lang": "zig", "scope": "src", "count": ["src", "tests", "zigimg.zig"], "max_defs": 6,
+               "bin": "zigimgtest", "links": ["test-suite"],
+               "runner": ("        .use_llvm = true,\n",
+                          "        .use_llvm = true,\n"
+                          '        .test_runner = .{ .path = b.path("rfx_runner.zig"), .mode = .simple },\n')},
 }
 RG_TYPE = {"go": "go", "ts": "ts", "python": "py", "java": "java", "kotlin": "kotlin", "csharp": "cs", "php": "php",
-           "ruby": "ruby", "c": "c", "cpp": "cpp"}
+           "ruby": "ruby", "c": "c", "cpp": "cpp", "zig": "zig"}
 JAVA_HOME = os.environ.get("JAVA_HOME_21", "/scratch/cache/jdk21")
 GRADLE_HOME = os.environ.get("GRADLE_USER_HOME", "/scratch/cache/gradle")
 KOTLIN_VERSION = "2.4.20"  # kotlinpoet 2.4.0's (gradle/libs.versions.toml)
@@ -851,6 +865,190 @@ def cpp_batch_probe(repo: str, tree: Path, cands: list[dict]) -> dict[str, dict]
     return out
 
 
+# Zig 0.17.1 (`nix build nixpkgs#zig -o /scratch/cache/zig-0.17`); ml/zigkeys.py
+# runs in a venv with pyelftools (`python3 -m venv /scratch/cache/py-elf`).
+ZIG = os.environ.get("ZIG", "/scratch/cache/zig-0.17/bin/zig")
+ZIG_ENV = {**os.environ, "ZIG_GLOBAL_CACHE_DIR": os.environ.get("ZIG_GLOBAL_CACHE_DIR", "/scratch/cache/zig-cache")}
+ELF_PYTHON = os.environ.get("ELF_PYTHON", "/scratch/cache/py-elf/bin/python")
+ZIG_PROBE = b'if (!@inComptime()) @import("root").rfx_hit(@src());'
+ZIG_KEYS: dict[str, dict] = {}
+ZIG_RUNS: dict[str, dict] = {}
+
+
+def zig_files(tree: Path) -> list[str]:
+    return subprocess.run(["git", "ls-files", "*.zig"], cwd=tree, capture_output=True, text=True,
+                          check=True).stdout.split()
+
+
+def zig_build(repo: str, tree: Path) -> Path:
+    """ml/zig/zigdefs and the unprobed Debug test binary (`plain/bin/`): the build dir."""
+    b = KEYS_WORK / f"{repo}-build"
+    b.mkdir(exist_ok=True)
+    src = HERE / "ml" / "zig" / "zigdefs.zig"
+    if not (b / "zigdefs").exists() or (b / "zigdefs").stat().st_mtime < src.stat().st_mtime:
+        subprocess.run([ZIG, "build-exe", "-O", "ReleaseSafe", str(src)], cwd=b, check=True, env=ZIG_ENV)
+    subprocess.run([ZIG, "build", "test_build_only", "-p", str(b / "plain")], cwd=tree, check=True,
+                   env=ZIG_ENV, capture_output=True)
+    return b
+
+
+def zig_keys(repo: str, tree: Path) -> dict:
+    """ml/zigkeys.py's definitions, tests, uses and code lines (cached)."""
+    if repo not in ZIG_KEYS:
+        b = zig_build(repo, tree)
+        exe = b / "plain" / "bin" / REPOS[repo]["bin"]
+        out = b / "zigkeys.json"
+        tools = [exe, HERE / "ml" / "zigkeys.py", b / "zigdefs"]
+        if not out.exists() or out.stat().st_mtime < max(t.stat().st_mtime for t in tools):
+            subprocess.run([ELF_PYTHON, str(HERE / "ml" / "zigkeys.py"), str(b / "zigdefs"), str(exe), str(tree),
+                            str(out), *zig_files(tree)], cwd=tree, check=True)
+        ZIG_KEYS[repo] = json.loads(out.read_text())
+    return ZIG_KEYS[repo]
+
+
+def zig_test_name(token: str) -> str:
+    """A `test` declaration's name as Reflex's `in` gives it: the string, unquoted."""
+    return json.loads(token) if token.startswith('"') else token
+
+
+def zig_batch_run(repo: str, tree: Path) -> dict:
+    """One probed run of the test binary: {where: {test where: test name}} for every
+    definition a test reached, "_seconds": n. The probed copy (`probe/`) is every
+    tracked file with ZIG_PROBE after each body's `{` (on its line: no line moves), the
+    runner ml/zig/rfx_runner.zig wired into build.zig."""
+    if repo in ZIG_RUNS:
+        return ZIG_RUNS[repo]
+    r = REPOS[repo]
+    b = zig_build(repo, tree)
+    k = zig_keys(repo, tree)
+    probe = b / "probe"
+    marks = probe / "rfx-marks.txt"
+    runner = HERE / "ml" / "zig" / "rfx_runner.zig"
+    t0 = time.time()
+    # A complete run is kept: its marks are newer than the keys and the runner.
+    if not (marks.exists() and marks.stat().st_mtime > max((b / "zigkeys.json").stat().st_mtime,
+                                                           runner.stat().st_mtime)):
+        shutil.rmtree(probe, ignore_errors=True)
+        edits = collections.defaultdict(list)
+        for d in k["defs"]:
+            if d["file"] != "build.zig" and "naked" not in d["callconv"]:
+                edits[d["file"]].append(d["insert"])
+        for t in k["tests"]:
+            edits[t["file"]].append(t["body"] + 1)
+        for f in subprocess.run(["git", "ls-files"], cwd=tree, capture_output=True, text=True,
+                                check=True).stdout.split():
+            if f.startswith("."):
+                continue
+            (probe / f).parent.mkdir(parents=True, exist_ok=True)
+            src = (tree / f).read_bytes()
+            for o in sorted(set(edits.get(f, [])), reverse=True):
+                src = src[:o] + b" " + ZIG_PROBE + src[o:]
+            (probe / f).write_bytes(src)
+        shutil.copy2(runner, probe / "rfx_runner.zig")
+        build = (probe / "build.zig").read_text()
+        assert build.count(r["runner"][0]) == 1, "build.zig: the test step moved"
+        (probe / "build.zig").write_text(build.replace(*r["runner"]))
+        for name in r["links"]:
+            if not (b / name).exists():
+                (b / name).symlink_to(KEYS_WORK / name)
+        p = subprocess.run([ZIG, "build", "test_build_only", "-p", str(b / "probe-out")], cwd=probe,
+                           capture_output=True, text=True, env=ZIG_ENV)
+        if p.returncode:
+            sys.exit(f"probed build failed:\n{p.stderr[-4000:]}")
+        p = subprocess.run([str(b / "probe-out" / "bin" / r["bin"])], cwd=probe, capture_output=True, text=True)
+        if p.returncode:
+            marks.unlink(missing_ok=True)
+            sys.exit(f"probed run failed:\n{p.stdout[-2000:]}{p.stderr[-4000:]}")
+    # A probe's line: the line of its insert offset (a test's: its body's `{`).
+    line_of = {}
+    for f in {d["file"] for d in k["defs"]} | {t["file"] for t in k["tests"]}:
+        src = (tree / f).read_bytes()
+        line_of[f] = lambda o, src=src: src.count(b"\n", 0, o) + 1
+    at = collections.defaultdict(list)
+    for d in k["defs"]:
+        at[(d["file"], line_of[d["file"]](d["insert"]))].append(d)
+    test_at = {(t["file"], line_of[t["file"]](t["body"])): t for t in k["tests"]}
+    out: dict = collections.defaultdict(dict)
+    test_of: dict[str, tuple[str, str]] = {}
+    for l in marks.read_text().splitlines():
+        if not l.startswith("H "):
+            continue
+        _, n, loc, fn = l.split(" ", 3)
+        f, line = loc.rsplit(":", 1)
+        t = test_at.get((f, int(line)))
+        if t is not None and n not in test_of:
+            test_of[n] = (f"{t['file']}:{t['line']}", zig_test_name(t["name"]))
+            continue
+        ds = at.get((f, int(line)), [])
+        if len(ds) > 1:
+            ds = [d for d in ds if d["name"] == fn.rsplit(".", 1)[-1]]
+        if len(ds) == 1 and n in test_of:
+            tw, name = test_of[n]
+            out[ds[0]["where"]][tw] = name
+    out = dict(out)
+    out["_seconds"] = round(time.time() - t0)
+    ZIG_RUNS[repo] = out
+    return out
+
+
+def zig_batch_probe(repo: str, tree: Path, cands: list[dict]) -> dict[str, dict]:
+    """The tests key of every candidate, from the probed run."""
+    run = zig_batch_run(repo, tree)
+    out = {}
+    for d in cands:
+        where = f"{d['file']}:{d['line']}"
+        base = {"name": d["name"], "where": where, "recv": d["recv"], "lang": "zig", "seconds": run["_seconds"]}
+        tests = run.get(where, {})
+        out[where] = ({**base, "tests": sorted(tests), "test_names": sorted(set(tests.values()))} if tests
+                      else {**base, "skip": "no test"})
+    return out
+
+
+def zig_uses(repo: str, tree: Path) -> dict:
+    """{where: {uses, dispatch, decls}} of every definition: the DWARF uses with the
+    function or test around each line (`caller`); `dispatch`, a use whose line names
+    no function near it; `decls`, the lines that name it in code but have no code (a
+    `comptime` value, a function no test reaches): both don't-care."""
+    r = REPOS[repo]
+    k = zig_keys(repo, tree)
+    code = {f: set(v) for f, v in k["code"].items()}
+    spans = collections.defaultdict(list)
+    for d in k["defs"]:
+        spans[d["file"]].append((d["line"], d["end_line"], d["name"]))
+    for t in k["tests"]:
+        spans[t["file"]].append((t["line"], t["end_line"], zig_test_name(t["name"]) or None))
+
+    def caller(f: str, n: int) -> str | None:
+        around = [s for s in spans.get(f, []) if s[0] <= n <= s[1]]
+        return max(around)[2] if around else None
+    texts: dict[str, list[str]] = {}
+
+    def code_part(f: str, n: int) -> str:
+        if f not in texts:
+            texts[f] = (tree / f).read_text(errors="replace").split("\n")
+        t = texts[f][n - 1]
+        if t.lstrip().startswith("\\\\"):  # a multiline string line
+            return ""
+        return re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', '""', t).split("//", 1)[0]
+    out = {}
+    for d in k["defs"]:
+        us = [{**u, "caller": caller(u["file"], u["line"])} for u in k["uses"].get(d["where"], [])]
+        have = {f"{u['file']}:{u['line']}" for u in us}
+        word = re.compile(rf"(?<![\w@]){re.escape(d['name'])}\b")
+        decls = []
+        for h in subprocess.run(["rg", "--no-heading", "-n", "-w", "-t", "zig", d["name"], *r["count"]], cwd=tree,
+                                capture_output=True, text=True).stdout.splitlines():
+            f, n, _ = h.split(":", 2)
+            w = f"{f}:{n}"
+            if (w != d["where"] and w not in have and int(n) not in code.get(f, ())
+                    and word.search(code_part(f, int(n)))):
+                decls.append(w)
+        out[d["where"]] = {"uses": us, "decls": decls,
+                           "dispatch": [{"file": x.rsplit(":", 1)[0], "line": int(x.rsplit(":", 1)[1]),
+                                         "caller": None} for x in k["dynamic"].get(d["where"], [])]}
+    return out
+
+
 def php_keys(tree: Path, what: str, *dirs: str) -> str:
     return subprocess.run(["php", "-d", "memory_limit=-1", str(HERE / "ml" / "phpkeys.php"), what, str(tree), *dirs],
                           capture_output=True, text=True, check=True).stdout
@@ -943,6 +1141,10 @@ def defs(repo: str, tree: Path) -> list[dict]:
                 and d["where"].count(":") == 1 and d["kind"] in ("FunctionDecl", "CXXMethodDecl")
                 and re.fullmatch(r"[A-Za-z_]\w*", d["name"]) and d["name"] != "TestBody"
                 and not d["overrides"] and not d["file"].endswith("_test.cc")]
+    if r["lang"] == "zig":
+        # `recv`: the container around it (a file struct's stem: `Image` in src/Image.zig).
+        return [{**d, "lang": "zig"} for d in zig_keys(repo, tree)["defs"]
+                if d["file"].startswith(r["scope"] + "/")]
     if r["lang"] == "java":
         out = subprocess.run(["java", str(HERE / "ml" / "JavaUses.java"), "defs", str(tree), r["scope"]],
                              capture_output=True, text=True, check=True, env=JAVA_ENV).stdout
@@ -1006,6 +1208,12 @@ def candidates(repo: str, tree: Path) -> list[dict]:
         # (`x=`) or an operator is no word; a hook runs without its name.
         if d.get("lang") == "ruby" and (d["overrides"] or not re.fullmatch(r"[a-z_]\w*[?!]?", d["name"])
                                         or d["name"] in RUBY_HOOKS):
+            continue
+        # Zig: a function that runs only at compile time (`fn T() type`) or that no test
+        # build references (Zig compiles only what is referenced) has no code: neither
+        # key sees its uses.
+        if d.get("lang") == "zig" and (d["ret"] == "type"
+                                       or d["where"] not in set(zig_keys(repo, tree)["compiled"])):
             continue
         fixed = ["-F"] if not re.fullmatch(r"\w+", d["name"]) else []  # Ruby `blank?`
         hits = subprocess.run(["rg", "--no-heading", "-n", "-w", *fixed, "-t", RG_TYPE[r["lang"]],
@@ -1287,6 +1495,8 @@ def checker_uses(repo: str, tree: Path) -> dict[str, list[dict]]:
         return {f"{d['file']}:{d['line']}": {"uses": k["uses"].get(f"{d['file']}:{d['line']}", []), "dispatch": [],
                                              "decls": k["decls"].get(f"{d['file']}:{d['line']}", [])}
                 for d in k["defs"]}
+    if r["lang"] == "zig":
+        return zig_uses(repo, tree)
     if r["lang"] == "cpp":
         k = cpp_keys(repo, tree)
         # A name a template leaves unresolved may be any definition's: don't-care.
@@ -1336,8 +1546,8 @@ def callers_key(repo: str, tree: Path, d: dict, uses: dict | None) -> dict:
         us = [u for u in u_all if inside(u["file"])]
         sites = sorted({f"{u['file']}:{u['line']}" for u in us})
         extra = {"dispatch_sites": sorted({f"{u['file']}:{u['line']}" for u in dispatch if inside(u["file"])}
-                                          - set(sites))} if r["lang"] in ("java", "csharp", "php", "cpp") else {}
-        if r["lang"] == "cpp":
+                                          - set(sites))} if r["lang"] in ("java", "csharp", "php", "cpp", "zig") else {}
+        if r["lang"] in ("cpp", "zig"):
             extra["decl_sites"] = sorted({x for x in decls if inside(x.rsplit(":", 1)[0])} - set(sites))
         if r["lang"] == "c":
             # C: a prototype is a line a signature change touches, but no use: don't-care.
@@ -1440,18 +1650,18 @@ def main() -> None:
         # A probe that failed to locate a test is tried again (the locator may be fixed).
         probes = [p for p in probes if p.get("skip") != "unlocated"]
         # Kotlin, C# and PHP names repeat (`max_defs`): a probe is known by its place there.
-        ident = ((lambda x: x["where"]) if REPOS[repo]["lang"] in ("kotlin", "csharp", "php", "ruby", "c", "cpp")
+        ident = ((lambda x: x["where"]) if REPOS[repo]["lang"] in ("kotlin", "csharp", "php", "ruby", "c", "cpp", "zig")
                  else (lambda x: x["name"]))
         tried = {ident(p) for p in probes}
         keep = lambda p: "tests" in p and 1 <= len(p["tests"]) <= args.max_tests
         n = 0
         batch = None
-        if REPOS[repo]["lang"] in ("kotlin", "csharp", "ruby", "c", "cpp"):
+        if REPOS[repo]["lang"] in ("kotlin", "csharp", "ruby", "c", "cpp", "zig"):
             cands = [d for d in candidates(repo, tree)
                      if f"{d['file']}:{d['line']}" not in tried][:args.max_probes]
             batch = {"kotlin": kotlin_batch_probe, "csharp": cs_batch_probe,
                      "ruby": rb_batch_probe, "c": c_batch_probe,
-                     "cpp": cpp_batch_probe}[REPOS[repo]["lang"]](repo, tree, cands)
+                     "cpp": cpp_batch_probe, "zig": zig_batch_probe}[REPOS[repo]["lang"]](repo, tree, cands)
         for d in candidates(repo, tree):
             if sum(map(keep, probes)) >= args.per_repo or n >= args.max_probes:
                 break

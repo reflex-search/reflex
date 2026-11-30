@@ -241,7 +241,7 @@ Open follow-ups (2026-11-10):
   trials (2026-11-29, 10:10–11:03 EST): pooled S 0.933 vs A 0.930, S cost 0.90× A;
   round 2 alone 0.82× at −0.002: **D5 not met** (accuracy at parity, cost 0.90×; the
   best step-6 result).
-- **done (uncommitted) — Step 6g: C++ `--at` and the tests walk** (2026-11-29, 2.3.1 dev;
+- **done (42fe012) — Step 6g: C++ `--at` and the tests walk** (2026-11-29, 2.3.1 dev;
   `src/bind/cpp.rs`). Corpus leveldb 2946558 (gtest). Held, blind (`rfx-cpp5`, 18:32
   EST): `--at` site F1 0.951 (plain 0.782), recall **0.947: L2 missed by 0.003**; walk
   recall (≤ 60) **0.952: L3 met**. After general fixes (the `#if` in an initializer
@@ -250,14 +250,21 @@ Open follow-ups (2026-11-10):
   2 rounds × 2 held sessions × 6 trials (2026-11-29, 19:04–19:24 EST): pooled S 0.881
   vs A 0.907, L 0.884; S cost 0.96× A: **D5 not met, accuracy below A**. The walk lists
   ~96 tests where the keys (tests that wrote enough data to compact) have 7–23.
-- **next — Step 6h: Zig.** Corpus candidate zigimg 319e40d (38.7k lines, 526 tests,
-  Zig 0.17.1: 523 pass, 3 skip; fixtures from `zigimg/test-suite`; clones in
-  `/scratch/cache/zig-candidates`). Toolchain: `/scratch/cache/zig-0.17` (nixpkgs
-  zig 0.17.1), `/scratch/cache/zls-0.17` (ZLS 0.17.0, arm L). Callers key plan: the
-  Debug test binary's DWARF (each `call` target → its function's `decl_file` /
-  `decl_line`; `DW_TAG_inlined_subroutine` gives inline calls with `call_line`); lines
-  with no code are don't-care. Tests key plan: a custom `--test-runner` plus a probe
-  call inserted in each function body (`if (!@inComptime())`).
+- **done, D5 met — Step 6h: Zig `--at` and the tests walk** (2026-11-29,
+  2.3.1 dev; `src/bind/zig.rs`). Corpus zigimg 319e40d (Zig 0.17.1; toolchain
+  `/scratch/cache/zig-0.17`, ZLS `/scratch/cache/zls-0.17`). Keys from the Debug test
+  binary's DWARF (callers) and a probed test runner (tests). Held, blind: `--at` site F1
+  0.952 (plain 0.630), recall **0.948: L2 missed by 0.002** (every miss a `possible`
+  line); walk recall (≤ 60) **0.990: L3 met**. After general fixes (not blind): `--at`
+  recall 0.959. ZLS 0.17.0 (arm L) finds same-file references only and does not resolve
+  `@import("zigimg")` from `tests/`. Live, Sonnet 5.5, 6 trials per arm (2026-11-29,
+  22:55–23:27 EST): round 1 (`rfx-step6h1`) S 0.892 vs A 0.942, not met (the walk went
+  through compile-time `const` initializers); fixed (general), then rounds 2–3
+  (`rfx-step6h2`, held sessions 1–6): S 0.994 vs A 0.953, L 0.951, S cost 0.66× A:
+  **D5 met** (fresh sessions alone: 0.58× at +0.037, 0.76× at +0.016).
+- **next — the near misses of step 6** (2026-11-30): D5 is met for Go, TypeScript, Java
+  and Zig; not for Python, Kotlin, C#, PHP, Ruby, C and C++. Closest first: C# (missed
+  by 0.01×), then C (round 2: 0.82× at −0.002; pooled 0.90× at parity).
 
 ---
 
