@@ -1176,10 +1176,15 @@ RUBY_HOOKS = {"initialize", "method_missing", "respond_to_missing?", "inherited"
               "each", "call", "coerce", "initialize_copy"}
 
 
+# Whole-word occurrences a candidate's name has (`--hits`; 5-30 by default). A wider
+# range (31-60) gives new probes once the default pool is used up.
+HITS = (5, 30)
+
+
 def candidates(repo: str, tree: Path) -> list[dict]:
     """Definitions whose name is defined once in the scope (`max_defs` times, Kotlin) and
-    has 5-30 whole-word occurrences in 2+ files of the language under `count`, in a
-    stable (hash) order."""
+    has `HITS` (5-30) whole-word occurrences in 2+ files of the language under `count`,
+    in a stable (hash) order."""
     r = REPOS[repo]
     ds = defs(repo, tree)
     by_name = collections.Counter(d["name"] for d in ds)
@@ -1219,7 +1224,7 @@ def candidates(repo: str, tree: Path) -> list[dict]:
         hits = subprocess.run(["rg", "--no-heading", "-n", "-w", *fixed, "-t", RG_TYPE[r["lang"]],
                                *r.get("rg", []), d["name"], *r["count"]], cwd=tree, capture_output=True, text=True).stdout.splitlines()
         files = {h.split(":", 1)[0] for h in hits}
-        if 5 <= len(hits) <= 30 and len(files) >= 2:
+        if HITS[0] <= len(hits) <= HITS[1] and len(files) >= 2:
             out.append((hashlib.sha1(d["name"].encode()).hexdigest(), d))
     out.sort(key=lambda o: o[0])
     return [o[1] for o in out]
@@ -1613,7 +1618,10 @@ def main() -> None:
     ap.add_argument("--max-tests", type=int, default=20)
     ap.add_argument("--max-probes", type=int, default=60, help="stop a repo after this many")
     ap.add_argument("--out")
+    ap.add_argument("--hits", default="5-30", help="whole-word occurrences of a candidate's name")
     args = ap.parse_args()
+    global HITS
+    HITS = tuple(int(x) for x in args.hits.split("-"))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     if args.what == "candidates":
         for repo in args.repos:

@@ -874,6 +874,9 @@ enum Lookup {
     Unsure,
     /// The receiver is a type outside the project with no extension of that name.
     Ext(String),
+    /// Not found in the enclosing types; their bases outside the project (named) may
+    /// declare it.
+    Inherited(Vec<String>),
     None,
 }
 
@@ -1227,17 +1230,32 @@ impl Cx {
         None
     }
 
-    /// A dotted name (`A.B.Outer.Inner`): a namespace and its types.
+    /// A dotted name (`A.B.Outer.Inner`): a namespace and its types. Its first part is
+    /// looked up in each enclosing namespace, innermost first (`Helpers.X` inside
+    /// `namespace YamlDotNet.RepresentationModel` is `YamlDotNet.Helpers.X`).
     fn dotted_type(&self, s: &Scope, parts: &[String]) -> Option<Cls> {
-        let mut parts: Vec<String> = parts.to_vec();
-        if let Some(first) = parts.first().cloned()
-            && let Some((_, target)) = s.aliases.iter().find(|(a, _)| *a == first)
+        if let Some(first) = parts.first()
+            && let Some((_, target)) = s.aliases.iter().find(|(a, _)| a == first)
         {
             let mut p: Vec<String> = target.split('.').map(str::to_string).collect();
-            p.extend(parts.into_iter().skip(1));
-            parts = p;
+            p.extend(parts.iter().skip(1).cloned());
+            return self.dotted_in(0, &p);
         }
-        for i in 0..parts.len() {
+        s.ns_chain().iter().find_map(|base| {
+            let mut full: Vec<String> = base
+                .split('.')
+                .filter(|x| !x.is_empty())
+                .map(str::to_string)
+                .collect();
+            let from = full.len();
+            full.extend(parts.iter().cloned());
+            self.dotted_in(from, &full)
+        })
+    }
+
+    /// `parts` as a namespace and a type in it, the type found at index `from` or later.
+    fn dotted_in(&self, from: usize, parts: &[String]) -> Option<Cls> {
+        for i in from..parts.len() {
             let ns = parts[..i].join(".");
             let Some(mut c) = self.find_type(&ns, &parts[i], None) else {
                 continue;
@@ -1892,11 +1910,39 @@ impl Cx {
                 Ty::Ext("KeyValuePair".to_string(), args.clone())
             }
             Ty::Ext(_, args) => args.first().cloned().unwrap_or(Ty::Unknown),
-            Ty::Class(c, _) => self
-                .ancestors(c)
-                .iter()
-                .find(|a| matches!(a, Ty::Ext(n, args) if !args.is_empty() && n.contains("Enumerable") || matches!(a, Ty::Ext(n, args) if !args.is_empty() && (n.contains("List") || n.contains("Collection") || n.contains("Dictionary")))))
-                .map_or(Ty::Unknown, |a| self.elem(a)),
+            Ty::Class(..) => {
+                // The base types, nearest first, each in the use's type arguments:
+                // `OrderedDictionary<YamlNode, YamlNode>` → `IDictionary<YamlNode, YamlNode>`.
+                let mut queue: VecDeque<Ty> = VecDeque::from([t.clone()]);
+                let mut seen: Vec<String> = Vec::new();
+                while let Some(Ty::Class(k, args)) = queue.pop_front() {
+                    if seen.contains(&k.0.key) || seen.len() >= ANCESTORS {
+                        continue;
+                    }
+                    seen.push(k.0.key.clone());
+                    let env: HashMap<String, Ty> = k
+                        .type_params()
+                        .into_iter()
+                        .zip(args.iter().cloned())
+                        .collect();
+                    for sup in self.supers(&k).iter() {
+                        let sup = subst(sup, &env);
+                        match &sup {
+                            Ty::Ext(n, a)
+                                if !a.is_empty()
+                                    && ["Enumerable", "List", "Collection", "Dictionary"]
+                                        .iter()
+                                        .any(|w| n.contains(w)) =>
+                            {
+                                return self.elem(&sup);
+                            }
+                            Ty::Class(..) => queue.push_back(sup),
+                            _ => {}
+                        }
+                    }
+                }
+                Ty::Unknown
+            }
             _ => Ty::Unknown,
         }
     }
@@ -2904,7 +2950,11 @@ impl Cx {
             }
             cur = a.parent();
         }
+        // A base type outside the project may declare it: the call reaches the target
+        // only if the target has that base too (`TagDirectiveCollection`, a
+        // `KeyedCollection`, calls its own `Add(x)`, not `OrderedDictionary.Add`).
         let mut unsure = false;
+        let mut ext_bases: Vec<String> = Vec::new();
         for t in enclosing_types(at) {
             let Some(cls) = self.cls_for(f, t) else {
                 continue;
@@ -2913,10 +2963,14 @@ impl Cx {
             if !ms.is_empty() {
                 return Lookup::Found(ms, Some(cls));
             }
-            unsure |= self
-                .ancestors(&cls)
-                .iter()
-                .any(|t| matches!(t, Ty::Ext(n, _) if n != "Object") || *t == Ty::Unknown);
+            for a in self.ancestors(&cls).iter() {
+                if let Ty::Ext(n, _) = a
+                    && n != "Object"
+                    && !ext_bases.contains(n)
+                {
+                    ext_bases.push(n.clone());
+                }
+            }
         }
         let s = scope_of(f, at);
         for st in &s.statics {
@@ -2930,7 +2984,13 @@ impl Cx {
                 None => unsure = true,
             }
         }
-        if unsure { Lookup::Unsure } else { Lookup::None }
+        if unsure {
+            Lookup::Unsure
+        } else if !ext_bases.is_empty() {
+            Lookup::Inherited(ext_bases)
+        } else {
+            Lookup::None
+        }
     }
 
     /// Every extension method named `name` in the project.
@@ -3303,6 +3363,8 @@ struct Target {
     /// The declaration's start byte (the class's for a type-line constructor target).
     start: usize,
     ar: Ar,
+    /// An extension method (`ar` counts its `this` parameter).
+    ext: bool,
     /// A constructor target with its own parameters (the type has several).
     ctor_specific: bool,
     /// The parameters (a method a call on a base type finds must have the same ones).
@@ -3381,6 +3443,7 @@ fn find_target(cx: &Cx, f: &Rc<CFile>, name: &str, at_line: usize) -> Option<Tar
                 kind: tk,
                 start: n.start_byte(),
                 ar: arity(n),
+                ext: is_ext(n, src),
                 ctor_specific,
                 params,
             },
@@ -3446,7 +3509,21 @@ fn found_verdict(
             }
             other
         }
-        Lookup::Unsure => (Verdict::Possible, false),
+        // A call the target cannot take (`Add(x)` for `Add(key, value)`) is another method.
+        Lookup::Unsure if t.ar.ok(argc) || (t.ext && t.ar.ok(argc.map(|a| a + 1))) => {
+            (Verdict::Possible, false)
+        }
+        Lookup::Unsure => other,
+        Lookup::Inherited(ns)
+            if t.ar.ok(argc)
+                && cx
+                    .ancestors(&t.cls)
+                    .iter()
+                    .any(|a| matches!(a, Ty::Ext(m, _) if ns.contains(m))) =>
+        {
+            (Verdict::Possible, false)
+        }
+        Lookup::Inherited(_) => other,
         Lookup::Ext(n) => {
             let base = cx
                 .ancestors(&t.cls)
@@ -3756,6 +3833,76 @@ fn ids_on_line<'t>(f: &'t CFile, line: usize, name: &str) -> Vec<Node<'t>> {
             && n.end_byte() == start + e
         {
             out.push(n);
+        }
+    }
+    out
+}
+
+/// The `Add` calls of the collection initializers whose `new` is on 1-based `line`:
+/// `new T { a, { k, v } }` calls `T.Add(a)` and `T.Add(k, v)`. An object initializer
+/// (`new T { X = 1 }`) calls none.
+fn initializer_adds(cx: &Cx, f: &Rc<CFile>, line: usize, t: &Target) -> Vec<(Verdict, bool)> {
+    let Some((start, row)) = f.line_text(line) else {
+        return Vec::new();
+    };
+    let bytes = row.as_bytes();
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'@';
+    let mut out = Vec::new();
+    let mut i = 0;
+    while let Some(k) = row[i..].find("new") {
+        let s = i + k;
+        let e = s + 3;
+        i = e;
+        if (s > 0 && is_word(bytes[s - 1])) || (e < bytes.len() && is_word(bytes[e])) {
+            continue;
+        }
+        let Some(c) = f
+            .tree
+            .root_node()
+            .descendant_for_byte_range(start + s, start + e)
+            .and_then(|n| n.parent())
+            .filter(|c| {
+                c.start_byte() == start + s
+                    && matches!(
+                        c.kind(),
+                        "object_creation_expression" | "implicit_object_creation_expression"
+                    )
+            })
+        else {
+            continue;
+        };
+        let Some(init) = kids(c)
+            .into_iter()
+            .find(|x| x.kind() == "initializer_expression")
+        else {
+            continue;
+        };
+        let elems: Vec<Node> = kids(init)
+            .into_iter()
+            .filter(|x| !matches!(x.kind(), "assignment_expression" | "comment"))
+            .collect();
+        if elems.is_empty() {
+            continue;
+        }
+        let ty = cx.expr_type(f, c, 0);
+        for el in elems {
+            let args: Vec<(Option<String>, Node)> = if el.kind() == "initializer_expression" {
+                kids(el)
+                    .into_iter()
+                    .filter(|a| a.kind() != "comment")
+                    .map(|a| (None, a))
+                    .collect()
+            } else {
+                vec![(None, el)]
+            };
+            let argc = Some(args.len());
+            out.push(found_verdict(
+                cx,
+                cx.on_receiver(f, c, &ty, "Add", Some(&args)),
+                t,
+                argc,
+                "Add",
+            ));
         }
     }
     out
@@ -4394,6 +4541,11 @@ impl Spec for CSharpSpec {
         WALK_DEPTH
     }
 
+    /// A collection initializer (`new T { a, { k, v } }`) calls `T.Add` without naming it.
+    fn implicit_words(&self, name: &str) -> &'static [&'static str] {
+        if name == "Add" { &["new"] } else { &[] }
+    }
+
     fn hub_by_callers(&self) -> bool {
         true
     }
@@ -4565,6 +4717,16 @@ impl Spec for CSharpSpec {
                     }
                     if v == Verdict::This && c.is_some() {
                         caller_as = c;
+                    }
+                }
+                if target.kind == TKind::Method && name == "Add" {
+                    for (v, d) in initializer_adds(&cx, f, *line, &target) {
+                        if v > verdict {
+                            verdict = v;
+                            dispatch = d;
+                        } else if v == verdict {
+                            dispatch &= d;
+                        }
                     }
                 }
             }
@@ -4908,5 +5070,102 @@ public class ATests { public void One() { new Sub(); } }\n";
         // not a method.
         assert_eq!(CSHARP.dispatch_needs(dir.path(), "T/Factory.cs:2"), None);
         assert_eq!(CSHARP.dispatch_needs(dir.path(), "T/Builder.cs:2"), None);
+    }
+
+    #[test]
+    fn collection_initializers_call_add() {
+        // `Helpers.Dict` inside `namespace Lib.Model` is `Lib.Helpers.Dict`.
+        let dict = "namespace Lib.Helpers\n\
+{\n\
+    public class Dict<K, V>\n\
+    {\n\
+        public void Add(K key, V value) { }\n\
+        public void Add(K key) { }\n\
+        public int X { get; set; }\n\
+    }\n\
+}\n";
+        let model = "namespace Lib.Model\n\
+{\n\
+    public class Node\n\
+    {\n\
+        private readonly Helpers.Dict<int, string> d = new();\n\
+        public void Load() { d.Add(1, \"a\"); }\n\
+    }\n\
+}\n";
+        let t = "using Lib.Helpers;\n\
+namespace T;\n\
+public class DTests\n\
+{\n\
+    public void Pairs()\n\
+    {\n\
+        var d = new Dict<int, string>\n\
+        {\n\
+            { 3, \"x\" },\n\
+        };\n\
+    }\n\
+    public void Keys() { var d = new Dict<int, string>() { 1, 2 }; }\n\
+    public void Props() { var d = new Dict<int, string> { X = 1 }; }\n\
+    public void Lists() { var l = new System.Collections.Generic.List<int> { 1 }; }\n\
+}\n";
+        let files = [
+            ("Lib/Dict.cs", dict),
+            ("Lib/Node.cs", model),
+            ("T/DTests.cs", t),
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), &files);
+        let mut lines = Vec::new();
+        for (p, src) in &files {
+            for (i, l) in src.lines().enumerate() {
+                if crate::bind::rust::names_word(l, "Add")
+                    || crate::bind::rust::names_word(l, "new")
+                {
+                    lines.push((p.to_string(), i + 1));
+                }
+            }
+        }
+        let verdicts = |at: &str| -> Vec<(String, usize, Verdict)> {
+            CSHARP
+                .bind(dir.path(), at, "Add", &lines, &|_| Vec::new())
+                .unwrap()
+                .lines
+                .into_iter()
+                .filter(|l| l.verdict != Verdict::Other)
+                .map(|l| (l.path, l.line, l.verdict))
+                .collect()
+        };
+        let this = |p: &str, l: usize| (p.to_string(), l, Verdict::This);
+        assert_eq!(
+            verdicts("Lib/Dict.cs:5"),
+            vec![this("Lib/Node.cs", 6), this("T/DTests.cs", 7)]
+        );
+        assert_eq!(verdicts("Lib/Dict.cs:6"), vec![this("T/DTests.cs", 12)]);
+    }
+
+    #[test]
+    fn foreach_over_a_generic_project_dictionary() {
+        // The element of `Map<Item, Item>` is `KeyValuePair<Item, Item>`, through the base
+        // interface's type parameters.
+        let files = [
+            (
+                "A/Map.cs",
+                "using System.Collections.Generic;\n\
+namespace A;\n\
+public interface IMap<TKey, TValue> : IDictionary<TKey, TValue> { }\n\
+public class Map<TKey, TValue> : IMap<TKey, TValue> { }\n\
+public class Item { public void Run() { } }\n",
+            ),
+            (
+                "A/Use.cs",
+                "namespace A;\n\
+public class Use\n\
+{\n\
+    Map<Item, Item> items;\n\
+    void Each() { foreach (var e in items) { e.Key.Run(); e.Value.Run(); } }\n\
+}\n",
+            ),
+        ];
+        let v = bind_in(&files, "A/Map.cs:5", "Run");
+        assert_eq!(of(&v, Verdict::This), vec![at("A/Use.cs", 5)]);
     }
 }

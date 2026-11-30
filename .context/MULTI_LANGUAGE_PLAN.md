@@ -1099,6 +1099,53 @@ equal to `rfx-step6m`; 1,601 tests pass. On round 1's 16 questions it changes on
   Not tried: a separate group, after the direct tests, for the tests only a
   default-built interface reaches.
 
+### Round 3 losses: four binder fixes (`rfx-step6i`, 2026-11-30, 2.3.1 dev; not blind)
+
+Round 3's costliest S losses (yamldotnet held sessions 5–6) were walk misses:
+`TryAdd` (S 0.84 vs A 0.96, $0.128 vs $0.099; walk recall 0.14) and `CombineHashCodes`
+(walk lists 0 tests; S $0.320 vs A $0.231). Found on held questions, so the held scores
+below are **not blind**. Each fix is a general C# rule:
+
+1. A dotted type name (`Helpers.OrderedDictionary<…>`) resolves in the enclosing
+   namespaces and through a `using` alias (`dotted_type`).
+2. `foreach` over a generic project collection maps the use's type arguments through its
+   bases (`OrderedDictionary<YamlNode, YamlNode>` → `KeyValuePair<YamlNode, YamlNode>`).
+   Fix 1 alone lowered held `--at` 0.970 → 0.965 (`entry.Key` became `Object`).
+3. A collection initializer (`new T { a, { k, v } }`) calls `T.Add` without naming it
+   (`implicit_words("Add") = ["new"]`, `initializer_adds`).
+4. An unqualified call in a class with a base type outside the project is `possible`
+   only when the target can take it (arity; an extension method counts its `this`) and
+   the target's type has that outside base. Else it is another method:
+   `TagDirectiveCollection` (a `KeyedCollection`) calls its own `Add(x)`, which made
+   `OrderedDictionary.Add` a hub with 24 wrong tests after fix 1.
+
+| score | base `rfx-step6h2` | `rfx-step6i` |
+| --- | --- | --- |
+| tune `--at` site F1 / recall | 1.000 / 1.000 | 1.000 / 1.000 (possible lines 14 → 10) |
+| held `--at` site F1 / recall | 0.970 / 0.968 | **0.974 / 0.974** (possible lines 21 → 17) |
+| tune walk recall / F1, ≤ 60 | 0.968 / 0.684 | 0.968 / 0.684 |
+| held walk recall / F1, ≤ 60 | 0.959 / 0.624 | **0.977 / 0.622** |
+| held likely-first F1, ≤ 60 | 0.651 | 0.653 |
+
+`TryAdd`: recall 0.14 → 1.00 (21 wanted; 258 listed). 8 C# unit tests pass (2 new:
+`collection_initializers_call_add`, `foreach_over_a_generic_project_dictionary`).
+
+- **Tried and reverted:** count only real creations in `creators` (`new R`, `R.X`,
+  `typeof(R)`; a parameter type creates nothing), and end the chain at a constructor
+  that keeps no field of the dispatch type. Tune walk recall (≤ 60) 0.968 → 0.935,
+  held 0.977 → 0.967; `OnDeserialization` 19 → 0 tests (`state.Get<AliasState>()`
+  creates through a type argument). Precision did not improve.
+- **Not decidable by a static rule** (each costs every arm the same, or only S a little):
+  `IsOptionType` (39 wanted, 235 listed) runs only for a generic type
+  (`t.IsGenericType && IsOptionType(t)`); the `IYamlConvertible.Read` path reaches
+  objects `Activator` makes, behind `typeof(IYamlConvertible).IsAssignableFrom(…)`;
+  `CombineHashCodes` runs only when a hash container calls a node's `GetHashCode`.
+- **No fresh C# questions left.** yamldotnet's 5–30-hit pool is used up. `ml_keys.py
+  --hits 31-120` (new) gives 26 candidates and 9 questions with 1–60 tests
+  (`tasks/ml_tests_keys_yamldotnet_wide.json`), 6 of them near copies (4
+  `WithTypeConverter` overloads, 1-test `Contains` / `TryGetValue`). A fair C# round
+  needs a second corpus.
+
 ## Step 6d: PHP L2 and L3 (started 2026-11-27, 2.3.1 dev)
 
 ### Corpus and keys (`ml_keys.py`, `ml/phpkeys.php`, 2026-11-27)
@@ -1536,6 +1583,31 @@ trials added the two `consume_stream` tests, which the walk reaches through
 vs A 0.930 (+0.003), L 0.919; S cost 0.90× A (per session 1.06, 0.87, 0.94, 0.70), L
 1.03×. **C: L2 and L3 landed; D5 not met (accuracy at parity, cost 0.90×)**. The best
 step-6 result so far (PHP, C# and Ruby: cost at parity). Arm L made 0 LSP calls.
+
+### Live round 3: held sessions 5–6 (16 new questions), `rfx-step6i`, 6 trials per arm (2026-11-30, 10:33–10:44 EST)
+
+`results-sessions/sonnet55-c-tests3`; pooled: `results-sessions/sonnet55-c-pooled3`.
+C code as `rfx-step6f2` (held walk ≤ 60 unchanged: recall 0.982, likely-first F1 0.729).
+Gate stated before the run: D5 on the pooled rounds 1–3, round 3 reported alone too.
+
+| round | A acc | L acc | S acc | S cost vs A | L cost vs A |
+| --- | --- | --- | --- | --- | --- |
+| 3 (sessions 5–6) | 0.949 | 0.972 | **0.975** | 0.87× | 0.93× |
+| pooled 1–3 (36 sessions per arm) | 0.937 | 0.937 | **0.947** | 0.90× | 1.03× |
+
+- **D5 not met** for C: round 3 misses the cost side by 0.02× (+0.026 accuracy);
+  pooled 0.90× at +0.010. By mean session cost S is 0.82× A ($0.736 vs $0.901), but the
+  gate is the median of per-session medians.
+- S's one loss: `nghttp2_stream_detach_item` (13 wanted, walk 128): S 0.66 vs A 0.92.
+  One trial copied all 128 tests; the other five added 5–11 `submit_data` tests that
+  reach the target only if a callback returns `NGHTTP2_ERR_TEMPORAL_CALLBACK_FAILURE`
+  (an input guard).
+- S costs more than A on the easy questions (session 5: 1–7 tests each), e.g.
+  `nghttp2_frame_origin_free` $0.113 vs $0.065, with `likely` naming exactly the 4
+  wanted tests. The walk's text is 7–12 KB there (20 guard lines, 137 grouped tests;
+  `--json` 15–17 KB, which S often asks for), and S still checks the list with grep.
+  Its wins are the hard ones (`nghttp2_hd_decode_length`: S 1.00 at $0.029, A 0.36 at
+  $0.308). Arm L made 0 LSP calls again.
 
 ## Step 6g: C++ L2 and L3 (started 2026-11-29, 2.3.1 dev)
 

@@ -262,9 +262,16 @@ Open follow-ups (2026-11-10):
   through compile-time `const` initializers); fixed (general), then rounds 2–3
   (`rfx-step6h2`, held sessions 1–6): S 0.994 vs A 0.953, L 0.951, S cost 0.66× A:
   **D5 met** (fresh sessions alone: 0.58× at +0.037, 0.76× at +0.016).
-- **next — the near misses of step 6** (2026-11-30): D5 is met for Go, TypeScript, Java
-  and Zig; not for Python, Kotlin, C#, PHP, Ruby, C and C++. Closest first: C# (missed
-  by 0.01×), then C (round 2: 0.82× at −0.002; pooled 0.90× at parity).
+- **in progress — the near misses of step 6** (2026-11-30): D5 is met for Go, TypeScript,
+  Java and Zig; not for Python, Kotlin, C#, PHP, Ruby, C and C++. Closest first: C#
+  (missed by 0.01× in round 1; round 3 1.01× at +0.023), then C (round 2: 0.82× at
+  −0.002; pooled 0.90× at parity).
+  - C#: four binder fixes from round 3's losses (uncommitted, `src/bind/csharp.rs`; held
+    walk recall ≤ 60 0.959 → 0.977, not blind). See MULTI_LANGUAGE_PLAN.md step 6c,
+    "Round 3 losses". No fresh C# questions are left: a new round needs a second corpus.
+  - C: round 3 (2026-11-30, held sessions 5–6): S 0.87× A at +0.026 accuracy. Pooled
+    rounds 1–3: 0.90× at +0.010 (mean session cost 0.82×). **D5 not met.** S loses on
+    easy questions: the walk text (7–12 KB) and a grep check cost more than A's grep.
 
 ---
 
