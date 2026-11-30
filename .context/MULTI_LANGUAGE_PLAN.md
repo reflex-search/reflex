@@ -1302,6 +1302,8 @@ cost is API-equivalent plan usage, ratio = median of per-session medians:
   A's cost; the other 8: S 0.984 vs 0.951 at 0.90×. Round 1 (old text), past 50: S
   0.784 vs 0.866 at 0.77×.
 - Arm L made 0 LSP calls in every PHP and C# round.
+- PHP round 3 (2026-11-30, walk trim): S 0.978 vs A 0.938 at 0.95×; pooled 1–3 0.95× at
+  +0.022. See step 6f, "Walk trim: Ruby round 3, PHP round 3, Rust check".
 
 ## Step 6e: Ruby L2 and L3 (started 2026-11-28, 2.3.1 dev)
 
@@ -1465,6 +1467,9 @@ not tuned.
 A (per session 1.02, 1.02, 1.05, 1.05), L 0.96×. **Ruby: L2 and L3 landed; D5 not met
 (accuracy up, cost at parity)**, as PHP and C#. Arm L made 0 LSP calls in both rounds.
 
+Round 3 (2026-11-30, walk trim): S 0.964 vs A 0.845 at 1.21×; pooled 1–3 1.03× at
++0.072. See step 6f, "Walk trim: Ruby round 3, PHP round 3, Rust check".
+
 ## Step 6f: C L2 and L3 (started 2026-11-29, 2.3.1 dev)
 
 ### Corpus and keys (`ml_keys.py`, `ml/ckeys.py`, `ml/c/rfx_probe.c`, 2026-11-29)
@@ -1608,6 +1613,86 @@ Gate stated before the run: D5 on the pooled rounds 1–3, round 3 reported alon
   `--json` 15–17 KB, which S often asks for), and S still checks the list with grep.
   Its wins are the hard ones (`nghttp2_hd_decode_length`: S 1.00 at $0.029, A 0.36 at
   $0.308). Arm L made 0 LSP calls again.
+- Correction (2026-11-30): the walk text is not what makes S lose there. S's tool
+  output per session is 81 KB (walk 45, file reads 28, grep 12), A's 74 KB (file
+  reads 61, grep 27.5). S's first-turn context is 17.5K tokens, A's 20.0K. S wins by
+  taking fewer turns, and loses where it takes as many as A.
+
+### Walk trim: names only for the `likely` tests (`rfx-step6j`, 2026-11-30, 2.3.1 dev; uncommitted)
+
+When a walk has a `likely` list, the text (`src/cli/tools.rs` `walk_text`) keeps the
+test names of the likely tests only. Every other grouped test shows its line only. The
+header says so: `names for the likely tests only, --json has all`. `--json` is
+unchanged. Names were 70–75 % of the grouped list, and each walk stays in the
+session's context for every later turn.
+
+Mean walk text per call, tune ≤ 60 (`rfx-step6i` → `rfx-step6j`):
+
+| corpus | before | after | change |
+| --- | --- | --- | --- |
+| nghttp2 (C) | 6.00 KB | 4.37 KB | −27 % |
+| YamlDotNet (C#) | 8.37 KB | 7.43 KB | −11 % |
+| commonmark (PHP) | 11.15 KB | 9.36 KB | −16 % |
+| liquid (Ruby) | 3.58 KB | 2.53 KB | −29 % |
+| zigimg | 4.55 KB | 3.54 KB | −22 % |
+
+Rust byte gate (`gate1b.py`, ripgrep + tokio + delta): 938 runs, 40 differ, all of them
+text runs with `--tests`; no `--json` run changed. Suite: 1651 passed, 0 failed.
+
+### Live round 4: held sessions 7–8 (16 new questions), `rfx-step6j`, 6 trials per arm (2026-11-30, 17:27–17:49 EST)
+
+`results-sessions/sonnet55-c-tests4`; pooled: `results-sessions/sonnet55-c-pooled4`.
+Gate stated before the run: D5 on round 4 alone, pooled rounds 1–4 reported too; S's
+walk text per session below round 3's 45 KB.
+
+| round | A acc | L acc | S acc | S cost vs A | L cost vs A |
+| --- | --- | --- | --- | --- | --- |
+| 4 (sessions 7–8) | 0.935 | 0.944 | **0.958** | **0.76×** | 1.00× |
+| pooled 1–4 (48 sessions per arm) | 0.936 | 0.939 | **0.950** | 0.90× | 1.01× |
+
+- **Round 4 alone meets D5** (0.76× at +0.023). **Pooled 1–4 does not** (0.90× at
+  +0.014; pooled 1–3 was 0.90× too).
+- The trim does not explain round 4's number. S/A cost per session over the 8 sessions:
+  1.06, 0.87, 0.94, 0.70, 1.25, 0.50, 0.56, 0.95. Question mix moves a 2-session round
+  by more than any text change.
+- The trim's own effect: S's 104 round-4 walk calls, replayed on both binaries, are
+  607.0 KB with the old text and 466.6 KB with the new (−23 %; 50.6 → 38.9 KB per
+  session). Observed walk text per session: 41.0 KB (round 3: 45.1 KB, other
+  questions). Estimated from the transcripts (each saved byte re-read on every later
+  turn): 2.8–6.4 % of S's weighted tokens per trial, median 4.8 %.
+- S did not ask for `--json` more: 8 % of walk calls (rounds 1–2: 1–2 %, round 3: 30 %).
+- S is below A on 3 of 16 questions (`nghttp2_hd_huff_decode` 0.93 vs 0.95,
+  `nghttp2_time_now_sec` 0.81 vs 0.86, `nghttp2_hd_entry_free` 0.88 vs 0.92), all at
+  lower cost (e.g. $0.315 vs $0.755). Arm L made 0 LSP calls again.
+
+### Walk trim: Ruby round 3, PHP round 3, Rust check (`rfx-step6j`, 2026-11-30, 17:55–18:39 EST)
+
+Sonnet 5.5, 6 trials per arm. Results: `results-sessions/sonnet55-rb-tests3`,
+`sonnet55-php-tests3`, `sonnet55-rust-check6k`; pooled `sonnet55-rb-pooled3`,
+`sonnet55-php-pooled3`. Gates stated before the run: D5 on each round alone, pooled
+rounds 1–3 reported too; the Rust check (questions already used, not blind) must keep
+S's accuracy and its cost ratio near `sonnet55-rust-check6p` (old text: 0.87× at 0.983).
+
+| round | A acc | L acc | S acc | S cost vs A | per session |
+| --- | --- | --- | --- | --- | --- |
+| Ruby 3 (liquid sessions 5–6, 13 questions) | 0.845 | 0.893 | **0.964** | 1.21× | 1.42, 1.01 |
+| Ruby pooled 1–3 | 0.883 | 0.891 | **0.955** | 1.03× | 1.02, 1.02, 1.05, 1.05, 1.42, 1.01 |
+| PHP 3 (commonmark sessions 5–6) | 0.938 | 0.840 | **0.978** | 0.95× | 1.01, 0.89 |
+| PHP pooled 1–3 | 0.921 | 0.895 | **0.943** | 0.95× | 0.84, 0.83, 1.06, 1.10, 1.01, 0.89 |
+| Rust check (ripgrep + tokio, A and S) | 0.971 | — | **0.986** | 0.88× | 0.92, 0.84 |
+
+- **D5 not met** on Ruby (+0.119 at 1.21×; pooled +0.072 at 1.03×) or PHP (+0.040 at
+  0.95×; pooled +0.022 at 0.95×). The Rust check holds (0.88× at +0.015; old text 0.87×
+  at +0.052, with A 0.931 then, 0.971 now).
+- Ruby session 5 (1.42×), per session: S greps as much as A (71 vs 74 KB) and adds the
+  walk (43 KB) and twice A's file reads (58 vs 24 KB). It checks the walk instead of
+  trusting it. Three of its 8 walks are weak (held scores, `rfx-step6j`; not tuned):
+  `add_filters` 680 tests for 23 wanted (F1 0.07), `remove_blank_strings` 279 for 47
+  (recall 0.89, F1 0.26), `to_integer` (RangeLookup) 0 for 6 (recall 0.00). A answers
+  those fast and short (0.76–0.85); S reaches 0.97–1.00 at 1.3–2× A's cost.
+- The trim does not move a language past D5 by itself: its saving (about 5 %) is
+  smaller than each miss. What is left in Ruby and PHP is the walk's precision on hub
+  functions (every render goes through them) and its recall gaps.
 
 ## Step 6g: C++ L2 and L3 (started 2026-11-29, 2.3.1 dev)
 

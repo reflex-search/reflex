@@ -530,16 +530,32 @@ fn walk_text(data: &Value) -> String {
     }
     if let Some(t) = tests {
         let chains = data["chains"].as_object();
+        // With a `likely` list, only its tests keep their names: the names were 70–75 %
+        // of the text, and each walk stays in the session's context for every later
+        // turn (nghttp2 tune: 28 % fewer bytes). `--json` still has every name.
+        let likely = data["likely"].as_object();
+        let named = |path: &str, line: &Value| {
+            likely.is_none_or(|l| {
+                l.get(path)
+                    .and_then(Value::as_array)
+                    .is_some_and(|ls| ls.contains(line))
+            })
+        };
         type Group = std::collections::BTreeMap<String, Vec<String>>;
         let mut groups: std::collections::BTreeMap<String, Group> = Default::default();
         for (path, rows) in t {
             for r in rows.as_array().into_iter().flatten() {
+                let row = if named(path, &r[0]) {
+                    format!("{} {}", r[0], s(&r[1]))
+                } else {
+                    r[0].to_string()
+                };
                 groups
                     .entry(s(&r[3]))
                     .or_default()
                     .entry(path.clone())
                     .or_default()
-                    .push(format!("{} {}", r[0], s(&r[1])));
+                    .push(row);
             }
         }
         let chain = |at: &str| -> Vec<String> {
@@ -554,7 +570,11 @@ fn walk_text(data: &Value) -> String {
             .map(|at| (chain(at).len(), at.clone()))
             .collect();
         order.sort();
-        out.push_str("tests, grouped by the function they call (FN PATH:LINE -> ... -> target):\n");
+        out.push_str(if likely.is_some() {
+            "tests, grouped by the function they call (FN PATH:LINE -> ... -> target; names for the likely tests only, --json has all):\n"
+        } else {
+            "tests, grouped by the function they call (FN PATH:LINE -> ... -> target):\n"
+        });
         for (_, at) in order {
             let names = chain(&at);
             match names.split_first() {
@@ -761,5 +781,23 @@ mod tests {
         );
         let no_def = json!({"definition": null, "references": []});
         assert_eq!(refs_text(&no_def, false), "");
+    }
+
+    #[test]
+    fn walk_text_names_only_the_likely_tests_when_there_are_some() {
+        let mut data = json!({
+            "definition": {"path": "lib/a.c", "line": 5, "kind": "Function", "symbol": "f"},
+            "tests": {"t/a.c": [[10, "test_one", "f", "lib/a.c:5"], [20, "test_two", "f", "lib/a.c:5"]]},
+            "test_count": 2,
+            "functions": [],
+        });
+        let all = walk_text(&data);
+        assert!(all.contains("  t/a.c: 10 test_one, 20 test_two\n"), "{all}");
+        data["likely"] = json!({"t/a.c": [20]});
+        data["likely_words"] = json!(["f"]);
+        data["likely_count"] = json!(1);
+        let some = walk_text(&data);
+        assert!(some.contains("  t/a.c: 10, 20 test_two\n"), "{some}");
+        assert!(some.contains("names for the likely tests only"), "{some}");
     }
 }

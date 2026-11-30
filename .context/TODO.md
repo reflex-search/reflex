@@ -266,12 +266,22 @@ Open follow-ups (2026-11-10):
   Java and Zig; not for Python, Kotlin, C#, PHP, Ruby, C and C++. Closest first: C#
   (missed by 0.01× in round 1; round 3 1.01× at +0.023), then C (round 2: 0.82× at
   −0.002; pooled 0.90× at parity).
-  - C#: four binder fixes from round 3's losses (uncommitted, `src/bind/csharp.rs`; held
+  - C#: four binder fixes from round 3's losses (d15ece2, `src/bind/csharp.rs`; held
     walk recall ≤ 60 0.959 → 0.977, not blind). See MULTI_LANGUAGE_PLAN.md step 6c,
     "Round 3 losses". No fresh C# questions are left: a new round needs a second corpus.
   - C: round 3 (2026-11-30, held sessions 5–6): S 0.87× A at +0.026 accuracy. Pooled
-    rounds 1–3: 0.90× at +0.010 (mean session cost 0.82×). **D5 not met.** S loses on
-    easy questions: the walk text (7–12 KB) and a grep check cost more than A's grep.
+    rounds 1–3: 0.90× at +0.010 (mean session cost 0.82×). S's tool output per session
+    is about A's (81 vs 74 KB); S wins by taking fewer turns.
+  - Walk trim (uncommitted, `src/cli/tools.rs`): with a `likely` list, only the likely
+    tests keep their names in the text. Walk text −11 to −29 % per corpus; `--json`
+    unchanged. C round 4 (held sessions 7–8, `rfx-step6j`): S 0.76× A at +0.023, **D5
+    met for the round**; pooled rounds 1–4: 0.90× at +0.014, **D5 not met**. The trim
+    is worth about 5 % of S's weighted tokens (estimate); session spread (0.50–1.25×)
+    is far larger. See MULTI_LANGUAGE_PLAN.md step 6f, "Live round 4".
+  - Same binary, 2026-11-30: Ruby round 3 S 1.21× A at +0.119 (pooled 1–3 1.03× at
+    +0.072), PHP round 3 0.95× at +0.040 (pooled 0.95× at +0.022): **D5 not met**.
+    Rust check 0.88× at +0.015 (old text 0.87×): no regression. Ruby's cost: weak walks
+    on hub functions (`add_filters` 680 tests for 23) that S checks with grep and reads.
 
 ---
 
