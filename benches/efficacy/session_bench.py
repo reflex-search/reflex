@@ -75,7 +75,9 @@ SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "sr
           "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
           "yamldotnet": ".", "commonmark": ".", "liquid": ".",
           # C (step 6f): the tests questions name tests/ (src/ holds the C++ apps' tests).
-          "nghttp2": "tests"}
+          "nghttp2": "tests",
+          # C++ (step 6g): gtest files sit next to the code (db/db_test.cc).
+          "leveldb": "."}
 # A TypeScript test: an `it(…)` / `test(…)` call (`it.each(t)("x", fn)`, `test.skip(…)`).
 TS_TEST_START = re.compile(r"^\s*(it|test|specify)\b[\w.]*\s*[(`]")
 # Where `run` writes transcripts; set SESSION_BENCH_RESULTS to run two waves at once.
@@ -530,6 +532,8 @@ def tests_prompt(key: dict, scope: str) -> str:
         "ruby": ("(a minitest `def test_…` method; a test a base class or module defines counts "
                  "once, at its line there) by the line of its `def`"),
         "c": "(a `void test_…(void)` function that a munit suite lists) by the line of its name",
+        "cpp": ("(a googletest `TEST`, `TEST_F` or `TEST_P` macro; a parameterized test counts "
+                "once) by the line of that macro"),
     }[key.get("lang", "rust")]
     return (f"I plan to change the function `{key['name']}` defined at `{key['where']}`. Which "
             f"unit tests under {where} run it, directly or through other functions? List each "
@@ -592,6 +596,8 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
         return grade_py_tests(want, ans, tree, RB_DEF)
     if step.get("key", {}).get("lang") == "c":
         return grade_py_tests(want, ans, tree, C_DEF)
+    if step.get("key", {}).get("lang") == "cpp":
+        return grade_cpp_tests(want, ans, tree)
     if step.get("key", {}).get("lang") == "java":
         return grade_java_tests(want, ans, tree)
     if step.get("key", {}).get("lang") == "kotlin":
@@ -645,6 +651,48 @@ PY_DEF = re.compile(r"^(\s*)(?:async\s+)?def\s+(\w+)")
 RB_DEF = re.compile(r"^(\s*)def\s+(?:self\.)?([\w?!]+)")
 # A C test: `void test_x(void) {` at column 0; its body is indented.
 C_DEF = re.compile(r"^(\s*)(?:static\s+)?void\s+(test_\w+)\s*\(")
+
+
+CPP_TEST = re.compile(r"^(TEST|TEST_F|TEST_P|TYPED_TEST|TYPED_TEST_P)\s*\(")
+
+
+def grade_cpp_tests(want: set[str], ans, tree: Path) -> float:
+    """F1 for a C++ tests question. A test is its gtest macro line (`TEST_F(DBTest, Get)
+    {`, the line `TestInfo::line()` names). A line inside a test's body counts as that
+    test. Files the key's build does not compile (`CPP_UNBUILT`: `issues/`,
+    `fault_injection_test.cc` …) never run, so they count neither way."""
+    from score_ml_at import CPP_UNBUILT
+    files: dict[str, list[str]] = {}
+    got = set()
+    for a in ans if isinstance(ans, list) else []:
+        loc = norm_loc(a)
+        if ":" not in loc:
+            continue
+        path, line = loc.rsplit(":", 1)
+        if path.startswith(CPP_UNBUILT):
+            continue
+        if path not in files:
+            try:
+                files[path] = (tree / path).read_text(errors="replace").split("\n")
+            except OSError:
+                files[path] = []
+        lines, n = files[path], int(line)
+        if f"{path}:{n}" in want or not lines or not 0 < n <= len(lines):
+            got.add(f"{path}:{n}")
+            continue
+        # Up to the macro; a `}` in column 0 above the line closes another body first.
+        for k in range(n, 0, -1):
+            t = lines[k - 1]
+            if CPP_TEST.match(t):
+                n = k
+                break
+            if k < n and t.startswith("}"):
+                break
+        got.add(f"{path}:{n}")
+    if not want and not got:
+        return 1.0
+    tp = len(want & got)
+    return 0.0 if tp == 0 else 2 * tp / (len(got) + len(want))
 
 
 def grade_py_tests(want: set[str], ans, tree: Path, def_re: re.Pattern = PY_DEF) -> float:

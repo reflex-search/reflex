@@ -15,6 +15,7 @@
 //! - `php`: the PHP spec (L1 from its table, L2, L3).
 //! - `ruby`: the Ruby spec (L1 from its table, L2, L3), with `ruby_core` (core method names).
 //! - `c`: the C spec (L1 from its table, L2 by linkage, L3).
+//! - `cpp`: the C++ spec (L1 from its table, L2 by class and namespace, L3 with gtest fixtures).
 //! - `table`: L1 for the other languages with a grammar, from a table per language.
 //! - `walk`: the `tests` walk, on top of a spec.
 //!
@@ -22,6 +23,7 @@
 //! file's language.
 
 mod c;
+mod cpp;
 mod csharp;
 mod go;
 mod java;
@@ -101,7 +103,7 @@ pub trait Spec: Sync {
     ) -> Result<Binding> {
         let (at_path, _) = parse_at(at)?;
         bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby and C definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C and C++ definitions can be bound for now ({at_path})"
         )
     }
 
@@ -241,9 +243,48 @@ pub trait Spec: Sync {
     }
 }
 
-/// The spec for a file, by its language; None when the language has none yet.
-pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
-    match Language::from_path(Path::new(path)) {
+/// A file's language for bind: [`Language::from_path`], with a `.h` file's bytes read
+/// ([`Language::from_path_and_content`]: a C++ header is C++). The verdict is cached per
+/// file until its size or mtime changes.
+pub fn lang_of(root: &Path, path: &str) -> Language {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+    type Stamp = (Option<std::time::SystemTime>, u64);
+    thread_local! {
+        static HEADERS: RefCell<HashMap<PathBuf, (Stamp, Language)>> = RefCell::new(HashMap::new());
+    }
+    let lang = Language::from_path(Path::new(path));
+    if lang != Language::C || !path.ends_with(".h") {
+        return lang;
+    }
+    let full = root.join(path);
+    let meta = std::fs::metadata(&full).ok();
+    let stamp: Stamp = (
+        meta.as_ref().and_then(|m| m.modified().ok()),
+        meta.as_ref().map_or(0, |m| m.len()),
+    );
+    HEADERS.with(|h| {
+        if let Some(&(s, l)) = h.borrow().get(&full)
+            && s == stamp
+        {
+            return l;
+        }
+        let l = std::fs::read(&full)
+            .map(|b| Language::from_path_and_content(Path::new(path), &b))
+            .unwrap_or(lang);
+        let mut h = h.borrow_mut();
+        if h.len() > 20_000 {
+            h.clear();
+        }
+        h.insert(full, (stamp, l));
+        l
+    })
+}
+
+/// The spec for a file, by its language ([`lang_of`]); None when the language has none yet.
+pub fn spec_for(root: &Path, path: &str) -> Option<&'static dyn Spec> {
+    match lang_of(root, path) {
         Language::Rust => Some(&rust::RUST),
         Language::Go => Some(&go::GO),
         Language::Python => Some(&py::PYTHON),
@@ -255,7 +296,7 @@ pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
         Language::PHP => Some(&php::PHP),
         Language::Ruby => Some(&ruby::RUBY),
         Language::C => Some(&c::C),
-        Language::Cpp => Some(&table::CPP),
+        Language::Cpp => Some(&cpp::CPP),
         Language::Zig => Some(&table::ZIG),
         _ => None,
     }
@@ -264,13 +305,14 @@ pub fn spec_for(path: &str) -> Option<&'static dyn Spec> {
 /// Run `f` once per spec on that spec's lines, and put each answer back in input
 /// order. Lines with no spec get `T::default()`.
 fn by_spec<T: Clone + Default>(
+    root: &Path,
     lines: &[(String, usize)],
     f: impl Fn(&dyn Spec, &[(String, usize)]) -> Vec<T>,
 ) -> Vec<T> {
     let mut out = vec![T::default(); lines.len()];
     let mut groups: Vec<(&'static dyn Spec, Vec<usize>)> = Vec::new();
     for (i, (p, _)) in lines.iter().enumerate() {
-        let Some(s) = spec_for(p) else { continue };
+        let Some(s) = spec_for(root, p) else { continue };
         match groups
             .iter_mut()
             .find(|(g, _)| g.language() == s.language())
@@ -291,17 +333,17 @@ fn by_spec<T: Clone + Default>(
 /// [`LineFn`] for each line (default: no spec for its language, or the file cannot be
 /// read).
 pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<LineFn> {
-    by_spec(lines, |s, l| s.enclosing_fns(root, name, l))
+    by_spec(root, lines, |s, l| s.enclosing_fns(root, name, l))
 }
 
 /// [`Spec::in_test_code`] for each line (false: no spec).
 pub fn in_test_code(root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
-    by_spec(lines, |s, l| s.in_test_code(root, l))
+    by_spec(root, lines, |s, l| s.in_test_code(root, l))
 }
 
 /// [`Spec::bodies_name`] for each line (false: no spec).
 pub fn bodies_name(root: &Path, lines: &[(String, usize)], words: &[String]) -> Vec<bool> {
-    by_spec(lines, |s, l| s.bodies_name(root, l, words))
+    by_spec(root, lines, |s, l| s.bodies_name(root, l, words))
 }
 
 /// [`Spec::bodies_name_groups`] for each line (0: no spec).
@@ -310,12 +352,12 @@ pub fn bodies_name_groups(
     lines: &[(String, usize)],
     groups: &[Vec<String>],
 ) -> Vec<u64> {
-    by_spec(lines, |s, l| s.bodies_name_groups(root, l, groups))
+    by_spec(root, lines, |s, l| s.bodies_name_groups(root, l, groups))
 }
 
 /// [`Spec::setup_groups`] for each test (0: no spec).
 pub fn setup_groups(root: &Path, tests: &[(String, usize)], groups: &[Vec<String>]) -> Vec<u64> {
-    by_spec(tests, |s, l| s.setup_groups(root, l, groups))
+    by_spec(root, tests, |s, l| s.setup_groups(root, l, groups))
 }
 
 /// [`Spec::bind`], by the spec of the file at `at`.
@@ -327,10 +369,10 @@ pub fn bind(
     type_defs: &dyn Fn(&str) -> Vec<(String, usize)>,
 ) -> Result<Binding> {
     let (at_path, _) = parse_at(at)?;
-    match spec_for(&at_path) {
+    match spec_for(root, &at_path) {
         Some(s) => s.bind(root, at, name, lines, type_defs),
         None => bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby and C definitions can be bound for now ({at_path})"
+            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C and C++ definitions can be bound for now ({at_path})"
         ),
     }
 }

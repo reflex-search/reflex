@@ -265,6 +265,13 @@ impl ParserFactory {
             return Ok(Vec::new());
         }
 
+        // A C++ header named `.h` (most C++ projects): the C grammar reads its class
+        // bodies as errors and its `namespace x {` as a function.
+        let language = if language == Language::C {
+            Language::from_path_and_content(std::path::Path::new(path), source.as_bytes())
+        } else {
+            language
+        };
         match language {
             Language::Rust => rust::parse(path, source),
             Language::TypeScript => typescript::parse(path, source, language),

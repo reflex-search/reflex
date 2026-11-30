@@ -1536,3 +1536,176 @@ trials added the two `consume_stream` tests, which the walk reaches through
 vs A 0.930 (+0.003), L 0.919; S cost 0.90× A (per session 1.06, 0.87, 0.94, 0.70), L
 1.03×. **C: L2 and L3 landed; D5 not met (accuracy at parity, cost 0.90×)**. The best
 step-6 result so far (PHP, C# and Ruby: cost at parity). Arm L made 0 LSP calls.
+
+## Step 6g: C++ L2 and L3 (started 2026-11-29, 2.3.1 dev)
+
+### L1 fixes first (2026-11-29, uncommitted)
+
+- **`.h` is C++ when its code is.** `Language::from_path` calls every `.h` C; most C++
+  projects (Google, LLVM, Qt) name their headers `.h`. `models::header_is_cpp` reads the
+  code lines (not comments, not `#ifdef __cplusplus` regions): `namespace`, `template <`,
+  `class X : public`, `public:`, `std::`, `#include <vector>` … nghttp2 `lib/` 27/27 C,
+  its `src/` 87/93 C++; leveldb 52 C++, 4 C; glibc 483/483 C. The parser, bind
+  (`bind::lang_of`, cached by mtime), result labels and `--lang c|cpp`
+  (`OpenIndex::file_language`, read only for a `.h` with a match or under a C/C++
+  filter) use it. The walk, freshness and tiers stay path-only (C and C++ are both code).
+  Not yet: the indexer's per-file language (stats, imports: the same `#include` rules).
+- **Export macros.** tree-sitter-cpp reads `class LEVELDB_EXPORT Status { … }` as a
+  function `Status` whose body is the class: every method became a free function and
+  every use in it was `in Status`. `parsers::cpp::grammar_text` blanks an all-caps word
+  between the class key and the name (same bytes, so rows and offsets hold); the symbol
+  parser, the bind table and `--ast` parse that text.
+- **Symbols:** a function returning a pointer or a reference (`Env* NewMemEnv(…)`,
+  `const Slice& Block::Iter::key()`), `a::B::f`, and in-class methods returning one were
+  missing (no `definition` line for `NewMemEnv`).
+- **gtest names:** a test is `Suite.Name` (`TEST_F(EnvTest, ReadWrite)` →
+  `EnvTest.ReadWrite`, the name `--gtest_filter` takes), not `TEST_F`.
+
+### Corpus and keys (`ml_keys.py`, `ml/cppkeys.py`, `ml/cpp/rfx_probe.cc`, 2026-11-29)
+
+- **leveldb** `29465588d3dfdc80fba5e198037582b8fdb5dd60` (1.23-94): 20.1k lines of library
+  code (`db`, `table`, `util`, `helpers`, `include`, `port`), 232 gtest `TEST*` macros
+  (`leveldb_tests`, `env_posix_test`; googletest is a submodule, not in the corpus). GCC
+  16.2, clang 21.1.8. Don't-care: what the build does not compile (upstream comments
+  `fault_injection_test`, `env_test` and `issues/` out of `CMakeLists.txt`; the
+  benchmarks, the Windows port, `port_example.h`, `histogram.*`: `CPP_UNBUILT`).
+- **Callers key** (`cppkeys.py`): clang's JSON AST of every C++ file in the build's
+  `compile_commands.json`. A use is a `DeclRefExpr` or a `MemberExpr`
+  (`referencedMemberDecl`) naming a function, resolved by mangled name (internal linkage
+  in its own file). Prototypes are `decl_sites`; a name a template leaves unresolved is
+  don't-care; a call on a base the definition overrides is a dispatch site (none: the
+  candidates override nothing). A gtest body is named `Suite.Name`. 185 keys, 1,038 sites.
+  Candidates: a method or function alone on its line, written in the text, not an
+  operator, constructor, destructor, override or gtest body, name defined ≤ 6 times,
+  5–30 `rg -w` lines in 2+ files.
+- **Tests key** (`rfx_probe.cc`): the tests built with GCC `-finstrument-functions`
+  (googletest and `/nix/` excluded) and a gtest listener that names the running test
+  (`TestInfo::file()` / `line()`, the `TEST` macro's line). A function is known by its
+  mangled name, an internal one by the debug line (`nm -l`). 1,483 functions reached;
+  167 of 185 probes have tests: 167 steps, 62 with ≤ 60 tests, 32 with ≤ 20 (16:22 EST).
+- Baseline (`rfx-cpp0`, the L1 fixes): plain `refs` site F1 **0.853** tune (88 keys):
+  `DecodeFrom` (`VersionEdit` vs `Footer`) 0.22 / 0.08, `DebugString` 0.08,
+  `CompactRange` 0.20, `RecordReadSample` 0.40. `--at` and the walk error (no C++ spec).
+
+### Gates, stated before the C++ spec exists (2026-11-29)
+
+- **L2 (held, scored once, blind):** `--at` site recall ≥ **0.95**, site F1 ≥ **0.90**,
+  and above plain `refs`.
+- **L3 (held, blind first score reported):** walk recall (≤ 60 tests) ≥ **0.90**.
+- **Live (deciding):** a Sonnet 5.5 round, S vs A and L (clangd), meets D5.
+
+### Results: the C++ spec (`src/bind/cpp.rs`, 2026-11-29, 2.3.1 dev; uncommitted)
+
+The bind resolves a C++ name the way the compiler looks it up, without a build:
+
+- **Classes** by qualified name (`ns::K`, a nested type, the innermost enclosing
+  namespace first, then a base class's nested types). Receivers are typed through
+  locals, parameters, fields, `auto x = …`, `for (x : xs)`, `new`, casts, smart
+  pointers (`unique_ptr<K>`, `shared_ptr`, `scoped_refptr` …), sequences
+  (`vector<K>`, arrays), `std::pair` (`.first` / `.second`) and maps (a loop gives
+  pairs, `m[k]` the value), and file-local aliases (`typedef SkipList<…> Table;` in
+  `MemTable` hides the class `leveldb::Table`; `Alias::f()`).
+- **Methods**: `x.m()` / `x->m()` on a typed receiver; a bare `m()` is `this->m()`, so
+  a virtual one may run an override (`possible`); `K::m()`; arity with default
+  arguments; static methods; a gtest fixture method from its `TEST_F` bodies.
+- **Free functions** by namespace and linkage (an anonymous namespace or `static` is
+  its file's own), `using namespace`, `using ns::f;`, `::ns::f`, and
+  argument-dependent lookup (`RepairDB(name, options->rep)` finds `leveldb::RepairDB`
+  through `leveldb::Options`).
+- **Constructors**: `new K(…)`, `K x(…)`, `K x;`, `K x[n];`, `K(…)`, `K{…}`,
+  `std::make_unique<K>(…)`, `: K(…)` in a derived constructor, a base class, a field of
+  type `K`, by argument count. `--at` on the class line means every construction.
+  A destructor `~K` runs where a `K` is built: the walk searches `K` for it
+  (`MutexLock l(&mu)` unlocks in `~MutexLock`).
+- **Never**: a pointer or reference declaration, a parameter, a return type, a use in
+  `#if 0`, a macro body.
+
+Parser fixes (`parsers::cpp::grammar_text`, same bytes): thread-safety annotations
+(`GUARDED_BY(mu_)`, `EXCLUSIVE_LOCKS_REQUIRED(…)` after a declarator) and a
+preprocessor conditional inside a list (`Limiter(int m) : #if !defined(NDEBUG)
+max_(m), #endif allowed_(m)`) become spaces. The second made one ERROR node of
+`util/env_posix.cc` lines 39–929, so every definition after it was lost. The "most
+vexing parse" `Random rnd(test::RandomSeed());` is a call. L1: `void Harness::Test(…)`
+is a method, not a gtest (a test macro has no return type). The walk: depth 12,
+`hub_by_callers`, 900 functions (as C#); the default depth 8 stopped short of
+`BlockBuilder::Reset`'s tests.
+
+| score | tune (`rfx-cpp9`) | held, blind (`rfx-cpp5`, once, 18:32 EST) | held after fixes (`rfx-cpp9`, not blind) |
+| --- | --- | --- | --- |
+| plain `refs` site F1 | 0.853 | 0.782 | 0.782 |
+| `--at` site F1 | 0.996 | **0.951** | 0.989 |
+| `--at` site recall | 1.000 | **0.947** | 0.989 |
+| `in` caller | 0.994 | 0.950 | 0.989 |
+| walk recall (≤ 60 tests) | 1.000 | **0.952** | 0.961 |
+| walk F1 (≤ 60) | 0.559 | 0.502 | 0.506 |
+| likely-first F1 (≤ 60) | 0.434 | 0.371 | 0.377 |
+| walk recall (all probes) | 1.000 | 0.958 | 0.984 |
+
+**Blind first score: L2 missed by 0.003** (recall 0.947 < 0.95; F1 0.951 ≥ 0.90 and
+above plain 0.782). **L3 met** (0.952 ≥ 0.90). The held misses were general faults,
+fixed after the blind score: the `#if` in an initializer list (3 errors and 3 keys at
+0), the vexing parse (`RandomSeed`, `BytewiseComparator`), destructor qualifiers
+(`DBImpl::~DBImpl`), `std::pair`, class-scoped aliases. Left: `BackgroundThreadMain`
+(reached through a function pointer `std::thread` stores), `Mutex::Unlock` past
+`~MutexLock` (57 uses: a hub, by design), and precision: the key is the tests that ran
+the function, the walk the tests that can reach it (`SSTTableFileName`: 2 run, 96
+reach it through `Open`; most low-F1 probes are error paths under `if (!s.ok())`).
+
+Arm L: clangd 21.1.8 (`plugins/lsp-c` now maps `.cc` / `.cpp` too; for leveldb the
+wrapper writes a C++17 compile database with the build's defines, and reads
+`port/port_config.h` and the googletest headers from
+`/scratch/cache/lsp-c/include-leveldb`). `clangd --check` parses `db/db_test.cc`,
+`table/table_test.cc`, `table/table.cc`, `include/leveldb/db.h` and `db/db_impl.h` with
+0 errors. Sessions: the held probes with ≤ 60 tests (28): `leveldb-session-tests`,
+`-2`, `-3` (8 each) and `-4` (4). Grading (`grade_cpp_tests`): a line in a test's body
+counts as its macro line; files the build does not compile count neither way.
+
+### Live round 1: Sonnet 5.5, held sessions 1–2 (2 × 8 questions), `rfx-step6g1` (`rfx-cpp9`), 6 trials per arm (2026-11-29, 19:04–19:13 EST)
+
+`results-sessions/sonnet55-cpp-tests1`.
+
+| arm | sessions | turns | calls | reflex | grep | lsp | cost $ | acc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 12 | 42 | 34 | 0 | 27 | 0 | 0.913 | 0.879 |
+| L | 12 | 44 | 36 | 0 | 28 | 0 | 0.914 | 0.867 |
+| S | 12 | 38 | 30 | 8 | 16 | 0 | 1.023 | 0.870 |
+
+S cost 0.96× A (per session 1.16, 0.77), weighted 0.92×, turns 0.89×; L 0.98×.
+**D5 not met** (−0.009 at 0.96×). Arm L made 0 LSP calls. The accuracy gaps are single
+trials: S trial 1 scored 0.25 on `AppendEscapedStringTo` (it traced by hand, called the
+walk wrong about `DebugString`, which it is not, and dropped the compaction-logging
+tests: 3 of 21) and 0.00 on `Abandon`; A trial 5 scored 0.09 on `Abandon`. The cost gap
+is the walk's size: on `EncodeKey` (key 16 tests) it lists 101 tests (14 KB); S then
+reads the guards by hand ($0.17 vs A $0.10, same accuracy). leveldb's iterators are
+one virtual hierarchy: a `Get` reaches `Table::InternalGet`'s `iiter->Seek(k)` on an
+`Iterator*`, which may run `MemTableIterator::Seek`. A C# style `dispatch_needs` would
+not cut it: `DB::Open` creates a `MemTableIterator` (log recovery), so every DB test
+names a creator. `BackgroundThreadMain` scores about 0.03 in every arm: its key has 1
+test, because the thread function is entered once per process (a key artifact).
+
+### Live round 2: held sessions 3–4 (12 new questions), `rfx-step6g1`, 6 trials per arm (2026-11-29, 19:17–19:24 EST)
+
+`results-sessions/sonnet55-cpp-tests2`. Same binary as round 1 (no fix between rounds:
+none was general and had a clear expected gain).
+
+| arm | sessions | turns | calls | reflex | grep | lsp | cost $ | acc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 12 | 40 | 34 | 0 | 22 | 0 | 0.829 | 0.936 |
+| L | 12 | 34 | 28 | 0 | 20 | 0 | 0.681 | 0.901 |
+| S | 12 | 32 | 26 | 4 | 16 | 0 | 0.745 | 0.893 |
+
+S cost 0.96× A (per session 0.88, 1.03), weighted 0.90×, turns 0.83×; L 0.88×.
+**D5 not met** (−0.043). S lost on `Clear` (0.81 vs 0.91, every trial),
+`IsBaseLevelForKey` (0.76 vs 0.90) and `FinishCompactionOutputFile` (0.81 vs 0.88).
+On all three the walk lists 96 tests (nearly every test that opens a DB) against keys
+of 7–23: the tests that wrote enough data to start a compaction. That is an input
+condition the static walk cannot decide; both arms guess from the test bodies, with
+answers of the key's size. On `IsBaseLevelForKey`, `TotalCharge` and
+`RecordReadSample` S made no Reflex call (median 4 per session, round 1: 8).
+
+**Pooled, 4 sessions × 6 trials:** S 0.881 vs A 0.907 (−0.026), L 0.884; S cost
+0.96× A (per session 1.16, 0.77, 0.88, 1.03). **C++: L2 and L3 landed offline (L2's
+blind recall missed by 0.003); D5 not met, and accuracy is below A** (the first
+step-6 language below A). leveldb is the hard case for a static walk: one virtual
+iterator hierarchy joins every read path, and most keys turn on how much data a test
+writes. Arm L made 0 LSP calls. `--at` (L2) stays, as for every step-6 language.

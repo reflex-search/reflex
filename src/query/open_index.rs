@@ -107,6 +107,9 @@ pub struct OpenIndex {
     /// Every indexed file's fingerprint, loaded on first use by the freshness walk
     /// (outside git). Dropped with the handle when the index is rewritten.
     fingerprints: OnceLock<Arc<HashMap<String, crate::cache::FileFingerprint>>>,
+    /// The language of each `.h` file asked about (C or C++, by its bytes), so a
+    /// server reads each header once per snapshot.
+    header_langs: Mutex<HashMap<u32, crate::models::Language>>,
 }
 
 impl std::fmt::Debug for OpenIndex {
@@ -156,6 +159,7 @@ impl OpenIndex {
             fingerprint,
             meta: OnceLock::new(),
             fingerprints: OnceLock::new(),
+            header_langs: Mutex::new(HashMap::new()),
         })
     }
 
@@ -234,6 +238,36 @@ impl OpenIndex {
             map
         });
         map.get(normalized).copied()
+    }
+
+    /// The language of a live file: [`Language::from_path`], except a `.h` file whose
+    /// code is C++ ([`Language::from_path_and_content`]). Only a `.h` file is read, once
+    /// per handle. Results and `--lang` use it, so a C++ header is `cpp` everywhere.
+    ///
+    /// [`Language::from_path`]: crate::models::Language::from_path
+    /// [`Language::from_path_and_content`]: crate::models::Language::from_path_and_content
+    pub fn file_language(&self, file_id: u32, path: &Path) -> crate::models::Language {
+        use crate::models::Language;
+        let lang = Language::from_path(path);
+        if lang != Language::C || path.extension().is_none_or(|e| e != "h") {
+            return lang;
+        }
+        if let Some(l) = self
+            .header_langs
+            .lock()
+            .ok()
+            .and_then(|m| m.get(&file_id).copied())
+        {
+            return l;
+        }
+        let Ok(text) = self.snapshot.get_file_content(file_id) else {
+            return lang;
+        };
+        let l = Language::from_path_and_content(path, text.as_bytes());
+        if let Ok(mut m) = self.header_langs.lock() {
+            m.insert(file_id, l);
+        }
+        l
     }
 
     /// Path for a store file id, without a leading `./`.

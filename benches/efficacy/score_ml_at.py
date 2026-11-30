@@ -44,7 +44,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
-          "yamldotnet": ".", "commonmark": ".", "liquid": ".", "nghttp2": "."}
+          "yamldotnet": ".", "commonmark": ".", "liquid": ".", "nghttp2": ".", "leveldb": "."}
 JAVA_CARE = ("src/main/java/", "src/test/java/")
 # kotlinpoet: the JVM target's sources and Kotlin tests (the key's `count`); the JS and
 # Wasm sources, the Java tests and the interop modules are don't-care.
@@ -64,6 +64,11 @@ RB_CARE = ("lib/", "test/")
 # nghttp2: the library and its munit tests (the key's `count`, from clang); the C++
 # apps in src/, the examples and the bindings are don't-care (not in the key's build).
 C_CARE = ("lib/", "tests/")
+# leveldb: what its build compiles (the key's clang ASTs) and the headers that reads.
+# Upstream comments five tests out of CMakeLists.txt (fault_injection, env, issues/);
+# the benchmarks, the Windows port and port_example.h are not built: don't-care.
+CPP_UNBUILT = ("benchmarks/", "issues/", "db/fault_injection_test.cc", "util/env_test.cc", "util/env_windows",
+               "util/windows_logger.h", "util/histogram.", "port/port_example.h", "port/port_config.h.in")
 TS_TEST = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
 
 
@@ -126,7 +131,8 @@ def main() -> None:
                 "csharp": lambda f: f.startswith(CS_CARE),
                 "php": lambda f: f.startswith(PHP_CARE),
                 "ruby": lambda f: f.startswith(RB_CARE),
-                "c": lambda f: f.startswith(C_CARE)}.get(k["lang"], lambda f: True)
+                "c": lambda f: f.startswith(C_CARE),
+                "cpp": lambda f: not f.startswith(CPP_UNBUILT)}.get(k["lang"], lambda f: True)
         # A runtime site that does not name the function (`f.send(m)`, a bare `super`)
         # is a real call: found or not, it is don't-care, like a dispatch site.
         # C: a prototype (`decl_sites`) is a line a signature change touches but no use:
@@ -151,7 +157,9 @@ def main() -> None:
                 callers = {r["in"] for r in at.get("references", []) if r.get("in") and lib(loc(r))}
                 want_callers = {c for s, c in k.get("site_callers", {}).items() if c and lib(s)}
             else:
-                callers = {r["in"] for r in at.get("references", []) if r.get("in")}
+                # C++: the key's callers come from the files the build compiles.
+                callers = {r["in"] for r in at.get("references", [])
+                           if r.get("in") and (k["lang"] != "cpp" or care(loc(r)))}
                 want_callers = set(k["callers"])
             row = dict(k=k, plain=f1(plain_sites, want), at=f1(got, want), poss=f1(got | pos, want),
                        callers=f1(callers, want_callers), got=got, pos=pos,

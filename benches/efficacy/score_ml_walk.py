@@ -25,7 +25,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from score_ml_at import HERE, SCOPES, f1, go_ignored, half
+from score_ml_at import CPP_UNBUILT, HERE, SCOPES, f1, go_ignored, half
 
 
 def walk(rfx: str, tree: Path, name: str, scope: str, at: str) -> dict:
@@ -65,6 +65,8 @@ def main() -> None:
         secs = time.monotonic() - t0
         got = {f"{p}:{r[0]}" for p, rs in d.get("tests", {}).items() for r in rs}
         got = {g for g in got if g.rsplit(":", 1)[0] not in ign}
+        if k["lang"] == "cpp":
+            got = {g for g in got if not g.startswith(CPP_UNBUILT)}
         lk = {f"{p}:{l}" for p, ls in d.get("likely", {}).items() for l in ls} or got
         row = dict(k=k, recall=len(got & want) / len(want), f1=f1(got, want), likely=f1(lk, want),
                    got=got, want=want, secs=secs, error=d.get("error"))

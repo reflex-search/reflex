@@ -1,0 +1,6038 @@
+{
+ "keys": [
+  {
+   "repo": "leveldb",
+   "name": "EncodeVarint32",
+   "where": "util/coding.cc:21",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/dbformat.cc:127",
+    "db/memtable.cc:91",
+    "db/memtable.cc:96",
+    "util/coding.cc:51"
+   ],
+   "callers": [
+    "Add",
+    "LookupKey",
+    "PutVarint32"
+   ],
+   "site_callers": {
+    "db/dbformat.cc:127": "LookupKey",
+    "db/memtable.cc:91": "Add",
+    "db/memtable.cc:96": "Add",
+    "util/coding.cc:51": "PutVarint32"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:48"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "GetVarint64Ptr",
+   "where": "util/coding.cc:116",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/coding.cc:136",
+    "util/coding_test.cc:125",
+    "util/coding_test.cc:156",
+    "util/coding_test.cc:166",
+    "util/coding_test.cc:168"
+   ],
+   "callers": [
+    "Coding.Varint64",
+    "Coding.Varint64Overflow",
+    "Coding.Varint64Truncation",
+    "GetVarint64"
+   ],
+   "site_callers": {
+    "util/coding.cc:136": "GetVarint64",
+    "util/coding_test.cc:125": "Coding.Varint64",
+    "util/coding_test.cc:156": "Coding.Varint64Overflow",
+    "util/coding_test.cc:166": "Coding.Varint64Truncation",
+    "util/coding_test.cc:168": "Coding.Varint64Truncation"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:40"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Usage",
+   "where": "db/leveldbutil.cc:41",
+   "recv": "",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/leveldbutil.cc:52",
+    "db/leveldbutil.cc:59"
+   ],
+   "callers": [
+    "main"
+   ],
+   "site_callers": {
+    "db/leveldbutil.cc:52": "main",
+    "db/leveldbutil.cc:59": "main"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "DeleteDir",
+   "where": "util/env.cc:26",
+   "recv": "Env",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/env.cc:25"
+   ],
+   "callers": [
+    "RemoveDir"
+   ],
+   "site_callers": {
+    "util/env.cc:25": "RemoveDir"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/env.h:162"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "RandomSeed",
+   "where": "util/testutil.h:28",
+   "recv": "test",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_test.cc:1553",
+    "db/db_test.cc:2293",
+    "db/skiplist_test.cc:291",
+    "db/skiplist_test.cc:343",
+    "table/table_test.cc:617",
+    "table/table_test.cc:670",
+    "table/table_test.cc:679",
+    "table/table_test.cc:688",
+    "table/table_test.cc:699",
+    "table/table_test.cc:708",
+    "table/table_test.cc:726"
+   ],
+   "callers": [
+    "DBTest.Fflush_Issue474",
+    "DBTest.Randomized",
+    "Harness.Empty",
+    "Harness.Randomized",
+    "Harness.RandomizedLongDB",
+    "Harness.SimpleEmptyKey",
+    "Harness.SimpleMulti",
+    "Harness.SimpleSingle",
+    "Harness.SimpleSpecialKey",
+    "RunConcurrent",
+    "SkipTest.ConcurrentWithoutThreads"
+   ],
+   "site_callers": {
+    "db/db_test.cc:1553": "DBTest.Fflush_Issue474",
+    "db/db_test.cc:2293": "DBTest.Randomized",
+    "db/skiplist_test.cc:291": "SkipTest.ConcurrentWithoutThreads",
+    "db/skiplist_test.cc:343": "RunConcurrent",
+    "table/table_test.cc:617": "Harness.Empty",
+    "table/table_test.cc:670": "Harness.SimpleEmptyKey",
+    "table/table_test.cc:679": "Harness.SimpleSingle",
+    "table/table_test.cc:688": "Harness.SimpleMulti",
+    "table/table_test.cc:699": "Harness.SimpleSpecialKey",
+    "table/table_test.cc:708": "Harness.Randomized",
+    "table/table_test.cc:726": "Harness.RandomizedLongDB"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "IsNotFound",
+   "where": "include/leveldb/status.h:60",
+   "recv": "Status",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/c.cc:212",
+    "db/db_test.cc:2051",
+    "db/db_test.cc:359",
+    "db/recovery_test.cc:77",
+    "db/version_set.cc:884",
+    "util/status_test.cc:26"
+   ],
+   "callers": [
+    "Get",
+    "MTThreadBody",
+    "Recover",
+    "Status.MoveConstructor",
+    "leveldb_get"
+   ],
+   "site_callers": {
+    "db/c.cc:212": "leveldb_get",
+    "db/db_test.cc:359": "Get",
+    "db/db_test.cc:2051": "MTThreadBody",
+    "db/recovery_test.cc:77": "Get",
+    "db/version_set.cc:884": "Recover",
+    "util/status_test.cc:26": "Status.MoveConstructor"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "DeleteFile",
+   "where": "util/env.cc:29",
+   "recv": "Env",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/env.cc:28"
+   ],
+   "callers": [
+    "RemoveFile"
+   ],
+   "site_callers": {
+    "util/env.cc:28": "RemoveFile"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/env.h:139"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "AddRecord",
+   "where": "db/log_writer.cc:34",
+   "recv": "Writer",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1236",
+    "db/db_impl.cc:198",
+    "db/log_test.cc:59",
+    "db/recovery_test.cc:150",
+    "db/repair.cc:381",
+    "db/version_set.cc:1096",
+    "db/version_set.cc:824"
+   ],
+   "callers": [
+    "LogAndApply",
+    "MakeLogFile",
+    "NewDB",
+    "Write",
+    "WriteDescriptor",
+    "WriteSnapshot"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:198": "NewDB",
+    "db/db_impl.cc:1236": "Write",
+    "db/log_test.cc:59": "Write",
+    "db/recovery_test.cc:150": "MakeLogFile",
+    "db/repair.cc:381": "WriteDescriptor",
+    "db/version_set.cc:824": "LogAndApply",
+    "db/version_set.cc:1096": "WriteSnapshot"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/log_writer.h:37"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Unlock",
+   "where": "port/port_stdcxx.h:60",
+   "recv": "Mutex",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1077",
+    "db/db_impl.cc:1106",
+    "db/db_impl.cc:1145",
+    "db/db_impl.cc:1235",
+    "db/db_impl.cc:1349",
+    "db/db_impl.cc:1536",
+    "db/db_impl.cc:159",
+    "db/db_impl.cc:285",
+    "db/db_impl.cc:518",
+    "db/db_impl.cc:819",
+    "db/db_impl.cc:919",
+    "db/db_impl.cc:937",
+    "db/skiplist_test.cc:314",
+    "db/skiplist_test.cc:321",
+    "db/version_set.cc:818",
+    "util/env_posix.cc:504",
+    "util/env_posix.cc:510",
+    "util/env_posix.cc:832",
+    "util/env_posix.cc:849",
+    "util/mutexlock.h:28"
+   ],
+   "callers": [
+    "BackgroundThreadMain",
+    "Change",
+    "CleanupIteratorState",
+    "DoCompactionWork",
+    "Get",
+    "Insert",
+    "LogAndApply",
+    "MakeRoomForWrite",
+    "NewInternalIterator",
+    "Open",
+    "OpenCompactionOutputFile",
+    "Remove",
+    "RemoveObsoleteFiles",
+    "Schedule",
+    "Wait",
+    "Write",
+    "WriteLevel0Table",
+    "~DBImpl",
+    "~MutexLock"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:159": "~DBImpl",
+    "db/db_impl.cc:285": "RemoveObsoleteFiles",
+    "db/db_impl.cc:518": "WriteLevel0Table",
+    "db/db_impl.cc:819": "OpenCompactionOutputFile",
+    "db/db_impl.cc:919": "DoCompactionWork",
+    "db/db_impl.cc:937": "DoCompactionWork",
+    "db/db_impl.cc:1077": "CleanupIteratorState",
+    "db/db_impl.cc:1106": "NewInternalIterator",
+    "db/db_impl.cc:1145": "Get",
+    "db/db_impl.cc:1235": "Write",
+    "db/db_impl.cc:1349": "MakeRoomForWrite",
+    "db/db_impl.cc:1536": "Open",
+    "db/skiplist_test.cc:314": "Wait",
+    "db/skiplist_test.cc:321": "Change",
+    "db/version_set.cc:818": "LogAndApply",
+    "util/env_posix.cc:504": "Insert",
+    "util/env_posix.cc:510": "Remove",
+    "util/env_posix.cc:832": "Schedule",
+    "util/env_posix.cc:849": "BackgroundThreadMain",
+    "util/mutexlock.h:28": "~MutexLock"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "EncodeKey",
+   "where": "db/memtable.cc:39",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/memtable.cc:56"
+   ],
+   "callers": [
+    "Seek"
+   ],
+   "site_callers": {
+    "db/memtable.cc:56": "Seek"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "AppendEscapedStringTo",
+   "where": "util/logging.cc:23",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/dumpfile.cc:177",
+    "db/dumpfile.cc:179",
+    "db/dumpfile.cc:184",
+    "db/dumpfile.cc:196",
+    "db/dumpfile.cc:79",
+    "db/dumpfile.cc:81",
+    "db/dumpfile.cc:87",
+    "util/logging.cc:45"
+   ],
+   "callers": [
+    "Delete",
+    "DumpTable",
+    "EscapeString",
+    "Put"
+   ],
+   "site_callers": {
+    "db/dumpfile.cc:79": "Put",
+    "db/dumpfile.cc:81": "Put",
+    "db/dumpfile.cc:87": "Delete",
+    "db/dumpfile.cc:177": "DumpTable",
+    "db/dumpfile.cc:179": "DumpTable",
+    "db/dumpfile.cc:184": "DumpTable",
+    "db/dumpfile.cc:196": "DumpTable",
+    "util/logging.cc:45": "EscapeString"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/logging.h:27"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ReportCorruption",
+   "where": "db/log_reader.cc:178",
+   "recv": "Reader",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/log_reader.cc:115",
+    "db/log_reader.cc:125",
+    "db/log_reader.cc:134",
+    "db/log_reader.cc:155",
+    "db/log_reader.cc:164",
+    "db/log_reader.cc:226",
+    "db/log_reader.cc:254",
+    "db/log_reader.cc:99"
+   ],
+   "callers": [
+    "ReadPhysicalRecord",
+    "ReadRecord"
+   ],
+   "site_callers": {
+    "db/log_reader.cc:99": "ReadRecord",
+    "db/log_reader.cc:115": "ReadRecord",
+    "db/log_reader.cc:125": "ReadRecord",
+    "db/log_reader.cc:134": "ReadRecord",
+    "db/log_reader.cc:155": "ReadRecord",
+    "db/log_reader.cc:164": "ReadRecord",
+    "db/log_reader.cc:226": "ReadPhysicalRecord",
+    "db/log_reader.cc:254": "ReadPhysicalRecord"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/log_reader.h:85"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "FileSize",
+   "where": "table/table_builder.cc:278",
+   "recv": "TableBuilder",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/builder.cc:45",
+    "db/db_impl.cc:1010",
+    "db/db_impl.cc:848",
+    "db/repair.cc:322",
+    "table/table_test.cc:229"
+   ],
+   "callers": [
+    "BuildTable",
+    "DoCompactionWork",
+    "FinishCompactionOutputFile",
+    "FinishImpl",
+    "RepairTable"
+   ],
+   "site_callers": {
+    "db/builder.cc:45": "BuildTable",
+    "db/db_impl.cc:848": "FinishCompactionOutputFile",
+    "db/db_impl.cc:1010": "DoCompactionWork",
+    "db/repair.cc:322": "RepairTable",
+    "table/table_test.cc:229": "FinishImpl"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/table_builder.h:80"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "SaveError",
+   "where": "db/c.cc:147",
+   "recv": "",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/c.cc:171",
+    "db/c.cc:187",
+    "db/c.cc:193",
+    "db/c.cc:198",
+    "db/c.cc:213",
+    "db/c.cc:275",
+    "db/c.cc:280",
+    "db/c.cc:321"
+   ],
+   "callers": [
+    "leveldb_delete",
+    "leveldb_destroy_db",
+    "leveldb_get",
+    "leveldb_iter_get_error",
+    "leveldb_open",
+    "leveldb_put",
+    "leveldb_repair_db",
+    "leveldb_write"
+   ],
+   "site_callers": {
+    "db/c.cc:171": "leveldb_open",
+    "db/c.cc:187": "leveldb_put",
+    "db/c.cc:193": "leveldb_delete",
+    "db/c.cc:198": "leveldb_write",
+    "db/c.cc:213": "leveldb_get",
+    "db/c.cc:275": "leveldb_destroy_db",
+    "db/c.cc:280": "leveldb_repair_db",
+    "db/c.cc:321": "leveldb_iter_get_error"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SaveError",
+   "where": "table/two_level_iterator.cc:52",
+   "recv": "TwoLevelIterator",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/two_level_iterator.cc:142"
+   ],
+   "callers": [
+    "SetDataIterator"
+   ],
+   "site_callers": {
+    "table/two_level_iterator.cc:142": "SetDataIterator"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetNextFile",
+   "where": "db/version_edit.h:48",
+   "recv": "VersionEdit",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:185",
+    "db/repair.cc:365",
+    "db/version_edit_test.cc:36",
+    "db/version_set.cc:789"
+   ],
+   "callers": [
+    "LogAndApply",
+    "NewDB",
+    "VersionEditTest.EncodeDecode",
+    "WriteDescriptor"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:185": "NewDB",
+    "db/repair.cc:365": "WriteDescriptor",
+    "db/version_edit_test.cc:36": "VersionEditTest.EncodeDecode",
+    "db/version_set.cc:789": "LogAndApply"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "TEST_MaxNextLevelOverlappingBytes",
+   "where": "db/db_impl.cc:1116",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_test.cc:1209",
+    "db/db_test.cc:1211",
+    "db/db_test.cc:1213",
+    "db/db_test.cc:506"
+   ],
+   "callers": [
+    "DBTest.SparseMerge",
+    "DumpFileCounts"
+   ],
+   "site_callers": {
+    "db/db_test.cc:506": "DumpFileCounts",
+    "db/db_test.cc:1209": "DBTest.SparseMerge",
+    "db/db_test.cc:1211": "DBTest.SparseMerge",
+    "db/db_test.cc:1213": "DBTest.SparseMerge"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/db_impl.h:67"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "TempFileName",
+   "where": "db/filename.cc:57",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/filename.cc:130",
+    "db/filename_test.cc:108",
+    "db/repair.cc:349"
+   ],
+   "callers": [
+    "FileNameTest.Construction",
+    "SetCurrentFile",
+    "WriteDescriptor"
+   ],
+   "site_callers": {
+    "db/filename.cc:130": "SetCurrentFile",
+    "db/filename_test.cc:108": "FileNameTest.Construction",
+    "db/repair.cc:349": "WriteDescriptor"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/filename.h:62"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "CompactMemTable",
+   "where": "db/db_impl.cc:549",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:712",
+    "db/db_impl.cc:933"
+   ],
+   "callers": [
+    "BackgroundCompaction",
+    "DoCompactionWork"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:712": "BackgroundCompaction",
+    "db/db_impl.cc:933": "DoCompactionWork"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/db_impl.h:124"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "num_input_files",
+   "where": "db/version_set.h:332",
+   "recv": "Compaction",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1037",
+    "db/db_impl.cc:724",
+    "db/db_impl.cc:740",
+    "db/db_impl.cc:883",
+    "db/db_impl.cc:884",
+    "db/db_impl.cc:903",
+    "db/db_impl.cc:904",
+    "db/version_set.cc:1504"
+   ],
+   "callers": [
+    "BackgroundCompaction",
+    "DoCompactionWork",
+    "InstallCompactionResults",
+    "IsTrivialMove"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:724": "BackgroundCompaction",
+    "db/db_impl.cc:740": "BackgroundCompaction",
+    "db/db_impl.cc:883": "InstallCompactionResults",
+    "db/db_impl.cc:884": "InstallCompactionResults",
+    "db/db_impl.cc:903": "DoCompactionWork",
+    "db/db_impl.cc:904": "DoCompactionWork",
+    "db/db_impl.cc:1037": "DoCompactionWork",
+    "db/version_set.cc:1504": "IsTrivialMove"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "MaybeScheduleCompaction",
+   "where": "db/db_impl.cc:668",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1160",
+    "db/db_impl.cc:1183",
+    "db/db_impl.cc:1401",
+    "db/db_impl.cc:1534",
+    "db/db_impl.cc:627",
+    "db/db_impl.cc:704"
+   ],
+   "callers": [
+    "BackgroundCall",
+    "Get",
+    "MakeRoomForWrite",
+    "Open",
+    "RecordReadSample",
+    "TEST_CompactRange"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:627": "TEST_CompactRange",
+    "db/db_impl.cc:704": "BackgroundCall",
+    "db/db_impl.cc:1160": "Get",
+    "db/db_impl.cc:1183": "RecordReadSample",
+    "db/db_impl.cc:1401": "MakeRoomForWrite",
+    "db/db_impl.cc:1534": "Open"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/db_impl.h:140"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "NumRestarts",
+   "where": "table/block.cc:20",
+   "recv": "Block",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/block.cc:285",
+    "table/block.cc:33",
+    "table/block.cc:37"
+   ],
+   "callers": [
+    "Block",
+    "NewIterator"
+   ],
+   "site_callers": {
+    "table/block.cc:33": "Block",
+    "table/block.cc:37": "Block",
+    "table/block.cc:285": "NewIterator"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "table/block.h:34"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Signal",
+   "where": "port/port_stdcxx.h:82",
+   "recv": "CondVar",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1266",
+    "db/db_impl.cc:1273",
+    "db/skiplist_test.cc:320",
+    "util/env_posix.cc:828"
+   ],
+   "callers": [
+    "Change",
+    "Schedule",
+    "Write"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:1266": "Write",
+    "db/db_impl.cc:1273": "Write",
+    "db/skiplist_test.cc:320": "Change",
+    "util/env_posix.cc:828": "Schedule"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Extend",
+   "where": "util/crc32c.cc:276",
+   "recv": "crc32c",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/log_writer.cc:94",
+    "table/table_builder.cc:202",
+    "util/crc32c.h:20",
+    "util/crc32c_test.cc:44"
+   ],
+   "callers": [
+    "CRC.Extend",
+    "EmitPhysicalRecord",
+    "Value",
+    "WriteRawBlock"
+   ],
+   "site_callers": {
+    "db/log_writer.cc:94": "EmitPhysicalRecord",
+    "table/table_builder.cc:202": "WriteRawBlock",
+    "util/crc32c.h:20": "Value",
+    "util/crc32c_test.cc:44": "CRC.Extend"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/crc32c.h:17"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "OneIn",
+   "where": "util/random.h:53",
+   "recv": "Random",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_test.cc:2042",
+    "db/db_test.cc:2309",
+    "db/db_test.cc:2322",
+    "db/db_test.cc:2328",
+    "db/db_test.cc:37",
+    "db/db_test.cc:38",
+    "db/skiplist.h:244",
+    "util/arena_test.cc:25",
+    "util/arena_test.cc:27",
+    "util/arena_test.cc:34"
+   ],
+   "callers": [
+    "ArenaTest.Simple",
+    "DBTest.Randomized",
+    "MTThreadBody",
+    "RandomHeight",
+    "RandomKey"
+   ],
+   "site_callers": {
+    "db/db_test.cc:37": "RandomKey",
+    "db/db_test.cc:38": "RandomKey",
+    "db/db_test.cc:2042": "MTThreadBody",
+    "db/db_test.cc:2309": "DBTest.Randomized",
+    "db/db_test.cc:2322": "DBTest.Randomized",
+    "db/db_test.cc:2328": "DBTest.Randomized",
+    "db/skiplist.h:244": "RandomHeight",
+    "util/arena_test.cc:25": "ArenaTest.Simple",
+    "util/arena_test.cc:27": "ArenaTest.Simple",
+    "util/arena_test.cc:34": "ArenaTest.Simple"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetSequence",
+   "where": "db/write_batch.cc:94",
+   "recv": "WriteBatchInternal",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1227",
+    "db/recovery_test.cc:149",
+    "db/write_batch_test.cc:65",
+    "db/write_batch_test.cc:79",
+    "db/write_batch_test.cc:91",
+    "db/write_batch_test.cc:92",
+    "table/table_test.cc:754"
+   ],
+   "callers": [
+    "MakeLogFile",
+    "MemTableTest.Simple",
+    "Write",
+    "WriteBatchTest.Append",
+    "WriteBatchTest.Corruption",
+    "WriteBatchTest.Multiple"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:1227": "Write",
+    "db/recovery_test.cc:149": "MakeLogFile",
+    "db/write_batch_test.cc:65": "WriteBatchTest.Multiple",
+    "db/write_batch_test.cc:79": "WriteBatchTest.Corruption",
+    "db/write_batch_test.cc:91": "WriteBatchTest.Append",
+    "db/write_batch_test.cc:92": "WriteBatchTest.Append",
+    "table/table_test.cc:754": "MemTableTest.Simple"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/write_batch_internal.h:30"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Prune",
+   "where": "include/leveldb/cache.h:94",
+   "recv": "Cache",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/cache_test.cc:209"
+   ],
+   "callers": [
+    "CacheTest.Prune"
+   ],
+   "site_callers": {
+    "util/cache_test.cc:209": "CacheTest.Prune"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Prune",
+   "where": "util/cache.cc:325",
+   "recv": "LRUCache",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/cache.cc:399"
+   ],
+   "callers": [
+    "Prune"
+   ],
+   "site_callers": {
+    "util/cache.cc:399": "Prune"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/cache.cc:166"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ApproximateMemoryUsage",
+   "where": "db/memtable.cc:26",
+   "recv": "MemTable",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1354",
+    "db/db_impl.cc:1454",
+    "db/db_impl.cc:1457",
+    "db/db_impl.cc:455"
+   ],
+   "callers": [
+    "GetProperty",
+    "MakeRoomForWrite",
+    "RecoverLogFile"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:455": "RecoverLogFile",
+    "db/db_impl.cc:1354": "MakeRoomForWrite",
+    "db/db_impl.cc:1454": "GetProperty",
+    "db/db_impl.cc:1457": "GetProperty"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/memtable.h:43"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "metaindex_handle",
+   "where": "table/format.h:58",
+   "recv": "Footer",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/table.cc:70",
+    "table/table.cc:94"
+   ],
+   "callers": [
+    "Open",
+    "ReadMeta"
+   ],
+   "site_callers": {
+    "table/table.cc:70": "Open",
+    "table/table.cc:94": "ReadMeta"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetCurrentFile",
+   "where": "db/filename.cc:123",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:209",
+    "db/repair.cc:400",
+    "db/version_set.cc:836"
+   ],
+   "callers": [
+    "LogAndApply",
+    "NewDB",
+    "WriteDescriptor"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:209": "NewDB",
+    "db/repair.cc:400": "WriteDescriptor",
+    "db/version_set.cc:836": "LogAndApply"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/filename.h:78"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetCapacity",
+   "where": "include/leveldb/cache.h:102",
+   "recv": "Cache",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/cache_test.cc:234",
+    "util/cache_test.cc:240"
+   ],
+   "callers": [
+    "CacheTest.SetCapacity"
+   ],
+   "site_callers": {
+    "util/cache_test.cc:234": "CacheTest.SetCapacity",
+    "util/cache_test.cc:240": "CacheTest.SetCapacity"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetCapacity",
+   "where": "util/cache.cc:337",
+   "recv": "LRUCache",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/cache.cc:405"
+   ],
+   "callers": [
+    "SetCapacity"
+   ],
+   "site_callers": {
+    "util/cache.cc:405": "SetCapacity"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/cache.cc:167"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Wait",
+   "where": "port/port_stdcxx.h:77",
+   "recv": "CondVar",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1215",
+    "db/db_impl.cc:1361",
+    "db/db_impl.cc:1365",
+    "db/db_impl.cc:157",
+    "db/db_impl.cc:629",
+    "db/db_impl.cc:635",
+    "db/db_impl.cc:651",
+    "db/skiplist_test.cc:312",
+    "util/env_posix.cc:841"
+   ],
+   "callers": [
+    "BackgroundThreadMain",
+    "MakeRoomForWrite",
+    "TEST_CompactMemTable",
+    "TEST_CompactRange",
+    "Wait",
+    "Write",
+    "~DBImpl"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:157": "~DBImpl",
+    "db/db_impl.cc:629": "TEST_CompactRange",
+    "db/db_impl.cc:635": "TEST_CompactRange",
+    "db/db_impl.cc:651": "TEST_CompactMemTable",
+    "db/db_impl.cc:1215": "Write",
+    "db/db_impl.cc:1361": "MakeRoomForWrite",
+    "db/db_impl.cc:1365": "MakeRoomForWrite",
+    "db/skiplist_test.cc:312": "Wait",
+    "util/env_posix.cc:841": "BackgroundThreadMain"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "VarintLength",
+   "where": "util/coding.cc:77",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/memtable.cc:87",
+    "db/memtable.cc:88",
+    "util/coding_test.cc:128",
+    "util/coding_test.cc:93"
+   ],
+   "callers": [
+    "Add",
+    "Coding.Varint32",
+    "Coding.Varint64"
+   ],
+   "site_callers": {
+    "db/memtable.cc:87": "Add",
+    "db/memtable.cc:88": "Add",
+    "util/coding_test.cc:93": "Coding.Varint32",
+    "util/coding_test.cc:128": "Coding.Varint64"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:43"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ExtractUserKey",
+   "where": "db/dbformat.h:95",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_iter.cc:162",
+    "db/db_iter.cc:216",
+    "db/db_iter.cc:225",
+    "db/db_iter.cc:259",
+    "db/db_iter.cc:66",
+    "db/dbformat.cc:107",
+    "db/dbformat.cc:114",
+    "db/dbformat.cc:52",
+    "db/dbformat.cc:68",
+    "db/dbformat.cc:69",
+    "db/dbformat.cc:85",
+    "db/dbformat.h:154"
+   ],
+   "callers": [
+    "Compare",
+    "CreateFilter",
+    "FindPrevUserEntry",
+    "FindShortSuccessor",
+    "FindShortestSeparator",
+    "KeyMayMatch",
+    "Next",
+    "Prev",
+    "key",
+    "user_key"
+   ],
+   "site_callers": {
+    "db/db_iter.cc:66": "key",
+    "db/db_iter.cc:162": "Next",
+    "db/db_iter.cc:216": "Prev",
+    "db/db_iter.cc:225": "Prev",
+    "db/db_iter.cc:259": "FindPrevUserEntry",
+    "db/dbformat.cc:52": "Compare",
+    "db/dbformat.cc:68": "FindShortestSeparator",
+    "db/dbformat.cc:69": "FindShortestSeparator",
+    "db/dbformat.cc:85": "FindShortSuccessor",
+    "db/dbformat.cc:107": "CreateFilter",
+    "db/dbformat.cc:114": "KeyMayMatch",
+    "db/dbformat.h:154": "user_key"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "EncodeFixed32",
+   "where": "util/coding.h:54",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/log_test.cc:94",
+    "db/log_writer.cc:96",
+    "db/write_batch.cc:87",
+    "table/table_builder.cc:203",
+    "util/bloom_test.cc:16",
+    "util/coding.cc:11"
+   ],
+   "callers": [
+    "EmitPhysicalRecord",
+    "FixChecksum",
+    "Key",
+    "PutFixed32",
+    "SetCount",
+    "WriteRawBlock"
+   ],
+   "site_callers": {
+    "db/log_test.cc:94": "FixChecksum",
+    "db/log_writer.cc:96": "EmitPhysicalRecord",
+    "db/write_batch.cc:87": "SetCount",
+    "table/table_builder.cc:203": "WriteRawBlock",
+    "util/bloom_test.cc:16": "Key",
+    "util/coding.cc:11": "PutFixed32"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Erase",
+   "where": "util/cache.cc:320",
+   "recv": "LRUCache",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/cache.cc:388"
+   ],
+   "callers": [
+    "Erase"
+   ],
+   "site_callers": {
+    "util/cache.cc:388": "Erase"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/cache.cc:165"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ChangeOptions",
+   "where": "table/table_builder.cc:78",
+   "recv": "TableBuilder",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/table_builder.h:47"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "NewLRUCache",
+   "where": "util/cache.cc:419",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/autocompact_test.cc:17",
+    "db/c.cc:526",
+    "db/corruption_test.cc:28",
+    "db/db_impl.cc:116",
+    "db/db_test.cc:1937",
+    "db/table_cache.cc:37",
+    "util/cache_test.cc:218",
+    "util/cache_test.cc:39"
+   ],
+   "callers": [
+    "AutoCompactTest",
+    "CacheTest",
+    "CacheTest.ZeroSizeCache",
+    "CorruptionTest",
+    "DBTest.BloomFilter",
+    "SanitizeOptions",
+    "TableCache",
+    "leveldb_cache_create_lru"
+   ],
+   "site_callers": {
+    "db/autocompact_test.cc:17": "AutoCompactTest",
+    "db/c.cc:526": "leveldb_cache_create_lru",
+    "db/corruption_test.cc:28": "CorruptionTest",
+    "db/db_impl.cc:116": "SanitizeOptions",
+    "db/db_test.cc:1937": "DBTest.BloomFilter",
+    "db/table_cache.cc:37": "TableCache",
+    "util/cache_test.cc:39": "CacheTest",
+    "util/cache_test.cc:218": "CacheTest.ZeroSizeCache"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/cache.h:32"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ReadPhysicalRecord",
+   "where": "db/log_reader.cc:189",
+   "recv": "Reader",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/log_reader.cc:72"
+   ],
+   "callers": [
+    "ReadRecord"
+   ],
+   "site_callers": {
+    "db/log_reader.cc:72": "ReadRecord"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/log_reader.h:81"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetLogNumber",
+   "where": "db/version_edit.h:40",
+   "recv": "VersionEdit",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1519",
+    "db/db_impl.cc:1529",
+    "db/db_impl.cc:184",
+    "db/db_impl.cc:567",
+    "db/repair.cc:364",
+    "db/version_edit_test.cc:35",
+    "db/version_set.cc:782"
+   ],
+   "callers": [
+    "CompactMemTable",
+    "LogAndApply",
+    "NewDB",
+    "Open",
+    "VersionEditTest.EncodeDecode",
+    "WriteDescriptor"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:184": "NewDB",
+    "db/db_impl.cc:567": "CompactMemTable",
+    "db/db_impl.cc:1519": "Open",
+    "db/db_impl.cc:1529": "Open",
+    "db/repair.cc:364": "WriteDescriptor",
+    "db/version_edit_test.cc:35": "VersionEditTest.EncodeDecode",
+    "db/version_set.cc:782": "LogAndApply"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "WriteUnbuffered",
+   "where": "util/env_posix.cc:360",
+   "recv": "PosixWritableFile",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/env_posix.cc:319",
+    "util/env_posix.cc:355"
+   ],
+   "callers": [
+    "Append",
+    "FlushBuffer"
+   ],
+   "site_callers": {
+    "util/env_posix.cc:319": "Append",
+    "util/env_posix.cc:355": "FlushBuffer"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "PutVarint32",
+   "where": "util/coding.cc:49",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/memtable.cc:41",
+    "db/version_edit.cc:44",
+    "db/version_edit.cc:48",
+    "db/version_edit.cc:52",
+    "db/version_edit.cc:56",
+    "db/version_edit.cc:60",
+    "db/version_edit.cc:65",
+    "db/version_edit.cc:66",
+    "db/version_edit.cc:71",
+    "db/version_edit.cc:72",
+    "db/version_edit.cc:78",
+    "db/version_edit.cc:79",
+    "table/block_builder.cc:92",
+    "table/block_builder.cc:93",
+    "table/block_builder.cc:94",
+    "table/table_test.cc:645",
+    "table/table_test.cc:646",
+    "table/table_test.cc:647",
+    "util/coding.cc:73",
+    "util/coding_test.cc:143",
+    "util/coding_test.cc:81"
+   ],
+   "callers": [
+    "Add",
+    "Coding.Varint32",
+    "Coding.Varint32Truncation",
+    "EncodeKey",
+    "EncodeTo",
+    "Harness.CorruptedBlockEntryLengthOverflow",
+    "PutLengthPrefixedSlice"
+   ],
+   "site_callers": {
+    "db/memtable.cc:41": "EncodeKey",
+    "db/version_edit.cc:44": "EncodeTo",
+    "db/version_edit.cc:48": "EncodeTo",
+    "db/version_edit.cc:52": "EncodeTo",
+    "db/version_edit.cc:56": "EncodeTo",
+    "db/version_edit.cc:60": "EncodeTo",
+    "db/version_edit.cc:65": "EncodeTo",
+    "db/version_edit.cc:66": "EncodeTo",
+    "db/version_edit.cc:71": "EncodeTo",
+    "db/version_edit.cc:72": "EncodeTo",
+    "db/version_edit.cc:78": "EncodeTo",
+    "db/version_edit.cc:79": "EncodeTo",
+    "table/block_builder.cc:92": "Add",
+    "table/block_builder.cc:93": "Add",
+    "table/block_builder.cc:94": "Add",
+    "table/table_test.cc:645": "Harness.CorruptedBlockEntryLengthOverflow",
+    "table/table_test.cc:646": "Harness.CorruptedBlockEntryLengthOverflow",
+    "table/table_test.cc:647": "Harness.CorruptedBlockEntryLengthOverflow",
+    "util/coding.cc:73": "PutLengthPrefixedSlice",
+    "util/coding_test.cc:81": "Coding.Varint32",
+    "util/coding_test.cc:143": "Coding.Varint32Truncation"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:25"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "BackgroundThreadMain",
+   "where": "util/env_posix.cc:835",
+   "recv": "PosixEnv",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/env_posix.cc:751"
+   ],
+   "callers": [
+    "BackgroundThreadEntryPoint"
+   ],
+   "site_callers": {
+    "util/env_posix.cc:751": "BackgroundThreadEntryPoint"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/env_posix.cc:748"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "PutVarint64",
+   "where": "util/coding.cc:66",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_edit.cc:49",
+    "db/version_edit.cc:53",
+    "db/version_edit.cc:57",
+    "db/version_edit.cc:61",
+    "db/version_edit.cc:73",
+    "db/version_edit.cc:80",
+    "db/version_edit.cc:81",
+    "table/format.cc:20",
+    "table/format.cc:21",
+    "util/coding_test.cc:116",
+    "util/coding_test.cc:163"
+   ],
+   "callers": [
+    "Coding.Varint64",
+    "Coding.Varint64Truncation",
+    "EncodeTo"
+   ],
+   "site_callers": {
+    "db/version_edit.cc:49": "EncodeTo",
+    "db/version_edit.cc:53": "EncodeTo",
+    "db/version_edit.cc:57": "EncodeTo",
+    "db/version_edit.cc:61": "EncodeTo",
+    "db/version_edit.cc:73": "EncodeTo",
+    "db/version_edit.cc:80": "EncodeTo",
+    "db/version_edit.cc:81": "EncodeTo",
+    "table/format.cc:20": "EncodeTo",
+    "table/format.cc:21": "EncodeTo",
+    "util/coding_test.cc:116": "Coding.Varint64",
+    "util/coding_test.cc:163": "Coding.Varint64Truncation"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:26"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "AssertEnvNotInitialized",
+   "where": "util/env_posix.cc:892",
+   "recv": "SingletonEnv",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/env_posix.cc:915",
+    "util/env_posix.cc:920"
+   ],
+   "callers": [
+    "SetReadOnlyFDLimit",
+    "SetReadOnlyMMapLimit"
+   ],
+   "site_callers": {
+    "util/env_posix.cc:915": "SetReadOnlyFDLimit",
+    "util/env_posix.cc:920": "SetReadOnlyMMapLimit"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetLastSequence",
+   "where": "db/version_edit.h:52",
+   "recv": "VersionEdit",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:186",
+    "db/repair.cc:366",
+    "db/version_edit_test.cc:37",
+    "db/version_set.cc:790"
+   ],
+   "callers": [
+    "LogAndApply",
+    "NewDB",
+    "VersionEditTest.EncodeDecode",
+    "WriteDescriptor"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:186": "NewDB",
+    "db/repair.cc:366": "WriteDescriptor",
+    "db/version_edit_test.cc:37": "VersionEditTest.EncodeDecode",
+    "db/version_set.cc:790": "LogAndApply"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetLastSequence",
+   "where": "db/version_set.h:215",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1257",
+    "db/db_impl.cc:379"
+   ],
+   "callers": [
+    "Recover",
+    "Write"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:379": "Recover",
+    "db/db_impl.cc:1257": "Write"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Reset",
+   "where": "table/block_builder.cc:46",
+   "recv": "BlockBuilder",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/table_builder.cc:189"
+   ],
+   "callers": [
+    "WriteBlock"
+   ],
+   "site_callers": {
+    "table/table_builder.cc:189": "WriteBlock"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "table/block_builder.h:25"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "LogFileName",
+   "where": "db/filename.cc:28",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1371",
+    "db/db_impl.cc:1516",
+    "db/db_impl.cc:404",
+    "db/filename_test.cc:90",
+    "db/recovery_test.cc:143",
+    "db/recovery_test.cc:96",
+    "db/repair.cc:133",
+    "db/repair.cc:157"
+   ],
+   "callers": [
+    "ConvertLogFilesToTables",
+    "ConvertLogToTable",
+    "FileNameTest.Construction",
+    "LogName",
+    "MakeLogFile",
+    "MakeRoomForWrite",
+    "Open",
+    "RecoverLogFile"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:404": "RecoverLogFile",
+    "db/db_impl.cc:1371": "MakeRoomForWrite",
+    "db/db_impl.cc:1516": "Open",
+    "db/filename_test.cc:90": "FileNameTest.Construction",
+    "db/recovery_test.cc:96": "LogName",
+    "db/recovery_test.cc:143": "MakeLogFile",
+    "db/repair.cc:133": "ConvertLogFilesToTables",
+    "db/repair.cc:157": "ConvertLogToTable"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/filename.h:34"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Finalize",
+   "where": "db/version_set.cc:1031",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_set.cc:798",
+    "db/version_set.cc:971"
+   ],
+   "callers": [
+    "LogAndApply",
+    "Recover"
+   ],
+   "site_callers": {
+    "db/version_set.cc:798": "LogAndApply",
+    "db/version_set.cc:971": "Recover"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:280"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Truncate",
+   "where": "helpers/memenv/memenv.cc:62",
+   "recv": "FileState",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "helpers/memenv/memenv.cc:142",
+    "helpers/memenv/memenv.cc:269"
+   ],
+   "callers": [
+    "NewWritableFile",
+    "~FileState"
+   ],
+   "site_callers": {
+    "helpers/memenv/memenv.cc:142": "~FileState",
+    "helpers/memenv/memenv.cc:269": "NewWritableFile"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SignalAll",
+   "where": "port/port_stdcxx.h:83",
+   "recv": "CondVar",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:664",
+    "db/db_impl.cc:705",
+    "db/db_impl.cc:935"
+   ],
+   "callers": [
+    "BackgroundCall",
+    "DoCompactionWork",
+    "RecordBackgroundError"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:664": "RecordBackgroundError",
+    "db/db_impl.cc:705": "BackgroundCall",
+    "db/db_impl.cc:935": "DoCompactionWork"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Recover",
+   "where": "db/db_impl.cc:292",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1511"
+   ],
+   "callers": [
+    "Open"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:1511": "Open"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/db_impl.h:113"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Recover",
+   "where": "db/version_set.cc:861",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:324"
+   ],
+   "callers": [
+    "Recover"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:324": "Recover"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:185"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "RepairDB",
+   "where": "db/repair.cc:446",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/c.cc:280",
+    "db/corruption_test.cc:54"
+   ],
+   "callers": [
+    "RepairDB",
+    "leveldb_repair_db"
+   ],
+   "site_callers": {
+    "db/c.cc:280": "leveldb_repair_db",
+    "db/corruption_test.cc:54": "RepairDB"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/db.h:162"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "AssertHeld",
+   "where": "port/port_stdcxx.h:61",
+   "recv": "Mutex",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1282",
+    "db/db_impl.cc:1332",
+    "db/db_impl.cc:226",
+    "db/db_impl.cc:293",
+    "db/db_impl.cc:401",
+    "db/db_impl.cc:507",
+    "db/db_impl.cc:550",
+    "db/db_impl.cc:661",
+    "db/db_impl.cc:669",
+    "db/db_impl.cc:709",
+    "db/db_impl.cc:790",
+    "db/db_impl.cc:881"
+   ],
+   "callers": [
+    "BackgroundCompaction",
+    "BuildBatchGroup",
+    "CleanupCompaction",
+    "CompactMemTable",
+    "InstallCompactionResults",
+    "MakeRoomForWrite",
+    "MaybeScheduleCompaction",
+    "RecordBackgroundError",
+    "Recover",
+    "RecoverLogFile",
+    "RemoveObsoleteFiles",
+    "WriteLevel0Table"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:226": "RemoveObsoleteFiles",
+    "db/db_impl.cc:293": "Recover",
+    "db/db_impl.cc:401": "RecoverLogFile",
+    "db/db_impl.cc:507": "WriteLevel0Table",
+    "db/db_impl.cc:550": "CompactMemTable",
+    "db/db_impl.cc:661": "RecordBackgroundError",
+    "db/db_impl.cc:669": "MaybeScheduleCompaction",
+    "db/db_impl.cc:709": "BackgroundCompaction",
+    "db/db_impl.cc:790": "CleanupCompaction",
+    "db/db_impl.cc:881": "InstallCompactionResults",
+    "db/db_impl.cc:1282": "BuildBatchGroup",
+    "db/db_impl.cc:1332": "MakeRoomForWrite"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SSTTableFileName",
+   "where": "db/filename.cc:38",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_test.cc:555",
+    "db/repair.cc:242",
+    "db/repair.cc:250",
+    "db/table_cache.cc:54"
+   ],
+   "callers": [
+    "FindTable",
+    "RenameLDBToSST",
+    "ScanTable"
+   ],
+   "site_callers": {
+    "db/db_test.cc:555": "RenameLDBToSST",
+    "db/repair.cc:242": "ScanTable",
+    "db/repair.cc:250": "ScanTable",
+    "db/table_cache.cc:54": "FindTable"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/filename.h:44"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Abandon",
+   "where": "table/table_builder.cc:270",
+   "recv": "TableBuilder",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:793",
+    "db/db_impl.cc:846",
+    "db/repair.cc:318"
+   ],
+   "callers": [
+    "CleanupCompaction",
+    "FinishCompactionOutputFile",
+    "RepairTable"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:793": "CleanupCompaction",
+    "db/db_impl.cc:846": "FinishCompactionOutputFile",
+    "db/repair.cc:318": "RepairTable"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/table_builder.h:73"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ApproximateOffsetOf",
+   "where": "db/version_set.cc:1117",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1479",
+    "db/db_impl.cc:1480"
+   ],
+   "callers": [
+    "GetApproximateSizes"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:1479": "GetApproximateSizes",
+    "db/db_impl.cc:1480": "GetApproximateSizes"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:263"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ApproximateOffsetOf",
+   "where": "table/table.cc:244",
+   "recv": "Table",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_set.cc:1140",
+    "table/table_test.cc:243"
+   ],
+   "callers": [
+    "ApproximateOffsetOf"
+   ],
+   "site_callers": {
+    "db/version_set.cc:1140": "ApproximateOffsetOf",
+    "table/table_test.cc:243": "ApproximateOffsetOf"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/table.h:59"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "InfoLogFileName",
+   "where": "db/filename.cc:62",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:108",
+    "db/db_impl.cc:109",
+    "db/filename_test.cc:114"
+   ],
+   "callers": [
+    "FileNameTest.Construction",
+    "SanitizeOptions"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:108": "SanitizeOptions",
+    "db/db_impl.cc:109": "SanitizeOptions",
+    "db/filename_test.cc:114": "FileNameTest.Construction"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/filename.h:65"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "GetVarint64",
+   "where": "util/coding.cc:133",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_edit.cc:131",
+    "db/version_edit.cc:139",
+    "db/version_edit.cc:147",
+    "db/version_edit.cc:155",
+    "db/version_edit.cc:171",
+    "db/version_edit.cc:179",
+    "db/version_edit.cc:180",
+    "table/format.cc:25"
+   ],
+   "callers": [
+    "DecodeFrom"
+   ],
+   "site_callers": {
+    "db/version_edit.cc:131": "DecodeFrom",
+    "db/version_edit.cc:139": "DecodeFrom",
+    "db/version_edit.cc:147": "DecodeFrom",
+    "db/version_edit.cc:155": "DecodeFrom",
+    "db/version_edit.cc:171": "DecodeFrom",
+    "db/version_edit.cc:179": "DecodeFrom",
+    "db/version_edit.cc:180": "DecodeFrom",
+    "table/format.cc:25": "DecodeFrom"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:32"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "GetOverlappingInputs",
+   "where": "db/version_set.cc:498",
+   "recv": "Version",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_set.cc:1173",
+    "db/version_set.cc:1297",
+    "db/version_set.cc:1392",
+    "db/version_set.cc:1404",
+    "db/version_set.cc:1415",
+    "db/version_set.cc:1436",
+    "db/version_set.cc:1451",
+    "db/version_set.cc:485"
+   ],
+   "callers": [
+    "CompactRange",
+    "MaxNextLevelOverlappingBytes",
+    "PickCompaction",
+    "PickLevelForMemTableOutput",
+    "SetupOtherInputs"
+   ],
+   "site_callers": {
+    "db/version_set.cc:485": "PickLevelForMemTableOutput",
+    "db/version_set.cc:1173": "MaxNextLevelOverlappingBytes",
+    "db/version_set.cc:1297": "PickCompaction",
+    "db/version_set.cc:1392": "SetupOtherInputs",
+    "db/version_set.cc:1404": "SetupOtherInputs",
+    "db/version_set.cc:1415": "SetupOtherInputs",
+    "db/version_set.cc:1436": "SetupOtherInputs",
+    "db/version_set.cc:1451": "CompactRange"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:94"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Sequence",
+   "where": "db/write_batch.cc:90",
+   "recv": "WriteBatchInternal",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:449",
+    "db/dumpfile.cc:111",
+    "db/write_batch.cc:134",
+    "db/write_batch_test.cc:66"
+   ],
+   "callers": [
+    "InsertInto",
+    "RecoverLogFile",
+    "WriteBatchPrinter",
+    "WriteBatchTest.Multiple"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:449": "RecoverLogFile",
+    "db/dumpfile.cc:111": "WriteBatchPrinter",
+    "db/write_batch.cc:134": "InsertInto",
+    "db/write_batch_test.cc:66": "WriteBatchTest.Multiple"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/write_batch_internal.h:26"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "WriteLevel0Table",
+   "where": "db/db_impl.cc:505",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:458",
+    "db/db_impl.cc:497",
+    "db/db_impl.cc:557"
+   ],
+   "callers": [
+    "CompactMemTable",
+    "RecoverLogFile"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:458": "RecoverLogFile",
+    "db/db_impl.cc:497": "RecoverLogFile",
+    "db/db_impl.cc:557": "CompactMemTable"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/db_impl.h:130"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "NumberToString",
+   "where": "util/logging.cc:37",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/corruption_test.cc:314",
+    "db/db_test.cc:439",
+    "db/write_batch_test.cc:42",
+    "util/logging_test.cc:16",
+    "util/logging_test.cc:17",
+    "util/logging_test.cc:18",
+    "util/logging_test.cc:20",
+    "util/logging_test.cc:21",
+    "util/logging_test.cc:22",
+    "util/logging_test.cc:23",
+    "util/logging_test.cc:25",
+    "util/logging_test.cc:26",
+    "util/logging_test.cc:27",
+    "util/logging_test.cc:28",
+    "util/logging_test.cc:29",
+    "util/logging_test.cc:33",
+    "util/logging_test.cc:34",
+    "util/logging_test.cc:35",
+    "util/logging_test.cc:36",
+    "util/logging_test.cc:37",
+    "util/logging_test.cc:42",
+    "util/logging_test.cc:67"
+   ],
+   "callers": [
+    "ConsumeDecimalNumberRoundtripTest",
+    "CorruptionTest.CompactionInputError",
+    "Logging.ConsumeDecimalNumberRoundtrip",
+    "Logging.NumberToString",
+    "NumTableFilesAtLevel",
+    "PrintContents"
+   ],
+   "site_callers": {
+    "db/corruption_test.cc:314": "CorruptionTest.CompactionInputError",
+    "db/db_test.cc:439": "NumTableFilesAtLevel",
+    "db/write_batch_test.cc:42": "PrintContents",
+    "util/logging_test.cc:16": "Logging.NumberToString",
+    "util/logging_test.cc:17": "Logging.NumberToString",
+    "util/logging_test.cc:18": "Logging.NumberToString",
+    "util/logging_test.cc:20": "Logging.NumberToString",
+    "util/logging_test.cc:21": "Logging.NumberToString",
+    "util/logging_test.cc:22": "Logging.NumberToString",
+    "util/logging_test.cc:23": "Logging.NumberToString",
+    "util/logging_test.cc:25": "Logging.NumberToString",
+    "util/logging_test.cc:26": "Logging.NumberToString",
+    "util/logging_test.cc:27": "Logging.NumberToString",
+    "util/logging_test.cc:28": "Logging.NumberToString",
+    "util/logging_test.cc:29": "Logging.NumberToString",
+    "util/logging_test.cc:33": "Logging.NumberToString",
+    "util/logging_test.cc:34": "Logging.NumberToString",
+    "util/logging_test.cc:35": "Logging.NumberToString",
+    "util/logging_test.cc:36": "Logging.NumberToString",
+    "util/logging_test.cc:37": "Logging.NumberToString",
+    "util/logging_test.cc:42": "ConsumeDecimalNumberRoundtripTest",
+    "util/logging_test.cc:67": "Logging.ConsumeDecimalNumberRoundtrip"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/logging.h:30"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "CurrentFileName",
+   "where": "db/filename.cc:51",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:305",
+    "db/filename.cc:133",
+    "db/filename_test.cc:78",
+    "db/recovery_test.cc:36",
+    "db/recovery_test.cc:88",
+    "db/version_set.cc:871"
+   ],
+   "callers": [
+    "CanAppend",
+    "FileNameTest.Construction",
+    "ManifestFileName",
+    "Recover",
+    "SetCurrentFile"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:305": "Recover",
+    "db/filename.cc:133": "SetCurrentFile",
+    "db/filename_test.cc:78": "FileNameTest.Construction",
+    "db/recovery_test.cc:36": "CanAppend",
+    "db/recovery_test.cc:88": "ManifestFileName",
+    "db/version_set.cc:871": "Recover"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/filename.h:54"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "NumLevelFiles",
+   "where": "db/version_set.cc:1099",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1341",
+    "db/db_impl.cc:1362",
+    "db/db_impl.cc:1425",
+    "db/db_impl.cc:1437",
+    "db/db_impl.cc:907"
+   ],
+   "callers": [
+    "DoCompactionWork",
+    "GetProperty",
+    "MakeRoomForWrite"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:907": "DoCompactionWork",
+    "db/db_impl.cc:1341": "MakeRoomForWrite",
+    "db/db_impl.cc:1362": "MakeRoomForWrite",
+    "db/db_impl.cc:1425": "GetProperty",
+    "db/db_impl.cc:1437": "GetProperty"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:206"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "DecodeFixed64",
+   "where": "util/coding.h:91",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/dbformat.cc:54",
+    "db/dbformat.cc:55",
+    "db/dbformat.h:175",
+    "db/memtable.cc:122",
+    "db/version_set.cc:217",
+    "db/version_set.cc:218",
+    "db/write_batch.cc:91",
+    "util/coding_test.cc:40",
+    "util/coding_test.cc:44",
+    "util/coding_test.cc:48"
+   ],
+   "callers": [
+    "Coding.Fixed64",
+    "Compare",
+    "Get",
+    "GetFileIterator",
+    "ParseInternalKey",
+    "Sequence"
+   ],
+   "site_callers": {
+    "db/dbformat.cc:54": "Compare",
+    "db/dbformat.cc:55": "Compare",
+    "db/dbformat.h:175": "ParseInternalKey",
+    "db/memtable.cc:122": "Get",
+    "db/version_set.cc:217": "GetFileIterator",
+    "db/version_set.cc:218": "GetFileIterator",
+    "db/write_batch.cc:91": "Sequence",
+    "util/coding_test.cc:40": "Coding.Fixed64",
+    "util/coding_test.cc:44": "Coding.Fixed64",
+    "util/coding_test.cc:48": "Coding.Fixed64"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "AppendVersion",
+   "where": "db/version_set.cc:760",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_set.cc:750",
+    "db/version_set.cc:844",
+    "db/version_set.cc:972"
+   ],
+   "callers": [
+    "LogAndApply",
+    "Recover",
+    "VersionSet"
+   ],
+   "site_callers": {
+    "db/version_set.cc:750": "VersionSet",
+    "db/version_set.cc:844": "LogAndApply",
+    "db/version_set.cc:972": "Recover"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:294"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "AppendNumberTo",
+   "where": "util/logging.cc:17",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/dumpfile.cc:103",
+    "db/dumpfile.cc:111",
+    "db/dumpfile.cc:130",
+    "db/dumpfile.cc:186",
+    "db/dumpfile.cc:193",
+    "db/dumpfile.cc:43",
+    "db/dumpfile.cc:99",
+    "db/version_edit.cc:215",
+    "db/version_edit.cc:219",
+    "db/version_edit.cc:223",
+    "db/version_edit.cc:227",
+    "db/version_edit.cc:231",
+    "db/version_edit.cc:237",
+    "db/version_edit.cc:239",
+    "db/version_edit.cc:244",
+    "db/version_edit.cc:246",
+    "db/version_edit.cc:248",
+    "db/version_set.cc:548",
+    "db/version_set.cc:553",
+    "db/version_set.cc:555",
+    "util/logging.cc:39"
+   ],
+   "callers": [
+    "Corruption",
+    "DebugString",
+    "DumpTable",
+    "NumberToString",
+    "VersionEditPrinter",
+    "WriteBatchPrinter"
+   ],
+   "site_callers": {
+    "db/dumpfile.cc:43": "Corruption",
+    "db/dumpfile.cc:99": "WriteBatchPrinter",
+    "db/dumpfile.cc:103": "WriteBatchPrinter",
+    "db/dumpfile.cc:111": "WriteBatchPrinter",
+    "db/dumpfile.cc:130": "VersionEditPrinter",
+    "db/dumpfile.cc:186": "DumpTable",
+    "db/dumpfile.cc:193": "DumpTable",
+    "db/version_edit.cc:215": "DebugString",
+    "db/version_edit.cc:219": "DebugString",
+    "db/version_edit.cc:223": "DebugString",
+    "db/version_edit.cc:227": "DebugString",
+    "db/version_edit.cc:231": "DebugString",
+    "db/version_edit.cc:237": "DebugString",
+    "db/version_edit.cc:239": "DebugString",
+    "db/version_edit.cc:244": "DebugString",
+    "db/version_edit.cc:246": "DebugString",
+    "db/version_edit.cc:248": "DebugString",
+    "db/version_set.cc:548": "DebugString",
+    "db/version_set.cc:553": "DebugString",
+    "db/version_set.cc:555": "DebugString",
+    "util/logging.cc:39": "NumberToString"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/logging.h:23"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "DecodeFixed32",
+   "where": "util/coding.h:81",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/log_reader.cc:245",
+    "db/write_batch.cc:83",
+    "table/block.cc:103",
+    "table/block.cc:22",
+    "table/filter_block.cc:83",
+    "table/filter_block.cc:93",
+    "table/filter_block.cc:94",
+    "table/filter_block_test.cc:31",
+    "table/format.cc:49",
+    "table/format.cc:50",
+    "table/format.cc:93",
+    "util/cache_test.cc:22",
+    "util/coding_test.cc:21",
+    "util/crc32c.cc:250",
+    "util/hash.cc:29"
+   ],
+   "callers": [
+    "Coding.Fixed32",
+    "Count",
+    "DecodeFrom",
+    "DecodeKey",
+    "FilterBlockReader",
+    "GetRestartPoint",
+    "Hash",
+    "KeyMayMatch",
+    "NumRestarts",
+    "ReadBlock",
+    "ReadPhysicalRecord",
+    "ReadUint32LE"
+   ],
+   "site_callers": {
+    "db/log_reader.cc:245": "ReadPhysicalRecord",
+    "db/write_batch.cc:83": "Count",
+    "table/block.cc:22": "NumRestarts",
+    "table/block.cc:103": "GetRestartPoint",
+    "table/filter_block.cc:83": "FilterBlockReader",
+    "table/filter_block.cc:93": "KeyMayMatch",
+    "table/filter_block.cc:94": "KeyMayMatch",
+    "table/filter_block_test.cc:31": "KeyMayMatch",
+    "table/format.cc:49": "DecodeFrom",
+    "table/format.cc:50": "DecodeFrom",
+    "table/format.cc:93": "ReadBlock",
+    "util/cache_test.cc:22": "DecodeKey",
+    "util/coding_test.cc:21": "Coding.Fixed32",
+    "util/crc32c.cc:250": "ReadUint32LE",
+    "util/hash.cc:29": "Hash"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "InsertInto",
+   "where": "db/write_batch.cc:132",
+   "recv": "WriteBatchInternal",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1245",
+    "db/db_impl.cc:444",
+    "db/repair.cc:190",
+    "db/write_batch_test.cc:19",
+    "table/table_test.cc:759"
+   ],
+   "callers": [
+    "ConvertLogToTable",
+    "MemTableTest.Simple",
+    "PrintContents",
+    "RecoverLogFile",
+    "Write"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:444": "RecoverLogFile",
+    "db/db_impl.cc:1245": "Write",
+    "db/repair.cc:190": "ConvertLogToTable",
+    "db/write_batch_test.cc:19": "PrintContents",
+    "table/table_test.cc:759": "MemTableTest.Simple"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/write_batch_internal.h:38"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Count",
+   "where": "db/write_batch.cc:82",
+   "recv": "WriteBatchInternal",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1228",
+    "db/db_impl.cc:1319",
+    "db/db_impl.cc:450",
+    "db/repair.cc:192",
+    "db/write_batch.cc:106",
+    "db/write_batch.cc:145",
+    "db/write_batch.cc:75",
+    "db/write_batch.cc:99",
+    "db/write_batch_test.cc:47",
+    "db/write_batch_test.cc:57",
+    "db/write_batch_test.cc:67"
+   ],
+   "callers": [
+    "Append",
+    "BuildBatchGroup",
+    "ConvertLogToTable",
+    "Delete",
+    "Iterate",
+    "PrintContents",
+    "Put",
+    "RecoverLogFile",
+    "Write",
+    "WriteBatchTest.Empty",
+    "WriteBatchTest.Multiple"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:450": "RecoverLogFile",
+    "db/db_impl.cc:1228": "Write",
+    "db/db_impl.cc:1319": "BuildBatchGroup",
+    "db/repair.cc:192": "ConvertLogToTable",
+    "db/write_batch.cc:75": "Iterate",
+    "db/write_batch.cc:99": "Put",
+    "db/write_batch.cc:106": "Delete",
+    "db/write_batch.cc:145": "Append",
+    "db/write_batch_test.cc:47": "PrintContents",
+    "db/write_batch_test.cc:57": "WriteBatchTest.Empty",
+    "db/write_batch_test.cc:67": "WriteBatchTest.Multiple"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/write_batch_internal.h:20"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "DestroyDB",
+   "where": "db/db_impl.cc:1548",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/autocompact_test.cc:19",
+    "db/autocompact_test.cc:27",
+    "db/c.cc:275",
+    "db/corruption_test.cc:31",
+    "db/db_test.cc:1675",
+    "db/db_test.cc:1733",
+    "db/db_test.cc:1742",
+    "db/db_test.cc:1759",
+    "db/db_test.cc:1766",
+    "db/db_test.cc:271",
+    "db/db_test.cc:278",
+    "db/db_test.cc:329",
+    "db/recovery_test.cc:22",
+    "db/recovery_test.cc:28",
+    "table/table_test.cc:361"
+   ],
+   "callers": [
+    "AutoCompactTest",
+    "CorruptionTest",
+    "DBTest",
+    "DBTest.DBOpen_Options",
+    "DBTest.DestroyEmptyDir",
+    "DBTest.DestroyOpenDB",
+    "DestroyAndReopen",
+    "NewDB",
+    "RecoveryTest",
+    "leveldb_destroy_db",
+    "~AutoCompactTest",
+    "~DBTest",
+    "~RecoveryTest"
+   ],
+   "site_callers": {
+    "db/autocompact_test.cc:19": "AutoCompactTest",
+    "db/autocompact_test.cc:27": "~AutoCompactTest",
+    "db/c.cc:275": "leveldb_destroy_db",
+    "db/corruption_test.cc:31": "CorruptionTest",
+    "db/db_test.cc:271": "DBTest",
+    "db/db_test.cc:278": "~DBTest",
+    "db/db_test.cc:329": "DestroyAndReopen",
+    "db/db_test.cc:1675": "DBTest.DBOpen_Options",
+    "db/db_test.cc:1733": "DBTest.DestroyEmptyDir",
+    "db/db_test.cc:1742": "DBTest.DestroyEmptyDir",
+    "db/db_test.cc:1759": "DBTest.DestroyOpenDB",
+    "db/db_test.cc:1766": "DBTest.DestroyOpenDB",
+    "db/recovery_test.cc:22": "RecoveryTest",
+    "db/recovery_test.cc:28": "~RecoveryTest",
+    "table/table_test.cc:361": "NewDB"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/db.h:155"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ReadRecord",
+   "where": "db/log_reader.cc:56",
+   "recv": "Reader",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:432",
+    "db/dumpfile.cc:67",
+    "db/log_test.cc:133",
+    "db/log_test.cc:151",
+    "db/log_test.cc:71",
+    "db/repair.cc:183",
+    "db/version_set.cc:909"
+   ],
+   "callers": [
+    "CheckInitialOffsetRecord",
+    "CheckOffsetPastEndReturnsNoRecords",
+    "ConvertLogToTable",
+    "PrintLogContents",
+    "Read",
+    "Recover",
+    "RecoverLogFile"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:432": "RecoverLogFile",
+    "db/dumpfile.cc:67": "PrintLogContents",
+    "db/log_test.cc:71": "Read",
+    "db/log_test.cc:133": "CheckOffsetPastEndReturnsNoRecords",
+    "db/log_test.cc:151": "CheckInitialOffsetRecord",
+    "db/repair.cc:183": "ConvertLogToTable",
+    "db/version_set.cc:909": "Recover"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/log_reader.h:56"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "RegisterCleanup",
+   "where": "table/iterator.cc:26",
+   "recv": "Iterator",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1103",
+    "db/table_cache.cc:93",
+    "table/table.cc:198",
+    "table/table.cc:200"
+   ],
+   "callers": [
+    "BlockReader",
+    "NewInternalIterator",
+    "NewIterator"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:1103": "NewInternalIterator",
+    "db/table_cache.cc:93": "NewIterator",
+    "table/table.cc:198": "BlockReader",
+    "table/table.cc:200": "BlockReader"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/iterator.h:81"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "CreateFilter",
+   "where": "db/c.cc:478",
+   "recv": "Wrapper",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "newest",
+   "where": "db/snapshot.h:51",
+   "recv": "SnapshotList",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/snapshot.h:58"
+   ],
+   "callers": [
+    "New"
+   ],
+   "site_callers": {
+    "db/snapshot.h:58": "New"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "NotFound",
+   "where": "include/leveldb/status.h:40",
+   "recv": "Status",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_test.cc:2126",
+    "db/log_test.cc:200",
+    "db/memtable.cc:130",
+    "db/version_set.cc:399",
+    "util/env_posix.cc:63",
+    "util/status_test.cc:23"
+   ],
+   "callers": [
+    "Get",
+    "PosixError",
+    "Skip",
+    "Status.MoveConstructor"
+   ],
+   "site_callers": {
+    "db/db_test.cc:2126": "Get",
+    "db/log_test.cc:200": "Skip",
+    "db/memtable.cc:130": "Get",
+    "db/version_set.cc:399": "Get",
+    "util/env_posix.cc:63": "PosixError",
+    "util/status_test.cc:23": "Status.MoveConstructor"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "RecordBackgroundError",
+   "where": "db/db_impl.cc:660",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1052",
+    "db/db_impl.cc:1252",
+    "db/db_impl.cc:1389",
+    "db/db_impl.cc:578",
+    "db/db_impl.cc:747",
+    "db/db_impl.cc:758"
+   ],
+   "callers": [
+    "BackgroundCompaction",
+    "CompactMemTable",
+    "DoCompactionWork",
+    "MakeRoomForWrite",
+    "Write"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:578": "CompactMemTable",
+    "db/db_impl.cc:747": "BackgroundCompaction",
+    "db/db_impl.cc:758": "BackgroundCompaction",
+    "db/db_impl.cc:1052": "DoCompactionWork",
+    "db/db_impl.cc:1252": "Write",
+    "db/db_impl.cc:1389": "MakeRoomForWrite"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/db_impl.h:138"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "PutFixed64",
+   "where": "util/coding.cc:15",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/dbformat.cc:23",
+    "db/dbformat.cc:76",
+    "db/dbformat.cc:92",
+    "util/coding_test.cc:31",
+    "util/coding_test.cc:32",
+    "util/coding_test.cc:33",
+    "util/coding_test.cc:65"
+   ],
+   "callers": [
+    "AppendInternalKey",
+    "Coding.EncodingOutput",
+    "Coding.Fixed64",
+    "FindShortSuccessor",
+    "FindShortestSeparator"
+   ],
+   "site_callers": {
+    "db/dbformat.cc:23": "AppendInternalKey",
+    "db/dbformat.cc:76": "FindShortestSeparator",
+    "db/dbformat.cc:92": "FindShortSuccessor",
+    "util/coding_test.cc:31": "Coding.Fixed64",
+    "util/coding_test.cc:32": "Coding.Fixed64",
+    "util/coding_test.cc:33": "Coding.Fixed64",
+    "util/coding_test.cc:65": "Coding.EncodingOutput"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:24"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Name",
+   "where": "db/c.cc:477",
+   "recv": "Wrapper",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Clear",
+   "where": "db/dbformat.h:161",
+   "recv": "InternalKey",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:816",
+    "db/db_impl.cc:817",
+    "db/version_set.cc:1190",
+    "db/version_set.cc:1191"
+   ],
+   "callers": [
+    "GetRange",
+    "OpenCompactionOutputFile"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:816": "OpenCompactionOutputFile",
+    "db/db_impl.cc:817": "OpenCompactionOutputFile",
+    "db/version_set.cc:1190": "GetRange",
+    "db/version_set.cc:1191": "GetRange"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Clear",
+   "where": "db/version_edit.cc:26",
+   "recv": "VersionEdit",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_edit.cc:107",
+    "db/version_edit.h:31"
+   ],
+   "callers": [
+    "DecodeFrom",
+    "VersionEdit"
+   ],
+   "site_callers": {
+    "db/version_edit.cc:107": "DecodeFrom",
+    "db/version_edit.h:31": "VersionEdit"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_edit.h:34"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Clear",
+   "where": "db/write_batch.cc:35",
+   "recv": "WriteBatch",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/c.cc:330",
+    "db/corruption_test.cc:63",
+    "db/db_impl.cc:1255",
+    "db/write_batch.cc:29",
+    "db/write_batch_test.cc:98"
+   ],
+   "callers": [
+    "Build",
+    "Write",
+    "WriteBatch",
+    "WriteBatchTest.Append",
+    "leveldb_writebatch_clear"
+   ],
+   "site_callers": {
+    "db/c.cc:330": "leveldb_writebatch_clear",
+    "db/corruption_test.cc:63": "Build",
+    "db/db_impl.cc:1255": "Write",
+    "db/write_batch.cc:29": "WriteBatch",
+    "db/write_batch_test.cc:98": "WriteBatchTest.Append"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/write_batch.h:57"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "InvalidArgument",
+   "where": "include/leveldb/status.h:49",
+   "recv": "Status",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:314",
+    "db/db_impl.cc:319",
+    "db/dumpfile.cc:217",
+    "db/dumpfile.cc:229",
+    "db/version_set.cc:916",
+    "table/table_builder.cc:83",
+    "table/table_test.cc:123"
+   ],
+   "callers": [
+    "ChangeOptions",
+    "DumpFile",
+    "Read",
+    "Recover"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:314": "Recover",
+    "db/db_impl.cc:319": "Recover",
+    "db/dumpfile.cc:217": "DumpFile",
+    "db/dumpfile.cc:229": "DumpFile",
+    "db/version_set.cc:916": "Recover",
+    "table/table_builder.cc:83": "ChangeOptions",
+    "table/table_test.cc:123": "Read"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "EscapeString",
+   "where": "util/logging.cc:43",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_test.cc:1602",
+    "db/db_test.cc:1606",
+    "db/db_test.cc:2225",
+    "db/db_test.cc:2226",
+    "db/db_test.cc:2234",
+    "db/db_test.cc:2235",
+    "db/db_test.cc:2236",
+    "db/db_test.cc:2267",
+    "db/db_test.cc:2268",
+    "db/db_test.cc:2277",
+    "db/db_test.cc:2278",
+    "db/db_test.cc:2279",
+    "db/dbformat.cc:28",
+    "db/dbformat.cc:39",
+    "db/repair.cc:266",
+    "table/filter_block_test.cc:47",
+    "table/table_test.cc:516"
+   ],
+   "callers": [
+    "CompareIterators",
+    "DebugString",
+    "FilterBlockTest.EmptyBuilder",
+    "ScanTable",
+    "TestRandomAccess",
+    "ToNumber"
+   ],
+   "site_callers": {
+    "db/db_test.cc:1602": "ToNumber",
+    "db/db_test.cc:1606": "ToNumber",
+    "db/db_test.cc:2225": "CompareIterators",
+    "db/db_test.cc:2226": "CompareIterators",
+    "db/db_test.cc:2234": "CompareIterators",
+    "db/db_test.cc:2235": "CompareIterators",
+    "db/db_test.cc:2236": "CompareIterators",
+    "db/db_test.cc:2267": "CompareIterators",
+    "db/db_test.cc:2268": "CompareIterators",
+    "db/db_test.cc:2277": "CompareIterators",
+    "db/db_test.cc:2278": "CompareIterators",
+    "db/db_test.cc:2279": "CompareIterators",
+    "db/dbformat.cc:28": "DebugString",
+    "db/dbformat.cc:39": "DebugString",
+    "db/repair.cc:266": "ScanTable",
+    "table/filter_block_test.cc:47": "FilterBlockTest.EmptyBuilder",
+    "table/table_test.cc:516": "TestRandomAccess"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/logging.h:34"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "GetRange",
+   "where": "db/version_set.cc:1187",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_set.cc:1216",
+    "db/version_set.cc:1293",
+    "db/version_set.cc:1390",
+    "db/version_set.cc:1413"
+   ],
+   "callers": [
+    "GetRange2",
+    "PickCompaction",
+    "SetupOtherInputs"
+   ],
+   "site_callers": {
+    "db/version_set.cc:1216": "GetRange2",
+    "db/version_set.cc:1293": "PickCompaction",
+    "db/version_set.cc:1390": "SetupOtherInputs",
+    "db/version_set.cc:1413": "SetupOtherInputs"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:282"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Iterate",
+   "where": "db/write_batch.cc:42",
+   "recv": "WriteBatch",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/c.cc:363",
+    "db/db_test.cc:2159",
+    "db/dumpfile.cc:116",
+    "db/write_batch.cc:136"
+   ],
+   "callers": [
+    "InsertInto",
+    "Write",
+    "WriteBatchPrinter",
+    "leveldb_writebatch_iterate"
+   ],
+   "site_callers": {
+    "db/c.cc:363": "leveldb_writebatch_iterate",
+    "db/db_test.cc:2159": "Write",
+    "db/dumpfile.cc:116": "WriteBatchPrinter",
+    "db/write_batch.cc:136": "InsertInto"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/write_batch.h:73"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Encode",
+   "where": "db/dbformat.h:149",
+   "recv": "InternalKey",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_test.cc:397",
+    "db/dbformat.h:168",
+    "db/version_edit.cc:67",
+    "db/version_edit.cc:82",
+    "db/version_edit.cc:83",
+    "db/version_set.cc:1140",
+    "db/version_set.cc:1270",
+    "db/version_set.cc:1444",
+    "db/version_set.cc:147",
+    "db/version_set.cc:1544",
+    "db/version_set.cc:191",
+    "db/version_set.cc:634",
+    "db/version_set.cc:94",
+    "db/version_set_test.cc:36"
+   ],
+   "callers": [
+    "AllEntriesFor",
+    "Apply",
+    "ApproximateOffsetOf",
+    "Compare",
+    "EncodeTo",
+    "Find",
+    "FindFile",
+    "PickCompaction",
+    "SetupOtherInputs",
+    "ShouldStopBefore",
+    "SomeFileOverlapsRange",
+    "key"
+   ],
+   "site_callers": {
+    "db/db_test.cc:397": "AllEntriesFor",
+    "db/dbformat.h:168": "Compare",
+    "db/version_edit.cc:67": "EncodeTo",
+    "db/version_edit.cc:82": "EncodeTo",
+    "db/version_edit.cc:83": "EncodeTo",
+    "db/version_set.cc:94": "FindFile",
+    "db/version_set.cc:147": "SomeFileOverlapsRange",
+    "db/version_set.cc:191": "key",
+    "db/version_set.cc:634": "Apply",
+    "db/version_set.cc:1140": "ApproximateOffsetOf",
+    "db/version_set.cc:1270": "PickCompaction",
+    "db/version_set.cc:1444": "SetupOtherInputs",
+    "db/version_set.cc:1544": "ShouldStopBefore",
+    "db/version_set_test.cc:36": "Find"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "ApproximateSize",
+   "where": "db/write_batch.cc:40",
+   "recv": "WriteBatch",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/write_batch_test.cc:117",
+    "db/write_batch_test.cc:120",
+    "db/write_batch_test.cc:124",
+    "db/write_batch_test.cc:128"
+   ],
+   "callers": [
+    "WriteBatchTest.ApproximateSize"
+   ],
+   "site_callers": {
+    "db/write_batch_test.cc:117": "WriteBatchTest.ApproximateSize",
+    "db/write_batch_test.cc:120": "WriteBatchTest.ApproximateSize",
+    "db/write_batch_test.cc:124": "WriteBatchTest.ApproximateSize",
+    "db/write_batch_test.cc:128": "WriteBatchTest.ApproximateSize"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/write_batch.h:63"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "WriteStringToFile",
+   "where": "util/env.cc:71",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/corruption_test.cc:155",
+    "helpers/memenv/memenv_test.cc:198",
+    "helpers/memenv/memenv_test.cc:204",
+    "util/env_posix_test.cc:224",
+    "util/env_posix_test.cc:241",
+    "util/env_posix_test.cc:269",
+    "util/env_posix_test.cc:286",
+    "util/env_posix_test.cc:303",
+    "util/env_posix_test.cc:320"
+   ],
+   "callers": [
+    "Corrupt",
+    "EnvPosixTest.TestCloseOnExecAppendableFile",
+    "EnvPosixTest.TestCloseOnExecLockFile",
+    "EnvPosixTest.TestCloseOnExecLogger",
+    "EnvPosixTest.TestCloseOnExecRandomAccessFile",
+    "EnvPosixTest.TestCloseOnExecSequentialFile",
+    "EnvPosixTest.TestCloseOnExecWritableFile",
+    "MemEnvTest.OverwriteOpenFile"
+   ],
+   "site_callers": {
+    "db/corruption_test.cc:155": "Corrupt",
+    "helpers/memenv/memenv_test.cc:198": "MemEnvTest.OverwriteOpenFile",
+    "helpers/memenv/memenv_test.cc:204": "MemEnvTest.OverwriteOpenFile",
+    "util/env_posix_test.cc:224": "EnvPosixTest.TestCloseOnExecSequentialFile",
+    "util/env_posix_test.cc:241": "EnvPosixTest.TestCloseOnExecRandomAccessFile",
+    "util/env_posix_test.cc:269": "EnvPosixTest.TestCloseOnExecWritableFile",
+    "util/env_posix_test.cc:286": "EnvPosixTest.TestCloseOnExecAppendableFile",
+    "util/env_posix_test.cc:303": "EnvPosixTest.TestCloseOnExecLockFile",
+    "util/env_posix_test.cc:320": "EnvPosixTest.TestCloseOnExecLogger"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/env.h:325"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "RandomString",
+   "where": "util/testutil.cc:14",
+   "recv": "test",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/corruption_test.cc:181",
+    "db/db_test.cc:31",
+    "table/table_test.cc:718",
+    "table/table_test.cc:733",
+    "util/testutil.cc:39"
+   ],
+   "callers": [
+    "CompressibleString",
+    "Harness.Randomized",
+    "Harness.RandomizedLongDB",
+    "RandomString",
+    "Value"
+   ],
+   "site_callers": {
+    "db/corruption_test.cc:181": "Value",
+    "db/db_test.cc:31": "RandomString",
+    "table/table_test.cc:718": "Harness.Randomized",
+    "table/table_test.cc:733": "Harness.RandomizedLongDB",
+    "util/testutil.cc:39": "CompressibleString"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/testutil.h:34"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Flush",
+   "where": "table/table_builder.cc:125",
+   "recv": "TableBuilder",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/table_builder.cc:121",
+    "table/table_builder.cc:215"
+   ],
+   "callers": [
+    "Add",
+    "Finish"
+   ],
+   "site_callers": {
+    "table/table_builder.cc:121": "Add",
+    "table/table_builder.cc:215": "Finish"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/table_builder.h:58"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "FindFile",
+   "where": "db/version_set.cc:87",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_set.cc:147",
+    "db/version_set.cc:171",
+    "db/version_set.cc:310",
+    "db/version_set_test.cc:36"
+   ],
+   "callers": [
+    "Find",
+    "ForEachOverlapping",
+    "Seek",
+    "SomeFileOverlapsRange"
+   ],
+   "site_callers": {
+    "db/version_set.cc:147": "SomeFileOverlapsRange",
+    "db/version_set.cc:171": "Seek",
+    "db/version_set.cc:310": "ForEachOverlapping",
+    "db/version_set_test.cc:36": "Find"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:45"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "NewAppendableFile",
+   "where": "util/env.cc:21",
+   "recv": "Env",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:478",
+    "db/recovery_test.cc:192",
+    "db/recovery_test.cc:36",
+    "db/version_set.cc:1012",
+    "helpers/memenv/memenv_test.cc:59",
+    "include/leveldb/env.h:356",
+    "util/env_posix_test.cc:289",
+    "util/testutil.h:75"
+   ],
+   "callers": [
+    "CanAppend",
+    "EnvPosixTest.TestCloseOnExecAppendableFile",
+    "MemEnvTest.Basics",
+    "NewAppendableFile",
+    "RecoverLogFile",
+    "RecoveryTest.LargeManifestCompacted",
+    "ReuseManifest"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:478": "RecoverLogFile",
+    "db/recovery_test.cc:36": "CanAppend",
+    "db/recovery_test.cc:192": "RecoveryTest.LargeManifestCompacted",
+    "db/version_set.cc:1012": "ReuseManifest",
+    "helpers/memenv/memenv_test.cc:59": "MemEnvTest.Basics",
+    "include/leveldb/env.h:356": "NewAppendableFile",
+    "util/env_posix_test.cc:289": "EnvPosixTest.TestCloseOnExecAppendableFile",
+    "util/testutil.h:75": "NewAppendableFile"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/env.h:110"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "NewDB",
+   "where": "db/db_impl.cc:181",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:309"
+   ],
+   "callers": [
+    "Recover"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:309": "Recover"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/db_impl.h:108"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Default",
+   "where": "util/env_posix.cc:924",
+   "recv": "Env",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/autocompact_test.cc:90",
+    "db/c.cc:537",
+    "db/db_test.cc:1714",
+    "db/db_test.cc:268",
+    "db/db_test.cc:66",
+    "db/leveldbutil.cc:49",
+    "db/recovery_test.cc:20",
+    "db/skiplist_test.cc:352",
+    "helpers/memenv/memenv_test.cc:20",
+    "util/env_posix_test.cc:179",
+    "util/options.cc:12",
+    "util/testutil.h:53"
+   ],
+   "callers": [
+    "DBTest",
+    "DBTest.DestroyEmptyDir",
+    "DelayMilliseconds",
+    "DoReads",
+    "EnvPosixTest",
+    "ErrorEnv",
+    "MemEnvTest",
+    "Options",
+    "RecoveryTest",
+    "RunConcurrent",
+    "leveldb_create_default_env",
+    "main"
+   ],
+   "site_callers": {
+    "db/autocompact_test.cc:90": "DoReads",
+    "db/c.cc:537": "leveldb_create_default_env",
+    "db/db_test.cc:66": "DelayMilliseconds",
+    "db/db_test.cc:268": "DBTest",
+    "db/db_test.cc:1714": "DBTest.DestroyEmptyDir",
+    "db/leveldbutil.cc:49": "main",
+    "db/recovery_test.cc:20": "RecoveryTest",
+    "db/skiplist_test.cc:352": "RunConcurrent",
+    "helpers/memenv/memenv_test.cc:20": "MemEnvTest",
+    "util/env_posix_test.cc:179": "EnvPosixTest",
+    "util/options.cc:12": "Options",
+    "util/testutil.h:53": "ErrorEnv"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/env.h:65"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "starts_with",
+   "where": "include/leveldb/slice.h:87",
+   "recv": "Slice",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1413",
+    "db/db_impl.cc:1416",
+    "db/filename.cc:128",
+    "db/filename.cc:90",
+    "helpers/memenv/memenv.cc:303",
+    "util/env_posix.cc:454"
+   ],
+   "callers": [
+    "GetChildren",
+    "GetProperty",
+    "IsManifest",
+    "ParseFileName",
+    "SetCurrentFile"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:1413": "GetProperty",
+    "db/db_impl.cc:1416": "GetProperty",
+    "db/filename.cc:90": "ParseFileName",
+    "db/filename.cc:128": "SetCurrentFile",
+    "helpers/memenv/memenv.cc:303": "GetChildren",
+    "util/env_posix.cc:454": "IsManifest"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "WriteBlock",
+   "where": "table/table_builder.cc:141",
+   "recv": "TableBuilder",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/table_builder.cc:131",
+    "table/table_builder.cc:240",
+    "table/table_builder.cc:252"
+   ],
+   "callers": [
+    "Finish",
+    "Flush"
+   ],
+   "site_callers": {
+    "table/table_builder.cc:131": "Flush",
+    "table/table_builder.cc:240": "Finish",
+    "table/table_builder.cc:252": "Finish"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/table_builder.h:84"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "EncodeTo",
+   "where": "db/version_edit.cc:42",
+   "recv": "VersionEdit",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:197",
+    "db/repair.cc:380",
+    "db/version_edit_test.cc:13",
+    "db/version_edit_test.cc:17",
+    "db/version_set.cc:1095",
+    "db/version_set.cc:823"
+   ],
+   "callers": [
+    "LogAndApply",
+    "NewDB",
+    "TestEncodeDecode",
+    "WriteDescriptor",
+    "WriteSnapshot"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:197": "NewDB",
+    "db/repair.cc:380": "WriteDescriptor",
+    "db/version_edit_test.cc:13": "TestEncodeDecode",
+    "db/version_edit_test.cc:17": "TestEncodeDecode",
+    "db/version_set.cc:823": "LogAndApply",
+    "db/version_set.cc:1095": "WriteSnapshot"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_edit.h:78"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "EncodeTo",
+   "where": "table/format.cc:16",
+   "recv": "BlockHandle",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/format.cc:34",
+    "table/format.cc:35",
+    "table/table_builder.cc:106",
+    "table/table_builder.cc:235",
+    "table/table_builder.cc:248"
+   ],
+   "callers": [
+    "Add",
+    "EncodeTo",
+    "Finish"
+   ],
+   "site_callers": {
+    "table/format.cc:34": "EncodeTo",
+    "table/format.cc:35": "EncodeTo",
+    "table/table_builder.cc:106": "Add",
+    "table/table_builder.cc:235": "Finish",
+    "table/table_builder.cc:248": "Finish"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "table/format.h:38"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "EncodeTo",
+   "where": "table/format.cc:32",
+   "recv": "Footer",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/table_builder.cc:261"
+   ],
+   "callers": [
+    "Finish"
+   ],
+   "site_callers": {
+    "table/table_builder.cc:261": "Finish"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "table/format.h:65"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "internal_key",
+   "where": "db/dbformat.h:199",
+   "recv": "LookupKey",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_set.cc:389"
+   ],
+   "callers": [
+    "Get"
+   ],
+   "site_callers": {
+    "db/version_set.cc:389": "Get"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "LockFileName",
+   "where": "db/filename.cc:55",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1558",
+    "db/db_impl.cc:300",
+    "db/filename_test.cc:84"
+   ],
+   "callers": [
+    "DestroyDB",
+    "FileNameTest.Construction",
+    "Recover"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:300": "Recover",
+    "db/db_impl.cc:1558": "DestroyDB",
+    "db/filename_test.cc:84": "FileNameTest.Construction"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/filename.h:58"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "BytewiseComparator",
+   "where": "util/comparator.cc:70",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_test.cc:1565",
+    "db/db_test.cc:1568",
+    "db/db_test.cc:1571",
+    "db/dbformat_test.cc:21",
+    "db/dbformat_test.cc:27",
+    "db/version_set_test.cc:188",
+    "db/version_set_test.cc:35",
+    "db/version_set_test.cc:40",
+    "db/write_batch_test.cc:15",
+    "table/table.cc:100",
+    "table/table_test.cc:48",
+    "table/table_test.cc:55",
+    "table/table_test.cc:61",
+    "table/table_test.cc:633",
+    "table/table_test.cc:657",
+    "table/table_test.cc:69",
+    "table/table_test.cc:750",
+    "table/table_test.cc:784",
+    "table/table_test.cc:837",
+    "table/table_test.cc:84",
+    "util/options.cc:12"
+   ],
+   "callers": [
+    "AddBoundaryInputsTest",
+    "Compare",
+    "CompressionTableTest.ApproximateOffsetOfCompressed",
+    "Find",
+    "FindShortSuccessor",
+    "FindShortestSeparator",
+    "Harness.CorruptedBlockEntryLengthOverflow",
+    "Harness.ZeroRestartPointsInBlock",
+    "Increment",
+    "MemTableTest.Simple",
+    "Options",
+    "Overlaps",
+    "PrintContents",
+    "ReadMeta",
+    "STLLessThan",
+    "ShortSuccessor",
+    "Shorten",
+    "TableTest.ApproximateOffsetOfPlain"
+   ],
+   "site_callers": {
+    "db/db_test.cc:1565": "Compare",
+    "db/db_test.cc:1568": "FindShortestSeparator",
+    "db/db_test.cc:1571": "FindShortSuccessor",
+    "db/dbformat_test.cc:21": "Shorten",
+    "db/dbformat_test.cc:27": "ShortSuccessor",
+    "db/version_set_test.cc:35": "Find",
+    "db/version_set_test.cc:40": "Overlaps",
+    "db/version_set_test.cc:188": "AddBoundaryInputsTest",
+    "db/write_batch_test.cc:15": "PrintContents",
+    "table/table.cc:100": "ReadMeta",
+    "table/table_test.cc:48": "Compare",
+    "table/table_test.cc:55": "FindShortestSeparator",
+    "table/table_test.cc:61": "FindShortSuccessor",
+    "table/table_test.cc:69": "Increment",
+    "table/table_test.cc:84": "STLLessThan",
+    "table/table_test.cc:633": "Harness.ZeroRestartPointsInBlock",
+    "table/table_test.cc:657": "Harness.CorruptedBlockEntryLengthOverflow",
+    "table/table_test.cc:750": "MemTableTest.Simple",
+    "table/table_test.cc:784": "TableTest.ApproximateOffsetOfPlain",
+    "table/table_test.cc:837": "CompressionTableTest.ApproximateOffsetOfCompressed",
+    "util/options.cc:12": "Options"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/comparator.h:60"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Hash",
+   "where": "util/hash.cc:20",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/skiplist_test.cc:162",
+    "table/filter_block_test.cc:23",
+    "table/filter_block_test.cc:29",
+    "util/bloom.cc:14",
+    "util/cache.cc:360",
+    "util/hash_test.cc:23",
+    "util/hash_test.cc:25",
+    "util/hash_test.cc:28",
+    "util/hash_test.cc:31",
+    "util/hash_test.cc:34",
+    "util/hash_test.cc:37"
+   ],
+   "callers": [
+    "BloomHash",
+    "CreateFilter",
+    "HASH.SignedUnsignedIssue",
+    "HashNumbers",
+    "HashSlice",
+    "KeyMayMatch"
+   ],
+   "site_callers": {
+    "db/skiplist_test.cc:162": "HashNumbers",
+    "table/filter_block_test.cc:23": "CreateFilter",
+    "table/filter_block_test.cc:29": "KeyMayMatch",
+    "util/bloom.cc:14": "BloomHash",
+    "util/cache.cc:360": "HashSlice",
+    "util/hash_test.cc:23": "HASH.SignedUnsignedIssue",
+    "util/hash_test.cc:25": "HASH.SignedUnsignedIssue",
+    "util/hash_test.cc:28": "HASH.SignedUnsignedIssue",
+    "util/hash_test.cc:31": "HASH.SignedUnsignedIssue",
+    "util/hash_test.cc:34": "HASH.SignedUnsignedIssue",
+    "util/hash_test.cc:37": "HASH.SignedUnsignedIssue"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/hash.h:15"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "NewErrorIterator",
+   "where": "table/iterator.cc:72",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/table_cache.cc:88",
+    "db/version_set.cc:214",
+    "table/block.cc:283",
+    "table/table.cc:203"
+   ],
+   "callers": [
+    "BlockReader",
+    "GetFileIterator",
+    "NewIterator"
+   ],
+   "site_callers": {
+    "db/table_cache.cc:88": "NewIterator",
+    "db/version_set.cc:214": "GetFileIterator",
+    "table/block.cc:283": "NewIterator",
+    "table/table.cc:203": "BlockReader"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/iterator.h:108"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetContents",
+   "where": "db/write_batch.cc:139",
+   "recv": "WriteBatchInternal",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:438",
+    "db/dumpfile.cc:109",
+    "db/repair.cc:189",
+    "db/write_batch_test.cc:81"
+   ],
+   "callers": [
+    "ConvertLogToTable",
+    "RecoverLogFile",
+    "WriteBatchPrinter",
+    "WriteBatchTest.Corruption"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:438": "RecoverLogFile",
+    "db/dumpfile.cc:109": "WriteBatchPrinter",
+    "db/repair.cc:189": "ConvertLogToTable",
+    "db/write_batch_test.cc:81": "WriteBatchTest.Corruption"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/write_batch_internal.h:36"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ParseFileName",
+   "where": "db/filename.cc:78",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/corruption_test.cc:122",
+    "db/db_impl.cc:1564",
+    "db/db_impl.cc:244",
+    "db/db_impl.cc:350",
+    "db/db_test.cc:537",
+    "db/db_test.cc:553",
+    "db/dumpfile.cc:35",
+    "db/filename_test.cc:104",
+    "db/filename_test.cc:110",
+    "db/filename_test.cc:116",
+    "db/filename_test.cc:122",
+    "db/filename_test.cc:39",
+    "db/filename_test.cc:69",
+    "db/filename_test.cc:80",
+    "db/filename_test.cc:86",
+    "db/filename_test.cc:92",
+    "db/filename_test.cc:98",
+    "db/recovery_test.cc:122",
+    "db/repair.cc:111",
+    "db/version_set.cc:1002"
+   ],
+   "callers": [
+    "Corrupt",
+    "DeleteAnSSTFile",
+    "DestroyDB",
+    "FileNameTest.Construction",
+    "FileNameTest.Parse",
+    "FindFiles",
+    "GetFiles",
+    "GuessType",
+    "Recover",
+    "RemoveObsoleteFiles",
+    "RenameLDBToSST",
+    "ReuseManifest"
+   ],
+   "site_callers": {
+    "db/corruption_test.cc:122": "Corrupt",
+    "db/db_impl.cc:244": "RemoveObsoleteFiles",
+    "db/db_impl.cc:350": "Recover",
+    "db/db_impl.cc:1564": "DestroyDB",
+    "db/db_test.cc:537": "DeleteAnSSTFile",
+    "db/db_test.cc:553": "RenameLDBToSST",
+    "db/dumpfile.cc:35": "GuessType",
+    "db/filename_test.cc:39": "FileNameTest.Parse",
+    "db/filename_test.cc:69": "FileNameTest.Parse",
+    "db/filename_test.cc:80": "FileNameTest.Construction",
+    "db/filename_test.cc:86": "FileNameTest.Construction",
+    "db/filename_test.cc:92": "FileNameTest.Construction",
+    "db/filename_test.cc:98": "FileNameTest.Construction",
+    "db/filename_test.cc:104": "FileNameTest.Construction",
+    "db/filename_test.cc:110": "FileNameTest.Construction",
+    "db/filename_test.cc:116": "FileNameTest.Construction",
+    "db/filename_test.cc:122": "FileNameTest.Construction",
+    "db/recovery_test.cc:122": "GetFiles",
+    "db/repair.cc:111": "FindFiles",
+    "db/version_set.cc:1002": "ReuseManifest"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/filename.h:73"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "user_comparator",
+   "where": "db/db_impl.h:154",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1172",
+    "db/db_impl.cc:183",
+    "db/db_impl.cc:959"
+   ],
+   "callers": [
+    "DoCompactionWork",
+    "NewDB",
+    "NewIterator"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:183": "NewDB",
+    "db/db_impl.cc:959": "DoCompactionWork",
+    "db/db_impl.cc:1172": "NewIterator"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "user_comparator",
+   "where": "db/dbformat.h:114",
+   "recv": "InternalKeyComparator",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.h:155",
+    "db/memtable.cc:119",
+    "db/repair.cc:363",
+    "db/version_set.cc:1074",
+    "db/version_set.cc:126",
+    "db/version_set.cc:1330",
+    "db/version_set.cc:1519",
+    "db/version_set.cc:283",
+    "db/version_set.cc:393",
+    "db/version_set.cc:511",
+    "db/version_set.cc:915",
+    "db/version_set.cc:918"
+   ],
+   "callers": [
+    "FindSmallestBoundaryFile",
+    "ForEachOverlapping",
+    "Get",
+    "GetOverlappingInputs",
+    "IsBaseLevelForKey",
+    "Recover",
+    "SomeFileOverlapsRange",
+    "WriteDescriptor",
+    "WriteSnapshot",
+    "user_comparator"
+   ],
+   "site_callers": {
+    "db/db_impl.h:155": "user_comparator",
+    "db/memtable.cc:119": "Get",
+    "db/repair.cc:363": "WriteDescriptor",
+    "db/version_set.cc:126": "SomeFileOverlapsRange",
+    "db/version_set.cc:283": "ForEachOverlapping",
+    "db/version_set.cc:393": "Get",
+    "db/version_set.cc:511": "GetOverlappingInputs",
+    "db/version_set.cc:915": "Recover",
+    "db/version_set.cc:918": "Recover",
+    "db/version_set.cc:1074": "WriteSnapshot",
+    "db/version_set.cc:1330": "FindSmallestBoundaryFile",
+    "db/version_set.cc:1519": "IsBaseLevelForKey"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Mask",
+   "where": "util/crc32c.h:29",
+   "recv": "crc32c",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/log_test.cc:93",
+    "db/log_writer.cc:95",
+    "table/table_builder.cc:203",
+    "util/crc32c_test.cc:49",
+    "util/crc32c_test.cc:50",
+    "util/crc32c_test.cc:51",
+    "util/crc32c_test.cc:52"
+   ],
+   "callers": [
+    "CRC.Mask",
+    "EmitPhysicalRecord",
+    "FixChecksum",
+    "WriteRawBlock"
+   ],
+   "site_callers": {
+    "db/log_test.cc:93": "FixChecksum",
+    "db/log_writer.cc:95": "EmitPhysicalRecord",
+    "table/table_builder.cc:203": "WriteRawBlock",
+    "util/crc32c_test.cc:49": "CRC.Mask",
+    "util/crc32c_test.cc:50": "CRC.Mask",
+    "util/crc32c_test.cc:51": "CRC.Mask",
+    "util/crc32c_test.cc:52": "CRC.Mask"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetComparatorName",
+   "where": "db/version_edit.h:36",
+   "recv": "VersionEdit",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:183",
+    "db/repair.cc:363",
+    "db/version_edit_test.cc:34",
+    "db/version_set.cc:1074"
+   ],
+   "callers": [
+    "NewDB",
+    "VersionEditTest.EncodeDecode",
+    "WriteDescriptor",
+    "WriteSnapshot"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:183": "NewDB",
+    "db/repair.cc:363": "WriteDescriptor",
+    "db/version_edit_test.cc:34": "VersionEditTest.EncodeDecode",
+    "db/version_set.cc:1074": "WriteSnapshot"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Zstd_GetUncompressedLength",
+   "where": "port/port_stdcxx.h:163",
+   "recv": "port",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/format.cc:140"
+   ],
+   "callers": [
+    "ReadBlock"
+   ],
+   "site_callers": {
+    "table/format.cc:140": "ReadBlock"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "PrevLogNumber",
+   "where": "db/version_set.h:228",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1368",
+    "db/db_impl.cc:249",
+    "db/db_impl.cc:338"
+   ],
+   "callers": [
+    "MakeRoomForWrite",
+    "Recover",
+    "RemoveObsoleteFiles"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:249": "RemoveObsoleteFiles",
+    "db/db_impl.cc:338": "Recover",
+    "db/db_impl.cc:1368": "MakeRoomForWrite"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "MarkFileNumberUsed",
+   "where": "db/version_set.cc:1025",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:375",
+    "db/version_set.cc:963",
+    "db/version_set.cc:964"
+   ],
+   "callers": [
+    "Recover"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:375": "Recover",
+    "db/version_set.cc:963": "Recover",
+    "db/version_set.cc:964": "Recover"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:221"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ReadFileToString",
+   "where": "util/env.cc:81",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/corruption_test.cc:150",
+    "db/recovery_test.cc:88",
+    "db/version_set.cc:871"
+   ],
+   "callers": [
+    "Corrupt",
+    "ManifestFileName",
+    "Recover"
+   ],
+   "site_callers": {
+    "db/corruption_test.cc:150": "Corrupt",
+    "db/recovery_test.cc:88": "ManifestFileName",
+    "db/version_set.cc:871": "Recover"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/env.h:329"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Unmask",
+   "where": "util/crc32c.h:35",
+   "recv": "crc32c",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/log_reader.cc:245",
+    "table/format.cc:93",
+    "util/crc32c_test.cc:51",
+    "util/crc32c_test.cc:52"
+   ],
+   "callers": [
+    "CRC.Mask",
+    "ReadBlock",
+    "ReadPhysicalRecord"
+   ],
+   "site_callers": {
+    "db/log_reader.cc:245": "ReadPhysicalRecord",
+    "table/format.cc:93": "ReadBlock",
+    "util/crc32c_test.cc:51": "CRC.Mask",
+    "util/crc32c_test.cc:52": "CRC.Mask"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "TableFileName",
+   "where": "db/filename.cc:33",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/builder.cc:23",
+    "db/db_impl.cc:360",
+    "db/db_impl.cc:823",
+    "db/db_test.cc:538",
+    "db/db_test.cc:554",
+    "db/filename_test.cc:96",
+    "db/repair.cc:238",
+    "db/repair.cc:249",
+    "db/repair.cc:299",
+    "db/repair.cc:335",
+    "db/table_cache.cc:49"
+   ],
+   "callers": [
+    "BuildTable",
+    "DeleteAnSSTFile",
+    "FileNameTest.Construction",
+    "FindTable",
+    "OpenCompactionOutputFile",
+    "Recover",
+    "RenameLDBToSST",
+    "RepairTable",
+    "ScanTable"
+   ],
+   "site_callers": {
+    "db/builder.cc:23": "BuildTable",
+    "db/db_impl.cc:360": "Recover",
+    "db/db_impl.cc:823": "OpenCompactionOutputFile",
+    "db/db_test.cc:538": "DeleteAnSSTFile",
+    "db/db_test.cc:554": "RenameLDBToSST",
+    "db/filename_test.cc:96": "FileNameTest.Construction",
+    "db/repair.cc:238": "ScanTable",
+    "db/repair.cc:249": "ScanTable",
+    "db/repair.cc:299": "RepairTable",
+    "db/repair.cc:335": "RepairTable",
+    "db/table_cache.cc:49": "FindTable"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/filename.h:39"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "StartBlock",
+   "where": "table/filter_block.cc:21",
+   "recv": "FilterBlockBuilder",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/filter_block_test.cc:55",
+    "table/filter_block_test.cc:59",
+    "table/filter_block_test.cc:61",
+    "table/filter_block_test.cc:78",
+    "table/filter_block_test.cc:80",
+    "table/filter_block_test.cc:84",
+    "table/filter_block_test.cc:90",
+    "table/table_builder.cc:137",
+    "table/table_builder.cc:68"
+   ],
+   "callers": [
+    "FilterBlockTest.MultiChunk",
+    "FilterBlockTest.SingleChunk",
+    "Flush",
+    "TableBuilder"
+   ],
+   "site_callers": {
+    "table/filter_block_test.cc:55": "FilterBlockTest.SingleChunk",
+    "table/filter_block_test.cc:59": "FilterBlockTest.SingleChunk",
+    "table/filter_block_test.cc:61": "FilterBlockTest.SingleChunk",
+    "table/filter_block_test.cc:78": "FilterBlockTest.MultiChunk",
+    "table/filter_block_test.cc:80": "FilterBlockTest.MultiChunk",
+    "table/filter_block_test.cc:84": "FilterBlockTest.MultiChunk",
+    "table/filter_block_test.cc:90": "FilterBlockTest.MultiChunk",
+    "table/table_builder.cc:68": "TableBuilder",
+    "table/table_builder.cc:137": "Flush"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "table/filter_block.h:37"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetReadOnlyMMapLimit",
+   "where": "util/env_posix.cc:919",
+   "recv": "EnvPosixTestHelper",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/env_posix_test.cc:176"
+   ],
+   "callers": [
+    "SetFileLimits"
+   ],
+   "site_callers": {
+    "util/env_posix_test.cc:176": "SetFileLimits"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/env_posix_test_helper.h:23"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Acquire",
+   "where": "util/env_posix.cc:90",
+   "recv": "Limiter",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/env_posix.cc:181",
+    "util/env_posix.cc:548"
+   ],
+   "callers": [
+    "NewRandomAccessFile",
+    "PosixRandomAccessFile"
+   ],
+   "site_callers": {
+    "util/env_posix.cc:181": "PosixRandomAccessFile",
+    "util/env_posix.cc:548": "NewRandomAccessFile"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SetCount",
+   "where": "db/write_batch.cc:86",
+   "recv": "WriteBatchInternal",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/write_batch.cc:106",
+    "db/write_batch.cc:145",
+    "db/write_batch.cc:99"
+   ],
+   "callers": [
+    "Append",
+    "Delete",
+    "Put"
+   ],
+   "site_callers": {
+    "db/write_batch.cc:99": "Put",
+    "db/write_batch.cc:106": "Delete",
+    "db/write_batch.cc:145": "Append"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/write_batch_internal.h:23"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "IOError",
+   "where": "include/leveldb/status.h:52",
+   "recv": "Status",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1023",
+    "db/db_impl.cc:561",
+    "db/db_test.cc:179",
+    "db/db_test.cc:186",
+    "db/db_test.cc:204",
+    "db/db_test.cc:213",
+    "db/db_test.cc:221",
+    "db/repair.cc:105",
+    "helpers/memenv/memenv.cc:170",
+    "helpers/memenv/memenv.cc:237",
+    "helpers/memenv/memenv.cc:249",
+    "helpers/memenv/memenv.cc:324",
+    "helpers/memenv/memenv.cc:338",
+    "helpers/memenv/memenv.cc:349",
+    "helpers/memenv/memenv.cc:74",
+    "util/env_posix.cc:65",
+    "util/env_posix.cc:666",
+    "util/status_test.cc:31",
+    "util/testutil.h:63",
+    "util/testutil.h:73"
+   ],
+   "callers": [
+    "Append",
+    "Close",
+    "CompactMemTable",
+    "DoCompactionWork",
+    "FindFiles",
+    "GetFileSize",
+    "LockFile",
+    "NewAppendableFile",
+    "NewRandomAccessFile",
+    "NewSequentialFile",
+    "NewWritableFile",
+    "PosixError",
+    "Read",
+    "RemoveFile",
+    "RenameFile",
+    "Skip",
+    "Status.MoveConstructor",
+    "Sync"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:561": "CompactMemTable",
+    "db/db_impl.cc:1023": "DoCompactionWork",
+    "db/db_test.cc:179": "Close",
+    "db/db_test.cc:186": "Sync",
+    "db/db_test.cc:204": "Append",
+    "db/db_test.cc:213": "Sync",
+    "db/db_test.cc:221": "NewWritableFile",
+    "db/repair.cc:105": "FindFiles",
+    "helpers/memenv/memenv.cc:74": "Read",
+    "helpers/memenv/memenv.cc:170": "Skip",
+    "helpers/memenv/memenv.cc:237": "NewSequentialFile",
+    "helpers/memenv/memenv.cc:249": "NewRandomAccessFile",
+    "helpers/memenv/memenv.cc:324": "RemoveFile",
+    "helpers/memenv/memenv.cc:338": "GetFileSize",
+    "helpers/memenv/memenv.cc:349": "RenameFile",
+    "util/env_posix.cc:65": "PosixError",
+    "util/env_posix.cc:666": "LockFile",
+    "util/status_test.cc:31": "Status.MoveConstructor",
+    "util/testutil.h:63": "NewWritableFile",
+    "util/testutil.h:73": "NewAppendableFile"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "CompactRange",
+   "where": "db/version_set.cc:1448",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:721"
+   ],
+   "callers": [
+    "BackgroundCompaction"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:721": "BackgroundCompaction"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:240"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "TEST_CompactRange",
+   "where": "db/db_impl.cc:599",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/corruption_test.cc:231",
+    "db/corruption_test.cc:232",
+    "db/corruption_test.cc:245",
+    "db/corruption_test.cc:246",
+    "db/corruption_test.cc:296",
+    "db/db_impl.cc:595",
+    "db/db_test.cc:1148",
+    "db/db_test.cc:1199",
+    "db/db_test.cc:1210",
+    "db/db_test.cc:1212",
+    "db/db_test.cc:1276",
+    "db/db_test.cc:1323",
+    "db/db_test.cc:1400",
+    "db/db_test.cc:1404",
+    "db/db_test.cc:1430",
+    "db/db_test.cc:1434",
+    "db/db_test.cc:1457",
+    "db/db_test.cc:1460",
+    "db/db_test.cc:1494",
+    "db/db_test.cc:1495",
+    "db/db_test.cc:1790",
+    "db/db_test.cc:1879",
+    "db/db_test.cc:789"
+   ],
+   "callers": [
+    "CompactRange",
+    "CorruptionTest.CorruptedDescriptor",
+    "CorruptionTest.TableFile",
+    "CorruptionTest.TableFileRepair",
+    "DBTest.ApproximateSizes",
+    "DBTest.ApproximateSizes_MixOfSmallAndLarge",
+    "DBTest.CompactionsGenerateMultipleFiles",
+    "DBTest.DeletionMarkers1",
+    "DBTest.DeletionMarkers2",
+    "DBTest.GetEncountersEmptyLevel",
+    "DBTest.HiddenValuesAreRemoved",
+    "DBTest.ManifestWriteError",
+    "DBTest.NoSpace",
+    "DBTest.OverlapInLevel0",
+    "DBTest.SparseMerge"
+   ],
+   "site_callers": {
+    "db/corruption_test.cc:231": "CorruptionTest.TableFile",
+    "db/corruption_test.cc:232": "CorruptionTest.TableFile",
+    "db/corruption_test.cc:245": "CorruptionTest.TableFileRepair",
+    "db/corruption_test.cc:246": "CorruptionTest.TableFileRepair",
+    "db/corruption_test.cc:296": "CorruptionTest.CorruptedDescriptor",
+    "db/db_impl.cc:595": "CompactRange",
+    "db/db_test.cc:789": "DBTest.GetEncountersEmptyLevel",
+    "db/db_test.cc:1148": "DBTest.CompactionsGenerateMultipleFiles",
+    "db/db_test.cc:1199": "DBTest.SparseMerge",
+    "db/db_test.cc:1210": "DBTest.SparseMerge",
+    "db/db_test.cc:1212": "DBTest.SparseMerge",
+    "db/db_test.cc:1276": "DBTest.ApproximateSizes",
+    "db/db_test.cc:1323": "DBTest.ApproximateSizes_MixOfSmallAndLarge",
+    "db/db_test.cc:1400": "DBTest.HiddenValuesAreRemoved",
+    "db/db_test.cc:1404": "DBTest.HiddenValuesAreRemoved",
+    "db/db_test.cc:1430": "DBTest.DeletionMarkers1",
+    "db/db_test.cc:1434": "DBTest.DeletionMarkers1",
+    "db/db_test.cc:1457": "DBTest.DeletionMarkers2",
+    "db/db_test.cc:1460": "DBTest.DeletionMarkers2",
+    "db/db_test.cc:1494": "DBTest.OverlapInLevel0",
+    "db/db_test.cc:1495": "DBTest.OverlapInLevel0",
+    "db/db_test.cc:1790": "DBTest.NoSpace",
+    "db/db_test.cc:1879": "DBTest.ManifestWriteError"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/db_impl.h:55"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "sequence_number",
+   "where": "db/snapshot.h:22",
+   "recv": "SnapshotImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1128",
+    "db/db_impl.cc:1175",
+    "db/db_impl.cc:913"
+   ],
+   "callers": [
+    "DoCompactionWork",
+    "Get",
+    "NewIterator"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:913": "DoCompactionWork",
+    "db/db_impl.cc:1128": "Get",
+    "db/db_impl.cc:1175": "NewIterator"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "GetLengthPrefixedSlice",
+   "where": "db/memtable.cc:14",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/memtable.cc:125",
+    "db/memtable.cc:31",
+    "db/memtable.cc:32",
+    "db/memtable.cc:61",
+    "db/memtable.cc:63",
+    "db/memtable.cc:64"
+   ],
+   "callers": [
+    "Get",
+    "key",
+    "operator()",
+    "value"
+   ],
+   "site_callers": {
+    "db/memtable.cc:31": "operator()",
+    "db/memtable.cc:32": "operator()",
+    "db/memtable.cc:61": "key",
+    "db/memtable.cc:63": "value",
+    "db/memtable.cc:64": "value",
+    "db/memtable.cc:125": "Get"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "GetLengthPrefixedSlice",
+   "where": "util/coding.cc:145",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_edit.cc:122",
+    "db/version_edit.cc:89",
+    "db/write_batch.cc:57",
+    "db/write_batch.cc:58",
+    "db/write_batch.cc:65",
+    "util/coding_test.cc:182",
+    "util/coding_test.cc:184",
+    "util/coding_test.cc:186",
+    "util/coding_test.cc:188"
+   ],
+   "callers": [
+    "Coding.Strings",
+    "DecodeFrom",
+    "GetInternalKey",
+    "Iterate"
+   ],
+   "site_callers": {
+    "db/version_edit.cc:89": "GetInternalKey",
+    "db/version_edit.cc:122": "DecodeFrom",
+    "db/write_batch.cc:57": "Iterate",
+    "db/write_batch.cc:58": "Iterate",
+    "db/write_batch.cc:65": "Iterate",
+    "util/coding_test.cc:182": "Coding.Strings",
+    "util/coding_test.cc:184": "Coding.Strings",
+    "util/coding_test.cc:186": "Coding.Strings",
+    "util/coding_test.cc:188": "Coding.Strings"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:33"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "PutFixed32",
+   "where": "util/coding.cc:9",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/block_builder.cc:64",
+    "table/block_builder.cc:66",
+    "table/filter_block.cc:43",
+    "table/filter_block.cc:46",
+    "table/filter_block_test.cc:24",
+    "table/format.cc:37",
+    "table/format.cc:38",
+    "table/table_test.cc:649",
+    "table/table_test.cc:650",
+    "util/cache_test.cc:17",
+    "util/coding_test.cc:16",
+    "util/coding_test.cc:57"
+   ],
+   "callers": [
+    "Coding.EncodingOutput",
+    "Coding.Fixed32",
+    "CreateFilter",
+    "EncodeKey",
+    "EncodeTo",
+    "Finish",
+    "Harness.CorruptedBlockEntryLengthOverflow"
+   ],
+   "site_callers": {
+    "table/block_builder.cc:64": "Finish",
+    "table/block_builder.cc:66": "Finish",
+    "table/filter_block.cc:43": "Finish",
+    "table/filter_block.cc:46": "Finish",
+    "table/filter_block_test.cc:24": "CreateFilter",
+    "table/format.cc:37": "EncodeTo",
+    "table/format.cc:38": "EncodeTo",
+    "table/table_test.cc:649": "Harness.CorruptedBlockEntryLengthOverflow",
+    "table/table_test.cc:650": "Harness.CorruptedBlockEntryLengthOverflow",
+    "util/cache_test.cc:17": "EncodeKey",
+    "util/coding_test.cc:16": "Coding.Fixed32",
+    "util/coding_test.cc:57": "Coding.EncodingOutput"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:23"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "LogAndApply",
+   "where": "db/version_set.cc:777",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1530",
+    "db/db_impl.cc:568",
+    "db/db_impl.cc:745",
+    "db/db_impl.cc:895"
+   ],
+   "callers": [
+    "BackgroundCompaction",
+    "CompactMemTable",
+    "InstallCompactionResults",
+    "Open"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:568": "CompactMemTable",
+    "db/db_impl.cc:745": "BackgroundCompaction",
+    "db/db_impl.cc:895": "InstallCompactionResults",
+    "db/db_impl.cc:1530": "Open"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:181"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "EncodeFixed64",
+   "where": "util/coding.h:64",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/dbformat.cc:131",
+    "db/memtable.cc:94",
+    "db/table_cache.cc:116",
+    "db/table_cache.cc:45",
+    "db/version_set.cc:195",
+    "db/version_set.cc:196",
+    "db/write_batch.cc:95",
+    "table/table.cc:170",
+    "table/table.cc:171",
+    "util/coding.cc:17"
+   ],
+   "callers": [
+    "Add",
+    "BlockReader",
+    "Evict",
+    "FindTable",
+    "LookupKey",
+    "PutFixed64",
+    "SetSequence",
+    "value"
+   ],
+   "site_callers": {
+    "db/dbformat.cc:131": "LookupKey",
+    "db/memtable.cc:94": "Add",
+    "db/table_cache.cc:45": "FindTable",
+    "db/table_cache.cc:116": "Evict",
+    "db/version_set.cc:195": "value",
+    "db/version_set.cc:196": "value",
+    "db/write_batch.cc:95": "SetSequence",
+    "table/table.cc:170": "BlockReader",
+    "table/table.cc:171": "BlockReader",
+    "util/coding.cc:17": "PutFixed64"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "main",
+   "where": "db/leveldbutil.cc:48",
+   "recv": "",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "compare",
+   "where": "include/leveldb/slice.h:103",
+   "recv": "Slice",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_test.cc:2223",
+    "db/db_test.cc:2231",
+    "db/db_test.cc:2265",
+    "db/db_test.cc:2273",
+    "helpers/memenv/memenv_test.cc:111",
+    "helpers/memenv/memenv_test.cc:114",
+    "helpers/memenv/memenv_test.cc:126",
+    "helpers/memenv/memenv_test.cc:128",
+    "helpers/memenv/memenv_test.cc:130",
+    "helpers/memenv/memenv_test.cc:179",
+    "helpers/memenv/memenv_test.cc:211",
+    "table/two_level_iterator.cc:152",
+    "util/comparator.cc:28"
+   ],
+   "callers": [
+    "Compare",
+    "CompareIterators",
+    "InitDataBlock",
+    "MemEnvTest.LargeWrite",
+    "MemEnvTest.OverwriteOpenFile",
+    "MemEnvTest.ReadWrite"
+   ],
+   "site_callers": {
+    "db/db_test.cc:2223": "CompareIterators",
+    "db/db_test.cc:2231": "CompareIterators",
+    "db/db_test.cc:2265": "CompareIterators",
+    "db/db_test.cc:2273": "CompareIterators",
+    "helpers/memenv/memenv_test.cc:111": "MemEnvTest.ReadWrite",
+    "helpers/memenv/memenv_test.cc:114": "MemEnvTest.ReadWrite",
+    "helpers/memenv/memenv_test.cc:126": "MemEnvTest.ReadWrite",
+    "helpers/memenv/memenv_test.cc:128": "MemEnvTest.ReadWrite",
+    "helpers/memenv/memenv_test.cc:130": "MemEnvTest.ReadWrite",
+    "helpers/memenv/memenv_test.cc:179": "MemEnvTest.LargeWrite",
+    "helpers/memenv/memenv_test.cc:211": "MemEnvTest.OverwriteOpenFile",
+    "table/two_level_iterator.cc:152": "InitDataBlock",
+    "util/comparator.cc:28": "Compare"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/slice.h:84"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "oldest",
+   "where": "db/snapshot.h:47",
+   "recv": "SnapshotList",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:913"
+   ],
+   "callers": [
+    "DoCompactionWork"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:913": "DoCompactionWork"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "DebugString",
+   "where": "db/dbformat.cc:26",
+   "recv": "ParsedInternalKey",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/dbformat.cc:36",
+    "db/dbformat_test.cc:117"
+   ],
+   "callers": [
+    "DebugString",
+    "FormatTest.ParsedInternalKeyDebugString"
+   ],
+   "site_callers": {
+    "db/dbformat.cc:36": "DebugString",
+    "db/dbformat_test.cc:117": "FormatTest.ParsedInternalKeyDebugString"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/dbformat.h:77"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "DebugString",
+   "where": "db/dbformat.cc:33",
+   "recv": "InternalKey",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:728",
+    "db/db_impl.cc:729",
+    "db/db_impl.cc:730",
+    "db/dbformat_test.cc:122",
+    "db/dbformat_test.cc:125",
+    "db/version_edit.cc:233",
+    "db/version_edit.cc:250",
+    "db/version_edit.cc:252",
+    "db/version_set.cc:557",
+    "db/version_set.cc:559",
+    "db/version_set.cc:707",
+    "db/version_set.cc:708"
+   ],
+   "callers": [
+    "BackgroundCompaction",
+    "DebugString",
+    "FormatTest.InternalKeyDebugString",
+    "SaveTo"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:728": "BackgroundCompaction",
+    "db/db_impl.cc:729": "BackgroundCompaction",
+    "db/db_impl.cc:730": "BackgroundCompaction",
+    "db/dbformat_test.cc:122": "FormatTest.InternalKeyDebugString",
+    "db/dbformat_test.cc:125": "FormatTest.InternalKeyDebugString",
+    "db/version_edit.cc:233": "DebugString",
+    "db/version_edit.cc:250": "DebugString",
+    "db/version_edit.cc:252": "DebugString",
+    "db/version_set.cc:557": "DebugString",
+    "db/version_set.cc:559": "DebugString",
+    "db/version_set.cc:707": "SaveTo",
+    "db/version_set.cc:708": "SaveTo"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/dbformat.h:163"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "DebugString",
+   "where": "db/version_edit.cc:206",
+   "recv": "VersionEdit",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/dumpfile.cc:138"
+   ],
+   "callers": [
+    "VersionEditPrinter"
+   ],
+   "site_callers": {
+    "db/dumpfile.cc:138": "VersionEditPrinter"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_edit.h:81"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "DebugString",
+   "where": "db/version_set.cc:540",
+   "recv": "Version",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1449"
+   ],
+   "callers": [
+    "GetProperty"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:1449": "GetProperty"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:115"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ParseInternalKey",
+   "where": "db/dbformat.h:171",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:952",
+    "db/db_iter.cc:133",
+    "db/db_test.cc:406",
+    "db/dbformat.cc:35",
+    "db/dbformat_test.cc:37",
+    "db/dbformat_test.cc:42",
+    "db/dumpfile.cc:175",
+    "db/repair.cc:264",
+    "db/version_set.cc:265",
+    "db/version_set.cc:417",
+    "db/write_batch_test.cc:24",
+    "table/table_test.cc:285"
+   ],
+   "callers": [
+    "AllEntriesFor",
+    "DebugString",
+    "DoCompactionWork",
+    "DumpTable",
+    "ParseKey",
+    "PrintContents",
+    "RecordReadSample",
+    "SaveValue",
+    "ScanTable",
+    "TestKey",
+    "key"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:952": "DoCompactionWork",
+    "db/db_iter.cc:133": "ParseKey",
+    "db/db_test.cc:406": "AllEntriesFor",
+    "db/dbformat.cc:35": "DebugString",
+    "db/dbformat_test.cc:37": "TestKey",
+    "db/dbformat_test.cc:42": "TestKey",
+    "db/dumpfile.cc:175": "DumpTable",
+    "db/repair.cc:264": "ScanTable",
+    "db/version_set.cc:265": "SaveValue",
+    "db/version_set.cc:417": "RecordReadSample",
+    "db/write_batch_test.cc:24": "PrintContents",
+    "table/table_test.cc:285": "key"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/dbformat.h:92"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "NewBloomFilterPolicy",
+   "where": "util/bloom.cc:88",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/c.cc:488",
+    "db/db_test.cc:1938",
+    "db/db_test.cc:269",
+    "util/bloom_test.cc:22"
+   ],
+   "callers": [
+    "BloomTest",
+    "DBTest",
+    "DBTest.BloomFilter",
+    "leveldb_filterpolicy_create_bloom"
+   ],
+   "site_callers": {
+    "db/c.cc:488": "leveldb_filterpolicy_create_bloom",
+    "db/db_test.cc:269": "DBTest",
+    "db/db_test.cc:1938": "DBTest.BloomFilter",
+    "util/bloom_test.cc:22": "BloomTest"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/filter_policy.h:68"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "RemoveDir",
+   "where": "util/env.cc:25",
+   "recv": "Env",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1574",
+    "helpers/memenv/memenv_test.cc:91",
+    "include/leveldb/env.h:372",
+    "util/env.cc:26"
+   ],
+   "callers": [
+    "DeleteDir",
+    "DestroyDB",
+    "MemEnvTest.Basics",
+    "RemoveDir"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:1574": "DestroyDB",
+    "helpers/memenv/memenv_test.cc:91": "MemEnvTest.Basics",
+    "include/leveldb/env.h:372": "RemoveDir",
+    "util/env.cc:26": "DeleteDir"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "include/leveldb/env.h:153"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "DecodeFrom",
+   "where": "db/dbformat.h:144",
+   "recv": "InternalKey",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/builder.cc:32",
+    "db/builder.cc:39",
+    "db/db_impl.cc:1004",
+    "db/db_impl.cc:1006",
+    "db/dbformat_test.cc:70",
+    "db/repair.cc:273",
+    "db/repair.cc:275",
+    "db/version_edit.cc:90",
+    "db/version_set.cc:1080"
+   ],
+   "callers": [
+    "BuildTable",
+    "DoCompactionWork",
+    "FormatTest.InternalKey_DecodeFromEmpty",
+    "GetInternalKey",
+    "ScanTable",
+    "WriteSnapshot"
+   ],
+   "site_callers": {
+    "db/builder.cc:32": "BuildTable",
+    "db/builder.cc:39": "BuildTable",
+    "db/db_impl.cc:1004": "DoCompactionWork",
+    "db/db_impl.cc:1006": "DoCompactionWork",
+    "db/dbformat_test.cc:70": "FormatTest.InternalKey_DecodeFromEmpty",
+    "db/repair.cc:273": "ScanTable",
+    "db/repair.cc:275": "ScanTable",
+    "db/version_edit.cc:90": "GetInternalKey",
+    "db/version_set.cc:1080": "WriteSnapshot"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "DecodeFrom",
+   "where": "db/version_edit.cc:106",
+   "recv": "VersionEdit",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/dumpfile.cc:133",
+    "db/version_edit_test.cc:15",
+    "db/version_set.cc:912"
+   ],
+   "callers": [
+    "Recover",
+    "TestEncodeDecode",
+    "VersionEditPrinter"
+   ],
+   "site_callers": {
+    "db/dumpfile.cc:133": "VersionEditPrinter",
+    "db/version_edit_test.cc:15": "TestEncodeDecode",
+    "db/version_set.cc:912": "Recover"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_edit.h:79"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "DecodeFrom",
+   "where": "table/format.cc:24",
+   "recv": "BlockHandle",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/format.cc:57",
+    "table/format.cc:59",
+    "table/table.cc:114",
+    "table/table.cc:162",
+    "table/table.cc:224",
+    "table/table.cc:252"
+   ],
+   "callers": [
+    "ApproximateOffsetOf",
+    "BlockReader",
+    "DecodeFrom",
+    "InternalGet",
+    "ReadFilter"
+   ],
+   "site_callers": {
+    "table/format.cc:57": "DecodeFrom",
+    "table/format.cc:59": "DecodeFrom",
+    "table/table.cc:114": "ReadFilter",
+    "table/table.cc:162": "BlockReader",
+    "table/table.cc:224": "InternalGet",
+    "table/table.cc:252": "ApproximateOffsetOf"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "table/format.h:39"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "DecodeFrom",
+   "where": "table/format.cc:43",
+   "recv": "Footer",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/table.cc:52"
+   ],
+   "callers": [
+    "Open"
+   ],
+   "site_callers": {
+    "table/table.cc:52": "Open"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "table/format.h:66"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "NewFileNumber",
+   "where": "db/version_set.h:194",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1369",
+    "db/db_impl.cc:1514",
+    "db/db_impl.cc:510",
+    "db/db_impl.cc:812"
+   ],
+   "callers": [
+    "MakeRoomForWrite",
+    "Open",
+    "OpenCompactionOutputFile",
+    "WriteLevel0Table"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:510": "WriteLevel0Table",
+    "db/db_impl.cc:812": "OpenCompactionOutputFile",
+    "db/db_impl.cc:1369": "MakeRoomForWrite",
+    "db/db_impl.cc:1514": "Open"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "GetVarint32Ptr",
+   "where": "util/coding.h:108",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/memtable.cc:118",
+    "db/memtable.cc:17",
+    "table/block.cc:66",
+    "table/block.cc:67",
+    "table/block.cc:68",
+    "util/coding.cc:107",
+    "util/coding_test.cc:136",
+    "util/coding_test.cc:146",
+    "util/coding_test.cc:148",
+    "util/coding_test.cc:90"
+   ],
+   "callers": [
+    "Coding.Varint32",
+    "Coding.Varint32Overflow",
+    "Coding.Varint32Truncation",
+    "DecodeEntry",
+    "Get",
+    "GetLengthPrefixedSlice",
+    "GetVarint32"
+   ],
+   "site_callers": {
+    "db/memtable.cc:17": "GetLengthPrefixedSlice",
+    "db/memtable.cc:118": "Get",
+    "table/block.cc:66": "DecodeEntry",
+    "table/block.cc:67": "DecodeEntry",
+    "table/block.cc:68": "DecodeEntry",
+    "util/coding.cc:107": "GetVarint32",
+    "util/coding_test.cc:90": "Coding.Varint32",
+    "util/coding_test.cc:136": "Coding.Varint32Overflow",
+    "util/coding_test.cc:146": "Coding.Varint32Truncation",
+    "util/coding_test.cc:148": "Coding.Varint32Truncation"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:39"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Skewed",
+   "where": "util/random.h:58",
+   "recv": "Random",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_test.cc:38",
+    "db/log_test.cc:36",
+    "table/table_test.cc:717",
+    "table/table_test.cc:718",
+    "table/table_test.cc:732",
+    "table/table_test.cc:733"
+   ],
+   "callers": [
+    "Harness.Randomized",
+    "Harness.RandomizedLongDB",
+    "RandomKey",
+    "RandomSkewedString"
+   ],
+   "site_callers": {
+    "db/db_test.cc:38": "RandomKey",
+    "db/log_test.cc:36": "RandomSkewedString",
+    "table/table_test.cc:717": "Harness.Randomized",
+    "table/table_test.cc:718": "Harness.Randomized",
+    "table/table_test.cc:732": "Harness.RandomizedLongDB",
+    "table/table_test.cc:733": "Harness.RandomizedLongDB"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "LastSequence",
+   "where": "db/version_set.h:212",
+   "recv": "VersionSet",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1087",
+    "db/db_impl.cc:1130",
+    "db/db_impl.cc:1189",
+    "db/db_impl.cc:1223",
+    "db/db_impl.cc:378",
+    "db/db_impl.cc:911"
+   ],
+   "callers": [
+    "DoCompactionWork",
+    "Get",
+    "GetSnapshot",
+    "NewInternalIterator",
+    "Recover",
+    "Write"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:378": "Recover",
+    "db/db_impl.cc:911": "DoCompactionWork",
+    "db/db_impl.cc:1087": "NewInternalIterator",
+    "db/db_impl.cc:1130": "Get",
+    "db/db_impl.cc:1189": "GetSnapshot",
+    "db/db_impl.cc:1223": "Write"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "IsBaseLevelForKey",
+   "where": "db/version_set.cc:1517",
+   "recv": "Compaction",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:972"
+   ],
+   "callers": [
+    "DoCompactionWork"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:972": "DoCompactionWork"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:350"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "TotalCharge",
+   "where": "util/cache.cc:168",
+   "recv": "LRUCache",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/cache.cc:411"
+   ],
+   "callers": [
+    "TotalCharge"
+   ],
+   "site_callers": {
+    "util/cache.cc:411": "TotalCharge"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "SaveTo",
+   "where": "db/version_set.cc:672",
+   "recv": "Builder",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_set.cc:796",
+    "db/version_set.cc:969"
+   ],
+   "callers": [
+    "LogAndApply",
+    "Recover"
+   ],
+   "site_callers": {
+    "db/version_set.cc:796": "LogAndApply",
+    "db/version_set.cc:969": "Recover"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "RecordReadSample",
+   "where": "db/db_impl.cc:1180",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_iter.cc:128"
+   ],
+   "callers": [
+    "ParseKey"
+   ],
+   "site_callers": {
+    "db/db_iter.cc:128": "ParseKey"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/db_impl.h:72"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "RecordReadSample",
+   "where": "db/version_set.cc:415",
+   "recv": "Version",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1182"
+   ],
+   "callers": [
+    "RecordReadSample"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:1182": "RecordReadSample"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:87"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Apply",
+   "where": "db/version_set.cc:629",
+   "recv": "Builder",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_set.cc:795",
+    "db/version_set.cc:923"
+   ],
+   "callers": [
+    "LogAndApply",
+    "Recover"
+   ],
+   "site_callers": {
+    "db/version_set.cc:795": "LogAndApply",
+    "db/version_set.cc:923": "Recover"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "FinishCompactionOutputFile",
+   "where": "db/db_impl.cc:831",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1012",
+    "db/db_impl.cc:1026",
+    "db/db_impl.cc:944"
+   ],
+   "callers": [
+    "DoCompactionWork"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:944": "DoCompactionWork",
+    "db/db_impl.cc:1012": "DoCompactionWork",
+    "db/db_impl.cc:1026": "DoCompactionWork"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/db_impl.h:150"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "AddFile",
+   "where": "db/version_edit.h:63",
+   "recv": "VersionEdit",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:538",
+    "db/db_impl.cc:743",
+    "db/db_impl.cc:892",
+    "db/repair.cc:371",
+    "db/version_edit_test.cc:27",
+    "db/version_set.cc:1090"
+   ],
+   "callers": [
+    "BackgroundCompaction",
+    "InstallCompactionResults",
+    "VersionEditTest.EncodeDecode",
+    "WriteDescriptor",
+    "WriteLevel0Table",
+    "WriteSnapshot"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:538": "WriteLevel0Table",
+    "db/db_impl.cc:743": "BackgroundCompaction",
+    "db/db_impl.cc:892": "InstallCompactionResults",
+    "db/repair.cc:371": "WriteDescriptor",
+    "db/version_edit_test.cc:27": "VersionEditTest.EncodeDecode",
+    "db/version_set.cc:1090": "WriteSnapshot"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "DescriptorFileName",
+   "where": "db/filename.cc:43",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:188",
+    "db/filename.cc:126",
+    "db/filename_test.cc:102",
+    "db/repair.cc:398",
+    "db/version_set.cc:808"
+   ],
+   "callers": [
+    "FileNameTest.Construction",
+    "LogAndApply",
+    "NewDB",
+    "SetCurrentFile",
+    "WriteDescriptor"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:188": "NewDB",
+    "db/filename.cc:126": "SetCurrentFile",
+    "db/filename_test.cc:102": "FileNameTest.Construction",
+    "db/repair.cc:398": "WriteDescriptor",
+    "db/version_set.cc:808": "LogAndApply"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/filename.h:49"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "AppendInternalKey",
+   "where": "db/dbformat.cc:21",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_iter.cc:282",
+    "db/dbformat.h:141",
+    "db/dbformat.h:158",
+    "db/dbformat_test.cc:15",
+    "table/table_test.cc:274"
+   ],
+   "callers": [
+    "IKey",
+    "InternalKey",
+    "Seek",
+    "SetFrom"
+   ],
+   "site_callers": {
+    "db/db_iter.cc:282": "Seek",
+    "db/dbformat.h:141": "InternalKey",
+    "db/dbformat.h:158": "SetFrom",
+    "db/dbformat_test.cc:15": "IKey",
+    "table/table_test.cc:274": "Seek"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/dbformat.h:86"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "AllocateFallback",
+   "where": "util/arena.cc:20",
+   "recv": "Arena",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/arena.cc:52",
+    "util/arena.h:66"
+   ],
+   "callers": [
+    "Allocate",
+    "AllocateAligned"
+   ],
+   "site_callers": {
+    "util/arena.cc:52": "AllocateAligned",
+    "util/arena.h:66": "Allocate"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/arena.h:38"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "ReadBlock",
+   "where": "table/format.cc:69",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/table.cc:125",
+    "table/table.cc:177",
+    "table/table.cc:187",
+    "table/table.cc:61",
+    "table/table.cc:94"
+   ],
+   "callers": [
+    "BlockReader",
+    "Open",
+    "ReadFilter",
+    "ReadMeta"
+   ],
+   "site_callers": {
+    "table/table.cc:61": "Open",
+    "table/table.cc:94": "ReadMeta",
+    "table/table.cc:125": "ReadFilter",
+    "table/table.cc:177": "BlockReader",
+    "table/table.cc:187": "BlockReader"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "table/format.h:89"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "NewTwoLevelIterator",
+   "where": "table/two_level_iterator.cc:165",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_set.cc:1240",
+    "db/version_set.cc:224",
+    "table/table.cc:209"
+   ],
+   "callers": [
+    "MakeInputIterator",
+    "NewConcatenatingIterator",
+    "NewIterator"
+   ],
+   "site_callers": {
+    "db/version_set.cc:224": "NewConcatenatingIterator",
+    "db/version_set.cc:1240": "MakeInputIterator",
+    "table/table.cc:209": "NewIterator"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "table/two_level_iterator.h:23"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "GetVarint32",
+   "where": "util/coding.cc:104",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_edit.cc:119",
+    "db/version_edit.cc:98",
+    "util/coding.cc:147"
+   ],
+   "callers": [
+    "DecodeFrom",
+    "GetLengthPrefixedSlice",
+    "GetLevel"
+   ],
+   "site_callers": {
+    "db/version_edit.cc:98": "GetLevel",
+    "db/version_edit.cc:119": "DecodeFrom",
+    "util/coding.cc:147": "GetLengthPrefixedSlice"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:31"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "RemoveObsoleteFiles",
+   "where": "db/db_impl.cc:225",
+   "recv": "DBImpl",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1533",
+    "db/db_impl.cc:576",
+    "db/db_impl.cc:762"
+   ],
+   "callers": [
+    "BackgroundCompaction",
+    "CompactMemTable",
+    "Open"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:576": "CompactMemTable",
+    "db/db_impl.cc:762": "BackgroundCompaction",
+    "db/db_impl.cc:1533": "Open"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/db_impl.h:119"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Allocate",
+   "where": "util/arena.h:55",
+   "recv": "Arena",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/memtable.cc:90",
+    "util/arena_test.cc:37"
+   ],
+   "callers": [
+    "Add",
+    "ArenaTest.Simple"
+   ],
+   "site_callers": {
+    "db/memtable.cc:90": "Add",
+    "util/arena_test.cc:37": "ArenaTest.Simple"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/arena.h:26"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "AddBoundaryInputs",
+   "where": "db/version_set.cc:1360",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_set.cc:1389",
+    "db/version_set.cc:1394",
+    "db/version_set.cc:1405",
+    "db/version_set.cc:1417",
+    "db/version_set_test.cc:209",
+    "db/version_set_test.cc:220",
+    "db/version_set_test.cc:232",
+    "db/version_set_test.cc:255",
+    "db/version_set_test.cc:275",
+    "db/version_set_test.cc:297",
+    "db/version_set_test.cc:324"
+   ],
+   "callers": [
+    "AddBoundaryInputsTest.TestDisjoinFilePointers",
+    "AddBoundaryInputsTest.TestEmptyCompactionFiles",
+    "AddBoundaryInputsTest.TestEmptyFileSets",
+    "AddBoundaryInputsTest.TestEmptyLevelFiles",
+    "AddBoundaryInputsTest.TestNoBoundaryFiles",
+    "AddBoundaryInputsTest.TestOneBoundaryFiles",
+    "AddBoundaryInputsTest.TestTwoBoundaryFiles",
+    "SetupOtherInputs"
+   ],
+   "site_callers": {
+    "db/version_set.cc:1389": "SetupOtherInputs",
+    "db/version_set.cc:1394": "SetupOtherInputs",
+    "db/version_set.cc:1405": "SetupOtherInputs",
+    "db/version_set.cc:1417": "SetupOtherInputs",
+    "db/version_set_test.cc:209": "AddBoundaryInputsTest.TestEmptyFileSets",
+    "db/version_set_test.cc:220": "AddBoundaryInputsTest.TestEmptyLevelFiles",
+    "db/version_set_test.cc:232": "AddBoundaryInputsTest.TestEmptyCompactionFiles",
+    "db/version_set_test.cc:255": "AddBoundaryInputsTest.TestNoBoundaryFiles",
+    "db/version_set_test.cc:275": "AddBoundaryInputsTest.TestOneBoundaryFiles",
+    "db/version_set_test.cc:297": "AddBoundaryInputsTest.TestTwoBoundaryFiles",
+    "db/version_set_test.cc:324": "AddBoundaryInputsTest.TestDisjoinFilePointers"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set_test.cc:177"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "LockOrUnlock",
+   "where": "util/env_posix.cc:467",
+   "recv": "(anonymous namespace)",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/env_posix.cc:669",
+    "util/env_posix.cc:682"
+   ],
+   "callers": [
+    "LockFile",
+    "UnlockFile"
+   ],
+   "site_callers": {
+    "util/env_posix.cc:669": "LockFile",
+    "util/env_posix.cc:682": "UnlockFile"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Remove",
+   "where": "util/cache.cc:95",
+   "recv": "HandleTable",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/cache.cc:298",
+    "util/cache.cc:322",
+    "util/cache.cc:330",
+    "util/cache.cc:343"
+   ],
+   "callers": [
+    "Erase",
+    "Insert",
+    "Prune",
+    "SetCapacity"
+   ],
+   "site_callers": {
+    "util/cache.cc:298": "Insert",
+    "util/cache.cc:322": "Erase",
+    "util/cache.cc:330": "Prune",
+    "util/cache.cc:343": "SetCapacity"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Remove",
+   "where": "util/env_posix.cc:507",
+   "recv": "PosixLockTable",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/env_posix.cc:672",
+    "util/env_posix.cc:685"
+   ],
+   "callers": [
+    "LockFile",
+    "UnlockFile"
+   ],
+   "site_callers": {
+    "util/env_posix.cc:672": "LockFile",
+    "util/env_posix.cc:685": "UnlockFile"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Uniform",
+   "where": "util/random.h:49",
+   "recv": "Random",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_iter.cc:106",
+    "db/db_test.cc:2038",
+    "db/db_test.cc:2305",
+    "db/db_test.cc:2309",
+    "db/db_test.cc:2320",
+    "db/db_test.cc:2329",
+    "db/db_test.cc:38",
+    "table/table_test.cc:492",
+    "table/table_test.cc:582",
+    "table/table_test.cc:584",
+    "util/arena_test.cc:26",
+    "util/arena_test.cc:27",
+    "util/random.h:58",
+    "util/testutil.cc:17",
+    "util/testutil.cc:29"
+   ],
+   "callers": [
+    "ArenaTest.Simple",
+    "DBTest.Randomized",
+    "MTThreadBody",
+    "PickRandomKey",
+    "RandomCompactionPeriod",
+    "RandomKey",
+    "RandomString",
+    "Skewed",
+    "TestRandomAccess"
+   ],
+   "site_callers": {
+    "db/db_iter.cc:106": "RandomCompactionPeriod",
+    "db/db_test.cc:38": "RandomKey",
+    "db/db_test.cc:2038": "MTThreadBody",
+    "db/db_test.cc:2305": "DBTest.Randomized",
+    "db/db_test.cc:2309": "DBTest.Randomized",
+    "db/db_test.cc:2320": "DBTest.Randomized",
+    "db/db_test.cc:2329": "DBTest.Randomized",
+    "table/table_test.cc:492": "TestRandomAccess",
+    "table/table_test.cc:582": "PickRandomKey",
+    "table/table_test.cc:584": "PickRandomKey",
+    "util/arena_test.cc:26": "ArenaTest.Simple",
+    "util/arena_test.cc:27": "ArenaTest.Simple",
+    "util/random.h:58": "Skewed",
+    "util/testutil.cc:17": "RandomString",
+    "util/testutil.cc:29": "RandomKey"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "PutLengthPrefixedSlice",
+   "where": "util/coding.cc:72",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/version_edit.cc:45",
+    "db/version_edit.cc:67",
+    "db/version_edit.cc:82",
+    "db/version_edit.cc:83",
+    "db/write_batch.cc:101",
+    "db/write_batch.cc:102",
+    "db/write_batch.cc:108",
+    "util/coding_test.cc:175",
+    "util/coding_test.cc:176",
+    "util/coding_test.cc:177",
+    "util/coding_test.cc:178"
+   ],
+   "callers": [
+    "Coding.Strings",
+    "Delete",
+    "EncodeTo",
+    "Put"
+   ],
+   "site_callers": {
+    "db/version_edit.cc:45": "EncodeTo",
+    "db/version_edit.cc:67": "EncodeTo",
+    "db/version_edit.cc:82": "EncodeTo",
+    "db/version_edit.cc:83": "EncodeTo",
+    "db/write_batch.cc:101": "Put",
+    "db/write_batch.cc:102": "Put",
+    "db/write_batch.cc:108": "Delete",
+    "util/coding_test.cc:175": "Coding.Strings",
+    "util/coding_test.cc:176": "Coding.Strings",
+    "util/coding_test.cc:177": "Coding.Strings",
+    "util/coding_test.cc:178": "Coding.Strings"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/coding.h:27"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "remove_prefix",
+   "where": "include/leveldb/slice.h:71",
+   "recv": "Slice",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1414",
+    "db/db_impl.cc:1417",
+    "db/filename.cc:129",
+    "db/filename.cc:91",
+    "db/log_reader.cc:259",
+    "db/log_test.cc:193",
+    "db/log_test.cc:203",
+    "db/write_batch.cc:48",
+    "db/write_batch.cc:54",
+    "util/coding.cc:149",
+    "util/logging.cc:78"
+   ],
+   "callers": [
+    "ConsumeDecimalNumber",
+    "GetLengthPrefixedSlice",
+    "GetProperty",
+    "Iterate",
+    "ParseFileName",
+    "Read",
+    "ReadPhysicalRecord",
+    "SetCurrentFile",
+    "Skip"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:1414": "GetProperty",
+    "db/db_impl.cc:1417": "GetProperty",
+    "db/filename.cc:91": "ParseFileName",
+    "db/filename.cc:129": "SetCurrentFile",
+    "db/log_reader.cc:259": "ReadPhysicalRecord",
+    "db/log_test.cc:193": "Read",
+    "db/log_test.cc:203": "Skip",
+    "db/write_batch.cc:48": "Iterate",
+    "db/write_batch.cc:54": "Iterate",
+    "util/coding.cc:149": "GetLengthPrefixedSlice",
+    "util/logging.cc:78": "ConsumeDecimalNumber"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "ConsumeDecimalNumber",
+   "where": "util/logging.cc:49",
+   "recv": "leveldb",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/corruption_test.cc:90",
+    "db/db_impl.cc:1419",
+    "db/filename.cc:105",
+    "db/filename.cc:93",
+    "util/logging_test.cc:124",
+    "util/logging_test.cc:47",
+    "util/logging_test.cc:97"
+   ],
+   "callers": [
+    "Check",
+    "ConsumeDecimalNumberNoDigitsTest",
+    "ConsumeDecimalNumberOverflowTest",
+    "ConsumeDecimalNumberRoundtripTest",
+    "GetProperty",
+    "ParseFileName"
+   ],
+   "site_callers": {
+    "db/corruption_test.cc:90": "Check",
+    "db/db_impl.cc:1419": "GetProperty",
+    "db/filename.cc:93": "ParseFileName",
+    "db/filename.cc:105": "ParseFileName",
+    "util/logging_test.cc:47": "ConsumeDecimalNumberRoundtripTest",
+    "util/logging_test.cc:97": "ConsumeDecimalNumberOverflowTest",
+    "util/logging_test.cc:124": "ConsumeDecimalNumberNoDigitsTest"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/logging.h:40"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "OverlapInLevel",
+   "where": "db/version_set.cc:464",
+   "recv": "Version",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:588",
+    "db/version_set.cc:473",
+    "db/version_set.cc:480"
+   ],
+   "callers": [
+    "CompactRange",
+    "PickLevelForMemTableOutput"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:588": "CompactRange",
+    "db/version_set.cc:473": "PickLevelForMemTableOutput",
+    "db/version_set.cc:480": "PickLevelForMemTableOutput"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/version_set.h:104"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "FlushBuffer",
+   "where": "util/env_posix.cc:354",
+   "recv": "PosixWritableFile",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "util/env_posix.cc:308",
+    "util/env_posix.cc:323",
+    "util/env_posix.cc:332",
+    "util/env_posix.cc:345"
+   ],
+   "callers": [
+    "Append",
+    "Close",
+    "Flush",
+    "Sync"
+   ],
+   "site_callers": {
+    "util/env_posix.cc:308": "Append",
+    "util/env_posix.cc:323": "Close",
+    "util/env_posix.cc:332": "Flush",
+    "util/env_posix.cc:345": "Sync"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "Contents",
+   "where": "db/write_batch_internal.h:32",
+   "recv": "WriteBatchInternal",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_impl.cc:1236",
+    "db/recovery_test.cc:150",
+    "db/write_batch_test.cc:80"
+   ],
+   "callers": [
+    "MakeLogFile",
+    "Write",
+    "WriteBatchTest.Corruption"
+   ],
+   "site_callers": {
+    "db/db_impl.cc:1236": "Write",
+    "db/recovery_test.cc:150": "MakeLogFile",
+    "db/write_batch_test.cc:80": "WriteBatchTest.Corruption"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "ReportDrop",
+   "where": "db/log_reader.cc:182",
+   "recv": "Reader",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/log_reader.cc:179",
+    "db/log_reader.cc:199",
+    "db/log_reader.cc:48"
+   ],
+   "callers": [
+    "ReadPhysicalRecord",
+    "ReportCorruption",
+    "SkipToInitialBlock"
+   ],
+   "site_callers": {
+    "db/log_reader.cc:48": "SkipToInitialBlock",
+    "db/log_reader.cc:179": "ReportCorruption",
+    "db/log_reader.cc:199": "ReadPhysicalRecord"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "db/log_reader.h:86"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "Update",
+   "where": "table/iterator_wrapper.h:78",
+   "recv": "IteratorWrapper",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/iterator_wrapper.h:32",
+    "table/iterator_wrapper.h:54",
+    "table/iterator_wrapper.h:59",
+    "table/iterator_wrapper.h:64",
+    "table/iterator_wrapper.h:69",
+    "table/iterator_wrapper.h:74"
+   ],
+   "callers": [
+    "Next",
+    "Prev",
+    "Seek",
+    "SeekToFirst",
+    "SeekToLast",
+    "Set"
+   ],
+   "site_callers": {
+    "table/iterator_wrapper.h:32": "Set",
+    "table/iterator_wrapper.h:54": "Next",
+    "table/iterator_wrapper.h:59": "Prev",
+    "table/iterator_wrapper.h:64": "Seek",
+    "table/iterator_wrapper.h:69": "SeekToFirst",
+    "table/iterator_wrapper.h:74": "SeekToLast"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "leveldb",
+   "name": "RandomKey",
+   "where": "util/testutil.cc:22",
+   "recv": "test",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "db/db_test.cc:39",
+    "table/table_test.cc:717",
+    "table/table_test.cc:732"
+   ],
+   "callers": [
+    "Harness.Randomized",
+    "Harness.RandomizedLongDB",
+    "RandomKey"
+   ],
+   "site_callers": {
+    "db/db_test.cc:39": "RandomKey",
+    "table/table_test.cc:717": "Harness.Randomized",
+    "table/table_test.cc:732": "Harness.RandomizedLongDB"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "util/testutil.h:38"
+   ]
+  },
+  {
+   "repo": "leveldb",
+   "name": "AddKey",
+   "where": "table/filter_block.cc:29",
+   "recv": "FilterBlockBuilder",
+   "lang": "cpp",
+   "source": "checker",
+   "sites": [
+    "table/filter_block_test.cc:56",
+    "table/filter_block_test.cc:57",
+    "table/filter_block_test.cc:58",
+    "table/filter_block_test.cc:60",
+    "table/filter_block_test.cc:62",
+    "table/filter_block_test.cc:79",
+    "table/filter_block_test.cc:81",
+    "table/filter_block_test.cc:85",
+    "table/filter_block_test.cc:91",
+    "table/filter_block_test.cc:92",
+    "table/table_builder.cc:112"
+   ],
+   "callers": [
+    "Add",
+    "FilterBlockTest.MultiChunk",
+    "FilterBlockTest.SingleChunk"
+   ],
+   "site_callers": {
+    "table/filter_block_test.cc:56": "FilterBlockTest.SingleChunk",
+    "table/filter_block_test.cc:57": "FilterBlockTest.SingleChunk",
+    "table/filter_block_test.cc:58": "FilterBlockTest.SingleChunk",
+    "table/filter_block_test.cc:60": "FilterBlockTest.SingleChunk",
+    "table/filter_block_test.cc:62": "FilterBlockTest.SingleChunk",
+    "table/filter_block_test.cc:79": "FilterBlockTest.MultiChunk",
+    "table/filter_block_test.cc:81": "FilterBlockTest.MultiChunk",
+    "table/filter_block_test.cc:85": "FilterBlockTest.MultiChunk",
+    "table/filter_block_test.cc:91": "FilterBlockTest.MultiChunk",
+    "table/filter_block_test.cc:92": "FilterBlockTest.MultiChunk",
+    "table/table_builder.cc:112": "Add"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "table/filter_block.h:38"
+   ]
+  }
+ ]
+}

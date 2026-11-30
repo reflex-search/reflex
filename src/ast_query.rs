@@ -120,6 +120,8 @@ pub fn execute_ast_query(
         // Parse file with Tree-sitter
         let parsed = if language == Language::Kotlin {
             crate::parsers::kotlin::grammar_text(content)
+        } else if language == Language::Cpp {
+            crate::parsers::cpp::grammar_text(content)
         } else {
             std::borrow::Cow::Borrowed(content.as_str())
         };
@@ -130,6 +132,10 @@ pub fn execute_ast_query(
                 continue;
             }
         };
+
+        // Language from the path, and a `.h` file's from its bytes
+        let detected_lang =
+            Language::from_path_and_content(std::path::Path::new(&file_path), content.as_bytes());
 
         // Execute query on the AST
         let mut cursor = QueryCursor::new();
@@ -158,9 +164,6 @@ pub fn execute_ast_query(
 
                 // Try to determine symbol name and kind
                 let (symbol_name, symbol_kind) = extract_symbol_info(&node, content);
-
-                // Detect language from file extension
-                let detected_lang = Language::from_path(std::path::Path::new(&file_path));
 
                 matched_results.push(SearchResult {
                     path: file_path.clone(),

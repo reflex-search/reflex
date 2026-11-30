@@ -323,7 +323,7 @@ pub(crate) fn walk_tests(
 ) -> Result<Value> {
     use std::collections::{BTreeMap, HashMap, HashSet};
     let (at_path, at_line) = crate::bind::parse_at(at)?;
-    let Some(spec) = crate::bind::spec_for(&at_path).filter(|s| s.walks()) else {
+    let Some(spec) = crate::bind::spec_for(root, &at_path).filter(|s| s.walks()) else {
         anyhow::bail!(
             "at: the tests walk runs on Rust, Go, TypeScript, JavaScript, Python and Java definitions only for now ({at_path})"
         );
@@ -425,7 +425,8 @@ pub(crate) fn walk_tests(
         let mut next = Vec::new();
         let mut level = std::mem::take(&mut frontier);
         while let Some((name, at)) = level.pop() {
-            let mut lines = rows_of(&name)?;
+            // A C++ destructor `~K` runs where a `K` is built: its lines are those of `K`.
+            let mut lines = rows_of(name.strip_prefix('~').unwrap_or(&name))?;
             let implicit = spec.implicit_words(&name);
             for w in implicit {
                 lines.extend(rows_of(w)?);

@@ -33,6 +33,7 @@ recipe. Every `repo_sha` in `tasks/*.yaml` MUST match a SHA below.
 | `commonmark` | `thephpleague/commonmark` | `2.10.10` | `3e956235b26ea34ea721a302e27eae9a32cb9ef0` | PHP, 21.5k lines of main code (`src/`), 4,712 PHPUnit 13 tests with data sets (`tests/unit`, `tests/functional`; `tests/phpstan`, `tests/benchmark`, `tests/pathological` are don't-care). Multi-language keys, step 6d (2026-11-27). |
 | `liquid` | `Shopify/liquid` | `v5.14.0` | `4e39ae4cc3da73921923c0669e0fc84a66b2f696` | Ruby, 7.1k lines of main code (`lib/`), 1,062 minitest 5.25.4 tests (0.5 s; `test/integration`, `test/unit`). Multi-language keys, step 6e (2026-11-28). |
 | `nghttp2` | `nghttp2/nghttp2` | `v1.71.0` | `80dcb8140af050fac91a7e6af4fc6dd013404bd1` | C, 34.9k lines of library code (`lib/`), 202 munit tests (0.04 s; `tests/`, two binaries; munit is a submodule, not in the corpus). Multi-language keys, step 6f (2026-11-29). |
+| `leveldb` | `google/leveldb` | `1.23-94-g2946558` | `29465588d3dfdc80fba5e198037582b8fdb5dd60` | C++, 20.1k lines of library code (`db/`, `table/`, `util/`, `helpers/`, `include/`, `port/`), gtest tests (one `leveldb_tests` binary and `env_posix_test`; googletest is a submodule, not in the corpus). Multi-language keys, step 6g (2026-11-29). |
 | `gin`     | `gin-gonic/gin`         | `v1.12.0`      | `73726dc606796a025971fe451f0aa6f1b9b847f6` | Go, 23.7k lines with tests, one module. Second Go corpus for step 3 (2026-11-24): `--at` keys blind, tests keys scored once blind, then tuned on. |
 
 ### Notes on the `reflex` pin
@@ -135,6 +136,24 @@ mkdir -p /scratch/cache/lsp-c/include/nghttp2 /scratch/cache/lsp-c/include/munit
 cp /scratch/cache/compiler-keys/nghttp2-build/config.h /scratch/cache/lsp-c/include/
 cp /scratch/cache/compiler-keys/nghttp2-build/lib/includes/nghttp2/nghttp2ver.h /scratch/cache/lsp-c/include/nghttp2/
 cp /scratch/cache/compiler-keys/nghttp2/tests/munit/munit*.h /scratch/cache/lsp-c/include/munit/
+
+# leveldb @ 2946558 (step 6g). The corpus has no submodules. The key work copy has
+# googletest (third_party/googletest @ a35bc7693c117a048152beeb34f6aac354b9423f);
+# ml_keys.py builds leveldb_tests and env_posix_test with GCC 16.2 (-O0
+# -finstrument-functions, linked with ml/cpp/rfx_probe.cc, a gtest listener) in
+# /scratch/cache/compiler-keys/leveldb-build, and ml/cppkeys.py reads clang 21.1.8's JSON
+# AST of every C++ file in that build's compile_commands.json.
+git clone --filter=blob:none https://github.com/google/leveldb.git corpus/leveldb
+git -C corpus/leveldb checkout 29465588d3dfdc80fba5e198037582b8fdb5dd60
+git clone corpus/leveldb /scratch/cache/compiler-keys/leveldb
+git -C /scratch/cache/compiler-keys/leveldb checkout 29465588d3dfdc80fba5e198037582b8fdb5dd60
+git -C /scratch/cache/compiler-keys/leveldb -c protocol.file.allow=always submodule update --init third_party/googletest
+# Arm L's clangd reads the generated port/port_config.h and the googletest / googlemock
+# headers from here (plugins/lsp-c/bin/clangd, C++ mode).
+mkdir -p /scratch/cache/lsp-c/include-leveldb/port
+cp /scratch/cache/compiler-keys/leveldb-build/include/port/port_config.h /scratch/cache/lsp-c/include-leveldb/port/
+cp -r /scratch/cache/compiler-keys/leveldb/third_party/googletest/googletest/include/gtest /scratch/cache/lsp-c/include-leveldb/
+cp -r /scratch/cache/compiler-keys/leveldb/third_party/googletest/googlemock/include/gmock /scratch/cache/lsp-c/include-leveldb/
 ```
 
 For the `reflex` repo, the corpus checkout is this repository itself at `d2935f4`; the

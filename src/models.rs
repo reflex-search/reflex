@@ -184,6 +184,95 @@ pub fn is_text_tier_file(file_name: &str) -> bool {
     }
 }
 
+/// Whether a `.h` file is C++: a code line (not in a comment, not in a block only a C++
+/// compiler reads, `#ifdef __cplusplus`) opens a namespace, a class, a template or an
+/// access label, declares a `virtual` member, includes a header with no extension
+/// (`<string>`), or names `std::`. A C header's C++ part sits under `__cplusplus`
+/// (glibc's `math.h`), so it stays C. On nghttp2 (2026-11-29): `lib/` 27 of 27 C, `src/`
+/// 87 of 93 C++ (the other 6 are C); leveldb 52 C++, 4 C (`c.h`, macro-only headers);
+/// glibc 483 of 483 C.
+pub fn header_is_cpp(src: &[u8]) -> bool {
+    use std::sync::OnceLock;
+    static CPP_LINE: OnceLock<regex::bytes::Regex> = OnceLock::new();
+    let re = CPP_LINE.get_or_init(|| {
+        regex::bytes::Regex::new(
+            r"(?x)^(?:
+                namespace(?:[\ \t]+[A-Za-z_][\w:]*)?[\ \t]*\{
+              | namespace[\ \t]+\w+[\ \t]*=
+              | using[\ \t]+(?:namespace[\ \t]|std::|\w+[\ \t]*=)
+              | template[\ \t]*<
+              | (?:class|struct)[\ \t]+\w+(?:[\ \t]+final)?[\ \t]*:[\ \t]*(?:public|private|protected|virtual)\b
+              | class[\ \t]+[A-Za-z_]\w*(?:[\ \t]+final)?[\ \t]*(?:\{|;|$)
+              | (?:public|private|protected)[\ \t]*:(?:[^:]|$)
+              | \#[\ \t]*include[\ \t]*<[a-z_]+>
+              | virtual[\ \t]+[A-Za-z_~]
+              | .*?\bstd::\w
+            )",
+        )
+        .expect("header_is_cpp regex")
+    });
+    let trim = |l: &[u8]| -> usize { l.iter().take_while(|b| b.is_ascii_whitespace()).count() };
+    let mut in_comment = false;
+    // Per `#if` level: (C++ only now, its `#else` branch is C++ only).
+    let mut levels: Vec<(bool, bool)> = Vec::new();
+    for raw in src.split(|&b| b == b'\n') {
+        // The line's code, block comments and a `//` tail removed.
+        let mut code = Vec::with_capacity(raw.len());
+        let mut i = 0;
+        while i < raw.len() {
+            if in_comment {
+                match raw[i..].windows(2).position(|w| w == b"*/") {
+                    Some(e) => {
+                        i += e + 2;
+                        in_comment = false;
+                    }
+                    None => break,
+                }
+            } else if raw[i..].starts_with(b"/*") {
+                in_comment = true;
+                i += 2;
+            } else if raw[i..].starts_with(b"//") {
+                break;
+            } else {
+                code.push(raw[i]);
+                i += 1;
+            }
+        }
+        let l = &code[trim(&code)..];
+        if let Some(d) = l.strip_prefix(b"#") {
+            let d = &d[trim(d)..];
+            let word_end = d
+                .iter()
+                .position(|b| !b.is_ascii_alphabetic())
+                .unwrap_or(d.len());
+            let (word, rest) = d.split_at(word_end);
+            let cpp = rest.windows(11).any(|w| w == b"__cplusplus");
+            let not = rest.contains(&b'!');
+            match word {
+                b"ifdef" => levels.push((cpp, false)),
+                b"ifndef" => levels.push((false, cpp)),
+                b"if" => levels.push((cpp && !not, cpp && not)),
+                b"else" | b"elif" => {
+                    if let Some(top) = levels.last_mut() {
+                        *top = (top.1, top.0);
+                    }
+                }
+                b"endif" => {
+                    levels.pop();
+                }
+                _ => {}
+            }
+        }
+        if levels.iter().any(|&(now, _)| now) {
+            continue;
+        }
+        if re.is_match(l) {
+            return true;
+        }
+    }
+    false
+}
+
 impl Language {
     /// Classify a file by its path.
     ///
@@ -199,6 +288,27 @@ impl Language {
     ///   `Makefile`, `.githooks/pre-commit`. Whether such a file is INDEXED is the
     ///   `[index] mode` policy's decision (`PathPolicy::classify`).
     pub fn from_path(path: &std::path::Path) -> Self {
+        Self::from_path_only(path)
+    }
+
+    /// [`Language::from_path`], with a `.h` file's bytes read: C++ when
+    /// [`header_is_cpp`] says so. Most C++ projects (Google, LLVM, Qt style) name their
+    /// headers `.h`. Use it wherever the bytes are at hand (parsing, bind, results,
+    /// `--lang`). C and C++ are both code, so a path-only caller (the walk, freshness,
+    /// the tiers) gets the same answer to "is it code".
+    pub fn from_path_and_content(path: &std::path::Path, content: &[u8]) -> Self {
+        let lang = Self::from_path_only(path);
+        if lang == Language::C
+            && path.extension().is_some_and(|e| e == "h")
+            && header_is_cpp(content)
+        {
+            Language::Cpp
+        } else {
+            lang
+        }
+    }
+
+    fn from_path_only(path: &std::path::Path) -> Self {
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if is_lock_file(name) {
             return Language::Lock;
@@ -1012,6 +1122,50 @@ pub struct CompactionReport {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_header_is_cpp_by_a_code_line_only_cpp_reads() {
+        use super::header_is_cpp as cpp;
+        assert!(cpp(b"#include <cstdint>\n"));
+        assert!(cpp(b"namespace leveldb {\nclass Env;\n}\n"));
+        assert!(cpp(b"struct A : public B {};\n"));
+        assert!(cpp(b" public:\n  int x;\n"));
+        assert!(cpp(b"template <typename T>\nT f(T);\n"));
+        assert!(cpp(b"void f(const std::string& s);\n"));
+        assert!(cpp(b"  virtual ~Iterator();\n"));
+        // C: the C++ part under `__cplusplus`, comments, `extern \"C\"`, C23 attributes.
+        assert!(!cpp(
+            b"#ifdef __cplusplus\nextern \"C\" {\n#endif\nint f(void);\n"
+        ));
+        assert!(!cpp(
+            b"#if defined __cplusplus\ntemplate <class T> T g(T);\n#else\nint g(int);\n#endif\n"
+        ));
+        assert!(!cpp(
+            b"/* perform the traversal via a virtual\n   copy of the tree */\nint f(void);\n"
+        ));
+        assert!(!cpp(b"// see std::string\n#include <stdio.h>\n"));
+        assert!(!cpp(
+            b"[[gnu::unused]] static int x;\nstruct s { int class_; };\n"
+        ));
+        // `#ifndef __cplusplus` … `#else`: the `#else` branch is C++ only.
+        assert!(!cpp(
+            b"#ifndef __cplusplus\ntypedef int bool;\n#else\nnamespace a {}\n#endif\n"
+        ));
+        let p = std::path::Path::new("db/db_impl.h");
+        assert_eq!(
+            super::Language::from_path_and_content(p, b"namespace leveldb {\n"),
+            super::Language::Cpp
+        );
+        assert_eq!(
+            super::Language::from_path_and_content(p, b"int f(void);\n"),
+            super::Language::C
+        );
+        let c = std::path::Path::new("a.c");
+        assert_eq!(
+            super::Language::from_path_and_content(c, b"namespace x {\n"),
+            super::Language::C
+        );
+    }
+
     use super::*;
 
     /// `rfx stats --json` printed the language maps in `HashMap` order through 2.2.0.

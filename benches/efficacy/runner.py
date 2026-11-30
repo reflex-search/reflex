@@ -64,6 +64,8 @@ CORPUS_REPOS: dict[str, Path] = {
     "liquid": CORPUS_DIR / "liquid",
     # C (step 6f).
     "nghttp2": CORPUS_DIR / "nghttp2",
+    # C++ (step 6g).
+    "leveldb": CORPUS_DIR / "leveldb",
 }
 
 # Search-specific tool names for metrics extraction (used here for verification).

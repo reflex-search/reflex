@@ -2969,7 +2969,7 @@ fn dispatch_tool(
                     if matches!(m.kind, SymbolKind::Function | SymbolKind::Method)
                         && m.symbol.as_deref() == Some(pattern.as_str())
                     {
-                        if crate::bind::spec_for(&fg.path).is_some_and(|s| s.binds()) {
+                        if crate::bind::spec_for(root, &fg.path).is_some_and(|s| s.binds()) {
                             bindable_definitions += 1;
                         }
                         definitions.push(json!({
@@ -3216,7 +3216,7 @@ fn bind_references(
         })
         .collect();
     let (at_path, _) = crate::bind::parse_at(at)?;
-    let spec = crate::bind::spec_for(&at_path);
+    let spec = crate::bind::spec_for(root, &at_path);
     let type_defs = |t: &str| spec.map(|s| type_defs_in(engine, s, t)).unwrap_or_default();
     let binding = crate::bind::bind(root, at, pattern, &lines, &type_defs)?;
     let preview: std::collections::HashMap<(String, usize), &serde_json::Value> = references

@@ -19,6 +19,182 @@ use anyhow::{Context, Result};
 use streaming_iterator::StreamingIterator;
 use tree_sitter::{Parser, QueryCursor};
 
+/// `class LEVELDB_EXPORT Status {`: an all-caps macro (an export or visibility
+/// attribute) between the class key and the class name.
+static CLASS_KEY_MACRO: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(
+        r"\b(?:class|struct|union)[ \t]+([A-Z][A-Z0-9_]*[A-Z0-9])[ \t]+[A-Za-z_]\w*[ \t]*(?:final\b[ \t]*)?(?:[:{;]|\r?\n|$)",
+    )
+    .expect("valid regex")
+});
+
+/// Clang thread-safety annotations (`GUARDED_BY(mu_)`, `EXCLUSIVE_LOCKS_REQUIRED(mu_)`),
+/// bare or `ABSL_`: written after a declarator, they make the grammar read a field as
+/// a function and drop its type.
+static ANNOTATION_MACRO: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(
+        r"\b(?:ABSL_)?(?:GUARDED_BY|PT_GUARDED_BY|ACQUIRED_BEFORE|ACQUIRED_AFTER|REQUIRES|REQUIRES_SHARED|EXCLUSIVE_LOCKS_REQUIRED|SHARED_LOCKS_REQUIRED|LOCKS_EXCLUDED|EXCLUDES|LOCK_RETURNED|RETURN_CAPABILITY|ACQUIRE|ACQUIRE_SHARED|RELEASE|RELEASE_SHARED|TRY_ACQUIRE|TRY_ACQUIRE_SHARED|EXCLUSIVE_LOCK_FUNCTION|SHARED_LOCK_FUNCTION|UNLOCK_FUNCTION|EXCLUSIVE_TRYLOCK_FUNCTION|SHARED_TRYLOCK_FUNCTION|ASSERT_EXCLUSIVE_LOCK|ASSERT_SHARED_LOCK|ASSERT_CAPABILITY|ASSERT_SHARED_CAPABILITY)[ \t]*\(|\b(?:ABSL_)?NO_THREAD_SAFETY_ANALYSIS\b",
+    )
+    .expect("valid regex")
+});
+
+/// The byte ranges of the annotation macros in `source` that follow a declarator
+/// (`x_ GUARDED_BY(mu_);`, `void F() REQUIRES(mu_) {`): not on a `#` line, after a
+/// name, `)`, `]`, `&` or `*` on the same line, before `;`, `{`, `=`, `,`, `:` or
+/// another word.
+fn annotation_spans(source: &str) -> Vec<(usize, usize)> {
+    let b = source.as_bytes();
+    let mut out = Vec::new();
+    for m in ANNOTATION_MACRO.find_iter(source) {
+        let line_start = source[..m.start()].rfind('\n').map_or(0, |i| i + 1);
+        let before = source[line_start..m.start()].trim_end();
+        if before.trim_start().starts_with('#') {
+            continue;
+        }
+        let Some(&prev) = before.as_bytes().last() else {
+            continue;
+        };
+        if !(prev.is_ascii_alphanumeric() || matches!(prev, b'_' | b')' | b']' | b'&' | b'*')) {
+            continue;
+        }
+        let mut end = m.end();
+        if b[end - 1] == b'(' {
+            let mut depth = 1usize;
+            while end < b.len() && depth > 0 {
+                match b[end] {
+                    b'(' => depth += 1,
+                    b')' => depth -= 1,
+                    b'\n' | b';' | b'{' => break,
+                    _ => {}
+                }
+                end += 1;
+            }
+            if depth != 0 {
+                continue;
+            }
+        }
+        let next = source[end..].trim_start_matches([' ', '\t']).bytes().next();
+        if next.is_none_or(|c| {
+            matches!(c, b';' | b'{' | b'=' | b',' | b':' | b'\r' | b'\n') || c.is_ascii_alphabetic()
+        }) {
+            out.push((m.start(), end));
+        }
+    }
+    out
+}
+
+/// The text to hand tree-sitter-cpp for `source`: the same bytes but for spaces, so
+/// every node's byte range and row is the one in `source`.
+///
+/// The grammar does not expand macros. It reads `class LEVELDB_EXPORT Status { … }`
+/// as a function `Status` of type `class LEVELDB_EXPORT`, and the class body as its
+/// body: every method in it becomes a free function, and every use in it is `in
+/// Status`. leveldb's public headers, Qt (`Q_CORE_EXPORT`), V8 (`V8_EXPORT`) and LLVM
+/// (`LLVM_LIBRARY_VISIBILITY`) all write their classes so. The macro becomes spaces,
+/// and so does a thread-safety annotation after a declarator ([`annotation_spans`]).
+pub fn grammar_text(source: &str) -> std::borrow::Cow<'_, str> {
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    if source.contains("class ") || source.contains("struct ") || source.contains("union ") {
+        spans.extend(
+            CLASS_KEY_MACRO
+                .captures_iter(source)
+                .filter_map(|c| c.get(1).map(|m| (m.start(), m.end()))),
+        );
+    }
+    if source.contains("_BY")
+        || source.contains("REQUIRE")
+        || source.contains("LOCK")
+        || source.contains("EXCLUDES")
+        || source.contains("ACQUIRE")
+        || source.contains("RELEASE")
+        || source.contains("CAPABILITY")
+        || source.contains("THREAD_SAFETY")
+    {
+        spans.extend(annotation_spans(source));
+    }
+    if source.contains("#if") {
+        spans.extend(list_conditional_spans(source));
+    }
+    if spans.is_empty() {
+        return std::borrow::Cow::Borrowed(source);
+    }
+    let mut out = source.as_bytes().to_vec();
+    for (a, b) in spans {
+        out[a..b].fill(b' ');
+    }
+    std::borrow::Cow::Owned(String::from_utf8(out).expect("ASCII replaced by ASCII"))
+}
+
+/// The lines of a preprocessor conditional that starts inside a list: the last code
+/// line before its `#if` ends with `,`, `:` or `(` (a constructor's initializer list, a
+/// call's arguments). tree-sitter reads a directive only between declarations and
+/// statements. leveldb's `Limiter(int max_acquires) : #if !defined(NDEBUG)
+/// max_acquires_(…), #endif acquires_allowed_(…) {` made one ERROR node of the rest of
+/// `util/env_posix.cc` (lines 39–929): no definition after it was found. The directive
+/// lines become spaces and the first branch stays; an `#elif` / `#else` branch becomes
+/// spaces too (two branches side by side are not C++ either).
+fn list_conditional_spans(source: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    // The last character of the last code line outside a directive.
+    let mut last: Option<u8> = None;
+    // Per open conditional of the group: is its current branch dropped?
+    let mut stack: Vec<bool> = Vec::new();
+    let mut continued = false;
+    let mut at = 0;
+    for line in source.split_inclusive('\n') {
+        let start = at;
+        at += line.len();
+        let body = line.trim_end_matches(['\n', '\r']);
+        let span = (start, start + body.len());
+        let t = body.trim_start();
+        if continued {
+            // A directive's `\` continuation line.
+            continued = body.ends_with('\\');
+            if !stack.is_empty() {
+                out.push(span);
+            }
+            continue;
+        }
+        if let Some(d) = t.strip_prefix('#') {
+            let d = d.trim_start();
+            let word = d
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .next()
+                .unwrap_or("");
+            let opens = matches!(word, "if" | "ifdef" | "ifndef");
+            if stack.is_empty() && !(opens && matches!(last, Some(b',' | b':' | b'('))) {
+                continued = body.ends_with('\\');
+                continue;
+            }
+            match word {
+                "if" | "ifdef" | "ifndef" => stack.push(false),
+                "elif" | "else" | "elifdef" | "elifndef" => {
+                    if let Some(top) = stack.last_mut() {
+                        *top = true;
+                    }
+                }
+                "endif" => {
+                    stack.pop();
+                }
+                _ => {}
+            }
+            continued = body.ends_with('\\');
+            out.push(span);
+            continue;
+        }
+        if stack.iter().any(|&dropped| dropped) {
+            out.push(span);
+            continue;
+        }
+        // The code before a `//` comment; a comment or a blank line changes nothing.
+        let code = t.split("//").next().unwrap_or("").trim_end();
+        if !code.is_empty() && !code.starts_with("/*") && !code.starts_with('*') {
+            last = code.bytes().last();
+        }
+    }
+    out
+}
+
 /// Parse C++ source code and extract symbols
 pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
     let mut parser = Parser::new();
@@ -29,7 +205,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set C++ language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse(grammar_text(source).as_ref(), None)
         .context("Failed to parse C++ source")?;
 
     let root_node = tree.root_node();
@@ -339,6 +515,86 @@ fn extract_preview(source: &str, node: &tree_sitter::Node) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// leveldb's `include/leveldb/status.h` and `helpers/memenv/memenv.cc` shapes.
+    #[test]
+    fn an_export_macro_and_a_pointer_return_keep_their_symbols() {
+        let source = "namespace leveldb {\nclass LEVELDB_EXPORT Status {\n public:\n  bool IsNotFound() const { return true; }\n  Status* Self() { return this; }\n};\nEnv* NewMemEnv(Env* base) { return nullptr; }\nconst Slice& Block::Iter::key() const { return k; }\n}\n";
+        let text = grammar_text(source);
+        assert_eq!(text.len(), source.len());
+        assert!(text.contains("class                Status {"));
+        let symbols = parse("status.h", source).unwrap();
+        let has = |name: &str, kind: fn(&SymbolKind) -> bool| {
+            symbols
+                .iter()
+                .any(|s| s.symbol.as_deref() == Some(name) && kind(&s.kind))
+        };
+        assert!(has("Status", |k| matches!(k, SymbolKind::Class)));
+        assert!(has("IsNotFound", |k| matches!(k, SymbolKind::Method)));
+        assert!(has("Self", |k| matches!(k, SymbolKind::Method)));
+        assert!(has("NewMemEnv", |k| matches!(k, SymbolKind::Function)));
+        assert!(has("key", |k| matches!(k, SymbolKind::Function)));
+        assert!(!has("Status", |k| matches!(k, SymbolKind::Function)));
+        // Not a macro: a class key, its name and a base.
+        assert_eq!(grammar_text("struct Foo : Bar {};"), "struct Foo : Bar {};");
+    }
+
+    #[test]
+    fn a_conditional_in_an_initializer_list_becomes_spaces() {
+        let src = "class Limiter {\n public:\n  Limiter(int m)\n      :\n#if !defined(NDEBUG)\n        max_(m),\n#else\n        other_(m),\n#endif  // !defined(NDEBUG)\n        allowed_(m) {}\n};\n#if defined(X)\nint a;\n#endif\n";
+        let g = grammar_text(src);
+        assert_eq!(g.len(), src.len());
+        let lines: Vec<&str> = g.split('\n').collect();
+        assert_eq!(lines[4].trim(), "");
+        assert_eq!(lines[5].trim(), "max_(m),");
+        assert_eq!(lines[6].trim(), "");
+        assert_eq!(lines[7].trim(), "");
+        assert_eq!(lines[8].trim(), "");
+        assert_eq!(lines[9].trim(), "allowed_(m) {}");
+        // A conditional between declarations stays.
+        assert_eq!(lines[11], "#if defined(X)");
+        assert_eq!(lines[13], "#endif");
+        let mut parser = Parser::new();
+        parser
+            .set_language(&tree_sitter_cpp::LANGUAGE.into())
+            .unwrap();
+        assert!(
+            !parser
+                .parse(g.as_ref(), None)
+                .unwrap()
+                .root_node()
+                .has_error()
+        );
+    }
+
+    #[test]
+    fn a_thread_annotation_after_a_declarator_becomes_spaces() {
+        let source = "class DBImpl {\n  VersionSet* const versions_ GUARDED_BY(mutex_);\n  void Compact() EXCLUSIVE_LOCKS_REQUIRED(mutex_);\n  void Lock() ABSL_ACQUIRE(mu_) { }\n  int f() NO_THREAD_SAFETY_ANALYSIS;\n};\n#define GUARDED_BY(x) THREAD_ANNOTATION_ATTRIBUTE__(guarded_by(x))\nvoid g() {\n  RELEASE(x);\n}\n";
+        let text = grammar_text(source);
+        assert_eq!(text.len(), source.len());
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(
+            lines[1].split_whitespace().collect::<Vec<_>>(),
+            ["VersionSet*", "const", "versions_", ";"]
+        );
+        assert_eq!(
+            lines[2].split_whitespace().collect::<Vec<_>>(),
+            ["void", "Compact()", ";"]
+        );
+        assert_eq!(
+            lines[3].split_whitespace().collect::<Vec<_>>(),
+            ["void", "Lock()", "{", "}"]
+        );
+        assert_eq!(
+            lines[4].split_whitespace().collect::<Vec<_>>(),
+            ["int", "f()", ";"]
+        );
+        assert_eq!(
+            lines[6],
+            "#define GUARDED_BY(x) THREAD_ANNOTATION_ATTRIBUTE__(guarded_by(x))"
+        );
+        assert_eq!(lines[8], "  RELEASE(x);");
+    }
 
     #[test]
     fn test_parse_function() {
@@ -848,6 +1104,30 @@ const SYMQ_0: &str = r#"
                 declarator: (qualified_identifier
                     name: (identifier) @name))) @function
 
+        (function_definition
+            declarator: (function_declarator
+                declarator: (qualified_identifier
+                    name: (qualified_identifier
+                        name: (identifier) @name)))) @function
+
+        (function_definition
+            declarator: (_
+                (function_declarator
+                    declarator: (identifier) @name))) @function
+
+        (function_definition
+            declarator: (_
+                (function_declarator
+                    declarator: (qualified_identifier
+                        name: (identifier) @name)))) @function
+
+        (function_definition
+            declarator: (_
+                (function_declarator
+                    declarator: (qualified_identifier
+                        name: (qualified_identifier
+                            name: (identifier) @name))))) @function
+
         (template_declaration
             (function_definition
                 declarator: (function_declarator
@@ -889,6 +1169,14 @@ const SYMQ_5: &str = r#"
             name: (type_identifier) @class_name
             body: (field_declaration_list
                 (function_definition
+                    declarator: (_
+                        (function_declarator
+                            declarator: (field_identifier) @method_name))))) @class
+
+        (class_specifier
+            name: (type_identifier) @class_name
+            body: (field_declaration_list
+                (function_definition
                     declarator: (function_declarator
                         declarator: (destructor_name) @method_name)))) @class
 
@@ -898,6 +1186,14 @@ const SYMQ_5: &str = r#"
                 (function_definition
                     declarator: (function_declarator
                         declarator: (field_identifier) @method_name)))) @struct
+
+        (struct_specifier
+            name: (type_identifier) @struct_name
+            body: (field_declaration_list
+                (function_definition
+                    declarator: (_
+                        (function_declarator
+                            declarator: (field_identifier) @method_name))))) @struct
 
         (struct_specifier
             name: (type_identifier) @struct_name

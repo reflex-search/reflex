@@ -149,23 +149,28 @@ fn ruby_test(f: Node, _src: &str, name: &str, path: &str) -> bool {
 
 /// C and C++ tests: a gtest / Catch2 / Check / Criterion test macro, or a `test_…` /
 /// `test…` function in test code (munit, Unity, CMocka, a hand-written runner list).
-fn c_test(_f: Node, _src: &str, name: &str, path: &str) -> bool {
-    matches!(
-        name,
-        "TEST"
-            | "TEST_F"
-            | "TEST_P"
-            | "TYPED_TEST"
-            | "TYPED_TEST_P"
-            | "TEST_CASE"
-            | "SCENARIO"
-            | "START_TEST"
-            | "Test"
-            | "ParameterizedTest"
-    ) || (test_file(path)
-        && name
-            .strip_prefix("test")
-            .is_some_and(|r| r.starts_with('_') || r.starts_with(|c: char| c.is_ascii_uppercase())))
+fn c_test(f: Node, _src: &str, name: &str, path: &str) -> bool {
+    // A test macro (`TEST_F(Suite, Name) {`, Criterion's `Test(suite, name) {`) has no
+    // return type: `void Harness::Test(Random* rnd)` is a method named `Test`.
+    let macro_form = f.kind() != "function_definition" || f.child_by_field_name("type").is_none();
+    (macro_form
+        && matches!(
+            name,
+            "TEST"
+                | "TEST_F"
+                | "TEST_P"
+                | "TYPED_TEST"
+                | "TYPED_TEST_P"
+                | "TEST_CASE"
+                | "SCENARIO"
+                | "START_TEST"
+                | "Test"
+                | "ParameterizedTest"
+        ))
+        || (test_file(path)
+            && name.strip_prefix("test").is_some_and(|r| {
+                r.starts_with('_') || r.starts_with(|c: char| c.is_ascii_uppercase())
+            }))
 }
 
 fn zig_test(f: Node, _src: &str, _name: &str, _path: &str) -> bool {
@@ -321,6 +326,25 @@ fn name_node<'t>(n: Node<'t>) -> Option<Node<'t>> {
         }
         _ => None,
     }
+}
+
+/// A googletest test by the name `--gtest_filter` takes: `TEST_F(EnvTest, ReadWrite)`
+/// → `EnvTest.ReadWrite`. `nm` is the macro's name; its arguments parse as two
+/// parameters.
+fn gtest_name(nm: Node, src: &str) -> Option<String> {
+    if !matches!(
+        &src[nm.byte_range()],
+        "TEST" | "TEST_F" | "TEST_P" | "TYPED_TEST" | "TYPED_TEST_P"
+    ) {
+        return None;
+    }
+    let params = nm.parent()?.child_by_field_name("parameters")?;
+    let text = src[params.byte_range()]
+        .trim_start_matches('(')
+        .trim_end_matches(')');
+    let parts: Vec<&str> = text.split(',').map(str::trim).collect();
+    let word = |w: &str| !w.is_empty() && w.chars().all(|c| c == '_' || c.is_ascii_alphanumeric());
+    (parts.len() == 2 && parts.iter().all(|w| word(w))).then(|| parts.join("."))
 }
 
 /// The name of an anonymous function from what it is assigned to.
@@ -521,6 +545,8 @@ impl Table {
         let src = std::fs::read_to_string(root.join(p)).ok()?;
         let tree = if self.lang == Language::Kotlin {
             parser.parse(crate::parsers::kotlin::grammar_text(&src).as_ref(), None)?
+        } else if self.lang == Language::Cpp {
+            parser.parse(crate::parsers::cpp::grammar_text(&src).as_ref(), None)?
         } else {
             parser.parse(&src, None)?
         };
@@ -566,6 +592,8 @@ impl Table {
                 let test = (self.test)(c, src, &name, path);
                 let name = if c.kind() == "test_declaration" {
                     call_name(nm, src)
+                } else if test && self.lang == Language::Cpp {
+                    gtest_name(nm, src).unwrap_or(name)
                 } else {
                     name
                 };
@@ -891,10 +919,14 @@ const o = { key: function () { target() } }\n";
                 c("runs", 10, true)
             ]
         );
-        let cpp = "void ns::K::run() { target(); }\nTEST(Suite, Runs) {\n  target();\n}\n";
+        let cpp = "void ns::K::run() { target(); }\nTEST(Suite, Runs) {\n  target();\n}\nTEST_F(EnvTest, ReadWrite) {\n  target();\n}\n";
         assert_eq!(
             callers("a_test.cc", cpp),
-            [c("run", 1, false), c("TEST", 2, true)]
+            [
+                c("run", 1, false),
+                c("Suite.Runs", 2, true),
+                c("EnvTest.ReadWrite", 5, true)
+            ]
         );
         assert_eq!(
             callers("a.c", "static int go(void) { return target(); }\n"),

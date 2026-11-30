@@ -125,12 +125,12 @@ impl Cx {
     }
 }
 
-fn is_c(p: &str) -> bool {
-    p.ends_with(".c") || p.ends_with(".h")
+fn is_c(root: &Path, p: &str) -> bool {
+    crate::bind::lang_of(root, p) == Language::C
 }
 
-fn is_cpp(p: &str) -> bool {
-    Language::from_path(Path::new(p)) == Language::Cpp
+fn is_cpp(root: &Path, p: &str) -> bool {
+    crate::bind::lang_of(root, p) == Language::Cpp
 }
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
@@ -736,7 +736,7 @@ impl Spec for CSpec {
         lines
             .iter()
             .map(|(p, line)| {
-                let f = is_c(p).then(|| cx.file(p)).flatten();
+                let f = is_c(root, p).then(|| cx.file(p)).flatten();
                 f.and_then(|f| {
                     words_on_line(&f.src, &f.starts, *line, name)
                         .into_iter()
@@ -818,7 +818,7 @@ impl Spec for CSpec {
         // What each C file among the lines says about `name`.
         let mut by_file: HashMap<&str, Named> = HashMap::new();
         for (p, _) in lines {
-            if is_c(p)
+            if is_c(root, p)
                 && *p != at_path
                 && !by_file.contains_key(p.as_str())
                 && let Some(f) = cx.file(p)
@@ -851,7 +851,7 @@ impl Spec for CSpec {
             }
             let (mut verdict, mut import, mut stores) = (Verdict::Other, false, (0usize, 0usize));
             let mut lf = LineFn::default();
-            if is_c(p) {
+            if is_c(root, p) {
                 if let Some(f) = cx.file(p) {
                     lf = table::C.enclosing_fn(p, &f.src, &f.tree, name, *line);
                     let mut protos = (0usize, 0usize);
@@ -879,7 +879,7 @@ impl Spec for CSpec {
                     // A line that only declares the function calls nothing.
                     import = protos.1 > 0 && stores.0 == 0;
                 }
-            } else if is_cpp(p)
+            } else if is_cpp(root, p)
                 && let Ok(src) = std::fs::read_to_string(root.join(p))
                 && let Some(row) = src.split('\n').nth(line.saturating_sub(1))
                 && cpp_bare(row, name)
