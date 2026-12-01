@@ -1,6 +1,38 @@
 # Multi-language binder and tests walk — plan (2026-11-21, approved 2026-11-23)
 
-Status: **approved; step 0 done (2026-11-23); step 1 next.** See "Step 0 log" at the end.
+Status: **steps 0–7 done; the step 6 near-miss loop stopped (2026-12-01).** D5 is met
+for Rust, Go, TypeScript, Java and Zig; not for the other 7 languages. See "Standing".
+
+## Standing (2026-12-01, 2.3.1 dev)
+
+D5: S cost ≤ 0.85× A at equal or better accuracy, or +0.05 accuracy at ≤ 1.0× cost.
+Sonnet 5.5, tests questions, held sessions, 6 trials per arm; pooled over every round
+(the binaries differ between rounds). Arm L made 0 LSP calls in every round.
+
+| language | corpus | rounds | S cost vs A | S acc | A acc | D5 | what stops it |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Rust | tokio and others | round 11 | 0.68× | 0.941 | 0.902 | met | (check 6k: 0.88× at 0.986 vs 0.971) |
+| Go | fzf, gin | 14 clean questions | 0.58× | 0.998 | 0.995 | met | |
+| TypeScript | hono | 1 | 0.84× | 0.964 | 0.955 | met, narrowly | |
+| Java | jsoup | 1–2 | 0.83× | 0.967 | 0.946 | met | |
+| Zig | zigimg | 2–3 | 0.66× | 0.994 | 0.953 | met | |
+| C# | YamlDotNet | 1–3 | 0.86× | 0.946 | 0.948 | not met | walks through default-built interfaces list 169–315 tests |
+| Kotlin | kotlinpoet | 1–4 | 0.88× | 0.979 | 0.987 | not met | walk recall gap (`addFileComment`, `TaggableTest`) |
+| Python | click | 2–3 | 0.89× | 0.956 | 0.933 | not met | cost; GC and dunder callers (`__del__`), value-guarded hubs |
+| C | nghttp2 | 1–4 | 0.90× | 0.950 | 0.936 | not met | big walks chosen by input data (HTTP/2 frames) |
+| PHP | commonmark | 1–3 | 0.95× | 0.943 | 0.921 | not met | big walks chosen by input data (Markdown) |
+| C++ | leveldb | 1–2 | 0.96× | 0.881 | 0.907 | not met | walk lists ~96 tests; the keys have 7–23 (data-driven compaction) |
+| Ruby | liquid | 1–3 | 1.03× | 0.955 | 0.883 | not met | hub walks (`add_filters` 680 tests for 23); S checks with grep |
+
+- S is cheaper than A in 11 of 12 languages and more accurate in 9.
+- Every miss is a big walk where input data, not names or calls, chooses the wanted
+  tests; or a recall gap found on held questions. The `likely` study (step 6f) found no
+  static rule for the first kind.
+- Fresh held questions left: Kotlin 2, Python 1, C# 0, Ruby 0. A new round needs a
+  second corpus with keys.
+- Not tried: a separate group for tests that only a default-built interface reaches
+  (C#); GC and `__call__` callers (Python); the Kotlin `TaggableTest` recall gap (found
+  on a held question, so a fix would not be blind).
 
 ## Why
 
@@ -1730,6 +1762,30 @@ Baseline likely-first F1 (plain list F1 first):
   (Markdown, Liquid templates, YAML documents, HTTP/2 frames). Names, guard words and
   call distance do not separate them. A static `likely` has a low ceiling there; the
   walk list plus the `check` text is the honest answer.
+
+### Kotlin round 4, Python round 3 (`rfx-step6j`, 2026-12-01, 13:48–14:01 EST)
+
+Sonnet 5.5, arms A, L, S, 6 trials. Results: `results-sessions/sonnet55-kotlin-tests4`
+(kotlinpoet held sessions 5–6, 16 fresh questions), `sonnet55-py-tests3` (click held
+session 3, 8 fresh questions); pooled `sonnet55-kotlin-pooled4` (sessions 1–6),
+`sonnet55-py-pooled3` (round 2's sessions 1–2 + session 3). Gates stated before the
+run: D5 on each round alone, pooled reported too.
+
+| round | A acc | L acc | S acc | S cost vs A | per session |
+| --- | --- | --- | --- | --- | --- |
+| Kotlin 4 | 0.997 | 0.982 | 0.976 | 0.88× | 0.86, 0.90 |
+| Kotlin pooled 1–6 | 0.987 | 0.976 | 0.979 | 0.88× | 0.96, 1.00, 0.57, 0.64, 0.86, 0.90 |
+| Python 3 | 0.906 | 0.899 | **0.922** | 0.89× | 0.89 |
+| Python pooled | 0.933 | 0.936 | **0.956** | 0.89× | 0.80, 0.96, 0.89 |
+
+- **D5 not met** on Kotlin (accuracy −0.008 pooled) or Python (+0.023 at 0.89×).
+- Kotlin's loss: `addFileComment` (FileSpec.kt:309) S 0.75 vs A 0.97. The walk lists 10
+  tests for 15 wanted and misses 6 in `TaggableTest.kt`; S trusted it and did not grep.
+  A recall gap in `src/bind/kotlin.rs` (held question: a fix would not be blind; 2 fresh
+  Kotlin questions are left). `throws`: the walk is exact (2 of 2); S added tests.
+- Python's loss: `__del__` (`_compat.py:74`) S 0.83 vs A 1.00: the garbage collector
+  calls it; the walk lists 1 test, the wrong one. Python's win: `pass_meta_key` S 1.00
+  vs A 0.61. 1 fresh Python question is left.
 
 ## Step 6g: C++ L2 and L3 (started 2026-11-29, 2.3.1 dev)
 

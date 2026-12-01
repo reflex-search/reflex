@@ -262,10 +262,11 @@ Open follow-ups (2026-11-10):
   through compile-time `const` initializers); fixed (general), then rounds 2–3
   (`rfx-step6h2`, held sessions 1–6): S 0.994 vs A 0.953, L 0.951, S cost 0.66× A:
   **D5 met** (fresh sessions alone: 0.58× at +0.037, 0.76× at +0.016).
-- **in progress — the near misses of step 6** (2026-11-30): D5 is met for Go, TypeScript,
-  Java and Zig; not for Python, Kotlin, C#, PHP, Ruby, C and C++. Closest first: C#
-  (missed by 0.01× in round 1; round 3 1.01× at +0.023), then C (round 2: 0.82× at
-  −0.002; pooled 0.90× at parity).
+- **stopped (2026-12-01) — the near misses of step 6.** D5 met: Rust, Go, TypeScript,
+  Java, Zig. Not met (pooled S cost vs A, S − A accuracy): C# 0.86× −0.002, Kotlin
+  0.88× −0.008, Python 0.89× +0.023, C 0.90× +0.014, PHP 0.95× +0.022, C++ 0.96×
+  −0.026, Ruby 1.03× +0.072. Table and causes: MULTI_LANGUAGE_PLAN.md "Standing".
+  Reopen only with a second corpus per language (fresh held questions). History:
   - C#: four binder fixes from round 3's losses (d15ece2, `src/bind/csharp.rs`; held
     walk recall ≤ 60 0.959 → 0.977, not blind). See MULTI_LANGUAGE_PLAN.md step 6c,
     "Round 3 losses". No fresh C# questions are left: a new round needs a second corpus.
@@ -286,6 +287,10 @@ Open follow-ups (2026-11-10):
     big walk in commonmark, liquid, YamlDotNet, nghttp2 or zigimg (input data chooses
     them). Ruby guards were built and reverted (likely-first F1 0.640 → 0.629, text
     +8 %, no fresh liquid questions). See MULTI_LANGUAGE_PLAN.md step 6f.
+  - Kotlin round 4 and Python round 3 (2026-12-01, `rfx-step6j`): Kotlin pooled 1–6 S
+    0.88× at −0.008 accuracy; Python pooled 0.89× at +0.023: **D5 not met**. Kotlin's
+    loss is a walk recall gap (`addFileComment`: 6 `TaggableTest` tests missed). Fresh
+    held questions left: Kotlin 2, Python 1, liquid 0, YamlDotNet 0.
 
 ---
 
