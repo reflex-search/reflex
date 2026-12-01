@@ -1694,6 +1694,43 @@ S's accuracy and its cost ratio near `sonnet55-rust-check6p` (old text: 0.87× a
   smaller than each miss. What is left in Ruby and PHP is the walk's precision on hub
   functions (every render goes through them) and its recall gaps.
 
+### `likely` on tune: what static words can and cannot find (2026-12-01, 2.3.1 dev; nothing kept)
+
+Question: can `likely` (marked past 50 tests) shortlist the wanted tests of a big walk
+with a small key, the case that makes S check with grep in C, Ruby, PHP and C#?
+Tune only (`rfx-step6j`, liquid, commonmark, yamldotnet, nghttp2, zigimg).
+
+Baseline likely-first F1 (plain list F1 first):
+
+| corpus | all probes | ≤ 60 tests |
+| --- | --- | --- |
+| liquid (Ruby) | 0.804 → 0.640 | 0.871 → 0.872 |
+| commonmark (PHP) | 0.658 → 0.543 | 0.586 → 0.589 |
+| YamlDotNet (C#) | 0.750 → 0.632 | 0.684 → 0.692 |
+
+- On big keys `likely` marks a few tests and lowers F1; on small keys it adds almost
+  nothing. In commonmark it is precise but narrow (`Link::getTitle`: 9 marked, 7
+  wanted, 48 in the key): it finds the unit tests that name the type
+  (`LinkRendererTest`); the rest reach the target through the Markdown they parse.
+- **Ruby guards (tried, reverted).** Ruby is the only bound language without
+  `guard_parts_outer`: its walk has no guard lines and its `likely` words are the name
+  and the type only. A port of Python's `guard_of` (`if` / `unless` / `elsif` /
+  modifiers / ternary / loops / `case … when` / `&&` `||`, early exits), `bound_names`
+  and Ruby stop words (patch kept in the session scratchpad, `patch_rb_guards.py`):
+  liquid tune likely-first F1 0.640 → 0.629, ≤ 60 0.872 → 0.872; 4 of 64 probes
+  changed (`to_liquid_value` lost a right list); walk text 2.53 → 2.73 KB (+8 %). Every
+  liquid held question with ≤ 60 tests is used (sessions 1–6), so no blind live check
+  is left. Reverted.
+- **Nearness (simulated, not built).** Marking tests by the length of their chain to
+  the target (≤ 1, 2, 3 hops, alone or with `likely`), on walks past 50 tests with
+  ≤ 60 key tests: F1 stays 0.11–0.47 in every corpus (commonmark 0.286 list, 0.293
+  `likely`, 0.293 best; nghttp2 0.304, 0.382, 0.414; YamlDotNet 0.115, 0.140, 0.140).
+  Test helpers (`assert_template_result`) make every chain long.
+- Conclusion: in these corpora the wanted tests of a big walk are chosen by input data
+  (Markdown, Liquid templates, YAML documents, HTTP/2 frames). Names, guard words and
+  call distance do not separate them. A static `likely` has a low ceiling there; the
+  walk list plus the `check` text is the honest answer.
+
 ## Step 6g: C++ L2 and L3 (started 2026-11-29, 2.3.1 dev)
 
 ### L1 fixes first (2026-11-29, uncommitted)

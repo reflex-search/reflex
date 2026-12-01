@@ -282,6 +282,10 @@ Open follow-ups (2026-11-10):
     +0.072), PHP round 3 0.95× at +0.040 (pooled 0.95× at +0.022): **D5 not met**.
     Rust check 0.88× at +0.015 (old text 0.87×): no regression. Ruby's cost: weak walks
     on hub functions (`add_filters` 680 tests for 23) that S checks with grep and reads.
+  - `likely` study on tune (2026-12-01): no static rule shortlists the wanted tests of a
+    big walk in commonmark, liquid, YamlDotNet, nghttp2 or zigimg (input data chooses
+    them). Ruby guards were built and reverted (likely-first F1 0.640 → 0.629, text
+    +8 %, no fresh liquid questions). See MULTI_LANGUAGE_PLAN.md step 6f.
 
 ---
 
