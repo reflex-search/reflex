@@ -37,11 +37,24 @@
   several functions share the name, lists them all (`definitions`) with a hint to pass
   `--at` (MCP: `at`). Definitions inside item-level macros (`cfg_rt! { … }`) count too.
   A use inside a `macro_rules!` body shows `[in macro_rules! name]`.
+- **`rfx refs X --at path:line --tests`: the tests that run a function, in one call**
+  (MCP: `find_references` with `at` and `tests: true`). The walk follows the callers up
+  to the test functions. It groups the tests by the function they call, with the chain
+  (`test -> … -> X`) and the guard of each call (`if`, `match` arms, early exits). It
+  leaves out the tests that never turn on a setting that every path's guard needs
+  (`left out:`; JSON `unset`). It follows trait methods and `str::parse` to `from_str`,
+  and walks test helpers past hub functions. `#[rstest]` functions are tests. Past 50
+  tests it marks the `likely` ones: the test names the function, its type or a guard
+  word. The text then names only the likely tests; `--json` has every test. Without
+  `--at`, `--tests` keeps only the uses inside tests (`[in test f:LINE]`). On Rust
+  answer keys from `cargo test` runs, the walk finds 0.989 of the tests that run the
+  function. Sonnet 5.5 answered "which tests run X?" at 0.941 accuracy (grep 0.902),
+  at 0.68× grep's cost.
 - **`--at`, callers and the tests walk beyond Rust.** `rfx refs X` names each use's
   caller (`[in f]`, `[in test f]`) and `--tests` keeps the uses inside tests, in every
   language with a grammar except Swift, Vue and Svelte. `--at path:line` and
   `--at … --tests` (the walk up to the tests) work in Go, TypeScript, JavaScript,
-  Python, Java, Kotlin, C#, PHP, Ruby and C. Java reads the declared types: overloads by argument types, a call
+  Python, Java, Kotlin, C#, PHP, Ruby, C, C++ and Zig. Java reads the declared types: overloads by argument types, a call
   on a base type that the method overrides, constructors, and JUnit `@BeforeEach`
   hooks, which run for each test of their class. On jsoup (Java), `--at` matches
   javac's call sites at F1 0.989 on unseen names (0.885 without), and the walk finds
@@ -50,7 +63,8 @@
   extensions by their receiver and overloads by named, default, `vararg` and trailing
   lambda arguments. On kotlinpoet, `--at` matches the compiler's call sites at F1 0.995
   on unseen names (0.604 without), and the walk finds 0.972 of the tests that run the
-  function. C# reads `using` lines, `var`, properties, `out var`, extension methods by
+  function. C# reads `using` lines, `var`, properties, `out var`, dotted type names
+  (through a `using` alias too), collection initializers (a call to `Add`), extension methods by
   their receiver, overloads by named, `params` and optional arguments, and calls
   through an interface the method implements; an xUnit test class's constructor runs
   for each of its tests. The walk follows a call through an interface only for the
@@ -81,7 +95,21 @@
   calls it is. The walk reads C's guards, `switch … case` among them, and takes a
   `test_…` function in test code (munit, Unity, CMocka) as a test. On nghttp2, `--at`
   matches clang's call sites at F1 1.000 on unseen names (0.994 without: its names are
-  unique), and the walk finds 0.982 of the tests that run the function.
+  unique), and the walk finds 0.982 of the tests that run the function. C++ binds a
+  name as the compiler looks it up, without a build: classes by qualified name and
+  enclosing namespace; receivers typed through locals, fields, `auto`, range-`for`,
+  `new`, casts, smart pointers and `std` containers; using-declarations and
+  argument-dependent lookup. Constructors count in `new K(…)`, `K x(…)`, `K{…}`,
+  `make_unique<K>` and initializer lists, and `--at` on a class line means every
+  construction. A `.h` is C++ when its code is, and a gtest is `Suite.Name`. On
+  leveldb, `--at` matches clang's call sites at F1 0.951 on unseen names (0.782
+  without), and the walk finds 0.952 of the tests that run the function. Zig resolves
+  `@import`, `build.zig` modules, comptime generics (`fn … type`), `std` containers,
+  captures and tagged unions. The walk follows function values into `std` vtables and
+  interface fields, and stops at calls in container constants, which run at compile
+  time. On zigimg, `--at` matches the test binary's call sites (DWARF) at F1 0.952 on
+  unseen names (0.630 without), and the walk finds 0.990 of the tests that run the
+  function.
 - **A tests walk past 50 tests says to check it before listing it** (`check before you
   list:`; JSON `check`). The walk checks only the settings a guard needs, not what each
   test feeds in, so a guard that reads the input (the Markdown a parser gets) holds for
@@ -117,8 +145,6 @@
   `can_trust_results`**, like every other JSON answer.
 - **`rfx deps --reverse --depth N` is an error.** `--reverse` lists direct importers
   only; the depth was ignored without a word.
-
-### Fixed
 
 ### Fixed
 
