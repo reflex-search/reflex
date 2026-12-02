@@ -202,11 +202,13 @@ struct Pkg {
     vars: HashMap<String, Loc>,
 }
 
+type Stamps = HashMap<String, Vec<(String, u64, u128)>>;
+
 struct Cx {
     root: PathBuf,
     /// Directory → its [`dir_stamp`] when the cache first read it: a change to any of
     /// them discards the cache ([`shared_cx`]).
-    stamps: RefCell<HashMap<String, Vec<(String, u64, u128)>>>,
+    stamps: RefCell<Stamps>,
     parser: RefCell<Parser>,
     files: RefCell<HashMap<String, Option<Rc<GoFile>>>>,
     pkgs: RefCell<HashMap<String, Rc<Pkg>>>,
@@ -1596,7 +1598,7 @@ fn occurrence(
         let ty_expr = match op.kind() {
             "identifier" if local_decl(f, op, text(op, &f.src)).is_none() => {
                 let n = text(op, &f.src);
-                (cx.pkg(&f.dir).types.contains_key(n) && cx.pkg(&f.dir).vars.get(n).is_none())
+                (cx.pkg(&f.dir).types.contains_key(n) && !cx.pkg(&f.dir).vars.contains_key(n))
                     .then(|| Ty::Named(f.dir.clone(), n.to_string()))
             }
             "parenthesized_expression" => op
@@ -2094,10 +2096,8 @@ fn stored_value(id: Node) -> bool {
         return false;
     };
     let mut c = left.walk();
-    let all_stores = left
-        .named_children(&mut c)
-        .all(|l| matches!(l.kind(), "selector_expression" | "index_expression"));
-    all_stores
+    left.named_children(&mut c)
+        .all(|l| matches!(l.kind(), "selector_expression" | "index_expression"))
 }
 
 /// The package-level `var` whose value holds 1-based `line`: (its name, its line).

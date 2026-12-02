@@ -223,13 +223,16 @@ enum Member {
     Missing,
 }
 
+/// Memo key of a resolved node: (file path, start byte, end byte, query).
+type MemoKey = (Rc<str>, usize, usize, u8);
+
 /// The parsed files of one root (a walk binds dozens of functions of the same files).
 struct Cx {
     root: PathBuf,
     parser: RefCell<Parser>,
     files: RefCell<HashMap<String, Option<Rc<ZFile>>>>,
     /// Resolved expressions and types by (file, start, end, kind of question).
-    memo: RefCell<HashMap<(Rc<str>, usize, usize, u8), Ent>>,
+    memo: RefCell<HashMap<MemoKey, Ent>>,
     /// Module names `build.zig` gives files (`b.addModule("zigimg", …)`).
     modules: RefCell<Option<HashMap<String, String>>>,
 }

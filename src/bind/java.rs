@@ -72,6 +72,8 @@ fn join(dir: &str, rest: &str) -> String {
     }
 }
 
+type MemberNames = HashMap<String, Vec<usize>>;
+
 struct JFile {
     path: String,
     src: String,
@@ -86,7 +88,7 @@ struct JFile {
     statics: Vec<(String, Option<String>)>,
     /// A class's start byte → its members' names → their start bytes, built on first use
     /// (listing the members on each lookup took a third of a jsoup walk, 2026-11-26).
-    member_names: RefCell<HashMap<usize, Rc<HashMap<String, Vec<usize>>>>>,
+    member_names: RefCell<HashMap<usize, Rc<MemberNames>>>,
 }
 
 fn header(path: &str, src: String, tree: Tree) -> JFile {
@@ -147,10 +149,13 @@ fn header(path: &str, src: String, tree: Tree) -> JFile {
     }
 }
 
+/// Parsed files by path, with the (size, mtime) they were read at.
+type FileCache<F> = HashMap<PathBuf, (u64, u128, Rc<F>)>;
+
 thread_local! {
     static PARSER: RefCell<Option<Parser>> = const { RefCell::new(None) };
     /// Parsed files, by full path, with the (size, mtime) they were read at.
-    static FILES: RefCell<HashMap<PathBuf, (u64, u128, Rc<JFile>)>> = RefCell::new(HashMap::new());
+    static FILES: RefCell<FileCache<JFile>> = RefCell::new(HashMap::new());
 }
 
 /// Files kept parsed per thread.
@@ -424,10 +429,8 @@ fn arg_count(call: Node) -> Option<usize> {
 
 fn is_static(m: Node, src: &str) -> bool {
     let mut c = m.walk();
-    let r = m
-        .children(&mut c)
-        .any(|x| x.kind() == "modifiers" && text(x, src).split_whitespace().any(|w| w == "static"));
-    r
+    m.children(&mut c)
+        .any(|x| x.kind() == "modifiers" && text(x, src).split_whitespace().any(|w| w == "static"))
 }
 
 /// Annotation names on a declaration (`@BeforeEach` → `BeforeEach`).
@@ -469,6 +472,11 @@ fn scoped_parts(t: &str) -> Vec<String> {
         .collect()
 }
 
+/// A node by (file path, start byte).
+type NodeKey = (String, usize);
+/// A name and its 1-based line.
+type NamedLine = (String, usize);
+
 /// One `bind` call's view of the tree: files, source roots and lookups memoised.
 struct Cx {
     root: PathBuf,
@@ -478,7 +486,7 @@ struct Cx {
     fqn: RefCell<HashMap<String, Option<Cls>>>,
     /// Directory → the top-level type names its files declare → the file.
     dir_types: RefCell<HashMap<String, Rc<HashMap<String, String>>>>,
-    ancestors: RefCell<HashMap<(String, usize), Rc<Vec<Ty>>>>,
+    ancestors: RefCell<HashMap<NodeKey, Rc<Vec<Ty>>>>,
 }
 
 impl Cx {
@@ -677,11 +685,9 @@ impl Cx {
                 .map_or(Ty::Unknown, |x| self.ty_of(f, x, depth + 1)),
             "wildcard" => {
                 let mut c = t.walk();
-                let r = t
-                    .named_children(&mut c)
+                t.named_children(&mut c)
                     .find(|x| !matches!(x.kind(), "annotation" | "marker_annotation"))
-                    .map_or(Ty::Unknown, |x| self.ty_of(f, x, depth + 1));
-                r
+                    .map_or(Ty::Unknown, |x| self.ty_of(f, x, depth + 1))
             }
             _ => Ty::Unknown,
         }
@@ -910,10 +916,8 @@ impl Cx {
                     queue.extend(self.supers(c));
                     out.push(t);
                 }
-                Ty::Ext(n, _) => {
-                    if !out.iter().any(|x| matches!(x, Ty::Ext(m, _) if m == n)) {
-                        out.push(t);
-                    }
+                Ty::Ext(n, _) if !out.iter().any(|x| matches!(x, Ty::Ext(m, _) if m == n)) => {
+                    out.push(t);
                 }
                 _ => {}
             }
@@ -1167,12 +1171,11 @@ impl Cx {
                         }
                     }
                 }
-                "enum_constant" => {
+                "enum_constant"
                     if m.child_by_field_name("name")
-                        .is_some_and(|x| text(x, &f.src) == name)
-                    {
-                        return Some(Ty::Class(cls.clone()));
-                    }
+                        .is_some_and(|x| text(x, &f.src) == name) =>
+                {
+                    return Some(Ty::Class(cls.clone()));
                 }
                 _ => {}
             }
@@ -2115,7 +2118,7 @@ fn ctor_occurrence(
     f: &Rc<JFile>,
     id: Node,
     t: &Target,
-) -> Option<(Verdict, bool, Option<(String, usize)>)> {
+) -> Option<(Verdict, bool, Option<NamedLine>)> {
     let mut cur = id.parent();
     let mut child = id;
     while let Some(a) = cur {
@@ -2648,11 +2651,9 @@ fn exit_guard(x: Node, src: &str) -> Option<Guard> {
     let body = x.child_by_field_name("consequence")?;
     let last = if body.kind() == "block" {
         let mut k = body.walk();
-        let l = body
-            .named_children(&mut k)
+        body.named_children(&mut k)
             .filter(|c| !matches!(c.kind(), "line_comment" | "block_comment"))
-            .last()?;
-        l
+            .last()?
     } else {
         body
     };

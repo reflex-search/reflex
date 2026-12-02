@@ -111,10 +111,13 @@ enum TopDecl<'t> {
     Local(Node<'t>),
 }
 
+/// Parsed files by path, with the (size, mtime) they were read at.
+type FileCache<F> = HashMap<PathBuf, (u64, u128, Rc<F>)>;
+
 thread_local! {
     static PARSER: RefCell<Parser> = RefCell::new(Parser::new());
     /// Parsed files, by full path, with the (size, mtime) they were read at.
-    static FILES: RefCell<HashMap<PathBuf, (u64, u128, Rc<TsFile>)>> = RefCell::new(HashMap::new());
+    static FILES: RefCell<FileCache<TsFile>> = RefCell::new(HashMap::new());
 }
 
 /// Files kept parsed per thread.
@@ -686,19 +689,13 @@ impl Cx {
         let f = self.file(p)?;
         let cls = self.class_node(&f, n)?;
         let mut c = cls.walk();
-        let Some(h) = cls
+        let h = cls
             .named_children(&mut c)
-            .find(|x| x.kind() == "class_heritage")
-        else {
-            return None;
-        };
+            .find(|x| x.kind() == "class_heritage")?;
         let mut k = h.walk();
-        let Some(ext) = h
+        let ext = h
             .named_children(&mut k)
-            .find(|x| x.kind() == "extends_clause")
-        else {
-            return None;
-        };
+            .find(|x| x.kind() == "extends_clause")?;
         let v = ext.child_by_field_name("value")?;
         Some(self.expr_sym(&f, v))
     }

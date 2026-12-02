@@ -61,10 +61,13 @@ struct PyFile {
     tree: Tree,
 }
 
+/// Parsed files by path, with the (size, mtime) they were read at.
+type FileCache<F> = HashMap<PathBuf, (u64, u128, Rc<F>)>;
+
 thread_local! {
     static PARSER: RefCell<Parser> = RefCell::new(Parser::new());
     /// Parsed files, by full path, with the (size, mtime) they were read at.
-    static FILES: RefCell<HashMap<PathBuf, (u64, u128, Rc<PyFile>)>> = RefCell::new(HashMap::new());
+    static FILES: RefCell<FileCache<PyFile>> = RefCell::new(HashMap::new());
 }
 
 /// Files kept parsed per thread.
@@ -612,6 +615,9 @@ fn tuple_item(s: &str, i: usize) -> Option<String> {
         .flatten()
 }
 
+/// Where a fixture is named: (file path, start byte).
+type Site = (String, usize);
+
 /// One `bind` (or guard) call's view of the tree: files stat'ed once, module, export,
 /// class and field answers memoised.
 struct Cx {
@@ -621,7 +627,7 @@ struct Cx {
     exports: RefCell<HashMap<(String, String), Option<Sym>>>,
     bases: RefCell<HashMap<Sym, Vec<Sym>>>,
     fields: RefCell<HashMap<(Sym, String), Ty>>,
-    fixtures: RefCell<HashMap<(String, String), Option<(String, usize)>>>,
+    fixtures: RefCell<HashMap<(String, String), Option<Site>>>,
     /// The class an unannotated function returns, by (path, `def` byte).
     rets: RefCell<HashMap<(String, usize), Ty>>,
 }
@@ -753,7 +759,7 @@ impl Cx {
                     }
                 }
                 "import_from_statement" if found.is_none() => {
-                    found = self.from_import(f, d, name, depth);
+                    found = self.import_from(f, d, name, depth);
                 }
                 "import_statement" if found.is_none() => {
                     found = self.import_res(f, d, name, depth);
@@ -767,7 +773,7 @@ impl Cx {
     /// What `import a.b` / `import a.b as n` / `from m import x` binds `name` to.
     fn import_res(&self, f: &PyFile, d: Node, name: &str, depth: usize) -> Option<Res> {
         if d.kind() == "import_from_statement" {
-            return self.from_import(f, d, name, depth);
+            return self.import_from(f, d, name, depth);
         }
         let src = &f.src;
         let mut c = d.walk();
@@ -808,7 +814,7 @@ impl Cx {
         Res::Sym(Sym::Top(f.path.clone(), name.to_string()))
     }
 
-    fn from_import(&self, f: &PyFile, stmt: Node, name: &str, depth: usize) -> Option<Res> {
+    fn import_from(&self, f: &PyFile, stmt: Node, name: &str, depth: usize) -> Option<Res> {
         let src = &f.src;
         let module = stmt.child_by_field_name("module_name")?;
         let mut c = stmt.walk();

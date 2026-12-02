@@ -840,6 +840,8 @@ fn declared_names(src: &str) -> Vec<String> {
     out
 }
 
+type NamedIn = HashMap<(String, String), Option<Rc<Vec<String>>>>;
+
 /// One `bind` call's view of the tree, kept across calls ([`Cx::shared`]).
 struct Cx {
     root: PathBuf,
@@ -860,7 +862,7 @@ struct Cx {
     all_types: RefCell<Option<Rc<Vec<Cls>>>>,
     /// (project dir, name) → the members of that project that name it in code, or None
     /// when a constructor or an instance field does ([`creators`]).
-    named_in: RefCell<HashMap<(String, String), Option<Rc<Vec<String>>>>>,
+    named_in: RefCell<NamedIn>,
     /// Every file and directory read, with its (size, mtime) then.
     stamps: RefCell<Vec<Stamp>>,
     checked: Cell<std::time::Instant>,

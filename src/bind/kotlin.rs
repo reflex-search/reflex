@@ -369,10 +369,13 @@ fn header(path: &str, src: String, tree: Tree) -> KFile {
     }
 }
 
+/// Parsed files by path, with the (size, mtime) they were read at.
+type FileCache<F> = HashMap<PathBuf, (u64, u128, Rc<F>)>;
+
 thread_local! {
     static PARSER: RefCell<Option<Parser>> = const { RefCell::new(None) };
     /// Parsed files, by full path, with the (size, mtime) they were read at.
-    static FILES: RefCell<HashMap<PathBuf, (u64, u128, Rc<KFile>)>> = RefCell::new(HashMap::new());
+    static FILES: RefCell<FileCache<KFile>> = RefCell::new(HashMap::new());
 }
 
 /// Files kept parsed per thread.
@@ -910,6 +913,13 @@ struct Pkg {
     props: HashMap<String, Vec<(Rc<KFile>, usize)>>,
 }
 
+/// A node by (file path, start byte).
+type NodeKey = (String, usize);
+/// A file read and its (size, mtime), `None` when it was missing.
+type Stamp = (PathBuf, Option<(u64, u128)>);
+/// A lambda's receiver and parameter types.
+type LambdaTypes = (Option<Ty>, Vec<Ty>);
+
 /// One `bind` call's view of the tree: files, source roots and lookups memoised.
 struct Cx {
     root: PathBuf,
@@ -920,17 +930,17 @@ struct Cx {
     pkg_dirs: RefCell<HashMap<String, Vec<String>>>,
     pkgs: RefCell<HashMap<String, Rc<Pkg>>>,
     fqn: RefCell<HashMap<String, Option<Cls>>>,
-    ancestors: RefCell<HashMap<(String, usize), Rc<Vec<Ty>>>>,
+    ancestors: RefCell<HashMap<NodeKey, Rc<Vec<Ty>>>>,
     /// Declared or inferred types, by declaration (a function's result, a
     /// property's type).
     decl_types: RefCell<HashMap<(String, usize), Ty>>,
     /// A lambda's receiver and parameter types, by the lambda.
-    lambdas: RefCell<HashMap<(String, usize), (Option<Ty>, Vec<Ty>)>>,
+    lambdas: RefCell<HashMap<NodeKey, LambdaTypes>>,
     /// Expression types, by file and node.
     exprs: RefCell<HashMap<(usize, usize), Ty>>,
     /// Every file and directory read, with its (size, mtime) then: the lookups hold
     /// while none changed ([`Cx::shared`]).
-    stamps: RefCell<Vec<(PathBuf, Option<(u64, u128)>)>>,
+    stamps: RefCell<Vec<Stamp>>,
     /// What each occurrence resolves to, by file and node ([`resolve`]).
     resolved: RefCell<HashMap<(usize, usize), Rc<Res>>>,
     /// L1 callers, by (path, line, name).
@@ -1218,8 +1228,7 @@ impl Cx {
                     .collect();
                 let args: Vec<Ty> = ks
                     .iter()
-                    .filter(|k| k.kind() == "type_arguments")
-                    .last()
+                    .rfind(|k| k.kind() == "type_arguments")
                     .map(|a| {
                         kids(*a)
                             .into_iter()
@@ -1403,10 +1412,8 @@ impl Cx {
                     }
                     out.push(t);
                 }
-                Ty::Ext(n, _) => {
-                    if !out.iter().any(|x| matches!(x, Ty::Ext(m, _) if m == n)) {
-                        out.push(t);
-                    }
+                Ty::Ext(n, _) if !out.iter().any(|x| matches!(x, Ty::Ext(m, _) if m == n)) => {
+                    out.push(t);
                 }
                 _ => {}
             }
@@ -2457,8 +2464,7 @@ impl Cx {
     fn lambda_result(&self, f: &Rc<KFile>, l: Node, depth: usize) -> Ty {
         kids(l)
             .into_iter()
-            .filter(|k| k.kind() != "lambda_parameters")
-            .last()
+            .rfind(|k| k.kind() != "lambda_parameters")
             .map_or(Ty::Unknown, |x| self.expr_type(f, x, depth + 1))
     }
 
