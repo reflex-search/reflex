@@ -261,8 +261,12 @@ fn a_touch_refreshes_the_fingerprint_without_a_rebuild() {
             .unwrap()
     };
     let before = mtime(root);
-    let later = filetime::FileTime::from_unix_time(2_000_000_000, 0);
-    filetime::set_file_mtime(root.join("a.rs"), later).unwrap();
+    let later = std::time::UNIX_EPOCH + std::time::Duration::from_secs(2_000_000_000);
+    std::fs::File::options()
+        .write(true)
+        .open(root.join("a.rs"))
+        .and_then(|f| f.set_modified(later))
+        .unwrap();
 
     let stats = index(root);
     assert_eq!(stats.unchanged_files, 1);
