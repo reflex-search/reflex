@@ -491,3 +491,582 @@ fn refs_at_groups_a_long_left_out_list_by_file() {
     );
     assert!(!text.contains("y.run()"), "no text past the cap: {text}");
 }
+
+/// `rfx refs X --at P:L --tests`: the walk from one function up to the tests, with
+/// the guard of each call, the trait hop (a method called only through its trait goes
+/// on from the functions that name the type) and helpers in test modules followed.
+/// `rfx refs X --tests`: only the uses inside test functions, marked `[in test f:L]`.
+#[test]
+fn refs_tests_walks_to_the_tests_and_marks_test_callers() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "pub struct Cfg { pub quit: bool }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         pub fn mid(c: &Cfg) -> u32 {\n\
+         \x20   if c.quit {\n\
+         \x20       leaf()\n\
+         \x20   } else {\n\
+         \x20       0\n\
+         \x20   }\n\
+         }\n\
+         pub trait Sink { fn sink(&self) -> u32; }\n\
+         pub struct S;\n\
+         impl Sink for S {\n\
+         \x20   fn sink(&self) -> u32 { leaf() }\n\
+         }\n\
+         pub fn make() -> S { S }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn quits() { mid(&Cfg { quit: true }); }\n\
+         \x20   #[tokio::test]\n\
+         \x20   async fn makes() { make(); }\n\
+         \x20   fn helper() -> u32 { leaf() }\n\
+         \x20   #[test]\n\
+         \x20   fn plain() { assert_eq!(helper(), 1); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:2", "--tests"],
+    );
+    assert_eq!(walk["test_count"], 3, "{walk}");
+    assert_eq!(
+        walk["tests"]["src/a.rs"],
+        json!([
+            [20, "quits", "mid", "src/a.rs:3"],
+            [22, "makes", "make", "src/a.rs:15"],
+            [25, "plain", "helper", "src/a.rs:23"]
+        ]),
+        "{walk}"
+    );
+    // How each function the tests call reaches `leaf`.
+    assert_eq!(
+        walk["chains"]["src/a.rs:3"],
+        json!(["mid", "leaf"]),
+        "{walk}"
+    );
+    assert_eq!(
+        walk["chains"]["src/a.rs:15"],
+        json!(["make", "S", "sink", "leaf"]),
+        "{walk}"
+    );
+    let functions = walk["functions"].as_array().unwrap();
+    let mid = functions.iter().find(|f| f["fn"] == "mid").unwrap();
+    assert_eq!(mid["guard"], "4: if c.quit", "{walk}");
+    let make = functions.iter().find(|f| f["fn"] == "make").unwrap();
+    assert_eq!(make["calls"], "S", "{walk}");
+    assert_eq!(make["via"], "sink is in impl Sink for S", "{walk}");
+
+    let out = rfx(root, &["refs", "leaf", "--at", "src/a.rs:2", "--tests"]);
+    let text = stdout(&out);
+    assert!(
+        text.contains("mid src/a.rs:3 calls leaf at 5; guard 4: if c.quit"),
+        "{text}"
+    );
+    assert!(
+        text.contains("make src/a.rs:15 names S at 15 (trait hop: sink is in impl Sink for S)"),
+        "{text}"
+    );
+    // Tests come first, grouped under the chain they reach `leaf` through.
+    let tests_at = text.find("via mid src/a.rs:3 -> leaf\n  src/a.rs: 20 quits\n");
+    assert!(tests_at.is_some(), "{text}");
+    assert!(
+        text.contains("via make src/a.rs:15 -> S -> sink -> leaf\n  src/a.rs: 22 makes\n"),
+        "{text}"
+    );
+    assert!(tests_at < text.find("calls near it"), "{text}");
+
+    let plain = json_out(root, &["refs", "mid", "--json", "--tests"]);
+    let refs = plain["references"].as_array().unwrap();
+    assert_eq!(refs.len(), 1, "{plain}");
+    assert_eq!(refs[0]["line"], 20);
+    assert_eq!(refs[0]["in_test"], true);
+    let none = json_out(root, &["refs", "leaf", "--json", "--tests"]);
+    assert_eq!(none["returned_count"], 0, "{none}");
+    assert_eq!(none["not_in_tests"], 4, "{none}");
+    let out = rfx(root, &["refs", "mid", "--tests"]);
+    assert!(
+        stdout(&out).contains("[in test quits:20]"),
+        "{}",
+        stdout(&out)
+    );
+    // `--at` rows carry the mark too.
+    let at = json_out(root, &["refs", "mid", "--at", "src/a.rs:3", "--json"]);
+    let rows = at["references"].as_array().unwrap();
+    assert!(
+        rows.iter().any(|r| r["line"] == 20 && r["in_test"] == true),
+        "{at}"
+    );
+}
+
+/// More guard kinds (tokio's `IoStack`, 2026-11-20): a match arm on a variant needs what
+/// the condition its construction runs under needs; that condition is a parameter, so
+/// it needs what the callers pass (`self.enable_io`); a method that sets the word on
+/// its own object (`enable_io`), or calls one on it (`enable_all`), is a setter.
+#[test]
+fn refs_tests_judges_variant_and_parameter_guards() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "pub struct Builder { enable_io: bool }\n\
+         impl Builder {\n\
+         \x20   pub fn new() -> Self { Builder { enable_io: false } }\n\
+         \x20   pub fn enable_io(&mut self) -> &mut Self { self.enable_io = true; self }\n\
+         \x20   pub fn enable_all(&mut self) -> &mut Self { self.enable_io(); self }\n\
+         \x20   pub fn build(&self) -> Stack { create_stack(self.enable_io) }\n\
+         }\n\
+         pub enum Stack { Enabled(u8), Disabled(u8) }\n\
+         fn create_stack(enabled: bool) -> Stack {\n\
+         \x20   if enabled {\n\
+         \x20       Stack::Enabled(1)\n\
+         \x20   } else {\n\
+         \x20       Stack::Disabled(0)\n\
+         \x20   }\n\
+         }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         impl Stack {\n\
+         \x20   pub fn park(&self) -> u32 {\n\
+         \x20       match self {\n\
+         \x20           Stack::Enabled(_) => leaf(),\n\
+         \x20           Stack::Disabled(_) => 0,\n\
+         \x20       }\n\
+         \x20   }\n\
+         }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn io() { Builder::new().enable_io().build().park(); }\n\
+         \x20   #[test]\n\
+         \x20   fn all() { Builder::new().enable_all().build().park(); }\n\
+         \x20   #[test]\n\
+         \x20   fn none() { Builder::new().build().park(); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:16", "--tests"],
+    );
+    let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r[1].as_str().unwrap())
+        .collect();
+    assert_eq!(kept, ["io", "all"], "{walk}");
+    assert_eq!(walk["unset_count"], 1, "{walk}");
+    assert_eq!(walk["unset"][0]["needs"], "enable_io", "{walk}");
+    assert_eq!(
+        walk["unset"][0]["guard"], "park 20: match self => Stack::Enabled(_)",
+        "{walk}"
+    );
+}
+
+/// Two more guard kinds (ripgrep's printer): a local read from the settings (`let spec =
+/// self.config.colors; if spec.is_none() { return }`) needs that field; a collection
+/// that must not be empty (`if !self.matches.is_empty()`) needs what its filler runs
+/// under (`if !self.needs { return }`), and a field named like a method (`needs`) needs
+/// what the method's `||` needs. A condition around the nearest one counts too.
+#[test]
+fn refs_tests_judges_locals_and_filled_collections() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "pub struct Config { colors: Option<u8>, column: bool, stats: bool }\n\
+         pub struct Printer { config: Config, matches: Vec<u8>, needs: bool }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         impl Printer {\n\
+         \x20   pub fn new() -> Printer {\n\
+         \x20       let config = Config { colors: None, column: false, stats: false };\n\
+         \x20       Printer { config, matches: Vec::new(), needs: false }\n\
+         \x20   }\n\
+         \x20   pub fn colors(&mut self, c: u8) -> &mut Printer { self.config.colors = Some(c); self }\n\
+         \x20   pub fn column(&mut self, yes: bool) -> &mut Printer { self.config.column = yes; self }\n\
+         \x20   pub fn stats(&mut self, yes: bool) -> &mut Printer { self.config.stats = yes; self }\n\
+         \x20   fn needs(&self) -> bool {\n\
+         \x20       let colored = !self.config.colors.is_none();\n\
+         \x20       colored || self.config.column\n\
+         \x20   }\n\
+         \x20   fn record(&mut self) {\n\
+         \x20       if !self.needs {\n\
+         \x20           return;\n\
+         \x20       }\n\
+         \x20       self.matches.push(1);\n\
+         \x20   }\n\
+         \x20   pub fn print(&mut self) -> u32 {\n\
+         \x20       self.needs = self.needs();\n\
+         \x20       self.record();\n\
+         \x20       if !self.matches.is_empty() {\n\
+         \x20           if self.config.stats {\n\
+         \x20               return leaf();\n\
+         \x20           }\n\
+         \x20       }\n\
+         \x20       0\n\
+         \x20   }\n\
+         \x20   pub fn paint(&self) -> u32 {\n\
+         \x20       let spec = self.config.colors;\n\
+         \x20       if spec.is_none() {\n\
+         \x20           return 0;\n\
+         \x20       }\n\
+         \x20       leaf()\n\
+         \x20   }\n\
+         }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn plain() { Printer::new().print(); }\n\
+         \x20   #[test]\n\
+         \x20   fn stats() { Printer::new().stats(true).print(); }\n\
+         \x20   #[test]\n\
+         \x20   fn column_stats() { Printer::new().column(true).stats(true).print(); }\n\
+         \x20   #[test]\n\
+         \x20   fn paint_plain() { Printer::new().paint(); }\n\
+         \x20   #[test]\n\
+         \x20   fn paint_color() { Printer::new().colors(1).paint(); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:3", "--tests"],
+    );
+    let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r[1].as_str().unwrap())
+        .collect();
+    assert_eq!(kept, ["column_stats", "paint_color"], "{walk}");
+    assert_eq!(walk["unset_count"], 3, "{walk}");
+    let needs: Vec<&str> = walk["unset"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| u["needs"].as_str().unwrap())
+        .collect();
+    assert!(needs.contains(&"colors or column"), "{walk}");
+    assert!(needs.contains(&"colors"), "{walk}");
+}
+
+/// Two methods of one trait impl that call the same function: each is a path. ripgrep's
+/// `StandardSink::replace` is called by `matched` (no guard) and by `context` (`if
+/// searcher.invert_match()`); the walk hopped the type once, gave `matched` no callers,
+/// and left out every test that never sets `invert_match` (held-out check, 2026-11-22).
+#[test]
+fn refs_tests_counts_every_trait_method_of_a_hopped_type() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "pub trait Sink { fn matched(&mut self) -> u32; fn context(&mut self) -> u32; }\n\
+         pub struct Config { invert: bool }\n\
+         pub struct Std { config: Config }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         impl Std {\n\
+         \x20   pub fn new() -> Std { Std { config: Config { invert: false } } }\n\
+         \x20   pub fn invert(&mut self, yes: bool) -> &mut Std { self.config.invert = yes; self }\n\
+         \x20   fn replace(&mut self) -> u32 { leaf() }\n\
+         }\n\
+         impl Sink for Std {\n\
+         \x20   fn matched(&mut self) -> u32 {\n\
+         \x20       let n = self.replace();\n\
+         \x20       n + 1\n\
+         \x20   }\n\
+         \x20   fn context(&mut self) -> u32 {\n\
+         \x20       if self.config.invert {\n\
+         \x20           return self.replace();\n\
+         \x20       }\n\
+         \x20       0\n\
+         \x20   }\n\
+         }\n\
+         pub fn search<S: Sink>(s: &mut S) -> u32 { s.matched() + s.context() }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn plain() { search(&mut Std::new()); }\n\
+         \x20   #[test]\n\
+         \x20   fn inverted() { search(Std::new().invert(true)); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:4", "--tests"],
+    );
+    let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r[1].as_str().unwrap())
+        .collect();
+    assert_eq!(kept, ["plain", "inverted"], "{walk}");
+    assert!(walk.get("unset").is_none(), "{walk}");
+    // The target, not a forwarder taken at its level (`replace`).
+    assert_eq!(walk["definition"]["line"], 4, "{walk}");
+}
+
+/// A field built from a conditional local needs what the condition needs: ripgrep's
+/// `let stats = if self.config.stats || self.config.kind.requires_stats() { … }` is on
+/// for `stats(true)` or for `SummaryKind::CountMatches` (`requires_stats` is true for
+/// it alone). Held-out check, 2026-11-22: `count_matches` was left out as "needs stats".
+#[test]
+fn refs_tests_judges_a_field_built_from_a_conditional_local() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "pub struct Stats { n: u32 }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         pub enum Kind { Count, CountMatches }\n\
+         impl Kind {\n\
+         \x20   fn requires_stats(&self) -> bool {\n\
+         \x20       match *self {\n\
+         \x20           Kind::CountMatches => true,\n\
+         \x20           Kind::Count => false,\n\
+         \x20       }\n\
+         \x20   }\n\
+         }\n\
+         pub struct Config { kind: Kind, stats: bool }\n\
+         pub struct Builder { config: Config }\n\
+         pub struct Sink { stats: Option<Stats> }\n\
+         impl Builder {\n\
+         \x20   pub fn new() -> Builder { Builder { config: Config { kind: Kind::Count, stats: false } } }\n\
+         \x20   pub fn kind(&mut self, k: Kind) -> &mut Builder { self.config.kind = k; self }\n\
+         \x20   pub fn stats(&mut self, yes: bool) -> &mut Builder { self.config.stats = yes; self }\n\
+         \x20   pub fn sink(&self) -> Sink {\n\
+         \x20       let stats = if self.config.stats || self.config.kind.requires_stats() {\n\
+         \x20           Some(Stats { n: 0 })\n\
+         \x20       } else {\n\
+         \x20           None\n\
+         \x20       };\n\
+         \x20       Sink { stats }\n\
+         \x20   }\n\
+         }\n\
+         impl Sink {\n\
+         \x20   pub fn finish(&mut self) -> u32 {\n\
+         \x20       if let Some(ref mut stats) = self.stats {\n\
+         \x20           stats.n += 1;\n\
+         \x20           return leaf();\n\
+         \x20       }\n\
+         \x20       0\n\
+         \x20   }\n\
+         }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn plain() { Builder::new().sink().finish(); }\n\
+         \x20   #[test]\n\
+         \x20   fn with_stats() { Builder::new().stats(true).sink().finish(); }\n\
+         \x20   #[test]\n\
+         \x20   fn count_matches() { Builder::new().kind(Kind::CountMatches).sink().finish(); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:2", "--tests"],
+    );
+    let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r[1].as_str().unwrap())
+        .collect();
+    assert_eq!(kept, ["with_stats", "count_matches"], "{walk}");
+    assert_eq!(walk["unset_count"], 1, "{walk}");
+    assert_eq!(walk["unset"][0]["needs"], "stats or CountMatches", "{walk}");
+}
+
+/// The setter check: a guard that needs a setting on (`unless c.term.is_none()`) leaves
+/// out the tests that never set it, or set it to `None`; a function above the guard
+/// that sets it before its call keeps its tests.
+#[test]
+fn refs_tests_leaves_out_tests_that_never_set_what_a_guard_needs() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+    std::fs::write(
+        root.join("src/a.rs"),
+        "#[derive(Default)]\n\
+         pub struct Cfg { pub term: Option<u8> }\n\
+         impl Cfg {\n\
+         \x20   pub fn term(mut self, t: Option<u8>) -> Self { self.term = t; self }\n\
+         }\n\
+         pub fn leaf() -> u32 { 1 }\n\
+         pub fn inner(c: &Cfg) -> u32 {\n\
+         \x20   if c.term.is_none() {\n\
+         \x20       return 0;\n\
+         \x20   }\n\
+         \x20   leaf()\n\
+         }\n\
+         pub fn run(c: Cfg) -> u32 { inner(&c) }\n\
+         pub fn run_lines() -> u32 { inner(&Cfg { term: Some(b'\\n') }) }\n\
+         #[cfg(test)]\n\
+         mod tests {\n\
+         \x20   use super::*;\n\
+         \x20   #[test]\n\
+         \x20   fn sets() { run(Cfg::default().term(Some(1))); }\n\
+         \x20   #[test]\n\
+         \x20   fn sets_none() { run(Cfg::default().term(None)); }\n\
+         \x20   #[test]\n\
+         \x20   fn never() { run(Cfg::default()); }\n\
+         \x20   #[test]\n\
+         \x20   fn lines() { run_lines(); }\n\
+         }\n",
+    )
+    .unwrap();
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+    let walk = json_out(
+        root,
+        &["refs", "leaf", "--json", "--at", "src/a.rs:6", "--tests"],
+    );
+    let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r[1].as_str().unwrap())
+        .collect();
+    assert_eq!(kept, ["sets", "lines"], "{walk}");
+    assert_eq!(walk["unset_count"], 2, "{walk}");
+    assert_eq!(walk["unset"][0]["needs"], "term", "{walk}");
+    assert_eq!(
+        walk["unset"][0]["guard"], "inner 8: unless c.term.is_none()",
+        "{walk}"
+    );
+    assert_eq!(
+        walk["unset"][0]["tests"]["src/a.rs"],
+        json!([21, 23]),
+        "{walk}"
+    );
+
+    let out = rfx(root, &["refs", "leaf", "--at", "src/a.rs:6", "--tests"]);
+    let text = stdout(&out);
+    assert!(text.contains("left out: 2 more tests"), "{text}");
+    assert!(
+        text.contains("needs term (inner 8: unless c.term.is_none()): 2 tests: src/a.rs 2"),
+        "{text}"
+    );
+}
+
+#[test]
+fn refs_tests_keeps_a_test_that_can_reach_the_target_past_the_depth() {
+    // `never` and `left` set no `term`, so the short path through `inner` stops them.
+    // `never` also calls `p{n}`, and `p{n}` … `p1` reach `leaf` with no guard: the walk
+    // lists nothing past `WALK_DEPTH`, but must keep `never`. At 10 calls the levels
+    // past the depth find `never`; at 14 they are cut too, and any test may reach the
+    // cut function. `q10` … `q1` also reach `leaf`, but nothing calls `q10`: `left`
+    // stays out at 10.
+    for (n, left_kept) in [(10, false), (14, true)] {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(root.join("src/lib.rs"), "pub mod a;\n").unwrap();
+        let mut chain = String::new();
+        for f in ["p", "q"] {
+            let m = if f == "p" { n } else { 10 };
+            for i in 1..=m {
+                let callee = if i == 1 {
+                    "leaf".to_string()
+                } else {
+                    format!("{f}{}", i - 1)
+                };
+                chain.push_str(&format!(
+                    "pub fn {f}{i}() -> u32 {{\n    println!(\"{i}\");\n    {callee}()\n}}\n"
+                ));
+            }
+        }
+        std::fs::write(
+            root.join("src/a.rs"),
+            format!(
+                "#[derive(Default)]\n\
+                 pub struct Cfg {{ pub term: Option<u8> }}\n\
+                 pub fn leaf() -> u32 {{ 1 }}\n\
+                 pub fn inner(c: &Cfg) -> u32 {{\n\
+                 \x20   if c.term.is_none() {{\n\
+                 \x20       return 0;\n\
+                 \x20   }}\n\
+                 \x20   leaf()\n\
+                 }}\n\
+                 pub fn run(c: Cfg) -> u32 {{ inner(&c) }}\n\
+                 {chain}\
+                 #[cfg(test)]\n\
+                 mod tests {{\n\
+                 \x20   use super::*;\n\
+                 \x20   #[test]\n\
+                 \x20   fn sets() {{ run(Cfg {{ term: Some(1) }}); }}\n\
+                 \x20   #[test]\n\
+                 \x20   fn never() {{ run(Cfg::default()); p{n}(); }}\n\
+                 \x20   #[test]\n\
+                 \x20   fn left() {{ run(Cfg::default()); }}\n\
+                 }}\n"
+            ),
+        )
+        .unwrap();
+        let out = rfx(root, &["index", "--quiet"]);
+        assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+
+        let walk = json_out(
+            root,
+            &["refs", "leaf", "--json", "--at", "src/a.rs:3", "--tests"],
+        );
+        assert_eq!(walk["stopped"], "depth", "{n}: {walk}");
+        let kept: Vec<&str> = walk["tests"]["src/a.rs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r[1].as_str().unwrap())
+            .collect();
+        let want: &[&str] = if left_kept {
+            &["sets", "never", "left"]
+        } else {
+            &["sets", "never"]
+        };
+        assert_eq!(kept, want, "{n}: {walk}");
+    }
+}

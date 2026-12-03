@@ -1,0 +1,8 @@
+#!/bin/sh
+# Bench arm L on Ruby: ruby-lsp 0.26.3 (/scratch/cache/ruby-lsp). With no BUNDLE_GEMFILE it
+# composes a bundle from the project's Gemfile and stops when there is no Gemfile.lock
+# (liquid has none). An empty Gemfile skips that step; the server indexes the tree alone.
+d=/scratch/cache/lsp-ruby
+[ -f "$d/Gemfile" ] || { mkdir -p "$d" && printf "source 'https://rubygems.org'\n" > "$d/Gemfile"; }
+BUNDLE_GEMFILE="$d/Gemfile"; export BUNDLE_GEMFILE
+exec /scratch/cache/ruby-lsp/bin/ruby-lsp "$@"

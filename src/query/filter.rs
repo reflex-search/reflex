@@ -217,10 +217,7 @@ pub fn keyword_to_kind(keyword: &str) -> Option<SymbolKind> {
 /// Used for default (restrictive) matching to find complete identifiers
 /// rather than substrings.
 pub fn has_word_boundary_match(line: &str, pattern: &str) -> bool {
-    let escaped_pattern = regex::escape(pattern);
-    let pattern_with_boundaries = format!(r"\b{}\b", escaped_pattern);
-
-    if let Ok(re) = Regex::new(&pattern_with_boundaries) {
+    if let Ok(re) = Regex::new(&whole_word_regex(pattern)) {
         re.is_match(line)
     } else {
         log::debug!(
@@ -229,6 +226,23 @@ pub fn has_word_boundary_match(line: &str, pattern: &str) -> bool {
         );
         line.contains(pattern)
     }
+}
+
+/// The whole-identifier regex for `pattern`: `\b` at an edge that is a word character,
+/// nothing at one that is not. `\b` after a `?` or `!` never matches before a space or
+/// `)`, so Ruby's `blank?` found 0 of its 32 lines on liquid (2026-11-28); a pattern
+/// that starts with `::` or `.` keeps matching `Foo::new` and `x.unwrap`.
+pub fn whole_word_regex(pattern: &str) -> String {
+    let edge = |c: Option<char>| match c {
+        Some(c) if c.is_alphanumeric() || c == '_' => r"\b",
+        _ => "",
+    };
+    format!(
+        "{}{}{}",
+        edge(pattern.chars().next()),
+        regex::escape(pattern),
+        edge(pattern.chars().next_back())
+    )
 }
 
 /// Bracket characters that make a whole-token literal search structurally unmatchable.
@@ -299,7 +313,7 @@ pub fn prepare_literal_pattern(pattern: &str, filter: &QueryFilter) -> LiteralPa
         } else if filter.use_contains || out.use_regex {
             regex::escape(pattern)
         } else {
-            format!(r"\b{}\b", regex::escape(pattern))
+            whole_word_regex(pattern)
         };
         out.effective = format!("(?i){}", body);
         out.use_regex = true;
@@ -371,6 +385,30 @@ mod literal_pattern_tests {
 
     fn plain() -> QueryFilter {
         QueryFilter::default()
+    }
+
+    #[test]
+    fn a_name_ending_in_a_question_or_bang_matches_whole() {
+        for (line, pattern, hit) in [
+            ("if x.blank?", "blank?", true),
+            ("  return if blank? && y", "blank?", true),
+            ("x.blank?)", "blank?", true),
+            ("x.notblank?", "blank?", false),
+            ("record.save!", "save!", true),
+            ("record.save", "save!", false),
+            ("Foo::new(1)", "::new", true),
+            ("x.unwrap()", ".unwrap", true),
+            ("x.unwrap_or(1)", ".unwrap", false),
+            ("$foo = 1", "$foo", true),
+            ("$foobar = 1", "$foo", false),
+            ("verify_csrf_form_field", "verify_csrf", false),
+        ] {
+            assert_eq!(
+                has_word_boundary_match(line, pattern),
+                hit,
+                "{pattern} in {line}"
+            );
+        }
     }
 
     #[test]

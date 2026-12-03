@@ -194,10 +194,39 @@ fn non_code_ranges(syntax: Syntax, b: &[u8]) -> Option<Vec<std::ops::Range<usize
     };
     let mut out = Vec::new();
     let mut stack: Vec<Frame> = Vec::new();
+    // Ruby heredocs opened on the current line: their bodies start on the next one.
+    let mut pending: Vec<Heredoc> = Vec::new();
     // Start of the string text since its opener or the last interpolation.
     let mut seg = 0;
     let mut i = 0;
     while i < b.len() {
+        if b[i] == b'\n' && !pending.is_empty() {
+            if !stack.is_empty() {
+                return None; // a string open across the opener's line end
+            }
+            i = heredoc_bodies(b, i + 1, &mut pending, &mut out)?;
+            continue;
+        }
+        if syntax == Syntax::Ruby && !matches!(stack.last(), Some(Frame::Str(_))) {
+            if b[i] == b'<'
+                && stack.is_empty()
+                && let Some((end, h)) = ruby_heredoc(b, i)
+            {
+                pending.push(h);
+                i = end;
+                continue;
+            }
+            if b[i] == b'%'
+                && let Some((end, interp, closed)) = ruby_percent(b, i)
+            {
+                if !closed {
+                    return None;
+                }
+                push_str(&mut out, b, i..end, interp)?;
+                i = end;
+                continue;
+            }
+        }
         match stack.last().copied() {
             Some(Frame::Str(kind)) => {
                 if b[i] == b'\n' && !multiline_string(syntax, kind) {
@@ -271,7 +300,227 @@ fn non_code_ranges(syntax: Syntax, b: &[u8]) -> Option<Vec<std::ops::Range<usize
             },
         }
     }
-    stack.is_empty().then_some(out)
+    (stack.is_empty() && pending.is_empty()).then_some(out)
+}
+
+/// A Ruby heredoc whose opener (`<<~SQL`, `<<-EOS`, `<<HERE`, `<<~'X'`) was read.
+struct Heredoc {
+    /// The closing name, at `b[name]`.
+    name: std::ops::Range<usize>,
+    /// `~` or `-`: the closing name may be indented.
+    indented: bool,
+    /// `#{…}` in the body is code (not a `'X'` heredoc).
+    interp: bool,
+}
+
+/// The Ruby heredoc opener at `b[i]`: where the opener ends, and the heredoc. None:
+/// `<<` is a shift or an append (`a << b`, `class << self`, `x <<FOO`).
+fn ruby_heredoc(b: &[u8], i: usize) -> Option<(usize, Heredoc)> {
+    if !b[i..].starts_with(b"<<") || ruby_operand_before(b, i) {
+        return None;
+    }
+    let mut j = i + 2;
+    let indented = matches!(b.get(j), Some(b'~' | b'-'));
+    if indented {
+        j += 1;
+    }
+    let quote = b
+        .get(j)
+        .copied()
+        .filter(|&c| matches!(c, b'\'' | b'"' | b'`'));
+    if quote.is_some() {
+        j += 1;
+    }
+    let first = *b.get(j)?;
+    if !is_ident_start(first)
+        || !indented && quote.is_none() && !(first.is_ascii_uppercase() || first == b'_')
+    {
+        return None;
+    }
+    let name = j..ident_end(b, j);
+    j = name.end;
+    if let Some(q) = quote {
+        if b.get(j) != Some(&q) {
+            return None;
+        }
+        j += 1;
+    }
+    let interp = quote != Some(b'\'');
+    Some((
+        j,
+        Heredoc {
+            name,
+            indented,
+            interp,
+        },
+    ))
+}
+
+/// The bodies of the heredocs in `pending`, one after another from `b[start]` (the
+/// line after their openers), as strings in `out`. Returns the end of the last
+/// closing line; None when one does not close.
+fn heredoc_bodies(
+    b: &[u8],
+    start: usize,
+    pending: &mut Vec<Heredoc>,
+    out: &mut Vec<std::ops::Range<usize>>,
+) -> Option<usize> {
+    let mut line = start;
+    let mut end = start;
+    for h in pending.drain(..) {
+        let body = line;
+        loop {
+            if line > b.len() {
+                return None;
+            }
+            end = b[line..]
+                .iter()
+                .position(|&c| c == b'\n')
+                .map_or(b.len(), |n| line + n);
+            let mut text = &b[line..end];
+            if h.indented {
+                text = text.trim_ascii_start();
+            }
+            let closes = text.trim_ascii_end() == &b[h.name.clone()];
+            line = end + 1;
+            if closes {
+                break;
+            }
+            if end == b.len() {
+                return None;
+            }
+        }
+        push_str(out, b, body..end, h.interp)?;
+    }
+    Some(end)
+}
+
+/// The Ruby percent literal at `b[i]` (`%(…)`, `%w[…]`, `%q{…}`, `%r{…}i`): its end,
+/// whether it holds `#{…}` code, and whether it closes (else its end is `b.len()`).
+/// None: `%` is the modulo operator (`x % y`, `a%(b)`, `"%d" % n`).
+fn ruby_percent(b: &[u8], i: usize) -> Option<(usize, bool, bool)> {
+    let mut j = i + 1;
+    let letter = *b.get(j)?;
+    let interp = match letter {
+        b'q' | b'w' | b'i' | b's' => false,
+        b'Q' | b'W' | b'I' | b'r' | b'x' => true,
+        _ => {
+            j -= 1;
+            true
+        }
+    };
+    j += 1;
+    let open = *b.get(j)?;
+    let delimiter = if j > i + 1 {
+        open.is_ascii_punctuation() && open != b'='
+    } else {
+        matches!(open, b'(' | b'[' | b'{' | b'<' | b'|' | b'!')
+    };
+    if !delimiter || ruby_operand_before(b, i) {
+        return None;
+    }
+    let close = match open {
+        b'(' => b')',
+        b'[' => b']',
+        b'{' => b'}',
+        b'<' => b'>',
+        c => c,
+    };
+    let mut depth = 0usize;
+    let mut saw_interp = false;
+    j += 1;
+    while j < b.len() {
+        let c = b[j];
+        if c == b'\\' {
+            j += 2;
+            continue;
+        }
+        if interp && c == b'#' && b.get(j + 1) == Some(&b'{') {
+            saw_interp = true;
+            match interp_end(b, j + 2) {
+                Some(e) => j = e,
+                None => return Some((b.len(), true, false)),
+            }
+            continue;
+        }
+        if c == close && depth == 0 {
+            let mut end = j + 1;
+            if letter == b'r' {
+                end = ident_end(b, end); // flags: `%r{x}i`
+            }
+            return Some((end, saw_interp, true));
+        }
+        if c == close {
+            depth -= 1;
+        } else if c == open && open != close {
+            depth += 1;
+        }
+        j += 1;
+    }
+    Some((b.len(), saw_interp, false))
+}
+
+/// Whether a value ends just before `b[i]`, so a `%` or `<<` there is an operator:
+/// `x%(y)`, `a[1] % 2`, `"%d" % n`, `@out <<HTML`. A word with a space after it is
+/// a method call's name (`assert_equal %w[a], x`, `expected = <<HERE`), as Ruby
+/// reads it when the word is not a local variable.
+fn ruby_operand_before(b: &[u8], i: usize) -> bool {
+    let mut k = i;
+    while k > 0 && matches!(b[k - 1], b' ' | b'\t') {
+        k -= 1;
+    }
+    let Some(&c) = k.checked_sub(1).and_then(|j| b.get(j)) else {
+        return false;
+    };
+    if matches!(c, b')' | b']' | b'}' | b'"' | b'\'' | b'`') {
+        return true;
+    }
+    if !is_ident(c) {
+        return false;
+    }
+    let word = ident_run_before(b, k);
+    let sigil = (k - word.len()).checked_sub(1).map(|j| b[j]);
+    k == i || word[0].is_ascii_digit() || matches!(sigil, Some(b'@' | b'$'))
+}
+
+/// The end of the `#{…}` interpolation whose code starts at `b[i]`: just after its `}`.
+fn interp_end(b: &[u8], i: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (j, &c) in b.iter().enumerate().skip(i) {
+        match c {
+            b'{' => depth += 1,
+            b'}' if depth == 0 => return Some(j + 1),
+            b'}' => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Record the string `b[r]` in `out`, less its `#{…}` code when `interp`.
+fn push_str(
+    out: &mut Vec<std::ops::Range<usize>>,
+    b: &[u8],
+    r: std::ops::Range<usize>,
+    interp: bool,
+) -> Option<()> {
+    let mut seg = r.start;
+    let mut j = r.start;
+    while j < r.end {
+        match b[j] {
+            b'\\' => j += 2,
+            b'#' if interp && b.get(j + 1) == Some(&b'{') => {
+                out.push(seg..j + 2);
+                j = interp_end(b, j + 2)?;
+                seg = j;
+            }
+            _ => j += 1,
+        }
+    }
+    if seg < r.end {
+        out.push(seg..r.end);
+    }
+    Some(())
 }
 
 /// The comment and string rules of one language family.
@@ -536,6 +785,20 @@ fn code_step(syntax: Syntax, b: &[u8], i: usize) -> CodeStep {
         b'#' if syntax.hash_comments() && !(syntax == Syntax::Php && next == Some(b'[')) => {
             CodeStep::LineComment
         }
+        // PHP heredoc / nowdoc (`<<<ID` … `ID`): a string up to its closing name.
+        b'<' if syntax == Syntax::Php && b.get(i..i + 3) == Some(&b"<<<"[..]) => {
+            match heredoc_end(b, i) {
+                Some(end) => CodeStep::Span(end, Region::Str),
+                None => CodeStep::Byte,
+            }
+        }
+        // A Ruby percent literal (`%(…)`, `%w[…]`). One with `#{…}` code, or one that
+        // does not close on this line, is read as code, never as a comment.
+        b'%' if syntax == Syntax::Ruby => match ruby_percent(b, i) {
+            Some((end, false, true)) => CodeStep::Span(end, Region::Str),
+            Some((end, ..)) => CodeStep::Span(end, Region::Code),
+            None => CodeStep::Byte,
+        },
         // Zig multiline string literal: the rest of the line is the string.
         b'\\' if syntax == Syntax::Zig && next == Some(b'\\') => {
             CodeStep::Span(b.len(), Region::Str)
@@ -550,6 +813,55 @@ fn code_step(syntax: Syntax, b: &[u8], i: usize) -> CodeStep {
         },
         _ => CodeStep::Byte,
     }
+}
+
+/// The end of the PHP heredoc or nowdoc whose `<<<` is at `b[i]`: after the closing
+/// name, the first line that starts (after indentation) with the name and no more of
+/// an identifier. The end of the input when no line closes it (one line alone).
+fn heredoc_end(b: &[u8], i: usize) -> Option<usize> {
+    let mut j = i + 3;
+    while b.get(j).is_some_and(|&c| c == b' ' || c == b'\t') {
+        j += 1;
+    }
+    let quote = b.get(j).copied().filter(|&c| c == b'"' || c == b'\'');
+    if quote.is_some() {
+        j += 1;
+    }
+    let start = j;
+    while b.get(j).is_some_and(|&c| is_ident(c)) {
+        j += 1;
+    }
+    let name = &b[start..j];
+    if name.is_empty() || name[0].is_ascii_digit() {
+        return None;
+    }
+    if let Some(q) = quote {
+        if b.get(j) != Some(&q) {
+            return None;
+        }
+        j += 1;
+    }
+    if !matches!(b.get(j), Some(b'\n') | Some(b'\r') | None) {
+        return None;
+    }
+    let mut line = match b[j..].iter().position(|&c| c == b'\n') {
+        Some(n) => j + n + 1,
+        None => return Some(b.len()),
+    };
+    while line < b.len() {
+        let mut k = line;
+        while b.get(k).is_some_and(|&c| c == b' ' || c == b'\t') {
+            k += 1;
+        }
+        if b[k..].starts_with(name) && !b.get(k + name.len()).is_some_and(|&c| is_ident(c)) {
+            return Some(k + name.len());
+        }
+        line = match b[line..].iter().position(|&c| c == b'\n') {
+            Some(n) => line + n + 1,
+            None => break,
+        };
+    }
+    Some(b.len())
 }
 
 /// The string that a quote at `b[i]` opens, and the length of its opener. A prefix
@@ -1238,6 +1550,17 @@ mod tests {
                 (r##"s = "#{call_the_target}""##, Code),
                 (r##"s = '#{call_the_target}'"##, Str),
                 ("x = 1 # call_the_target", Comment),
+                ("s = %(a (call_the_target) b)", Str),
+                ("assert_equal %w[x call_the_target], y", Str),
+                ("s = %(#{x}) + call_the_target", Code),
+                ("r = %r{call_the_target}i", Str),
+                ("n = a % call_the_target", Code),
+                ("n = a%(call_the_target)", Code),
+                ("n = @a %(call_the_target)", Code),
+                ("n = 5 %(call_the_target)", Code),
+                (r#"s = "%d" %[call_the_target]"#, Code),
+                ("s = %Q(#{call_the_target})", Code),
+                ("s = %(a #{b} # call_the_target", Code),
             ],
         );
     }
@@ -1393,6 +1716,59 @@ mod tests {
             "interpolation is code"
         );
         assert_eq!(non_code(Language::JavaScript, js, 5), Some(true));
+
+        // A heredoc's `I'm` opens no string; the code after the closing name is code.
+        let php =
+            "<?php\n$a = <<<MD\nI'm a target\nMD;\n$b = <<<'HTML'\n  target\n  HTML;\ntarget();\n";
+        assert_eq!(non_code(Language::PHP, php, 3), Some(true), "heredoc");
+        assert_eq!(non_code(Language::PHP, php, 6), Some(true), "nowdoc");
+        assert_eq!(non_code(Language::PHP, php, 8), Some(false), "code after");
+
+        // Ruby heredocs: the body starts on the line after the opener; `#{…}` is code.
+        let rb = "a = f(<<~LIQUID, x) # target\n  I'm a target\n  #{target(1)}\n  LIQUID\ntarget\nb = <<-'A' + <<HERE\n  #{target}\n  A\ntarget\nHERE\nc = %(x (target) y)\nd = %w(\n  target\n)\nclass << self; target; end\nx = y << target\n";
+        assert_eq!(
+            non_code(Language::Ruby, rb, 1),
+            Some(true),
+            "comment on the opener line"
+        );
+        assert_eq!(non_code(Language::Ruby, rb, 2), Some(true), "heredoc body");
+        assert_eq!(
+            non_code(Language::Ruby, rb, 3),
+            Some(false),
+            "interpolation is code"
+        );
+        assert_eq!(non_code(Language::Ruby, rb, 5), Some(false), "code after");
+        assert_eq!(
+            non_code(Language::Ruby, rb, 7),
+            Some(true),
+            "single-quoted heredoc"
+        );
+        assert_eq!(
+            non_code(Language::Ruby, rb, 9),
+            Some(true),
+            "second heredoc on a line"
+        );
+        assert_eq!(
+            non_code(Language::Ruby, rb, 11),
+            Some(true),
+            "percent literal"
+        );
+        assert_eq!(
+            non_code(Language::Ruby, rb, 13),
+            Some(true),
+            "percent literal across lines"
+        );
+        assert_eq!(
+            non_code(Language::Ruby, rb, 15),
+            Some(false),
+            "singleton class"
+        );
+        assert_eq!(non_code(Language::Ruby, rb, 16), Some(false), "append");
+        assert_eq!(
+            non_code(Language::Ruby, "x = <<~A\n target\n", 2),
+            None,
+            "unclosed"
+        );
     }
 
     #[test]

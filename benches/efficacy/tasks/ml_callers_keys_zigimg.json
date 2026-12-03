@@ -1,0 +1,4850 @@
+{
+ "keys": [
+  {
+   "repo": "zigimg",
+   "name": "getIndexedPixel",
+   "where": "src/color.zig:1306",
+   "recv": "PixelStorage",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:577",
+    "tests/color_test.zig:588",
+    "tests/color_test.zig:599",
+    "tests/color_test.zig:610",
+    "tests/color_test.zig:621"
+   ],
+   "callers": [
+    "PixelStorage: set/get indexed pixels with indexed1",
+    "PixelStorage: set/get indexed pixels with indexed16",
+    "PixelStorage: set/get indexed pixels with indexed2",
+    "PixelStorage: set/get indexed pixels with indexed4",
+    "PixelStorage: set/get indexed pixels with indexed8"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:577": "PixelStorage: set/get indexed pixels with indexed1",
+    "tests/color_test.zig:588": "PixelStorage: set/get indexed pixels with indexed2",
+    "tests/color_test.zig:599": "PixelStorage: set/get indexed pixels with indexed4",
+    "tests/color_test.zig:610": "PixelStorage: set/get indexed pixels with indexed8",
+    "tests/color_test.zig:621": "PixelStorage: set/get indexed pixels with indexed16"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "transpose",
+   "where": "src/math.zig:138",
+   "recv": "Matrix",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/math.zig:127",
+    "tests/math_test.zig:230",
+    "tests/math_test.zig:405",
+    "tests/math_test.zig:93"
+   ],
+   "callers": [
+    "2x2 matrix transpose",
+    "3x3 matrix transpose",
+    "4x4 matrix transpose",
+    "mul"
+   ],
+   "site_callers": {
+    "src/math.zig:127": "mul",
+    "tests/math_test.zig:230": "3x3 matrix transpose",
+    "tests/math_test.zig:405": "4x4 matrix transpose",
+    "tests/math_test.zig:93": "2x2 matrix transpose"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "loadWithHeader",
+   "where": "src/formats/png/reader.zig:184",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/reader.zig:177",
+    "tests/formats/png_test.zig:951",
+    "tests/formats/png_test.zig:959"
+   ],
+   "callers": [
+    "load",
+    "testWithDir"
+   ],
+   "site_callers": {
+    "src/formats/png/reader.zig:177": "load",
+    "tests/formats/png_test.zig:951": "testWithDir",
+    "tests/formats/png_test.zig:959": "testWithDir"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png.zig:32"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "update",
+   "where": "src/compressions/deflate/container.zig:181",
+   "recv": "Hasher",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate.zig:318"
+   ],
+   "callers": [
+    "compress"
+   ],
+   "site_callers": {
+    "src/compressions/deflate.zig:318": "compress"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:529"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "writeTrailer",
+   "where": "src/formats/gif.zig:1652",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/gif.zig:330"
+   ],
+   "callers": [
+    "writeImage"
+   ],
+   "site_callers": {
+    "src/formats/gif.zig:330": "writeImage"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/gif.zig:1224"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "writeTrailer",
+   "where": "src/formats/png.zig:283",
+   "recv": "PngWriter",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png.zig:120"
+   ],
+   "callers": [
+    "write"
+   ],
+   "site_callers": {
+    "src/formats/png.zig:120": "write"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/gif.zig:1224"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLuvAlpha",
+   "where": "src/color.zig:2110",
+   "recv": "CIELCHuvAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2711",
+    "tests/color_test.zig:1605"
+   ],
+   "callers": [
+    "Convert from CIE LCh(uv) with alpha to CIE Luv with alpha",
+    "fromLCHuvAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2711": "fromLCHuvAlpha",
+    "tests/color_test.zig:1605": "Convert from CIE LCh(uv) with alpha to CIE Luv with alpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2045"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLuvAlpha",
+   "where": "src/color.zig:2706",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2715",
+    "tests/color_test.zig:1398"
+   ],
+   "callers": [
+    "Convert a sRGB RGBA to CIELuvAlpha",
+    "toLCHuvAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2715": "toLCHuvAlpha",
+    "tests/color_test.zig:1398": "Convert a sRGB RGBA to CIELuvAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2045"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toOklab",
+   "where": "src/color.zig:2376",
+   "recv": "OklabAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2301",
+    "src/color.zig:2436"
+   ],
+   "callers": [
+    "fromOklabAlpha",
+    "fromXYZ"
+   ],
+   "site_callers": {
+    "src/color.zig:2301": "fromXYZ",
+    "src/color.zig:2436": "fromOklabAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "toOklab",
+   "where": "src/color.zig:2418",
+   "recv": "OkLCh",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2447",
+    "src/color.zig:2779"
+   ],
+   "callers": [
+    "fromOkLCh",
+    "toOkLabAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2447": "toOkLabAlpha",
+    "src/color.zig:2779": "fromOkLCh"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "toOklab",
+   "where": "src/color.zig:2756",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2783",
+    "tests/color_test.zig:1713"
+   ],
+   "callers": [
+    "Convert linear sRGB to Oklab",
+    "toOkLCh"
+   ],
+   "site_callers": {
+    "src/color.zig:2783": "toOkLCh",
+    "tests/color_test.zig:1713": "Convert linear sRGB to Oklab"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "getPixelFormat",
+   "where": "src/formats/pam.zig:191",
+   "recv": "Header",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/pam.zig:209"
+   ],
+   "callers": [
+    "initImage"
+   ],
+   "site_callers": {
+    "src/formats/pam.zig:209": "initImage"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "getPixelFormat",
+   "where": "src/formats/png/types.zig:162",
+   "recv": "HeaderData",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/reader.zig:208",
+    "src/formats/png/reader.zig:366",
+    "src/formats/png/reader.zig:730"
+   ],
+   "callers": [
+    "loadWithHeader",
+    "processChunk",
+    "readAllData"
+   ],
+   "site_callers": {
+    "src/formats/png/reader.zig:208": "loadWithHeader",
+    "src/formats/png/reader.zig:366": "readAllData",
+    "src/formats/png/reader.zig:730": "processChunk"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromFile",
+   "where": "src/Image.zig:182",
+   "recv": "Image",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/Image.zig:178",
+    "tests/formats/jpeg_overflow_test.zig:15",
+    "tests/formats/pcx_test.zig:176",
+    "tests/formats/pcx_test.zig:292",
+    "tests/formats/pcx_test.zig:407",
+    "tests/formats/pcx_test.zig:520",
+    "tests/formats/tga_test.zig:1042",
+    "tests/formats/tga_test.zig:1103",
+    "tests/formats/tga_test.zig:1164",
+    "tests/formats/tga_test.zig:1225",
+    "tests/formats/tga_test.zig:490",
+    "tests/formats/tga_test.zig:593",
+    "tests/formats/tga_test.zig:652",
+    "tests/formats/tga_test.zig:719",
+    "tests/formats/tga_test.zig:786",
+    "tests/formats/tga_test.zig:853",
+    "tests/formats/tga_test.zig:920",
+    "tests/formats/tga_test.zig:981"
+   ],
+   "callers": [
+    "Write PCX indexed1 (odd width)",
+    "Write PCX indexed4 (odd width)",
+    "Write PCX indexed8 (odd width)",
+    "Write PCX rgb24 (odd width)",
+    "Write TGA compressed grayscale8",
+    "Write TGA uncompressed grayscale8",
+    "Write compressed 16-bit true color TGA",
+    "Write compressed 24-bit true color TGA",
+    "Write compressed 32-bit true color TGA",
+    "Write compressed indexed8 (color map 16-bit)",
+    "Write compressed indexed8 (color map 24-bit)",
+    "Write uncompressed 16-bit true color TGA",
+    "Write uncompressed 24-bit true color TGA",
+    "Write uncompressed 32-bit true color TGA",
+    "Write uncompressed indexed8 (color map 16-bit)",
+    "Write uncompressed indexed8 (color map 24-bit)",
+    "expectLoadUnsupported",
+    "fromFilePath"
+   ],
+   "site_callers": {
+    "src/Image.zig:178": "fromFilePath",
+    "tests/formats/jpeg_overflow_test.zig:15": "expectLoadUnsupported",
+    "tests/formats/pcx_test.zig:176": "Write PCX indexed1 (odd width)",
+    "tests/formats/pcx_test.zig:292": "Write PCX indexed4 (odd width)",
+    "tests/formats/pcx_test.zig:407": "Write PCX indexed8 (odd width)",
+    "tests/formats/pcx_test.zig:520": "Write PCX rgb24 (odd width)",
+    "tests/formats/tga_test.zig:1042": "Write uncompressed 24-bit true color TGA",
+    "tests/formats/tga_test.zig:1103": "Write compressed 24-bit true color TGA",
+    "tests/formats/tga_test.zig:1164": "Write uncompressed 32-bit true color TGA",
+    "tests/formats/tga_test.zig:1225": "Write compressed 32-bit true color TGA",
+    "tests/formats/tga_test.zig:490": "Write TGA uncompressed grayscale8",
+    "tests/formats/tga_test.zig:593": "Write TGA compressed grayscale8",
+    "tests/formats/tga_test.zig:652": "Write uncompressed indexed8 (color map 16-bit)",
+    "tests/formats/tga_test.zig:719": "Write uncompressed indexed8 (color map 24-bit)",
+    "tests/formats/tga_test.zig:786": "Write compressed indexed8 (color map 16-bit)",
+    "tests/formats/tga_test.zig:853": "Write compressed indexed8 (color map 24-bit)",
+    "tests/formats/tga_test.zig:920": "Write uncompressed 16-bit true color TGA",
+    "tests/formats/tga_test.zig:981": "Write compressed 16-bit true color TGA"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:60",
+    "src/Image/Managed.zig:61"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "htmlHex",
+   "where": "src/color.zig:252",
+   "recv": "FromMethods",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:453",
+    "tests/color_test.zig:486",
+    "tests/color_test.zig:514",
+    "tests/color_test.zig:537",
+    "tests/formats/gif_test.zig:889"
+   ],
+   "callers": [
+    "Rgb.from.htmlHex() with invalid inputs",
+    "Rgb.from.htmlHex() with valid inputs",
+    "Rgba.from.htmlHex() with invalid inputs",
+    "Rgba.from.htmlHex() with valid inputs",
+    "doGifTest"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:453": "Rgb.from.htmlHex() with valid inputs",
+    "tests/color_test.zig:486": "Rgba.from.htmlHex() with valid inputs",
+    "tests/color_test.zig:514": "Rgb.from.htmlHex() with invalid inputs",
+    "tests/color_test.zig:537": "Rgba.from.htmlHex() with invalid inputs",
+    "tests/formats/gif_test.zig:889": "doGifTest"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "identity",
+   "where": "src/math.zig:61",
+   "recv": "Matrix",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/math.zig:73",
+    "tests/math_test.zig:102",
+    "tests/math_test.zig:246",
+    "tests/math_test.zig:7"
+   ],
+   "callers": [
+    "2x2 matrix identity",
+    "3x3 matrix identity",
+    "4x4 matrix identity",
+    "inverse"
+   ],
+   "site_callers": {
+    "src/math.zig:73": "inverse",
+    "tests/math_test.zig:102": "3x3 matrix identity",
+    "tests/math_test.zig:246": "4x4 matrix identity",
+    "tests/math_test.zig:7": "2x2 matrix identity"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "fillPalette",
+   "where": "src/formats/gif.zig:832",
+   "recv": "GIF",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/gif.zig:726",
+    "src/formats/gif.zig:754",
+    "src/formats/gif.zig:789",
+    "src/formats/gif.zig:796"
+   ],
+   "callers": [
+    "render"
+   ],
+   "site_callers": {
+    "src/formats/gif.zig:726": "render",
+    "src/formats/gif.zig:754": "render",
+    "src/formats/gif.zig:789": "render",
+    "src/formats/gif.zig:796": "render"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "fillPalette",
+   "where": "src/formats/pcx.zig:588",
+   "recv": "PCX",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/pcx.zig:346",
+    "src/formats/pcx.zig:352"
+   ],
+   "callers": [
+    "writeImage"
+   ],
+   "site_callers": {
+    "src/formats/pcx.zig:346": "writeImage",
+    "src/formats/pcx.zig:352": "writeImage"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "inverse",
+   "where": "src/math.zig:71",
+   "recv": "Matrix",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/math_test.zig:164",
+    "tests/math_test.zig:318",
+    "tests/math_test.zig:45"
+   ],
+   "callers": [
+    "2x2 matrix inverse",
+    "3x3 matrix inverse",
+    "4x4 matrix inverse"
+   ],
+   "site_callers": {
+    "tests/math_test.zig:164": "3x3 matrix inverse",
+    "tests/math_test.zig:318": "4x4 matrix inverse",
+    "tests/math_test.zig:45": "2x2 matrix inverse"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2345",
+    "src/color.zig:2346",
+    "src/color.zig:2536"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "drain",
+   "where": "src/compressions/deflate.zig:353",
+   "recv": "Deflate",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:143",
+    "src/formats/gif.zig:1362",
+    "src/formats/png/ChunkWriter.zig:11"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "drain",
+   "where": "src/formats/gif.zig:1410",
+   "recv": "SubBlockWriter",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:143",
+    "src/formats/gif.zig:1362",
+    "src/formats/png/ChunkWriter.zig:11"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "drain",
+   "where": "src/formats/png/ChunkWriter.zig:26",
+   "recv": "ChunkWriter",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:143",
+    "src/formats/gif.zig:1362",
+    "src/formats/png/ChunkWriter.zig:11"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "finish",
+   "where": "src/compressions/deflate.zig:332",
+   "recv": "Deflate",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate.zig:394"
+   ],
+   "callers": [
+    "flush"
+   ],
+   "site_callers": {
+    "src/compressions/deflate.zig:394": "flush"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:429",
+    "src/compressions/deflate.zig:448",
+    "src/compressions/deflate.zig:502",
+    "src/compressions/deflate.zig:59",
+    "src/formats/gif.zig:1777",
+    "src/formats/gif.zig:1780"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "finish",
+   "where": "src/compressions/lzw.zig:361",
+   "recv": "Encoder",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/lzw.zig:530",
+    "src/compressions/lzw.zig:545",
+    "src/compressions/lzw.zig:574",
+    "src/compressions/lzw.zig:604",
+    "src/compressions/lzw.zig:633",
+    "src/formats/gif.zig:1645",
+    "src/formats/tiff.zig:437"
+   ],
+   "callers": [
+    "Encoder encode single byte",
+    "Encoder rejects data after close",
+    "Encoder roundtrip: encode then decode simple data",
+    "Encoder roundtrip: encode then decode varied data",
+    "Encoder roundtrip: encode then decode with small literal_width",
+    "LZW decode should succeed when buffer is exactly filled without EOI",
+    "writeImageBlock"
+   ],
+   "site_callers": {
+    "src/compressions/lzw.zig:530": "Encoder encode single byte",
+    "src/compressions/lzw.zig:545": "Encoder rejects data after close",
+    "src/compressions/lzw.zig:574": "Encoder roundtrip: encode then decode simple data",
+    "src/compressions/lzw.zig:604": "Encoder roundtrip: encode then decode varied data",
+    "src/compressions/lzw.zig:633": "Encoder roundtrip: encode then decode with small literal_width",
+    "src/formats/gif.zig:1645": "writeImageBlock",
+    "src/formats/tiff.zig:437": "LZW decode should succeed when buffer is exactly filled without EOI"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:429",
+    "src/compressions/deflate.zig:448",
+    "src/compressions/deflate.zig:502",
+    "src/compressions/deflate.zig:59",
+    "src/formats/gif.zig:1777",
+    "src/formats/gif.zig:1780"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "finish",
+   "where": "src/formats/gif.zig:1393",
+   "recv": "SubBlockWriter",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/gif.zig:1648"
+   ],
+   "callers": [
+    "writeImageBlock"
+   ],
+   "site_callers": {
+    "src/formats/gif.zig:1648": "writeImageBlock"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:429",
+    "src/compressions/deflate.zig:448",
+    "src/compressions/deflate.zig:502",
+    "src/compressions/deflate.zig:59",
+    "src/formats/gif.zig:1777",
+    "src/formats/gif.zig:1780"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "finish",
+   "where": "src/formats/pcx.zig:102",
+   "recv": "RLEDecoder",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/pcx.zig:497"
+   ],
+   "callers": [
+    "read"
+   ],
+   "site_callers": {
+    "src/formats/pcx.zig:497": "read"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:429",
+    "src/compressions/deflate.zig:448",
+    "src/compressions/deflate.zig:502",
+    "src/compressions/deflate.zig:59",
+    "src/formats/gif.zig:1777",
+    "src/formats/gif.zig:1780"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "addColor",
+   "where": "src/OctTreeQuantizer.zig:36",
+   "recv": "OctTreeQuantizer",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/PixelFormatConverter.zig:1144",
+    "src/PixelFormatConverter.zig:1179",
+    "src/PixelFormatConverter.zig:1453",
+    "src/PixelFormatConverter.zig:958",
+    "tests/octree_quantizer_test.zig:16",
+    "tests/octree_quantizer_test.zig:17",
+    "tests/octree_quantizer_test.zig:18",
+    "tests/octree_quantizer_test.zig:47"
+   ],
+   "callers": [
+    "Build a oct tree with 32-bit RGBA bitmap",
+    "Build the oct tree with 3 colors",
+    "convert"
+   ],
+   "site_callers": {
+    "src/PixelFormatConverter.zig:1144": "convert",
+    "src/PixelFormatConverter.zig:1179": "convert",
+    "src/PixelFormatConverter.zig:1453": "convert",
+    "src/PixelFormatConverter.zig:958": "convert",
+    "tests/octree_quantizer_test.zig:16": "Build the oct tree with 3 colors",
+    "tests/octree_quantizer_test.zig:17": "Build the oct tree with 3 colors",
+    "tests/octree_quantizer_test.zig:18": "Build the oct tree with 3 colors",
+    "tests/octree_quantizer_test.zig:47": "Build a oct tree with 32-bit RGBA bitmap"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "addColor",
+   "where": "src/OctTreeQuantizer.zig:118",
+   "recv": "Node",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/OctTreeQuantizer.zig:135",
+    "src/OctTreeQuantizer.zig:139",
+    "src/OctTreeQuantizer.zig:37"
+   ],
+   "callers": [
+    "addColor"
+   ],
+   "site_callers": {
+    "src/OctTreeQuantizer.zig:135": "addColor",
+    "src/OctTreeQuantizer.zig:139": "addColor",
+    "src/OctTreeQuantizer.zig:37": "addColor"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "lengthEncoding",
+   "where": "src/compressions/deflate/Token.zig:62",
+   "recv": "Token",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate/BlockWriter.zig:498",
+    "src/compressions/deflate/Token.zig:284",
+    "src/compressions/deflate/Token.zig:289",
+    "src/compressions/deflate/Token.zig:294",
+    "src/compressions/deflate/Token.zig:299"
+   ],
+   "callers": [
+    "MatchLength",
+    "writeTokens"
+   ],
+   "site_callers": {
+    "src/compressions/deflate/BlockWriter.zig:498": "writeTokens",
+    "src/compressions/deflate/Token.zig:284": "MatchLength",
+    "src/compressions/deflate/Token.zig:289": "MatchLength",
+    "src/compressions/deflate/Token.zig:294": "MatchLength",
+    "src/compressions/deflate/Token.zig:299": "MatchLength"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "emit",
+   "where": "src/formats/jpeg/writer.zig:382",
+   "recv": "JPEGWriter",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/jpeg/writer.zig:417",
+    "src/formats/jpeg/writer.zig:732",
+    "src/formats/jpeg/writer.zig:780"
+   ],
+   "callers": [
+    "emitHuff",
+    "emitHuffRLE",
+    "finishEntropy"
+   ],
+   "site_callers": {
+    "src/formats/jpeg/writer.zig:417": "emitHuff",
+    "src/formats/jpeg/writer.zig:732": "finishEntropy",
+    "src/formats/jpeg/writer.zig:780": "emitHuffRLE"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "isChunkCritical",
+   "where": "src/formats/png/reader.zig:14",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/InfoProcessor.zig:44",
+    "src/formats/png/reader.zig:21"
+   ],
+   "callers": [
+    "callChunkProcessors",
+    "processChunk"
+   ],
+   "site_callers": {
+    "src/formats/png/InfoProcessor.zig:44": "processChunk",
+    "src/formats/png/reader.zig:21": "callChunkProcessors"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png.zig:29",
+    "src/formats/png/InfoProcessor.zig:11"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "rawBytes",
+   "where": "src/Image.zig:261",
+   "recv": "Image",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/Image.zig:272",
+    "tests/image_test.zig:587"
+   ],
+   "callers": [
+    "Should return a valid byte slice with rawByte()",
+    "imageByteSize"
+   ],
+   "site_callers": {
+    "src/Image.zig:272": "imageByteSize",
+    "tests/image_test.zig:587": "Should return a valid byte slice with rawByte()"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:110",
+    "src/Image/Managed.zig:121"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLCHuv",
+   "where": "src/color.zig:1991",
+   "recv": "CIELuv",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2689",
+    "tests/color_test.zig:1571"
+   ],
+   "callers": [
+    "Convert from CIE Luv to CIE LCh(uv)",
+    "toLCHuv"
+   ],
+   "site_callers": {
+    "src/color.zig:2689": "toLCHuv",
+    "tests/color_test.zig:1571": "Convert from CIE Luv to CIE LCh(uv)"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2688"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLCHuv",
+   "where": "src/color.zig:2121",
+   "recv": "CIELCHuvAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2111",
+    "src/color.zig:2253"
+   ],
+   "callers": [
+    "fromCIELChuvAlpha",
+    "toLuvAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2111": "toLuvAlpha",
+    "src/color.zig:2253": "fromCIELChuvAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1991",
+    "src/color.zig:2688"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLCHuv",
+   "where": "src/color.zig:2688",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2725"
+   ],
+   "callers": [
+    "toHSLuv"
+   ],
+   "site_callers": {
+    "src/color.zig:2725": "toHSLuv"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1991"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLab",
+   "where": "src/color.zig:1816",
+   "recv": "CIELabAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:1806",
+    "src/color.zig:1880"
+   ],
+   "callers": [
+    "fromLabAlpha",
+    "toXYZAlphaPrecomputedWhitePoint"
+   ],
+   "site_callers": {
+    "src/color.zig:1806": "toXYZAlphaPrecomputedWhitePoint",
+    "src/color.zig:1880": "fromLabAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1760",
+    "src/color.zig:2632",
+    "src/color.zig:2636"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLab",
+   "where": "src/color.zig:1862",
+   "recv": "CIELCHab",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:1891",
+    "tests/color_test.zig:1341"
+   ],
+   "callers": [
+    "Convert from CIE LCh(ab) to CIE Lab",
+    "toLabAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:1891": "toLabAlpha",
+    "tests/color_test.zig:1341": "Convert from CIE LCh(ab) to CIE Lab"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1760",
+    "src/color.zig:2632",
+    "src/color.zig:2636"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLab",
+   "where": "src/color.zig:2627",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:828"
+   ],
+   "callers": [
+    "Convert a sRGB color to CIELab"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:828": "Convert a sRGB color to CIELab"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1760",
+    "src/color.zig:2632",
+    "src/color.zig:2636"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "writePixels",
+   "where": "src/formats/bmp.zig:393",
+   "recv": "BMP",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/bmp.zig:340"
+   ],
+   "callers": [
+    "write"
+   ],
+   "site_callers": {
+    "src/formats/bmp.zig:340": "write"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "writePixels",
+   "where": "src/formats/tga.zig:1241",
+   "recv": "TGA",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/tga.zig:1213",
+    "src/formats/tga.zig:1445"
+   ],
+   "callers": [
+    "write",
+    "writeIndexed8"
+   ],
+   "site_callers": {
+    "src/formats/tga.zig:1213": "write",
+    "src/formats/tga.zig:1445": "writeIndexed8"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "store",
+   "where": "src/simd.zig:25",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/PixelFormatConverter.zig:1351",
+    "src/PixelFormatConverter.zig:1384",
+    "src/PixelFormatConverter.zig:1431",
+    "src/PixelFormatConverter.zig:1527",
+    "src/PixelFormatConverter.zig:1575",
+    "src/formats/jpeg/Frame.zig:206",
+    "src/formats/jpeg/Frame.zig:207",
+    "src/formats/jpeg/Frame.zig:208"
+   ],
+   "callers": [
+    "bgra32ToColorf32",
+    "colorf32ToBgra32",
+    "colorf32ToRgba32",
+    "convert",
+    "rgba32ToColorf32",
+    "yCbCrToRgbBlock"
+   ],
+   "site_callers": {
+    "src/PixelFormatConverter.zig:1351": "convert",
+    "src/PixelFormatConverter.zig:1384": "rgba32ToColorf32",
+    "src/PixelFormatConverter.zig:1431": "bgra32ToColorf32",
+    "src/PixelFormatConverter.zig:1527": "colorf32ToRgba32",
+    "src/PixelFormatConverter.zig:1575": "colorf32ToBgra32",
+    "src/formats/jpeg/Frame.zig:206": "yCbCrToRgbBlock",
+    "src/formats/jpeg/Frame.zig:207": "yCbCrToRgbBlock",
+    "src/formats/jpeg/Frame.zig:208": "yCbCrToRgbBlock"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:444",
+    "src/compressions/deflate.zig:446",
+    "src/compressions/deflate.zig:452",
+    "src/compressions/deflate.zig:455",
+    "src/compressions/deflate.zig:456",
+    "src/compressions/deflate.zig:462",
+    "src/compressions/deflate.zig:512"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromFilePath",
+   "where": "src/Image.zig:174",
+   "recv": "Image",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/formats/netpbm_test.zig:248",
+    "tests/formats/netpbm_test.zig:295",
+    "tests/formats/netpbm_test.zig:338",
+    "tests/formats/netpbm_test.zig:381",
+    "tests/formats/netpbm_test.zig:434",
+    "tests/formats/netpbm_test.zig:488",
+    "tests/helpers.zig:44"
+   ],
+   "callers": [
+    "Write bitmap(Grayscale1) binary PBM file",
+    "Write bitmap(grayscale1) ASCII PBM file",
+    "Write grayscale8 ASCII PGM file",
+    "Write grayscale8 binary PGM file",
+    "Writing Rgb24 ASCII PPM format",
+    "Writing Rgb24 binary PPM format",
+    "testImageFromFileWithAllocator"
+   ],
+   "site_callers": {
+    "tests/formats/netpbm_test.zig:248": "Write bitmap(grayscale1) ASCII PBM file",
+    "tests/formats/netpbm_test.zig:295": "Write bitmap(Grayscale1) binary PBM file",
+    "tests/formats/netpbm_test.zig:338": "Write grayscale8 ASCII PGM file",
+    "tests/formats/netpbm_test.zig:381": "Write grayscale8 binary PGM file",
+    "tests/formats/netpbm_test.zig:434": "Writing Rgb24 ASCII PPM format",
+    "tests/formats/netpbm_test.zig:488": "Writing Rgb24 binary PPM format",
+    "tests/helpers.zig:44": "testImageFromFileWithAllocator"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:55",
+    "src/Image/Managed.zig:56"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toXYZAlpha",
+   "where": "src/color.zig:1801",
+   "recv": "CIELabAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2640",
+    "tests/color_test.zig:862"
+   ],
+   "callers": [
+    "Convert a CIELab color to sRGB XYZ with alpha",
+    "fromLabAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2640": "fromLabAlpha",
+    "tests/color_test.zig:862": "Convert a CIELab color to sRGB XYZ with alpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2021"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toXYZAlpha",
+   "where": "src/color.zig:2021",
+   "recv": "CIELuvAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2693"
+   ],
+   "callers": [
+    "fromLuvAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2693": "fromLuvAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1801"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toXYZAlpha",
+   "where": "src/color.zig:2364",
+   "recv": "OklabAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2305",
+    "src/color.zig:2761",
+    "src/color.zig:3001",
+    "src/color.zig:3037"
+   ],
+   "callers": [
+    "fromOkLabAlpha",
+    "sliceFromOkLabAlphaCopy",
+    "sliceFromOkLabAlphaInPlace",
+    "toXYZ"
+   ],
+   "site_callers": {
+    "src/color.zig:2305": "toXYZ",
+    "src/color.zig:2761": "fromOkLabAlpha",
+    "src/color.zig:3001": "sliceFromOkLabAlphaInPlace",
+    "src/color.zig:3037": "sliceFromOkLabAlphaCopy"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1801",
+    "src/color.zig:2021"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toXYZAlpha",
+   "where": "src/color.zig:2607",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2655",
+    "src/color.zig:2707",
+    "src/color.zig:2775"
+   ],
+   "callers": [
+    "toLabAlpha",
+    "toLuvAlpha",
+    "toOklabAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2655": "toLabAlpha",
+    "src/color.zig:2707": "toLuvAlpha",
+    "src/color.zig:2775": "toOklabAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1801",
+    "src/color.zig:2021"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "asBytes",
+   "where": "src/color.zig:1340",
+   "recv": "PixelStorage",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/Image.zig:235",
+    "src/Image.zig:246",
+    "src/Image.zig:262",
+    "src/Image/Editor.zig:52",
+    "src/Image/Editor.zig:53",
+    "src/Image/Editor.zig:9",
+    "src/formats/png/reader.zig:341",
+    "src/formats/ras.zig:206",
+    "src/formats/ras.zig:217",
+    "tests/formats/png_test.zig:966",
+    "tests/formats/ras_test.zig:65"
+   ],
+   "callers": [
+    "Sun-Raster 24-bit RGB24 odd width skips row padding",
+    "crop",
+    "dupe",
+    "flipVertically",
+    "rawBytes",
+    "read",
+    "readAllData",
+    "testWithDir"
+   ],
+   "site_callers": {
+    "src/Image.zig:235": "dupe",
+    "src/Image.zig:246": "dupe",
+    "src/Image.zig:262": "rawBytes",
+    "src/Image/Editor.zig:52": "crop",
+    "src/Image/Editor.zig:53": "crop",
+    "src/Image/Editor.zig:9": "flipVertically",
+    "src/formats/png/reader.zig:341": "readAllData",
+    "src/formats/ras.zig:206": "read",
+    "src/formats/ras.zig:217": "read",
+    "tests/formats/png_test.zig:966": "testWithDir",
+    "tests/formats/ras_test.zig:65": "Sun-Raster 24-bit RGB24 odd width skips row padding"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:111",
+    "src/formats/iff.zig:49",
+    "src/formats/png/types.zig:104"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromLab",
+   "where": "src/color.zig:1848",
+   "recv": "CIELCHab",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:1764",
+    "src/color.zig:1880"
+   ],
+   "callers": [
+    "fromLabAlpha",
+    "toLCHab"
+   ],
+   "site_callers": {
+    "src/color.zig:1764": "toLCHab",
+    "src/color.zig:1880": "fromLabAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2632"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromLab",
+   "where": "src/color.zig:2613",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:874"
+   ],
+   "callers": [
+    "Convert a CIELab color to linear sRGB"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:874": "Convert a CIELab color to linear sRGB"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2632"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toManaged",
+   "where": "src/Image.zig:281",
+   "recv": "Image",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/image_test.zig:710"
+   ],
+   "callers": [
+    "Image to Managed"
+   ],
+   "site_callers": {
+    "tests/image_test.zig:710": "Image to Managed"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:159",
+    "src/Image/Managed.zig:56",
+    "src/Image/Managed.zig:61",
+    "src/Image/Managed.zig:66"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "filter",
+   "where": "src/formats/png/filtering.zig:29",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png.zig:276",
+    "src/formats/png/filtering.zig:212"
+   ],
+   "callers": [
+    "filtering 16-bit grayscale pixels uses correct endianess",
+    "writeData"
+   ],
+   "site_callers": {
+    "src/formats/png.zig:276": "writeData",
+    "src/formats/png/filtering.zig:212": "filtering 16-bit grayscale pixels uses correct endianess"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png.zig:48",
+    "src/formats/png.zig:6"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "full",
+   "where": "src/compressions/deflate.zig:409",
+   "recv": "Tokens",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate.zig:233"
+   ],
+   "callers": [
+    "addToken"
+   ],
+   "site_callers": {
+    "src/compressions/deflate.zig:233": "addToken"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "seekTo",
+   "where": "src/io.zig:33",
+   "recv": "ReadStream",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/pcx.zig:517",
+    "src/formats/tga.zig:403",
+    "src/formats/tga.zig:665",
+    "src/formats/tga.zig:675",
+    "src/formats/tga.zig:697",
+    "src/formats/tga.zig:899",
+    "src/formats/tga.zig:911",
+    "src/formats/tga.zig:916",
+    "src/formats/tiff.zig:239",
+    "src/formats/tiff/types.zig:246",
+    "src/formats/tiff/types.zig:269",
+    "src/formats/tiff/types.zig:321",
+    "src/formats/xbm.zig:41",
+    "tests/io_test.zig:111",
+    "tests/io_test.zig:141",
+    "tests/io_test.zig:183",
+    "tests/io_test.zig:19",
+    "tests/io_test.zig:219",
+    "tests/io_test.zig:44",
+    "tests/io_test.zig:74"
+   ],
+   "callers": [
+    "encode",
+    "formatDetect",
+    "io.ReadStream: should error on invalid seek within a file with a large buffer",
+    "io.ReadStream: should error on invalid seek within memory",
+    "io.ReadStream: should error on invalid seek within unbuffered file",
+    "io.ReadStream: should read and seek properly within a file with a large buffer",
+    "io.ReadStream: should read and seek properly within a file with a small buffer",
+    "io.ReadStream: should read and seek properly within a unbuffered file",
+    "io.ReadStream: should read and seek properly within memory",
+    "read",
+    "readRational",
+    "readStrips",
+    "readTagData",
+    "readTags"
+   ],
+   "site_callers": {
+    "src/formats/pcx.zig:517": "read",
+    "src/formats/tga.zig:403": "encode",
+    "src/formats/tga.zig:665": "formatDetect",
+    "src/formats/tga.zig:675": "formatDetect",
+    "src/formats/tga.zig:697": "formatDetect",
+    "src/formats/tga.zig:899": "read",
+    "src/formats/tga.zig:911": "read",
+    "src/formats/tga.zig:916": "read",
+    "src/formats/tiff.zig:239": "readStrips",
+    "src/formats/tiff/types.zig:246": "readRational",
+    "src/formats/tiff/types.zig:269": "readTagData",
+    "src/formats/tiff/types.zig:321": "readTags",
+    "src/formats/xbm.zig:41": "formatDetect",
+    "tests/io_test.zig:111": "io.ReadStream: should error on invalid seek within unbuffered file",
+    "tests/io_test.zig:141": "io.ReadStream: should read and seek properly within a file with a small buffer",
+    "tests/io_test.zig:183": "io.ReadStream: should read and seek properly within a file with a large buffer",
+    "tests/io_test.zig:19": "io.ReadStream: should read and seek properly within memory",
+    "tests/io_test.zig:219": "io.ReadStream: should error on invalid seek within a file with a large buffer",
+    "tests/io_test.zig:44": "io.ReadStream: should error on invalid seek within memory",
+    "tests/io_test.zig:74": "io.ReadStream: should read and seek properly within a unbuffered file"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/jpeg/JFIFHeader.zig:29"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "seekTo",
+   "where": "src/io.zig:123",
+   "recv": "WriteStream",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/io_test.zig:243",
+    "tests/io_test.zig:276",
+    "tests/io_test.zig:321"
+   ],
+   "callers": [
+    "io.WriteStream: should write property within a file with a large buffer",
+    "io.WriteStream: should write property within a file with a small buffer",
+    "io.WriteStream: should write property within memory"
+   ],
+   "site_callers": {
+    "tests/io_test.zig:243": "io.WriteStream: should write property within memory",
+    "tests/io_test.zig:276": "io.WriteStream: should write property within a file with a small buffer",
+    "tests/io_test.zig:321": "io.WriteStream: should write property within a file with a large buffer"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/jpeg/JFIFHeader.zig:29"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "setHuffmanTable",
+   "where": "src/formats/jpeg/huffman.zig:117",
+   "recv": "Reader",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/jpeg/Scan.zig:191",
+    "src/formats/jpeg/Scan.zig:204",
+    "src/formats/jpeg/Scan.zig:302",
+    "src/formats/jpeg/Scan.zig:312"
+   ],
+   "callers": [
+    "decodeBlockBaseline",
+    "decodeBlockProgressive"
+   ],
+   "site_callers": {
+    "src/formats/jpeg/Scan.zig:191": "decodeBlockProgressive",
+    "src/formats/jpeg/Scan.zig:204": "decodeBlockProgressive",
+    "src/formats/jpeg/Scan.zig:302": "decodeBlockBaseline",
+    "src/formats/jpeg/Scan.zig:312": "decodeBlockBaseline"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "bitLength",
+   "where": "src/compressions/deflate/huffman_encoder.zig:97",
+   "recv": "HuffmanEncoder",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate/BlockWriter.zig:183",
+    "src/compressions/deflate/BlockWriter.zig:188",
+    "src/compressions/deflate/BlockWriter.zig:189",
+    "src/compressions/deflate/BlockWriter.zig:201",
+    "src/compressions/deflate/BlockWriter.zig:202",
+    "src/compressions/deflate/huffman_encoder.zig:389"
+   ],
+   "callers": [
+    "dynamicSize",
+    "fixedSize",
+    "generate a Huffman code from an array of frequencies"
+   ],
+   "site_callers": {
+    "src/compressions/deflate/BlockWriter.zig:183": "dynamicSize",
+    "src/compressions/deflate/BlockWriter.zig:188": "dynamicSize",
+    "src/compressions/deflate/BlockWriter.zig:189": "dynamicSize",
+    "src/compressions/deflate/BlockWriter.zig:201": "fixedSize",
+    "src/compressions/deflate/BlockWriter.zig:202": "fixedSize",
+    "src/compressions/deflate/huffman_encoder.zig:389": "generate a Huffman code from an array of frequencies"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "toUnmanaged",
+   "where": "src/Image/Managed.zig:168",
+   "recv": "Managed",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/image_test.zig:735"
+   ],
+   "callers": [
+    "Managed to Image"
+   ],
+   "site_callers": {
+    "tests/image_test.zig:735": "Managed to Image"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:131",
+    "src/Image/Managed.zig:136",
+    "src/Image/Managed.zig:142",
+    "src/Image/Managed.zig:93"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "getPaletteIndex",
+   "where": "src/OctTreeQuantizer.zig:40",
+   "recv": "OctTreeQuantizer",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/PixelFormatConverter.zig:1160",
+    "src/PixelFormatConverter.zig:1195",
+    "src/PixelFormatConverter.zig:1467",
+    "src/PixelFormatConverter.zig:972",
+    "tests/octree_quantizer_test.zig:25",
+    "tests/octree_quantizer_test.zig:26",
+    "tests/octree_quantizer_test.zig:27",
+    "tests/octree_quantizer_test.zig:55",
+    "tests/octree_quantizer_test.zig:62"
+   ],
+   "callers": [
+    "Build a oct tree with 32-bit RGBA bitmap",
+    "Build the oct tree with 3 colors",
+    "convert"
+   ],
+   "site_callers": {
+    "src/PixelFormatConverter.zig:1160": "convert",
+    "src/PixelFormatConverter.zig:1195": "convert",
+    "src/PixelFormatConverter.zig:1467": "convert",
+    "src/PixelFormatConverter.zig:972": "convert",
+    "tests/octree_quantizer_test.zig:25": "Build the oct tree with 3 colors",
+    "tests/octree_quantizer_test.zig:26": "Build the oct tree with 3 colors",
+    "tests/octree_quantizer_test.zig:27": "Build the oct tree with 3 colors",
+    "tests/octree_quantizer_test.zig:55": "Build a oct tree with 32-bit RGBA bitmap",
+    "tests/octree_quantizer_test.zig:62": "Build a oct tree with 32-bit RGBA bitmap"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "getPaletteIndex",
+   "where": "src/OctTreeQuantizer.zig:144",
+   "recv": "Node",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/OctTreeQuantizer.zig:152",
+    "src/OctTreeQuantizer.zig:156",
+    "src/OctTreeQuantizer.zig:41"
+   ],
+   "callers": [
+    "getPaletteIndex"
+   ],
+   "site_callers": {
+    "src/OctTreeQuantizer.zig:152": "getPaletteIndex",
+    "src/OctTreeQuantizer.zig:156": "getPaletteIndex",
+    "src/OctTreeQuantizer.zig:41": "getPaletteIndex"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "info",
+   "where": "src/pixel_format.zig:59",
+   "recv": "PixelFormat",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/pixel_format.zig:101",
+    "src/pixel_format.zig:111",
+    "src/pixel_format.zig:71",
+    "src/pixel_format.zig:88",
+    "src/pixel_format.zig:93"
+   ],
+   "callers": [
+    "bitsPerChannel",
+    "channelCount",
+    "isIndexed",
+    "pixelStride"
+   ],
+   "site_callers": {
+    "src/pixel_format.zig:101": "bitsPerChannel",
+    "src/pixel_format.zig:111": "channelCount",
+    "src/pixel_format.zig:71": "isIndexed",
+    "src/pixel_format.zig:88": "pixelStride",
+    "src/pixel_format.zig:93": "pixelStride"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:23",
+    "src/color.zig:24",
+    "src/pixel_format.zig:83",
+    "src/simd.zig:58",
+    "src/simd.zig:59",
+    "src/simd.zig:66",
+    "src/simd.zig:67"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "processDataRow",
+   "where": "src/formats/png/reader.zig:653",
+   "recv": "ReaderProcessor",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/reader.zig:604"
+   ],
+   "callers": [
+    "callRowProcessors"
+   ],
+   "site_callers": {
+    "src/formats/png/reader.zig:604": "callRowProcessors"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png/reader.zig:717",
+    "src/formats/png/reader.zig:860",
+    "src/formats/png/reader.zig:880",
+    "tests/formats/png_test.zig:154",
+    "tests/formats/png_test.zig:167"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "processDataRow",
+   "where": "src/formats/png/reader.zig:775",
+   "recv": "TrnsProcessor",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/formats/png_test.zig:168"
+   ],
+   "callers": [
+    "processDataRow"
+   ],
+   "site_callers": {
+    "tests/formats/png_test.zig:168": "processDataRow"
+   },
+   "dispatch_sites": [
+    "src/formats/png/reader.zig:681"
+   ],
+   "decl_sites": [
+    "src/formats/png/reader.zig:653",
+    "src/formats/png/reader.zig:717",
+    "src/formats/png/reader.zig:860",
+    "src/formats/png/reader.zig:880",
+    "tests/formats/png_test.zig:154",
+    "tests/formats/png_test.zig:167"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "getPalette",
+   "where": "src/color.zig:1295",
+   "recv": "PixelStorage",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/Image/Editor.zig:34",
+    "src/Image/Editor.zig:37",
+    "src/formats/gif.zig:1253",
+    "src/formats/gif.zig:1516",
+    "src/formats/gif.zig:263",
+    "src/formats/png/reader.zig:326"
+   ],
+   "callers": [
+    "crop",
+    "readAllData",
+    "writeHeader",
+    "writeImage",
+    "writeImageBlock"
+   ],
+   "site_callers": {
+    "src/Image/Editor.zig:34": "crop",
+    "src/Image/Editor.zig:37": "crop",
+    "src/formats/gif.zig:1253": "writeHeader",
+    "src/formats/gif.zig:1516": "writeImageBlock",
+    "src/formats/gif.zig:263": "writeImage",
+    "src/formats/png/reader.zig:326": "readAllData"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLabAlpha",
+   "where": "src/color.zig:1890",
+   "recv": "CIELCHabAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:1364"
+   ],
+   "callers": [
+    "Convert from CIELCh(ab) with alpha to CIE Lab with alpha"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:1364": "Convert from CIELCh(ab) with alpha to CIE Lab with alpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1825",
+    "src/color.zig:2659",
+    "src/color.zig:2663"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLabAlpha",
+   "where": "src/color.zig:2654",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:839"
+   ],
+   "callers": [
+    "Convert a sRGB color to CIELab with alpha"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:839": "Convert a sRGB color to CIELab with alpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1825",
+    "src/color.zig:2659",
+    "src/color.zig:2663"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromMemory",
+   "where": "src/Image.zig:188",
+   "recv": "Image",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/formats/bmp_test.zig:332",
+    "tests/formats/jpeg_test.zig:351",
+    "tests/image_test.zig:207",
+    "tests/octree_quantizer_test.zig:38"
+   ],
+   "callers": [
+    "Build a oct tree with 32-bit RGBA bitmap",
+    "Should detect Memory BMP properly",
+    "Write and read a 24-bit bitmap with padded rows",
+    "encodeDecode"
+   ],
+   "site_callers": {
+    "tests/formats/bmp_test.zig:332": "Write and read a 24-bit bitmap with padded rows",
+    "tests/formats/jpeg_test.zig:351": "encodeDecode",
+    "tests/image_test.zig:207": "Should detect Memory BMP properly",
+    "tests/octree_quantizer_test.zig:38": "Build a oct tree with 32-bit RGBA bitmap"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:65",
+    "src/Image/Managed.zig:66"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "resize",
+   "where": "src/utils.zig:11",
+   "recv": "FixedStorage",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/gif.zig:379",
+    "src/formats/gif.zig:593",
+    "src/formats/gif.zig:625",
+    "src/formats/gif.zig:669",
+    "src/formats/gif.zig:700",
+    "src/formats/iff.zig:225",
+    "src/formats/iff.zig:469",
+    "src/formats/iff.zig:488",
+    "src/formats/ras.zig:144",
+    "src/formats/tga.zig:761",
+    "src/formats/tga.zig:925",
+    "src/formats/tiff.zig:105",
+    "src/formats/tiff.zig:120",
+    "src/formats/tiff.zig:48",
+    "src/formats/tiff.zig:76"
+   ],
+   "callers": [
+    "decodeBitmap",
+    "decodeCMAPChunk",
+    "extendEhbPalette",
+    "read",
+    "readImageDescriptorAndData",
+    "readPalette",
+    "readSpecialPurposeBlock",
+    "reduceHamPalette",
+    "writeImage"
+   ],
+   "site_callers": {
+    "src/formats/gif.zig:379": "read",
+    "src/formats/gif.zig:593": "readSpecialPurposeBlock",
+    "src/formats/gif.zig:625": "readSpecialPurposeBlock",
+    "src/formats/gif.zig:669": "readImageDescriptorAndData",
+    "src/formats/gif.zig:700": "readImageDescriptorAndData",
+    "src/formats/iff.zig:225": "extendEhbPalette",
+    "src/formats/iff.zig:469": "decodeCMAPChunk",
+    "src/formats/iff.zig:488": "reduceHamPalette",
+    "src/formats/ras.zig:144": "readPalette",
+    "src/formats/tga.zig:761": "writeImage",
+    "src/formats/tga.zig:925": "read",
+    "src/formats/tiff.zig:105": "decodeBitmap",
+    "src/formats/tiff.zig:120": "decodeBitmap",
+    "src/formats/tiff.zig:48": "decodeBitmap",
+    "src/formats/tiff.zig:76": "decodeBitmap"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png/reader.zig:996"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromLabAlpha",
+   "where": "src/color.zig:1879",
+   "recv": "CIELCHabAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:1829"
+   ],
+   "callers": [
+    "toLCHabAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:1829": "toLCHabAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2659"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromLabAlpha",
+   "where": "src/color.zig:2639",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:885",
+    "tests/color_test.zig:895"
+   ],
+   "callers": [
+    "Convert a CIELab color to linear sRGB with alpha"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:885": "Convert a CIELab color to linear sRGB with alpha",
+    "tests/color_test.zig:895": "Convert a CIELab color to linear sRGB with alpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2659"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "factor",
+   "where": "src/color.zig:1767",
+   "recv": "CIELab",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:1715",
+    "src/color.zig:1716",
+    "src/color.zig:1717"
+   ],
+   "callers": [
+    "fromXYZPrecomputedWhitePoint"
+   ],
+   "site_callers": {
+    "src/color.zig:1715": "fromXYZPrecomputedWhitePoint",
+    "src/color.zig:1716": "fromXYZPrecomputedWhitePoint",
+    "src/color.zig:1717": "fromXYZPrecomputedWhitePoint"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLCHab",
+   "where": "src/color.zig:1763",
+   "recv": "CIELab",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:1330"
+   ],
+   "callers": [
+    "Convert from CIE Lab to CIE LCh(ab)"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:1330": "Convert from CIE Lab to CIE LCh(ab)"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2635",
+    "src/color.zig:2636"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLCHab",
+   "where": "src/color.zig:1901",
+   "recv": "CIELCHabAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:1891"
+   ],
+   "callers": [
+    "toLabAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:1891": "toLabAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1763",
+    "src/color.zig:2635",
+    "src/color.zig:2636"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "channelCount",
+   "where": "src/formats/png/types.zig:49",
+   "recv": "ColorType",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/types.zig:151"
+   ],
+   "callers": [
+    "channelCount"
+   ],
+   "site_callers": {
+    "src/formats/png/types.zig:151": "channelCount"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "channelCount",
+   "where": "src/formats/png/types.zig:150",
+   "recv": "HeaderData",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/reader.zig:304",
+    "src/formats/png/types.zig:155"
+   ],
+   "callers": [
+    "pixelBits",
+    "readAllData"
+   ],
+   "site_callers": {
+    "src/formats/png/reader.zig:304": "readAllData",
+    "src/formats/png/types.zig:155": "pixelBits"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "channelCount",
+   "where": "src/pixel_format.zig:105",
+   "recv": "PixelFormat",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/reader.zig:475"
+   ],
+   "callers": [
+    "readAllData"
+   ],
+   "site_callers": {
+    "src/formats/png/reader.zig:475": "readAllData"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "toOklabAlpha",
+   "where": "src/color.zig:2309",
+   "recv": "Oklab",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2305"
+   ],
+   "callers": [
+    "toXYZ"
+   ],
+   "site_callers": {
+    "src/color.zig:2305": "toXYZ"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "toOklabAlpha",
+   "where": "src/color.zig:2774",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2791",
+    "tests/color_test.zig:1735"
+   ],
+   "callers": [
+    "Convert linear sRGB with alpha to Oklab with alpha",
+    "toOkLChAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2791": "toOkLChAlpha",
+    "tests/color_test.zig:1735": "Convert linear sRGB with alpha to Oklab with alpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "premultipliedAlpha",
+   "where": "src/color.zig:474",
+   "recv": "ToMethods",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/OctTreeQuantizer.zig:79",
+    "src/PixelFormatConverter.zig:884",
+    "tests/color_test.zig:17",
+    "tests/color_test.zig:22",
+    "tests/color_test.zig:8"
+   ],
+   "callers": [
+    "Convert color to premultipled alpha",
+    "anyColorToRgb24",
+    "rgbaToRgb"
+   ],
+   "site_callers": {
+    "src/OctTreeQuantizer.zig:79": "anyColorToRgb24",
+    "src/PixelFormatConverter.zig:884": "rgbaToRgb",
+    "tests/color_test.zig:17": "Convert color to premultipled alpha",
+    "tests/color_test.zig:22": "Convert color to premultipled alpha",
+    "tests/color_test.zig:8": "Convert color to premultipled alpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:868"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLuv",
+   "where": "src/color.zig:2036",
+   "recv": "CIELuvAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2026",
+    "src/color.zig:2100"
+   ],
+   "callers": [
+    "fromLuvAlpha",
+    "toXYZAlphaPrecomputedWhitePoint"
+   ],
+   "site_callers": {
+    "src/color.zig:2026": "toXYZAlphaPrecomputedWhitePoint",
+    "src/color.zig:2100": "fromLuvAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1988"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLuv",
+   "where": "src/color.zig:2082",
+   "recv": "CIELCHuv",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2111",
+    "src/color.zig:2685",
+    "tests/color_test.zig:1582"
+   ],
+   "callers": [
+    "Convert from CIE LCh(uv) to CIE Luv",
+    "fromLCHuv",
+    "toLuvAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2111": "toLuvAlpha",
+    "src/color.zig:2685": "fromLCHuv",
+    "tests/color_test.zig:1582": "Convert from CIE LCh(uv) to CIE Luv"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1988"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLuv",
+   "where": "src/color.zig:2680",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2689",
+    "tests/color_test.zig:1376"
+   ],
+   "callers": [
+    "Convert a sRGB RGBA to CIELuv",
+    "toLCHuv"
+   ],
+   "site_callers": {
+    "src/color.zig:2689": "toLCHuv",
+    "tests/color_test.zig:1376": "Convert a sRGB RGBA to CIELuv"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1988"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "getEndPos",
+   "where": "src/io.zig:89",
+   "recv": "ReadStream",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/iff.zig:315",
+    "src/formats/pcx.zig:516",
+    "src/formats/sgi.zig:155",
+    "src/formats/tga.zig:354",
+    "src/formats/tga.zig:669",
+    "src/formats/tga.zig:891",
+    "tests/io_test.zig:155",
+    "tests/io_test.zig:197",
+    "tests/io_test.zig:33",
+    "tests/io_test.zig:89"
+   ],
+   "callers": [
+    "decodeChunks",
+    "encode",
+    "formatDetect",
+    "io.ReadStream: should read and seek properly within a file with a large buffer",
+    "io.ReadStream: should read and seek properly within a file with a small buffer",
+    "io.ReadStream: should read and seek properly within a unbuffered file",
+    "io.ReadStream: should read and seek properly within memory",
+    "read",
+    "uncompressBitmap"
+   ],
+   "site_callers": {
+    "src/formats/iff.zig:315": "decodeChunks",
+    "src/formats/pcx.zig:516": "read",
+    "src/formats/sgi.zig:155": "uncompressBitmap",
+    "src/formats/tga.zig:354": "encode",
+    "src/formats/tga.zig:669": "formatDetect",
+    "src/formats/tga.zig:891": "read",
+    "tests/io_test.zig:155": "io.ReadStream: should read and seek properly within a file with a small buffer",
+    "tests/io_test.zig:197": "io.ReadStream: should read and seek properly within a file with a large buffer",
+    "tests/io_test.zig:33": "io.ReadStream: should read and seek properly within memory",
+    "tests/io_test.zig:89": "io.ReadStream: should read and seek properly within a unbuffered file"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "makePalette",
+   "where": "src/OctTreeQuantizer.zig:44",
+   "recv": "OctTreeQuantizer",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/PixelFormatConverter.zig:1154",
+    "src/PixelFormatConverter.zig:1189",
+    "src/PixelFormatConverter.zig:1463",
+    "src/PixelFormatConverter.zig:968",
+    "tests/octree_quantizer_test.zig:21",
+    "tests/octree_quantizer_test.zig:51"
+   ],
+   "callers": [
+    "Build a oct tree with 32-bit RGBA bitmap",
+    "Build the oct tree with 3 colors",
+    "convert"
+   ],
+   "site_callers": {
+    "src/PixelFormatConverter.zig:1154": "convert",
+    "src/PixelFormatConverter.zig:1189": "convert",
+    "src/PixelFormatConverter.zig:1463": "convert",
+    "src/PixelFormatConverter.zig:968": "convert",
+    "tests/octree_quantizer_test.zig:21": "Build the oct tree with 3 colors",
+    "tests/octree_quantizer_test.zig:51": "Build a oct tree with 32-bit RGBA bitmap"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "makePalette",
+   "where": "src/OctTreeQuantizer.zig:179",
+   "recv": "Node",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/OctTreeQuantizer.zig:192",
+    "src/OctTreeQuantizer.zig:65"
+   ],
+   "callers": [
+    "makePalette"
+   ],
+   "site_callers": {
+    "src/OctTreeQuantizer.zig:192": "makePalette",
+    "src/OctTreeQuantizer.zig:65": "makePalette"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "storedBlock",
+   "where": "src/compressions/deflate/BlockWriter.zig:378",
+   "recv": "BlockWriter",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate.zig:281",
+    "src/compressions/deflate/BlockWriter.zig:363"
+   ],
+   "callers": [
+    "flushTokens",
+    "write"
+   ],
+   "site_callers": {
+    "src/compressions/deflate.zig:281": "flushTokens",
+    "src/compressions/deflate/BlockWriter.zig:363": "write"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:498",
+    "src/compressions/deflate.zig:512",
+    "src/compressions/deflate/BlockWriter.zig:417",
+    "src/compressions/deflate/BlockWriter.zig:552"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "compress",
+   "where": "src/compressions/deflate.zig:308",
+   "recv": "Deflate",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate.zig:364",
+    "src/compressions/deflate.zig:371",
+    "src/compressions/deflate.zig:380"
+   ],
+   "callers": [
+    "drain"
+   ],
+   "site_callers": {
+    "src/compressions/deflate.zig:364": "drain",
+    "src/compressions/deflate.zig:371": "drain",
+    "src/compressions/deflate.zig:380": "drain"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:349",
+    "src/compressions/deflate.zig:426",
+    "src/compressions/deflate.zig:428",
+    "src/compressions/deflate.zig:445",
+    "src/compressions/deflate.zig:447",
+    "src/compressions/deflate.zig:520",
+    "src/compressions/deflate.zig:539",
+    "src/compressions/deflate.zig:56",
+    "src/compressions/deflate.zig:58"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "readTagData",
+   "where": "src/formats/tiff/types.zig:255",
+   "recv": "TagField",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/tiff.zig:109",
+    "src/formats/tiff.zig:71",
+    "src/formats/tiff.zig:83",
+    "src/formats/tiff.zig:86"
+   ],
+   "callers": [
+    "decodeBitmap"
+   ],
+   "site_callers": {
+    "src/formats/tiff.zig:109": "decodeBitmap",
+    "src/formats/tiff.zig:71": "decodeBitmap",
+    "src/formats/tiff.zig:83": "decodeBitmap",
+    "src/formats/tiff.zig:86": "decodeBitmap"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "initMatch",
+   "where": "src/compressions/deflate/Token.zig:42",
+   "recv": "Token",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate.zig:259",
+    "src/compressions/deflate/Token.zig:284",
+    "src/compressions/deflate/Token.zig:289",
+    "src/compressions/deflate/Token.zig:294",
+    "src/compressions/deflate/Token.zig:299",
+    "src/compressions/deflate/Token.zig:306",
+    "src/compressions/deflate/Token.zig:311"
+   ],
+   "callers": [
+    "MatchDistance",
+    "MatchLength",
+    "findMatch"
+   ],
+   "site_callers": {
+    "src/compressions/deflate.zig:259": "findMatch",
+    "src/compressions/deflate/Token.zig:284": "MatchLength",
+    "src/compressions/deflate/Token.zig:289": "MatchLength",
+    "src/compressions/deflate/Token.zig:294": "MatchLength",
+    "src/compressions/deflate/Token.zig:299": "MatchLength",
+    "src/compressions/deflate/Token.zig:306": "MatchDistance",
+    "src/compressions/deflate/Token.zig:311": "MatchDistance"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "processor",
+   "where": "src/formats/png/InfoProcessor.zig:28",
+   "recv": "InfoProcessor",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/reader.zig:964"
+   ],
+   "callers": [
+    "getWithTempAllocator"
+   ],
+   "site_callers": {
+    "src/formats/png/reader.zig:964": "getWithTempAllocator"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png/reader.zig:854",
+    "src/formats/png/reader.zig:950",
+    "src/formats/png/reader.zig:987",
+    "src/formats/png/reader.zig:988"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "processor",
+   "where": "src/formats/png/reader.zig:711",
+   "recv": "TrnsProcessor",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/reader.zig:964"
+   ],
+   "callers": [
+    "getWithTempAllocator"
+   ],
+   "site_callers": {
+    "src/formats/png/reader.zig:964": "getWithTempAllocator"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png/reader.zig:854",
+    "src/formats/png/reader.zig:950",
+    "src/formats/png/reader.zig:987",
+    "src/formats/png/reader.zig:988"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "asConstBytes",
+   "where": "src/color.zig:1374",
+   "recv": "PixelStorage",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/Image.zig:235",
+    "src/Image.zig:246",
+    "src/formats/farbfeld.zig:109",
+    "src/formats/png/filtering.zig:111",
+    "src/formats/png/filtering.zig:116",
+    "src/formats/png/filtering.zig:87",
+    "src/formats/tga.zig:1242"
+   ],
+   "callers": [
+    "dupe",
+    "fillScanline",
+    "write",
+    "writePixels"
+   ],
+   "site_callers": {
+    "src/Image.zig:235": "dupe",
+    "src/Image.zig:246": "dupe",
+    "src/formats/farbfeld.zig:109": "write",
+    "src/formats/png/filtering.zig:111": "fillScanline",
+    "src/formats/png/filtering.zig:116": "fillScanline",
+    "src/formats/png/filtering.zig:87": "fillScanline",
+    "src/formats/tga.zig:1242": "writePixels"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "reset",
+   "where": "src/compressions/deflate.zig:413",
+   "recv": "Tokens",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate.zig:289"
+   ],
+   "callers": [
+    "flushTokens"
+   ],
+   "site_callers": {
+    "src/compressions/deflate.zig:289": "flushTokens"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "average",
+   "where": "src/formats/png/filtering.zig:176",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/filtering.zig:151",
+    "src/formats/png/filtering.zig:70"
+   ],
+   "callers": [
+    "filter",
+    "filterChoiceHeuristic"
+   ],
+   "site_callers": {
+    "src/formats/png/filtering.zig:151": "filterChoiceHeuristic",
+    "src/formats/png/filtering.zig:70": "filter"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png/filtering.zig:13",
+    "src/formats/png/filtering.zig:135",
+    "src/formats/png/types.zig:81"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "lookahead",
+   "where": "src/compressions/deflate/SlidingWindow.zig:48",
+   "recv": "SlidingWindow",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate/SlidingWindow.zig:150",
+    "src/compressions/deflate/SlidingWindow.zig:158",
+    "src/compressions/deflate/SlidingWindow.zig:58"
+   ],
+   "callers": [
+    "activeLookahead",
+    "slide"
+   ],
+   "site_callers": {
+    "src/compressions/deflate/SlidingWindow.zig:150": "slide",
+    "src/compressions/deflate/SlidingWindow.zig:158": "slide",
+    "src/compressions/deflate/SlidingWindow.zig:58": "activeLookahead"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "imageByteSize",
+   "where": "src/Image.zig:271",
+   "recv": "Image",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/Image.zig:267",
+    "tests/image_test.zig:633"
+   ],
+   "callers": [
+    "Should return a valid byte size with imageByteSize()",
+    "rowByteSize"
+   ],
+   "site_callers": {
+    "src/Image.zig:267": "rowByteSize",
+    "tests/image_test.zig:633": "Should return a valid byte size with imageByteSize()"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:116",
+    "src/Image/Managed.zig:120"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "readMagnitudeCoded",
+   "where": "src/formats/jpeg/huffman.zig:211",
+   "recv": "Reader",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/jpeg/Scan.zig:195",
+    "src/formats/jpeg/Scan.zig:223",
+    "src/formats/jpeg/Scan.zig:305",
+    "src/formats/jpeg/Scan.zig:328"
+   ],
+   "callers": [
+    "decodeBlockBaseline",
+    "decodeBlockProgressive"
+   ],
+   "site_callers": {
+    "src/formats/jpeg/Scan.zig:195": "decodeBlockProgressive",
+    "src/formats/jpeg/Scan.zig:223": "decodeBlockProgressive",
+    "src/formats/jpeg/Scan.zig:305": "decodeBlockBaseline",
+    "src/formats/jpeg/Scan.zig:328": "decodeBlockBaseline"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "generate",
+   "where": "src/compressions/deflate/huffman_encoder.zig:62",
+   "recv": "HuffmanEncoder",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate/BlockWriter.zig:346",
+    "src/compressions/deflate/BlockWriter.zig:475",
+    "src/compressions/deflate/BlockWriter.zig:476",
+    "src/compressions/deflate/huffman_encoder.zig:346",
+    "src/compressions/deflate/huffman_encoder.zig:387"
+   ],
+   "callers": [
+    "generate a Huffman code from an array of frequencies",
+    "huffmanDistanceEncoder",
+    "indexTokens",
+    "write"
+   ],
+   "site_callers": {
+    "src/compressions/deflate/BlockWriter.zig:346": "write",
+    "src/compressions/deflate/BlockWriter.zig:475": "indexTokens",
+    "src/compressions/deflate/BlockWriter.zig:476": "indexTokens",
+    "src/compressions/deflate/huffman_encoder.zig:346": "huffmanDistanceEncoder",
+    "src/compressions/deflate/huffman_encoder.zig:387": "generate a Huffman code from an array of frequencies"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate/BlockWriter.zig:406",
+    "src/compressions/deflate/BlockWriter.zig:527",
+    "src/compressions/deflate/BlockWriter.zig:541"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "flipVertically",
+   "where": "src/Image.zig:352",
+   "recv": "Image",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/image_editor_test.zig:24"
+   ],
+   "callers": [
+    "Flip image vertically"
+   ],
+   "site_callers": {
+    "tests/image_editor_test.zig:24": "Flip image vertically"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:153",
+    "src/Image/Managed.zig:154"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "flipVertically",
+   "where": "src/Image/Editor.zig:8",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/Image.zig:353"
+   ],
+   "callers": [
+    "flipVertically"
+   ],
+   "site_callers": {
+    "src/Image.zig:353": "flipVertically"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:153",
+    "src/Image/Managed.zig:154"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "bitsPerChannel",
+   "where": "src/pixel_format.zig:97",
+   "recv": "PixelFormat",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/PixelFormatConverter.zig:1153",
+    "src/PixelFormatConverter.zig:1188",
+    "src/PixelFormatConverter.zig:1462",
+    "src/PixelFormatConverter.zig:967",
+    "src/formats/png.zig:84",
+    "src/formats/png/filtering.zig:84"
+   ],
+   "callers": [
+    "convert",
+    "fillScanline",
+    "writeImage"
+   ],
+   "site_callers": {
+    "src/PixelFormatConverter.zig:1153": "convert",
+    "src/PixelFormatConverter.zig:1188": "convert",
+    "src/PixelFormatConverter.zig:1462": "convert",
+    "src/PixelFormatConverter.zig:967": "convert",
+    "src/formats/png.zig:84": "writeImage",
+    "src/formats/png/filtering.zig:84": "fillScanline"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "toGamma",
+   "where": "src/color.zig:2542",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:1619",
+    "tests/color_test.zig:1653",
+    "tests/color_test.zig:1911",
+    "tests/color_test.zig:1937"
+   ],
+   "callers": [
+    "Convert OkLCh to gamma sRGB",
+    "Convert OkLCh with alpha to gamma sRGB with alpha",
+    "Convert a HSLuv color to gamma sRGB color",
+    "Convert a HSLuv with alpha color to gamma sRGB color with alpha"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:1619": "Convert a HSLuv color to gamma sRGB color",
+    "tests/color_test.zig:1653": "Convert a HSLuv with alpha color to gamma sRGB color with alpha",
+    "tests/color_test.zig:1911": "Convert OkLCh to gamma sRGB",
+    "tests/color_test.zig:1937": "Convert OkLCh with alpha to gamma sRGB with alpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:3302",
+    "src/color.zig:3314",
+    "src/color.zig:3326",
+    "src/color.zig:3338",
+    "src/color.zig:3352",
+    "src/color.zig:3363",
+    "src/color.zig:3374",
+    "src/color.zig:3387",
+    "src/color.zig:3398",
+    "src/color.zig:3409",
+    "src/color.zig:3420"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toGamma",
+   "where": "src/color.zig:3168",
+   "recv": "NonLinearGammaTransferFunctions",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:3302",
+    "src/color.zig:3314",
+    "src/color.zig:3326",
+    "src/color.zig:3338",
+    "src/color.zig:3352",
+    "src/color.zig:3363",
+    "src/color.zig:3374",
+    "src/color.zig:3387",
+    "src/color.zig:3398",
+    "src/color.zig:3409",
+    "src/color.zig:3420"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toGamma",
+   "where": "src/color.zig:3196",
+   "recv": "CurveGammaTransferFunctions",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:3302",
+    "src/color.zig:3314",
+    "src/color.zig:3326",
+    "src/color.zig:3338",
+    "src/color.zig:3352",
+    "src/color.zig:3363",
+    "src/color.zig:3374",
+    "src/color.zig:3387",
+    "src/color.zig:3398",
+    "src/color.zig:3409",
+    "src/color.zig:3420"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromXYZAlpha",
+   "where": "src/color.zig:1786",
+   "recv": "CIELabAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2655"
+   ],
+   "callers": [
+    "toLabAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2655": "toLabAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2006"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromXYZAlpha",
+   "where": "src/color.zig:2006",
+   "recv": "CIELuvAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2707"
+   ],
+   "callers": [
+    "toLuvAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2707": "toLuvAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1786"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromXYZAlpha",
+   "where": "src/color.zig:2348",
+   "recv": "OklabAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2300",
+    "src/color.zig:2775",
+    "src/color.zig:3022",
+    "src/color.zig:3058",
+    "tests/color_test.zig:1699"
+   ],
+   "callers": [
+    "Convert CIE XYZA to Oklab Alpha",
+    "fromXYZ",
+    "sliceToOklabAlphaCopy",
+    "sliceToOklabAlphaInPlace",
+    "toOklabAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2300": "fromXYZ",
+    "src/color.zig:2775": "toOklabAlpha",
+    "src/color.zig:3022": "sliceToOklabAlphaInPlace",
+    "src/color.zig:3058": "sliceToOklabAlphaCopy",
+    "tests/color_test.zig:1699": "Convert CIE XYZA to Oklab Alpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1786",
+    "src/color.zig:2006"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromXYZAlpha",
+   "where": "src/color.zig:2601",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2642",
+    "src/color.zig:2694",
+    "src/color.zig:2762"
+   ],
+   "callers": [
+    "fromLabAlpha",
+    "fromLuvAlpha",
+    "fromOkLabAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2642": "fromLabAlpha",
+    "src/color.zig:2694": "fromLuvAlpha",
+    "src/color.zig:2762": "fromOkLabAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:1786",
+    "src/color.zig:2006"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "paeth",
+   "where": "src/formats/png/filtering.zig:180",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/filtering.zig:152",
+    "src/formats/png/filtering.zig:71"
+   ],
+   "callers": [
+    "filter",
+    "filterChoiceHeuristic"
+   ],
+   "site_callers": {
+    "src/formats/png/filtering.zig:152": "filterChoiceHeuristic",
+    "src/formats/png/filtering.zig:71": "filter"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png/filtering.zig:135",
+    "src/formats/png/filtering.zig:14",
+    "src/formats/png/types.zig:82"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLinear",
+   "where": "src/color.zig:2563",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:1638",
+    "tests/color_test.zig:1672",
+    "tests/color_test.zig:1922",
+    "tests/color_test.zig:1949"
+   ],
+   "callers": [
+    "Convert a gamma sRGB color to HSLuv",
+    "Convert a gamma sRGB color with alpha to HSLuv with alpha",
+    "Convert gamma sRGB to OKLCh",
+    "Convert gamma sRGB with alpha to OKLCh with alpha"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:1638": "Convert a gamma sRGB color to HSLuv",
+    "tests/color_test.zig:1672": "Convert a gamma sRGB color with alpha to HSLuv with alpha",
+    "tests/color_test.zig:1922": "Convert gamma sRGB to OKLCh",
+    "tests/color_test.zig:1949": "Convert gamma sRGB with alpha to OKLCh with alpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:3304",
+    "src/color.zig:3316",
+    "src/color.zig:3328",
+    "src/color.zig:3340",
+    "src/color.zig:3354",
+    "src/color.zig:3365",
+    "src/color.zig:3376",
+    "src/color.zig:3389",
+    "src/color.zig:3400",
+    "src/color.zig:3411",
+    "src/color.zig:3422"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLinear",
+   "where": "src/color.zig:3180",
+   "recv": "NonLinearGammaTransferFunctions",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:3304",
+    "src/color.zig:3316",
+    "src/color.zig:3328",
+    "src/color.zig:3340",
+    "src/color.zig:3354",
+    "src/color.zig:3365",
+    "src/color.zig:3376",
+    "src/color.zig:3389",
+    "src/color.zig:3400",
+    "src/color.zig:3411",
+    "src/color.zig:3422"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLinear",
+   "where": "src/color.zig:3204",
+   "recv": "CurveGammaTransferFunctions",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:3304",
+    "src/color.zig:3316",
+    "src/color.zig:3328",
+    "src/color.zig:3340",
+    "src/color.zig:3354",
+    "src/color.zig:3365",
+    "src/color.zig:3376",
+    "src/color.zig:3389",
+    "src/color.zig:3400",
+    "src/color.zig:3411",
+    "src/color.zig:3422"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "readCode",
+   "where": "src/formats/jpeg/huffman.zig:183",
+   "recv": "Reader",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/jpeg/Scan.zig:193",
+    "src/formats/jpeg/Scan.zig:210",
+    "src/formats/jpeg/Scan.zig:248",
+    "src/formats/jpeg/Scan.zig:303",
+    "src/formats/jpeg/Scan.zig:315"
+   ],
+   "callers": [
+    "decodeBlockBaseline",
+    "decodeBlockProgressive"
+   ],
+   "site_callers": {
+    "src/formats/jpeg/Scan.zig:193": "decodeBlockProgressive",
+    "src/formats/jpeg/Scan.zig:210": "decodeBlockProgressive",
+    "src/formats/jpeg/Scan.zig:248": "decodeBlockProgressive",
+    "src/formats/jpeg/Scan.zig:303": "decodeBlockBaseline",
+    "src/formats/jpeg/Scan.zig:315": "decodeBlockBaseline"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "isIndexed",
+   "where": "src/color.zig:1284",
+   "recv": "PixelStorage",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/reader.zig:323"
+   ],
+   "callers": [
+    "readAllData"
+   ],
+   "site_callers": {
+    "src/formats/png/reader.zig:323": "readAllData"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png/reader.zig:867",
+    "src/formats/png/reader.zig:883"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "isIndexed",
+   "where": "src/pixel_format.zig:70",
+   "recv": "PixelFormat",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/Image/Editor.zig:33",
+    "src/formats/gif.zig:1252",
+    "src/formats/gif.zig:246",
+    "src/formats/gif.zig:282",
+    "src/formats/png.zig:113",
+    "src/formats/png/reader.zig:777",
+    "src/pixel_format.zig:106",
+    "src/pixel_format.zig:87",
+    "tests/formats/gif_test.zig:101",
+    "tests/formats/gif_test.zig:1078"
+   ],
+   "callers": [
+    "GIF writer roundtrip simple indexed8 image",
+    "channelCount",
+    "crop",
+    "doGifRoundtripTest",
+    "pixelStride",
+    "processDataRow",
+    "write",
+    "writeHeader",
+    "writeImage"
+   ],
+   "site_callers": {
+    "src/Image/Editor.zig:33": "crop",
+    "src/formats/gif.zig:1252": "writeHeader",
+    "src/formats/gif.zig:246": "writeImage",
+    "src/formats/gif.zig:282": "writeImage",
+    "src/formats/png.zig:113": "write",
+    "src/formats/png/reader.zig:777": "processDataRow",
+    "src/pixel_format.zig:106": "channelCount",
+    "src/pixel_format.zig:87": "pixelStride",
+    "tests/formats/gif_test.zig:101": "GIF writer roundtrip simple indexed8 image",
+    "tests/formats/gif_test.zig:1078": "doGifRoundtripTest"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png/reader.zig:867",
+    "src/formats/png/reader.zig:883"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromLuvAlpha",
+   "where": "src/color.zig:2099",
+   "recv": "CIELCHuvAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2049"
+   ],
+   "callers": [
+    "toLCHuvAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2049": "toLCHuvAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromLuvAlpha",
+   "where": "src/color.zig:2692",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2711",
+    "tests/color_test.zig:1409"
+   ],
+   "callers": [
+    "Conveert a CIELuvAlpha to linear sRGB RGBA",
+    "fromLCHuvAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2711": "fromLCHuvAlpha",
+    "tests/color_test.zig:1409": "Conveert a CIELuvAlpha to linear sRGB RGBA"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromLuv",
+   "where": "src/color.zig:2068",
+   "recv": "CIELCHuv",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:1992",
+    "src/color.zig:2100"
+   ],
+   "callers": [
+    "fromLuvAlpha",
+    "toLCHuv"
+   ],
+   "site_callers": {
+    "src/color.zig:1992": "toLCHuv",
+    "src/color.zig:2100": "fromLuvAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromLuv",
+   "where": "src/color.zig:2666",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2685",
+    "tests/color_test.zig:1387"
+   ],
+   "callers": [
+    "Conveert a CIELuv to linear sRGB RGBA",
+    "fromLCHuv"
+   ],
+   "site_callers": {
+    "src/color.zig:2685": "fromLCHuv",
+    "tests/color_test.zig:1387": "Conveert a CIELuv to linear sRGB RGBA"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "flushRLE",
+   "where": "src/formats/pcx.zig:117",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/pcx.zig:183",
+    "src/formats/pcx.zig:191",
+    "src/formats/pcx.zig:203",
+    "src/formats/pcx.zig:212",
+    "src/formats/pcx.zig:265",
+    "src/formats/pcx.zig:279"
+   ],
+   "callers": [
+    "encode",
+    "encodeByte",
+    "flush"
+   ],
+   "site_callers": {
+    "src/formats/pcx.zig:183": "encode",
+    "src/formats/pcx.zig:191": "encode",
+    "src/formats/pcx.zig:203": "encode",
+    "src/formats/pcx.zig:212": "encode",
+    "src/formats/pcx.zig:265": "encodeByte",
+    "src/formats/pcx.zig:279": "flush"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/tga.zig:318"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "flushRLE",
+   "where": "src/formats/tga.zig:318",
+   "recv": "RunLengthEncoderCommon",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/tga.zig:309"
+   ],
+   "callers": [
+    "flush"
+   ],
+   "site_callers": {
+    "src/formats/tga.zig:309": "flush"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "setIndexedPixel",
+   "where": "src/color.zig:1317",
+   "recv": "PixelStorage",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:575",
+    "tests/color_test.zig:586",
+    "tests/color_test.zig:597",
+    "tests/color_test.zig:608",
+    "tests/color_test.zig:619"
+   ],
+   "callers": [
+    "PixelStorage: set/get indexed pixels with indexed1",
+    "PixelStorage: set/get indexed pixels with indexed16",
+    "PixelStorage: set/get indexed pixels with indexed2",
+    "PixelStorage: set/get indexed pixels with indexed4",
+    "PixelStorage: set/get indexed pixels with indexed8"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:575": "PixelStorage: set/get indexed pixels with indexed1",
+    "tests/color_test.zig:586": "PixelStorage: set/get indexed pixels with indexed2",
+    "tests/color_test.zig:597": "PixelStorage: set/get indexed pixels with indexed4",
+    "tests/color_test.zig:608": "PixelStorage: set/get indexed pixels with indexed8",
+    "tests/color_test.zig:619": "PixelStorage: set/get indexed pixels with indexed16"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "pixelStride",
+   "where": "src/pixel_format.zig:86",
+   "recv": "PixelFormat",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/Image/Editor.zig:54",
+    "src/formats/png/filtering.zig:44",
+    "src/formats/png/reader.zig:25",
+    "src/formats/png/reader.zig:362",
+    "src/formats/tga.zig:1246",
+    "tests/pixel_format_test.zig:10",
+    "tests/pixel_format_test.zig:11",
+    "tests/pixel_format_test.zig:12",
+    "tests/pixel_format_test.zig:13",
+    "tests/pixel_format_test.zig:14",
+    "tests/pixel_format_test.zig:15",
+    "tests/pixel_format_test.zig:16",
+    "tests/pixel_format_test.zig:17",
+    "tests/pixel_format_test.zig:18",
+    "tests/pixel_format_test.zig:19",
+    "tests/pixel_format_test.zig:20",
+    "tests/pixel_format_test.zig:21",
+    "tests/pixel_format_test.zig:22",
+    "tests/pixel_format_test.zig:23",
+    "tests/pixel_format_test.zig:24",
+    "tests/pixel_format_test.zig:25",
+    "tests/pixel_format_test.zig:26",
+    "tests/pixel_format_test.zig:27",
+    "tests/pixel_format_test.zig:28",
+    "tests/pixel_format_test.zig:7",
+    "tests/pixel_format_test.zig:8",
+    "tests/pixel_format_test.zig:9"
+   ],
+   "callers": [
+    "PixelFormat should return the correct pixel stride",
+    "callChunkProcessors",
+    "crop",
+    "filter",
+    "readAllData",
+    "writePixels"
+   ],
+   "site_callers": {
+    "src/Image/Editor.zig:54": "crop",
+    "src/formats/png/filtering.zig:44": "filter",
+    "src/formats/png/reader.zig:25": "callChunkProcessors",
+    "src/formats/png/reader.zig:362": "readAllData",
+    "src/formats/tga.zig:1246": "writePixels",
+    "tests/pixel_format_test.zig:10": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:11": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:12": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:13": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:14": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:15": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:16": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:17": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:18": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:19": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:20": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:21": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:22": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:23": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:24": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:25": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:26": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:27": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:28": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:7": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:8": "PixelFormat should return the correct pixel stride",
+    "tests/pixel_format_test.zig:9": "PixelFormat should return the correct pixel stride"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "determinant",
+   "where": "src/math.zig:20",
+   "recv": "Matrix",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/math_test.zig:144",
+    "tests/math_test.zig:153",
+    "tests/math_test.zig:306",
+    "tests/math_test.zig:34"
+   ],
+   "callers": [
+    "2x2 matrix determinant",
+    "3x3 matrix determinant",
+    "4x4 matrix determinant"
+   ],
+   "site_callers": {
+    "tests/math_test.zig:144": "3x3 matrix determinant",
+    "tests/math_test.zig:153": "3x3 matrix determinant",
+    "tests/math_test.zig:306": "4x4 matrix determinant",
+    "tests/math_test.zig:34": "2x2 matrix determinant"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "call",
+   "where": "src/compressions/lzw.zig:433",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/lzw.zig:442"
+   ],
+   "callers": [
+    "Decoding a stream that never emits a clear code does not overflow next_code"
+   ],
+   "site_callers": {
+    "src/compressions/lzw.zig:442": "Decoding a stream that never emits a clear code does not overflow next_code"
+   },
+   "dispatch_sites": [
+    "src/compressions/lzw.zig:450"
+   ],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "clamp4",
+   "where": "src/math.zig:166",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2620",
+    "src/color.zig:2647",
+    "src/color.zig:2673",
+    "src/color.zig:2699",
+    "src/color.zig:2749",
+    "src/color.zig:2767"
+   ],
+   "callers": [
+    "fromLab",
+    "fromLabAlpha",
+    "fromLuv",
+    "fromLuvAlpha",
+    "fromOkLab",
+    "fromOkLabAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2620": "fromLab",
+    "src/color.zig:2647": "fromLabAlpha",
+    "src/color.zig:2673": "fromLuv",
+    "src/color.zig:2699": "fromLuvAlpha",
+    "src/color.zig:2749": "fromOkLab",
+    "src/color.zig:2767": "fromOkLabAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "processChunk",
+   "where": "src/formats/png/InfoProcessor.zig:38",
+   "recv": "InfoProcessor",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "src/formats/png/reader.zig:673"
+   ],
+   "decl_sites": [
+    "src/formats/png/InfoProcessor.zig:32",
+    "src/formats/png/reader.zig:645",
+    "src/formats/png/reader.zig:715",
+    "src/formats/png/reader.zig:858",
+    "src/formats/png/reader.zig:864",
+    "tests/formats/png_test.zig:152",
+    "tests/formats/png_test.zig:158"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "processChunk",
+   "where": "src/formats/png/reader.zig:645",
+   "recv": "ReaderProcessor",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/reader.zig:24"
+   ],
+   "callers": [
+    "callChunkProcessors"
+   ],
+   "site_callers": {
+    "src/formats/png/reader.zig:24": "callChunkProcessors"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png/InfoProcessor.zig:32",
+    "src/formats/png/InfoProcessor.zig:38",
+    "src/formats/png/reader.zig:715",
+    "src/formats/png/reader.zig:858",
+    "src/formats/png/reader.zig:864",
+    "tests/formats/png_test.zig:152",
+    "tests/formats/png_test.zig:158"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "processChunk",
+   "where": "src/formats/png/reader.zig:721",
+   "recv": "TrnsProcessor",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/formats/png_test.zig:160"
+   ],
+   "callers": [
+    "processChunk"
+   ],
+   "site_callers": {
+    "tests/formats/png_test.zig:160": "processChunk"
+   },
+   "dispatch_sites": [
+    "src/formats/png/reader.zig:673"
+   ],
+   "decl_sites": [
+    "src/formats/png/InfoProcessor.zig:32",
+    "src/formats/png/InfoProcessor.zig:38",
+    "src/formats/png/reader.zig:645",
+    "src/formats/png/reader.zig:715",
+    "src/formats/png/reader.zig:858",
+    "src/formats/png/reader.zig:864",
+    "tests/formats/png_test.zig:152",
+    "tests/formats/png_test.zig:158"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "iterator",
+   "where": "src/Image.zig:362",
+   "recv": "Image",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/formats/gif_test.zig:625",
+    "tests/image_test.zig:540",
+    "tests/octree_quantizer_test.zig:44"
+   ],
+   "callers": [
+    "Build a oct tree with 32-bit RGBA bitmap",
+    "GIF transparent color index decodes as transparent",
+    "Test Colorf32 iterator"
+   ],
+   "site_callers": {
+    "tests/formats/gif_test.zig:625": "GIF transparent color index decodes as transparent",
+    "tests/image_test.zig:540": "Test Colorf32 iterator",
+    "tests/octree_quantizer_test.zig:44": "Build a oct tree with 32-bit RGBA bitmap"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:163"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "writeCode",
+   "where": "src/compressions/deflate/BlockWriter.zig:54",
+   "recv": "BlockWriter",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate/BlockWriter.zig:256",
+    "src/compressions/deflate/BlockWriter.zig:493",
+    "src/compressions/deflate/BlockWriter.zig:499",
+    "src/compressions/deflate/BlockWriter.zig:506",
+    "src/compressions/deflate/BlockWriter.zig:512"
+   ],
+   "callers": [
+    "dynamicHeader",
+    "writeTokens"
+   ],
+   "site_callers": {
+    "src/compressions/deflate/BlockWriter.zig:256": "dynamicHeader",
+    "src/compressions/deflate/BlockWriter.zig:493": "writeTokens",
+    "src/compressions/deflate/BlockWriter.zig:499": "writeTokens",
+    "src/compressions/deflate/BlockWriter.zig:506": "writeTokens",
+    "src/compressions/deflate/BlockWriter.zig:512": "writeTokens"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate/BlockWriter.zig:564",
+    "src/compressions/lzw.zig:432"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "writeCode",
+   "where": "src/compressions/lzw.zig:226",
+   "recv": "Encoder",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/lzw.zig:271",
+    "src/compressions/lzw.zig:313",
+    "src/compressions/lzw.zig:341",
+    "src/compressions/lzw.zig:372",
+    "src/compressions/lzw.zig:376",
+    "src/compressions/lzw.zig:380"
+   ],
+   "callers": [
+    "encode",
+    "finish",
+    "incrementNextCode"
+   ],
+   "site_callers": {
+    "src/compressions/lzw.zig:271": "incrementNextCode",
+    "src/compressions/lzw.zig:313": "encode",
+    "src/compressions/lzw.zig:341": "encode",
+    "src/compressions/lzw.zig:372": "finish",
+    "src/compressions/lzw.zig:376": "finish",
+    "src/compressions/lzw.zig:380": "finish"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate/BlockWriter.zig:564",
+    "src/compressions/lzw.zig:432"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "u64Rgba",
+   "where": "src/color.zig:201",
+   "recv": "FromMethods",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:222",
+    "tests/color_test.zig:335",
+    "tests/color_test.zig:407"
+   ],
+   "callers": [
+    "Colorf32.toFromU64Rgba()",
+    "Rgb.toFromU64Rgba()",
+    "Rgba.toFromU64Rgba())"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:222": "Colorf32.toFromU64Rgba()",
+    "tests/color_test.zig:335": "Rgb.toFromU64Rgba()",
+    "tests/color_test.zig:407": "Rgba.toFromU64Rgba())"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:818"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "u64Rgba",
+   "where": "src/color.zig:424",
+   "recv": "ToMethods",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:224",
+    "tests/color_test.zig:306",
+    "tests/color_test.zig:337",
+    "tests/color_test.zig:340",
+    "tests/color_test.zig:343",
+    "tests/color_test.zig:385",
+    "tests/color_test.zig:409",
+    "tests/color_test.zig:412"
+   ],
+   "callers": [
+    "Colorf32.toFromU64Rgba()",
+    "Rgb.toFromU32Rgba()",
+    "Rgb.toFromU64Rgba()",
+    "Rgba.toFromU32Rgba()",
+    "Rgba.toFromU64Rgba())"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:224": "Colorf32.toFromU64Rgba()",
+    "tests/color_test.zig:306": "Rgb.toFromU32Rgba()",
+    "tests/color_test.zig:337": "Rgb.toFromU64Rgba()",
+    "tests/color_test.zig:340": "Rgb.toFromU64Rgba()",
+    "tests/color_test.zig:343": "Rgb.toFromU64Rgba()",
+    "tests/color_test.zig:385": "Rgba.toFromU32Rgba()",
+    "tests/color_test.zig:409": "Rgba.toFromU64Rgba())",
+    "tests/color_test.zig:412": "Rgba.toFromU64Rgba())"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:818"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "scaleValue",
+   "where": "src/color.zig:30",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/PixelFormatConverter.zig:1218",
+    "src/PixelFormatConverter.zig:1243",
+    "src/PixelFormatConverter.zig:1599",
+    "src/PixelFormatConverter.zig:1621",
+    "src/PixelFormatConverter.zig:893",
+    "src/PixelFormatConverter.zig:899",
+    "src/PixelFormatConverter.zig:906"
+   ],
+   "callers": [
+    "colorf32ToGrayscale",
+    "colorf32ToGrayscaleAlpha",
+    "convert",
+    "grayscaleAlphaToGrayscale",
+    "grayscaleAlphaToGrayscaleAlpha",
+    "grayscaleToGrayscale"
+   ],
+   "site_callers": {
+    "src/PixelFormatConverter.zig:1218": "convert",
+    "src/PixelFormatConverter.zig:1243": "convert",
+    "src/PixelFormatConverter.zig:1599": "colorf32ToGrayscale",
+    "src/PixelFormatConverter.zig:1621": "colorf32ToGrayscaleAlpha",
+    "src/PixelFormatConverter.zig:893": "grayscaleToGrayscale",
+    "src/PixelFormatConverter.zig:899": "grayscaleAlphaToGrayscale",
+    "src/PixelFormatConverter.zig:906": "grayscaleAlphaToGrayscaleAlpha"
+   },
+   "dispatch_sites": [
+    "src/color.zig:157",
+    "src/color.zig:158",
+    "src/color.zig:159",
+    "src/color.zig:162",
+    "src/color.zig:171",
+    "src/color.zig:172",
+    "src/color.zig:173",
+    "src/color.zig:176",
+    "src/color.zig:183",
+    "src/color.zig:184",
+    "src/color.zig:185",
+    "src/color.zig:188",
+    "src/color.zig:195",
+    "src/color.zig:196",
+    "src/color.zig:197",
+    "src/color.zig:203",
+    "src/color.zig:204",
+    "src/color.zig:205",
+    "src/color.zig:208",
+    "src/color.zig:215",
+    "src/color.zig:216",
+    "src/color.zig:217",
+    "src/color.zig:411",
+    "src/color.zig:412",
+    "src/color.zig:413",
+    "src/color.zig:414",
+    "src/color.zig:419",
+    "src/color.zig:420",
+    "src/color.zig:421",
+    "src/color.zig:426",
+    "src/color.zig:427",
+    "src/color.zig:428",
+    "src/color.zig:429",
+    "src/color.zig:487",
+    "src/color.zig:492",
+    "src/color.zig:497",
+    "src/formats/tga.zig:1074",
+    "src/formats/tga.zig:1075",
+    "src/formats/tga.zig:1076",
+    "src/formats/tga.zig:1454",
+    "src/formats/tga.zig:1455",
+    "src/formats/tga.zig:1456",
+    "tests/color_test.zig:182",
+    "tests/color_test.zig:183",
+    "tests/color_test.zig:184",
+    "tests/color_test.zig:185",
+    "tests/color_test.zig:186",
+    "tests/color_test.zig:189",
+    "tests/color_test.zig:190",
+    "tests/color_test.zig:191",
+    "tests/color_test.zig:192",
+    "tests/color_test.zig:193",
+    "tests/formats/pcx_test.zig:342",
+    "tests/formats/pcx_test.zig:451",
+    "tests/pixel_format_converter_test.zig:1589",
+    "tests/pixel_format_converter_test.zig:1590",
+    "tests/pixel_format_converter_test.zig:1591",
+    "tests/pixel_format_converter_test.zig:1592",
+    "tests/pixel_format_converter_test.zig:1620",
+    "tests/pixel_format_converter_test.zig:1621",
+    "tests/pixel_format_converter_test.zig:1622",
+    "tests/pixel_format_converter_test.zig:1623",
+    "tests/pixel_format_converter_test.zig:1651",
+    "tests/pixel_format_converter_test.zig:1652",
+    "tests/pixel_format_converter_test.zig:1653",
+    "tests/pixel_format_converter_test.zig:1654",
+    "tests/pixel_format_converter_test.zig:1682",
+    "tests/pixel_format_converter_test.zig:1683",
+    "tests/pixel_format_converter_test.zig:1684",
+    "tests/pixel_format_converter_test.zig:1712",
+    "tests/pixel_format_converter_test.zig:1713",
+    "tests/pixel_format_converter_test.zig:1714"
+   ],
+   "decl_sites": [
+    "src/PixelFormatConverter.zig:1235",
+    "src/PixelFormatConverter.zig:1613",
+    "src/PixelFormatConverter.zig:892",
+    "src/PixelFormatConverter.zig:898",
+    "src/PixelFormatConverter.zig:903",
+    "src/color.zig:71",
+    "src/color.zig:776",
+    "src/color.zig:848",
+    "src/color.zig:881",
+    "src/color.zig:93"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "scaleValue",
+   "where": "src/color.zig:76",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/PixelFormatConverter.zig:899"
+   ],
+   "callers": [
+    "grayscaleAlphaToGrayscale"
+   ],
+   "site_callers": {
+    "src/PixelFormatConverter.zig:899": "grayscaleAlphaToGrayscale"
+   },
+   "dispatch_sites": [
+    "src/color.zig:157",
+    "src/color.zig:158",
+    "src/color.zig:159",
+    "src/color.zig:162",
+    "src/color.zig:171",
+    "src/color.zig:172",
+    "src/color.zig:173",
+    "src/color.zig:176",
+    "src/color.zig:183",
+    "src/color.zig:184",
+    "src/color.zig:185",
+    "src/color.zig:188",
+    "src/color.zig:203",
+    "src/color.zig:204",
+    "src/color.zig:205",
+    "src/color.zig:208",
+    "src/color.zig:240",
+    "src/color.zig:241",
+    "src/color.zig:242",
+    "src/color.zig:245",
+    "src/color.zig:462",
+    "src/color.zig:463",
+    "src/color.zig:464",
+    "src/color.zig:466",
+    "src/color.zig:482",
+    "src/color.zig:487",
+    "src/color.zig:492",
+    "src/color.zig:497",
+    "tests/pixel_format_converter_test.zig:1526",
+    "tests/pixel_format_converter_test.zig:1527",
+    "tests/pixel_format_converter_test.zig:1528",
+    "tests/pixel_format_converter_test.zig:1529",
+    "tests/pixel_format_converter_test.zig:1558",
+    "tests/pixel_format_converter_test.zig:1559",
+    "tests/pixel_format_converter_test.zig:1560",
+    "tests/pixel_format_converter_test.zig:1561",
+    "tests/pixel_format_converter_test.zig:1571",
+    "tests/pixel_format_converter_test.zig:1602",
+    "tests/pixel_format_converter_test.zig:1633",
+    "tests/pixel_format_converter_test.zig:1664",
+    "tests/pixel_format_converter_test.zig:1694"
+   ],
+   "decl_sites": [
+    "src/PixelFormatConverter.zig:1235",
+    "src/PixelFormatConverter.zig:1613",
+    "src/PixelFormatConverter.zig:892",
+    "src/PixelFormatConverter.zig:898",
+    "src/PixelFormatConverter.zig:903",
+    "src/color.zig:71",
+    "src/color.zig:776",
+    "src/color.zig:848",
+    "src/color.zig:881",
+    "src/color.zig:93"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "writeToMemory",
+   "where": "src/Image.zig:308",
+   "recv": "Image",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/formats/bmp_test.zig:327",
+    "tests/formats/jpeg_test.zig:350",
+    "tests/formats/jpeg_test.zig:472",
+    "tests/formats/qoi_test.zig:60"
+   ],
+   "callers": [
+    "Write and read a 24-bit bitmap with padded rows",
+    "Write qoi file",
+    "encodeDecode",
+    "encodeToMemory"
+   ],
+   "site_callers": {
+    "tests/formats/bmp_test.zig:327": "Write and read a 24-bit bitmap with padded rows",
+    "tests/formats/jpeg_test.zig:350": "encodeDecode",
+    "tests/formats/jpeg_test.zig:472": "encodeToMemory",
+    "tests/formats/qoi_test.zig:60": "Write qoi file"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:141",
+    "src/Image/Managed.zig:142"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "loadHeader",
+   "where": "src/formats/iff.zig:220",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/iff.zig:305"
+   ],
+   "callers": [
+    "read"
+   ],
+   "site_callers": {
+    "src/formats/iff.zig:305": "read"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png.zig:31"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "loadHeader",
+   "where": "src/formats/png/reader.zig:127",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/reader.zig:171",
+    "tests/formats/png_test.zig:107",
+    "tests/formats/png_test.zig:26",
+    "tests/formats/png_test.zig:42",
+    "tests/formats/png_test.zig:50",
+    "tests/formats/png_test.zig:58",
+    "tests/formats/png_test.zig:66",
+    "tests/formats/png_test.zig:941",
+    "tests/formats/png_test.zig:949"
+   ],
+   "callers": [
+    "load",
+    "png: loadHeader valid",
+    "png: loadHeader() should error on bad header chunk",
+    "png: loadHeader() should error when data is empty",
+    "png: loadHeader() should error when header is too short",
+    "png: loadHeader() should error when header signature is invalid",
+    "testHeaderWithInvalidValue",
+    "testWithDir"
+   ],
+   "site_callers": {
+    "src/formats/png/reader.zig:171": "load",
+    "tests/formats/png_test.zig:107": "testHeaderWithInvalidValue",
+    "tests/formats/png_test.zig:26": "png: loadHeader valid",
+    "tests/formats/png_test.zig:42": "png: loadHeader() should error when data is empty",
+    "tests/formats/png_test.zig:50": "png: loadHeader() should error when header signature is invalid",
+    "tests/formats/png_test.zig:58": "png: loadHeader() should error on bad header chunk",
+    "tests/formats/png_test.zig:66": "png: loadHeader() should error when header is too short",
+    "tests/formats/png_test.zig:941": "testWithDir",
+    "tests/formats/png_test.zig:949": "testWithDir"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png.zig:31"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toShort",
+   "where": "src/formats/tiff/types.zig:241",
+   "recv": "TagField",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/tiff.zig:107",
+    "src/formats/tiff.zig:122",
+    "src/formats/tiff.zig:133",
+    "src/formats/tiff.zig:136",
+    "src/formats/tiff.zig:63",
+    "src/formats/tiff.zig:92",
+    "src/formats/tiff.zig:95",
+    "src/formats/tiff.zig:98",
+    "src/formats/tiff/types.zig:238"
+   ],
+   "callers": [
+    "decodeBitmap",
+    "toLongOrShort"
+   ],
+   "site_callers": {
+    "src/formats/tiff.zig:107": "decodeBitmap",
+    "src/formats/tiff.zig:122": "decodeBitmap",
+    "src/formats/tiff.zig:133": "decodeBitmap",
+    "src/formats/tiff.zig:136": "decodeBitmap",
+    "src/formats/tiff.zig:63": "decodeBitmap",
+    "src/formats/tiff.zig:92": "decodeBitmap",
+    "src/formats/tiff.zig:95": "decodeBitmap",
+    "src/formats/tiff.zig:98": "decodeBitmap",
+    "src/formats/tiff/types.zig:238": "toLongOrShort"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "resizePalette",
+   "where": "src/color.zig:754",
+   "recv": "IndexedStorage",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:1330",
+    "src/color.zig:1331",
+    "src/color.zig:1332",
+    "src/color.zig:1333",
+    "src/color.zig:1334",
+    "src/formats/iff.zig:541",
+    "src/formats/ras.zig:210",
+    "src/formats/tga.zig:974",
+    "src/formats/tga.zig:978"
+   ],
+   "callers": [
+    "decodeILBMPixelChunk",
+    "read",
+    "resizePalette"
+   ],
+   "site_callers": {
+    "src/color.zig:1330": "resizePalette",
+    "src/color.zig:1331": "resizePalette",
+    "src/color.zig:1332": "resizePalette",
+    "src/color.zig:1333": "resizePalette",
+    "src/color.zig:1334": "resizePalette",
+    "src/formats/iff.zig:541": "decodeILBMPixelChunk",
+    "src/formats/ras.zig:210": "read",
+    "src/formats/tga.zig:974": "read",
+    "src/formats/tga.zig:978": "read"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "tests/formats/gif_test.zig:522",
+    "tests/formats/gif_test.zig:534"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "resizePalette",
+   "where": "src/color.zig:1328",
+   "recv": "PixelStorage",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/Image/Editor.zig:35",
+    "src/formats/png/reader.zig:324",
+    "tests/formats/gif_test.zig:130",
+    "tests/formats/gif_test.zig:200",
+    "tests/formats/gif_test.zig:23",
+    "tests/formats/gif_test.zig:270"
+   ],
+   "callers": [
+    "GIF writer roundtrip indexed1 format",
+    "GIF writer roundtrip indexed2 format",
+    "GIF writer roundtrip indexed4 format",
+    "GIF writer roundtrip simple indexed8 image",
+    "crop",
+    "readAllData"
+   ],
+   "site_callers": {
+    "src/Image/Editor.zig:35": "crop",
+    "src/formats/png/reader.zig:324": "readAllData",
+    "tests/formats/gif_test.zig:130": "GIF writer roundtrip indexed1 format",
+    "tests/formats/gif_test.zig:200": "GIF writer roundtrip indexed2 format",
+    "tests/formats/gif_test.zig:23": "GIF writer roundtrip simple indexed8 image",
+    "tests/formats/gif_test.zig:270": "GIF writer roundtrip indexed4 format"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "tests/formats/gif_test.zig:522",
+    "tests/formats/gif_test.zig:534"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "processPalette",
+   "where": "src/formats/png/InfoProcessor.zig:282",
+   "recv": "InfoProcessor",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "src/formats/png/reader.zig:677"
+   ],
+   "decl_sites": [
+    "src/formats/png/InfoProcessor.zig:33",
+    "src/formats/png/reader.zig:649",
+    "src/formats/png/reader.zig:716",
+    "src/formats/png/reader.zig:859",
+    "src/formats/png/reader.zig:875",
+    "tests/formats/png_test.zig:153",
+    "tests/formats/png_test.zig:163"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "processPalette",
+   "where": "src/formats/png/reader.zig:649",
+   "recv": "ReaderProcessor",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png/reader.zig:505"
+   ],
+   "callers": [
+    "callPaletteProcessors"
+   ],
+   "site_callers": {
+    "src/formats/png/reader.zig:505": "callPaletteProcessors"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/formats/png/InfoProcessor.zig:282",
+    "src/formats/png/InfoProcessor.zig:33",
+    "src/formats/png/reader.zig:716",
+    "src/formats/png/reader.zig:859",
+    "src/formats/png/reader.zig:875",
+    "tests/formats/png_test.zig:153",
+    "tests/formats/png_test.zig:163"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "processPalette",
+   "where": "src/formats/png/reader.zig:762",
+   "recv": "TrnsProcessor",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/formats/png_test.zig:164"
+   ],
+   "callers": [
+    "processPalette"
+   ],
+   "site_callers": {
+    "tests/formats/png_test.zig:164": "processPalette"
+   },
+   "dispatch_sites": [
+    "src/formats/png/reader.zig:677"
+   ],
+   "decl_sites": [
+    "src/formats/png/InfoProcessor.zig:282",
+    "src/formats/png/InfoProcessor.zig:33",
+    "src/formats/png/reader.zig:649",
+    "src/formats/png/reader.zig:716",
+    "src/formats/png/reader.zig:859",
+    "src/formats/png/reader.zig:875",
+    "tests/formats/png_test.zig:153",
+    "tests/formats/png_test.zig:163"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "compressor",
+   "where": "src/compressions/deflate.zig:63",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png.zig:275"
+   ],
+   "callers": [
+    "writeData"
+   ],
+   "site_callers": {
+    "src/formats/png.zig:275": "writeData"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:427",
+    "src/compressions/deflate.zig:436",
+    "src/compressions/deflate.zig:446",
+    "src/compressions/deflate.zig:455",
+    "src/compressions/deflate.zig:57"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "convertColor",
+   "where": "src/color.zig:3064",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:751",
+    "tests/color_test.zig:763",
+    "tests/color_test.zig:775",
+    "tests/color_test.zig:787"
+   ],
+   "callers": [
+    "Convert Linear sRGB color to AdobeWideGamutRGB",
+    "Convert Linear sRGB to BT2020",
+    "Convert Linear sRGB to BT709 (sanity check)",
+    "Convert Linear sRGB to DCI-P3 Display"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:751": "Convert Linear sRGB color to AdobeWideGamutRGB",
+    "tests/color_test.zig:763": "Convert Linear sRGB to DCI-P3 Display",
+    "tests/color_test.zig:775": "Convert Linear sRGB to BT709 (sanity check)",
+    "tests/color_test.zig:787": "Convert Linear sRGB to BT2020"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromArray",
+   "where": "src/math.zig:48",
+   "recv": "Matrix",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:3108",
+    "src/color.zig:3115",
+    "src/color.zig:3131",
+    "tests/math_test.zig:118",
+    "tests/math_test.zig:138",
+    "tests/math_test.zig:147",
+    "tests/math_test.zig:158",
+    "tests/math_test.zig:16",
+    "tests/math_test.zig:180",
+    "tests/math_test.zig:196",
+    "tests/math_test.zig:202",
+    "tests/math_test.zig:224",
+    "tests/math_test.zig:270",
+    "tests/math_test.zig:29",
+    "tests/math_test.zig:299",
+    "tests/math_test.zig:311",
+    "tests/math_test.zig:342",
+    "tests/math_test.zig:360",
+    "tests/math_test.zig:367",
+    "tests/math_test.zig:398",
+    "tests/math_test.zig:40",
+    "tests/math_test.zig:55",
+    "tests/math_test.zig:69",
+    "tests/math_test.zig:74",
+    "tests/math_test.zig:88"
+   ],
+   "callers": [
+    "2x2 matrix determinant",
+    "2x2 matrix inverse",
+    "2x2 matrix multiply to matrix",
+    "2x2 matrix multiply to vector",
+    "2x2 matrix transpose",
+    "3x3 matrix determinant",
+    "3x3 matrix inverse",
+    "3x3 matrix multiply to matrix",
+    "3x3 matrix multiply to vector",
+    "3x3 matrix transpose",
+    "4x4 matrix determinant",
+    "4x4 matrix inverse",
+    "4x4 matrix multiply to matrix",
+    "4x4 matrix multiply to vector",
+    "4x4 matrix transpose",
+    "computeConversionMatrix",
+    "load 2x2 matrix from array",
+    "load 3x3 matrix from array",
+    "load 4x4 matrix from array"
+   ],
+   "site_callers": {
+    "src/color.zig:3108": "computeConversionMatrix",
+    "src/color.zig:3115": "computeConversionMatrix",
+    "src/color.zig:3131": "computeConversionMatrix",
+    "tests/math_test.zig:118": "load 3x3 matrix from array",
+    "tests/math_test.zig:138": "3x3 matrix determinant",
+    "tests/math_test.zig:147": "3x3 matrix determinant",
+    "tests/math_test.zig:158": "3x3 matrix inverse",
+    "tests/math_test.zig:16": "load 2x2 matrix from array",
+    "tests/math_test.zig:180": "3x3 matrix multiply to vector",
+    "tests/math_test.zig:196": "3x3 matrix multiply to matrix",
+    "tests/math_test.zig:202": "3x3 matrix multiply to matrix",
+    "tests/math_test.zig:224": "3x3 matrix transpose",
+    "tests/math_test.zig:270": "load 4x4 matrix from array",
+    "tests/math_test.zig:29": "2x2 matrix determinant",
+    "tests/math_test.zig:299": "4x4 matrix determinant",
+    "tests/math_test.zig:311": "4x4 matrix inverse",
+    "tests/math_test.zig:342": "4x4 matrix multiply to vector",
+    "tests/math_test.zig:360": "4x4 matrix multiply to matrix",
+    "tests/math_test.zig:367": "4x4 matrix multiply to matrix",
+    "tests/math_test.zig:398": "4x4 matrix transpose",
+    "tests/math_test.zig:40": "2x2 matrix inverse",
+    "tests/math_test.zig:55": "2x2 matrix multiply to vector",
+    "tests/math_test.zig:69": "2x2 matrix multiply to matrix",
+    "tests/math_test.zig:74": "2x2 matrix multiply to matrix",
+    "tests/math_test.zig:88": "2x2 matrix transpose"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2331",
+    "src/color.zig:2338",
+    "src/color.zig:3092"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "loopCount",
+   "where": "src/formats/gif.zig:337",
+   "recv": "GIF",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/gif.zig:235",
+    "tests/formats/gif_test.zig:428",
+    "tests/formats/gif_test.zig:469",
+    "tests/formats/gif_test.zig:930"
+   ],
+   "callers": [
+    "GIF writer honors loop override option",
+    "GIF writer preserves animation metadata",
+    "doGifTest",
+    "readImage"
+   ],
+   "site_callers": {
+    "src/formats/gif.zig:235": "readImage",
+    "tests/formats/gif_test.zig:428": "GIF writer preserves animation metadata",
+    "tests/formats/gif_test.zig:469": "GIF writer honors loop override option",
+    "tests/formats/gif_test.zig:930": "doGifTest"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "flushBits",
+   "where": "src/formats/jpeg/huffman.zig:168",
+   "recv": "Reader",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/jpeg/Scan.zig:150"
+   ],
+   "callers": [
+    "performScan"
+   ],
+   "site_callers": {
+    "src/formats/jpeg/Scan.zig:150": "performScan"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "flushBits",
+   "where": "src/io.zig:487",
+   "recv": "BitWriter",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/ccitt.zig:289",
+    "src/formats/netpbm.zig:391",
+    "src/io.zig:432",
+    "src/io.zig:446",
+    "src/io.zig:520",
+    "src/io.zig:545"
+   ],
+   "callers": [
+    "BitWriter: api coverage",
+    "decode",
+    "write",
+    "writeBits"
+   ],
+   "site_callers": {
+    "src/compressions/ccitt.zig:289": "decode",
+    "src/formats/netpbm.zig:391": "write",
+    "src/io.zig:432": "writeBits",
+    "src/io.zig:446": "writeBits",
+    "src/io.zig:520": "BitWriter: api coverage",
+    "src/io.zig:545": "BitWriter: api coverage"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "decode",
+   "where": "src/compressions/ccitt.zig:236",
+   "recv": "Decoder",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/ccitt.zig:340",
+    "src/formats/tiff.zig:190"
+   ],
+   "callers": [
+    "testDecode",
+    "uncompressCCITT"
+   ],
+   "site_callers": {
+    "src/compressions/ccitt.zig:340": "testDecode",
+    "src/formats/tiff.zig:190": "uncompressCCITT"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "decode",
+   "where": "src/compressions/lzw.zig:49",
+   "recv": "Decoder",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/lzw.zig:410",
+    "src/compressions/lzw.zig:472",
+    "src/compressions/lzw.zig:588",
+    "src/compressions/lzw.zig:617",
+    "src/compressions/lzw.zig:646",
+    "src/formats/gif.zig:706",
+    "src/formats/tiff.zig:174"
+   ],
+   "callers": [
+    "Decoding a stream that never emits a clear code does not overflow next_code",
+    "Encoder roundtrip: encode then decode simple data",
+    "Encoder roundtrip: encode then decode varied data",
+    "Encoder roundtrip: encode then decode with small literal_width",
+    "Should decode a simple LZW little-endian stream",
+    "readImageDescriptorAndData",
+    "uncompressLZW"
+   ],
+   "site_callers": {
+    "src/compressions/lzw.zig:410": "Should decode a simple LZW little-endian stream",
+    "src/compressions/lzw.zig:472": "Decoding a stream that never emits a clear code does not overflow next_code",
+    "src/compressions/lzw.zig:588": "Encoder roundtrip: encode then decode simple data",
+    "src/compressions/lzw.zig:617": "Encoder roundtrip: encode then decode varied data",
+    "src/compressions/lzw.zig:646": "Encoder roundtrip: encode then decode with small literal_width",
+    "src/formats/gif.zig:706": "readImageDescriptorAndData",
+    "src/formats/tiff.zig:174": "uncompressLZW"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "decode",
+   "where": "src/compressions/packbits.zig:4",
+   "recv": "",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/iff.zig:520",
+    "src/formats/tiff.zig:243"
+   ],
+   "callers": [
+    "decodeILBMPixelChunk",
+    "readStrips"
+   ],
+   "site_callers": {
+    "src/formats/iff.zig:520": "decodeILBMPixelChunk",
+    "src/formats/tiff.zig:243": "readStrips"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "slide",
+   "where": "src/compressions/deflate.zig:295",
+   "recv": "Deflate",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate.zig:314"
+   ],
+   "callers": [
+    "compress"
+   ],
+   "site_callers": {
+    "src/compressions/deflate.zig:314": "compress"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "slide",
+   "where": "src/compressions/deflate/Lookup.zig:43",
+   "recv": "Lookup",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate.zig:297"
+   ],
+   "callers": [
+    "slide"
+   ],
+   "site_callers": {
+    "src/compressions/deflate.zig:297": "slide"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "slide",
+   "where": "src/compressions/deflate/SlidingWindow.zig:36",
+   "recv": "SlidingWindow",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate.zig:296",
+    "src/compressions/deflate/SlidingWindow.zig:153"
+   ],
+   "callers": [
+    "slide"
+   ],
+   "site_callers": {
+    "src/compressions/deflate.zig:296": "slide",
+    "src/compressions/deflate/SlidingWindow.zig:153": "slide"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "toOkLCh",
+   "where": "src/color.zig:2317",
+   "recv": "Oklab",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2783"
+   ],
+   "callers": [
+    "toOkLCh"
+   ],
+   "site_callers": {
+    "src/color.zig:2783": "toOkLCh"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2782"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toOkLCh",
+   "where": "src/color.zig:2457",
+   "recv": "OkLChAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2447"
+   ],
+   "callers": [
+    "toOkLabAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2447": "toOkLabAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2317",
+    "src/color.zig:2782"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toOkLCh",
+   "where": "src/color.zig:2782",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/color_test.zig:1924"
+   ],
+   "callers": [
+    "Convert gamma sRGB to OKLCh"
+   ],
+   "site_callers": {
+    "tests/color_test.zig:1924": "Convert gamma sRGB to OKLCh"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2317"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "writeData",
+   "where": "src/formats/png.zig:269",
+   "recv": "PngWriter",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png.zig:119"
+   ],
+   "callers": [
+    "write"
+   ],
+   "site_callers": {
+    "src/formats/png.zig:119": "write"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "writeData",
+   "where": "src/formats/qoi.zig:303",
+   "recv": "QOI",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/qoi.zig:279",
+    "src/formats/qoi.zig:282"
+   ],
+   "callers": [
+    "write"
+   ],
+   "site_callers": {
+    "src/formats/qoi.zig:279": "write",
+    "src/formats/qoi.zig:282": "write"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "fromRawPixels",
+   "where": "src/Image.zig:208",
+   "recv": "Image",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/image_test.zig:680",
+    "tests/image_test.zig:771"
+   ],
+   "callers": [
+    "Image.dupe()",
+    "Should import raw pixels and create a copy of pixel data"
+   ],
+   "site_callers": {
+    "tests/image_test.zig:680": "Should import raw pixels and create a copy of pixel data",
+    "tests/image_test.zig:771": "Image.dupe()"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:71"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "writeHeader",
+   "where": "src/compressions/deflate/container.zig:53",
+   "recv": "Container",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/compressions/deflate.zig:148"
+   ],
+   "callers": [
+    "init"
+   ],
+   "site_callers": {
+    "src/compressions/deflate.zig:148": "init"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:492"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "writeHeader",
+   "where": "src/formats/gif.zig:1227",
+   "recv": "GIF",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/gif.zig:260"
+   ],
+   "callers": [
+    "writeImage"
+   ],
+   "site_callers": {
+    "src/formats/gif.zig:260": "writeImage"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:492"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "writeHeader",
+   "where": "src/formats/png.zig:177",
+   "recv": "PngWriter",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png.zig:111"
+   ],
+   "callers": [
+    "write"
+   ],
+   "site_callers": {
+    "src/formats/png.zig:111": "write"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/compressions/deflate.zig:492"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "dupe",
+   "where": "src/Image.zig:228",
+   "recv": "Image",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "tests/image_test.zig:792"
+   ],
+   "callers": [
+    "Image.dupe()"
+   ],
+   "site_callers": {
+    "tests/image_test.zig:792": "Image.dupe()"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/Image/Managed.zig:76",
+    "src/Image/Managed.zig:92",
+    "src/Image/Managed.zig:93"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLCHuvAlpha",
+   "where": "src/color.zig:2048",
+   "recv": "CIELuvAlpha",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2715",
+    "tests/color_test.zig:1593"
+   ],
+   "callers": [
+    "Convert from CIE Luv with alpha to CIE LCh(uv) with alpha",
+    "toLCHuvAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2715": "toLCHuvAlpha",
+    "tests/color_test.zig:1593": "Convert from CIE Luv with alpha to CIE LCh(uv) with alpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2714"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "toLCHuvAlpha",
+   "where": "src/color.zig:2714",
+   "recv": "RgbColorspace",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/color.zig:2737"
+   ],
+   "callers": [
+    "toHSLuvAlpha"
+   ],
+   "site_callers": {
+    "src/color.zig:2737": "toHSLuvAlpha"
+   },
+   "dispatch_sites": [],
+   "decl_sites": [
+    "src/color.zig:2048"
+   ]
+  },
+  {
+   "repo": "zigimg",
+   "name": "isValid",
+   "where": "src/formats/png/types.zig:119",
+   "recv": "HeaderData",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/png.zig:91",
+    "src/formats/png/reader.zig:147"
+   ],
+   "callers": [
+    "loadHeader",
+    "writeImage"
+   ],
+   "site_callers": {
+    "src/formats/png.zig:91": "writeImage",
+    "src/formats/png/reader.zig:147": "loadHeader"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  },
+  {
+   "repo": "zigimg",
+   "name": "isValid",
+   "where": "src/formats/tga.zig:50",
+   "recv": "TGAHeader",
+   "lang": "zig",
+   "source": "checker",
+   "sites": [
+    "src/formats/tga.zig:700",
+    "src/formats/tga.zig:919"
+   ],
+   "callers": [
+    "formatDetect",
+    "read"
+   ],
+   "site_callers": {
+    "src/formats/tga.zig:700": "formatDetect",
+    "src/formats/tga.zig:919": "read"
+   },
+   "dispatch_sites": [],
+   "decl_sites": []
+  }
+ ]
+}

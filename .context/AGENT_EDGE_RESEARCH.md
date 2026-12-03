@@ -985,3 +985,873 @@ Cost of S (the `reflex` plugin) ÷ grep, tokio unless named; vs A / vs Askills:
 | explain | 0.61× / 0.63×, acc = | 0.82× / 0.80×, acc = | 0.82× / 0.88×, acc = |
 | impact-wide | 0.63× / 0.62×, acc +0.014 | 1.01× / 0.95×, acc = | 0.84× / 0.83×, acc +0.03 |
 | tests | 0.89×, −0.035 (ripgrep 1.09×, −0.229) | 1.06×, +0.047 (pooled) | not measured |
+
+## Tests design: why the walk misses, and a filter — 2026-11-14, offline, `0308e13`
+
+Prototype: `$S/tests_proto.py` (scratch; the walk of `score_tests.py` plus guards,
+dead ends and a trait hop). Binary `frozen-leftout`. 16 questions (8 ripgrep, 8 tokio),
+keys from a test run (`tests_keys.py`). F1 counts compiled files only.
+
+Error classes of the `--at` walk (offline F1 0.564, reach recall 0.615):
+
+| Class | Questions | What happens |
+| --- | --- | --- |
+| data guard (over-reach) | `quit_byte`, `binary_data`, `globals`, `async_trace_leaf` | the call sits under a condition only some tests turn on: `glue.rs:83` `&& self.config.binary.quit_byte().is_some()`; 101 tests reach it, 6 run it |
+| trait dispatch (miss) | `trim_ascii_prefix`, `copy_to`, part of `quit_byte` | the walk dies in `impl Sink for StandardSink`, `impl AsyncRead for File`, `impl Drop for Reset`: callers go through the trait, so `--at` finds 0 uses |
+| unknown receiver (miss) | `is_cancelled`, `waker_ref` | `err.is_cancelled()` on a `match` binding with no written type |
+
+Measured:
+- **Trait hop** (at a dead end in `impl Trait for Type`, go on from every function
+  that names `Type`): reach recall 0.615 → **0.740** (`trim_ascii_prefix` 0 → 1.00,
+  `copy_to` 0 → 1.00), F1 0.564 → 0.595: precision falls (70 and 31 tests).
+- **Body filter on the reach, best word the walk output shows** (an upper bound: it
+  picks the word with the key): F1 0.595 → 0.686. Reach caps it: `quit_byte` reaches 2
+  of its 6 key tests.
+- **Body filter over every test in scope**: tests whose body names `binary_detection(`
+  or `BinaryDetection::quit` are exactly the 6 `quit_byte` key tests (F1 1.00, walk 0.04).
+  Tests in `fs/file/tests.rs` that call `.read(`: 13, all 8 `copy_to` key tests (F1 0.76).
+- A guard shows on a first or second hop in 12 of 16 questions (some are only closures,
+  `loom::model(|| {`); the setter the agent needs
+  (`binary_detection`) is a word of the guard (`searcher.binary_detection().quit_byte()`).
+
+Design (not built):
+1. **Walk in one call**: `rfx refs X --at P:L --tests` (MCP: hidden `tests: true`)
+   walks callers to test functions server-side, with the trait hop, and stops at hub
+   callers (most tests reach them). Each test row carries the hop chain; each hop its
+   guard line. Replaces the 3–8 `--at` turns per question.
+2. **Test-marked callers**: in `find_references`, `in` names a test as a test
+   (`[in test binary1:693]`), and `--tests` on a plain `rfx refs NAME` keeps only uses
+   inside tests. Then "which tests turn on the guard" is one call:
+   `rfx refs binary_detection --tests`.
+3. Routing: "walk with `--tests`; at a guard, list the tests that set what it reads
+   (`rfx refs SETTER --tests`)". Live gate: tests sessions, Haiku and Sonnet, 3 trials.
+
+Not solved by this: unknown receivers (`is_cancelled`), and guards on runtime data no
+test body names (`globals`: signal driver on).
+
+### Built: `--tests` walk and test-marked callers — 2026-11-16, offline, `feat/tests-walk`
+
+Parts 1 and 2 of the design are built (`walk_tests` in `src/mcp.rs`, `is_test_fn` and
+`guards` in `src/bind.rs`, `walk_text` in `src/cli/tools.rs`). Scorer: `$S/score_walk.py`
+(walk alone), `$S/score_walk2.py` (walk + best setter filter, an upper bound). Same 16
+questions and keys as above.
+
+| Walk version | recall | F1 | largest text answer |
+| --- | --- | --- | --- |
+| prototype + trait hop (above) | 0.740 | 0.595 | — |
+| Rust walk, hub = >40 uses | 0.740 | 0.591 | 26 KB (JSON) |
+| hub counts only non-test uses | 0.740 | 0.589 | — |
+| + follow `possible` lines at any dead end | 0.915 | 0.553 | 54 KB |
+| + trait hop first, then `possible` | 0.978 | 0.590 | 47 KB |
+| **final**: `possible` only for a non-trait fn with ≤12 such lines; text lists guards ≤3 calls away | **0.973** | **0.659** | **13.4 KB** |
+
+What each step fixed:
+- The hub was not what cut `quit_byte`. The binder could not place
+  `config.search_reader(…)` in `SearcherTester::test` (a receiver with no written type),
+  so the walk stopped there. Following those `possible` lines reaches all 6 key tests.
+- Following `possible` lines everywhere took ripgrep's `SummarySink::finish` into
+  every `debug_struct(…).finish()` in the tree (`quit_byte` 327 tests, 47 KB). The
+  trait hop now runs first, and `possible` is followed only for a fn that is not a
+  trait method and has ≤12 such lines (`WALK_POSSIBLE_FOLLOW`).
+- The text answer listed every guarded call (204 for `quit_byte`, 41 KB). It now lists
+  guards ≤3 calls from the function (`TEXT_GUARD_DEPTH`); `--json` keeps all of them.
+- `set_thread_id` is now exact (18 of 18); `is_cancelled` 0 → 1.00 (`possible`).
+
+Setter filter bound on the final walk (keep the walk's tests that also call a word of a
+guard, the best word per question): **F1 0.827** (prototype bound 0.686). Walk alone 0.659. `quit_byte`'s guard shows only the left operand
+(`self.binary_byte_offset.is_some() &&`), so `binary_detection` is not among the words;
+the agent must read the right operand. `binary_data` has no setter in its guards
+(best 0.33).
+
+Routing (hook and SKILL.md, 1,382 bytes): "`rfx refs X --at FILE:LINE --tests` walks
+its callers up to the tests in one call. A test runs X only if it makes each guard on
+the way true: list the tests that set what a guard reads (`rfx refs SETTER --tests`)."
+It does not ask for a strict intersection (that drops the `glue.rs` tests reached
+through `possible`).
+
+Next: live tests sessions, Haiku 5.5 and Sonnet 5.5, 3 trials, arms A, Askills, S.
+
+### Live round 1: tests sessions with the walk — 2026-11-16, `16cc387`
+
+Arms A, Askills, S; 3 trials; tokio and ripgrep tests sessions; `--warm-tree`. Cost is
+API-equivalent (Max plan).
+
+| Model | S cost vs A | S accuracy | A accuracy | D5 |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 (`sonnet55-tests-walk`) | 0.88× (turns 0.88×) | 0.939 | 0.955 | not met |
+| Haiku 5.5 (`haiku55-tests-walk`) | 0.64× (turns 0.46×) | 0.890 | 0.965 | not met |
+
+S used the walk on every question (Sonnet 8–14 rfx calls per session). Losses:
+- **No chain shown** (Sonnet, `async_trace_leaf`): the text gave `742
+  sync_all_ordered_after_write<-sync_all`; the agent could not see that `sync_all`
+  reaches the target and wrote "fs/file/tests.rs never reach one of the seven call
+  sites" (7 of 9 key tests dropped).
+- **Hub cut a test helper** (both, `globals`): unscoped, `block_on` (148 uses) is a hub,
+  and `run_test` in `process/unix/pidfd_reaper.rs` (a helper in `#[cfg(test)] mod`,
+  calling `create_runtime().block_on(…)`, a `possible` line) was not followed: 3 of 4
+  key tests missing. Scoped to `tokio/src` it is not a hub.
+- **List returned whole** (Haiku trial 3, ripgrep): 134 tests for `quit_byte`
+  ("I did not check whether each test's inputs satisfy the guard conditions"), F1 0.09
+  on three questions.
+- Agents cut the text with `| head -40` … `| head -100`; tests came after the calls.
+
+### Round 2 changes — 2026-11-16, offline
+
+- `chains` (`{calls_at: [fn, …, target]}`); each test row gets the location of the
+  function it calls; the text groups tests under `via FN PATH:LINE -> … -> target`,
+  shortest chains first, before the guarded calls.
+- At a hub, callers in test code (`bind::in_test_code`: a `tests/` path, `tests.rs`,
+  `testutil.rs`, or a `#[cfg(test)]` module), sure or `possible`, are walked.
+- `likely`: past 20 tests, the tests whose body names the target, its type (Camel and
+  snake) or a word of a depth-0 guard (`bind::bodies_name`), listed first in the text.
+- `WALK_POSSIBLE_FOLLOW` 12 → 24 (unscoped `is_cancelled` has 20 possible lines).
+
+| | scoped recall | scoped F1 | likely-first F1 | unscoped recall | unscoped F1 | likely-first F1 | largest text |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| round 1 (`16cc387`) | 0.973 | 0.659 | — | 0.920 | 0.639 | — | 13.4 KB |
+| round 2 | 0.978 | 0.656 | **0.802** | **0.987** | 0.701 | **0.823** | 18.8 KB |
+
+"Likely-first" = the `likely` tests when present, else all. Words that mark too much:
+`handle` (`set_thread_id`, 30 of 229 tests, 9 of 18 key), `time_source`
+(`instant_to_tick`, 5 of 8 key); a count limit cannot separate them from `copy_to`
+(`buf`, 32 of 90, 8 of 8 key).
+
+### Live round 2 — 2026-11-16, `de35f58`
+
+Same plan as round 1 (3 trials, arms A / Askills / S, `--warm-tree`; API-equivalent cost).
+
+| Model | Repo | S cost vs A | S acc | A acc | Askills acc |
+| --- | --- | --- | --- | --- | --- |
+| Sonnet 5.5 | tokio | 0.94× | **0.979** | 0.908 | 0.841 |
+| Sonnet 5.5 | ripgrep | 1.01× | 1.000 | 1.000 | 1.000 |
+| Sonnet 5.5 | all (`sonnet55-tests-walk2`) | 0.98× (turns 0.76×) | **0.990** | 0.954 | 0.920 |
+| Haiku 5.5 | tokio | **0.46×** | 0.836 | 0.885 | 0.897 |
+| Haiku 5.5 | ripgrep | 0.85× | 1.000 | 1.000 | 0.958 |
+| Haiku 5.5 | all (`haiku55-tests-walk2`) | **0.65×** (turns 0.56×) | 0.918 | 0.942 | 0.928 |
+
+- Sonnet: S is never below A on any question; tokio meets D5 (+0.071 at 0.94×); overall
+  +0.036 at 0.98× (ripgrep is at the ceiling for every arm). Round 1 → 2 on tokio:
+  0.877 → 0.979.
+- Haiku: ripgrep fixed by `likely` (round 1 trial 3 returned 134 tests, 0.09; now 1.000
+  in all trials). Tokio still loses: trial 3 returned the whole list for `globals` (52)
+  and `async_trace_leaf` (41), where no test body names a guard word, so no `likely`;
+  trial 1 kept the Windows signal tests and dropped `pidfd_reaper.rs` (its group comes
+  late: chains are ordered shortest first). A is noisy on the same questions (`globals`
+  0.08 in one trial).
+- D5 not met on either model overall. Open: guards on runtime state (signal driver on,
+  I/O enabled) that no test body names; ordering groups by `likely`/test-code helpers
+  before long chains.
+
+
+### Harder ripgrep tests questions — 2026-11-16/17
+
+The round 2 ripgrep set was at the ceiling (every arm 1.000): 6 of 8 questions had 1–3
+tests, most calling the function directly. `benches/efficacy/tests_keys_hard.py` picks
+functions that the tests reach only through other functions, with tool-independent rules:
+- candidates: non-test `fn`s under `crates/` (no trait impl, no `const fn`), at least one
+  caller outside tests, at most 2 mentions in test code (plain text); 733 candidates;
+- keys: the test run (`tests_keys.probe`), not any arm's tool; 300 probes
+  (`tasks/tests_hard_probes.json`);
+- pick: 5–40 key tests, one question per name, sha1 order of `path:line`. Set 1
+  (`ripgrep-session-tests-hard`) = picks 1–8; set 2 (`…-hard2`, holdout) = picks 9–16.
+
+Set 1: `write_exceeded_line`, `sink_slow_multi_line`, `cross`, `trim_ascii_prefix`
+(standard.rs:1620), `make_not_prefix`, `generate_work`, `visit`, `make_inexact` (6–17
+tests each, none named in a test body). Set 2: `matched_dir_entry`, `get_work`,
+`trim_line_terminator`, `add_child_path`, `append_char`, `is_line_dependent`,
+`create_gitignore`, `sink_matched_inverted`.
+
+What makes them hard: runtime guards. `printer`: 62 tests reach the target through the
+test helper `sink`; only the multi-line ones run it (`if self.multi_line() && …`).
+`regex`: most key tests sit behind the test helper `e`; the 90 tests through
+`RegexMatcher::new` almost never run the target.
+
+Bugs found on the way:
+- `use crossbeam_deque::{Stealer, Worker as Deque}` made the local `struct Worker` look
+  external (`imported_root` took the path of a `use … as` for the bound name): the walk
+  found 0 of 13 tests for `generate_work`. Fixed (`0e06b42`); walk recall on set 1
+  0.875 → 1.000.
+- The `--tests` note on stderr landed mid-line in a merged capture: stdout is flushed first.
+- `likely` from guard words that the caller binds: `while let Some((start, end)) =
+  stepper.next(bytes)` marked 1 wrong test of 70; Haiku answered with it (0.0).
+  `guard_words` now drops names the caller binds (`bind::bound_names`), lowercase path
+  segments (`hir::`) and methods called on a bound name. Offline, 24 questions:
+  likely-first recall 0.802 → 0.912, F1 0.702 → 0.681; set 2 (holdout): recall 0.757 →
+  0.876, F1 0.570 → 0.613. Tried and dropped: guards at depth ≤ 1 (recall 0.861, F1
+  0.659); following `let NAME = VALUE` to VALUE's words (recall 0.870: `Match`, `TSeq`,
+  `trim_ascii` from locals no test sets); no impl-type words (F1 0.664 → 0.656,
+  `quit_byte` recall 1.00 → 0.17).
+- Agents read an early `return` inside X as a guard (`trim_ascii_prefix` returns at once
+  unless `trim_ascii`; the key counts every test that calls it). Routing now says "X runs
+  even if it returns at once".
+
+Group features over 32 questions (questions with > 20 walk tests): a group whose entry is
+in the target's file has precision 0.34 (others 0.08) and holds 59 % of the key tests;
+chains of length ≤ 3 are precise (0.54–0.91) but rare. No clean rule for which groups
+to keep.
+
+Still open: `append_char` — `from_str` in `impl FromStr` runs through `str::parse`, which
+names no `from_str`; the walk misses those tests (std-trait desugaring: `parse`, `into`,
+`?`).
+
+### Live round 3 — 2026-11-16, `0e06b42`, set 1 only (3 trials, `--warm-tree`)
+
+| Model | S cost vs A | S acc | A acc | Askills acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | 0.91× | 0.895 | **0.928** | 0.891 |
+| Haiku 5.5 | 0.95× | 0.801 | **0.861** | 0.907 |
+
+The set separates the arms, in grep's favour. S made 6 Reflex calls in 24 questions
+(Sonnet), 10 (Haiku). The gap is `trim_ascii_prefix` (S 0.0 in 3/3 Haiku, 1/3 Sonnet
+trials: the early return read as a guard).
+
+### Live round 4 — 2026-11-17, `66400c7`: a wording regression
+
+Same plan, sets 1 + 2 + tokio. Routing said "a test runs X **when** it makes each guard
+true" (was "only if"). Sonnet: S 0.867 vs A 0.941 at 0.66× cost; tokio `globals` 1.0 →
+0.27 in 3/3 trials (S kept all 53 tests the walk lists). Haiku: S 0.745 vs A 0.924 at
+0.31×. "Only if" is the filter; `32f562e` restores it (`tests/plugin_manifest.rs` says
+why). Haiku also returns the whole walk list when it cannot check the guards (`cross`
+115 tests, F1 0.2, in 2 of 3 trials).
+
+### Live round 5 — 2026-11-17, `32f562e` (sets 1 + 2 + tokio, 3 trials, `--warm-tree`)
+
+API-equivalent cost. A has no plugin, so its rounds 4 and 5 pool (6 trials) as a steadier
+baseline: Sonnet A pooled 0.902, Haiku A pooled 0.916.
+
+| Model | Set | S cost vs A | S acc | A acc | Askills acc |
+| --- | --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard (set 1) | 1.04× | **0.933** | 0.799 (pooled 0.859) | 0.880 |
+| Sonnet 5.5 | hard2 (holdout) | 0.81× | 0.928 | 0.949 (pooled 0.949) | 0.941 |
+| Sonnet 5.5 | tokio | **0.64×** | **0.934** | 0.841 (pooled 0.899) | 0.880 |
+| Sonnet 5.5 | all (`sonnet55-tests-walk5`) | **0.81×** | **0.932** | 0.863 (pooled 0.902) | 0.901 |
+| Haiku 5.5 | hard (set 1) | 0.65× | 0.836 | 0.905 | 0.950 |
+| Haiku 5.5 | hard2 (holdout) | 0.47× | 0.765 | 0.883 | 0.901 |
+| Haiku 5.5 | tokio | **0.55×** | **0.968** | 0.933 | 0.883 |
+| Haiku 5.5 | all (`haiku55-tests-walk5`) | 0.63× | 0.856 | 0.907 (pooled 0.916) | 0.911 |
+
+- Sonnet: S meets D5 against this round's A (+0.069 at 0.81×); against pooled A it is
+  +0.030 at 0.81×. `trim_ascii_prefix` fixed (S 0.77–0.80 in 3/3; round 4 0.0 twice).
+- Haiku: tokio meets D5 (+0.035 at 0.55×). The hard sets lose: `sink_matched_inverted`
+  S 0.0 in 3/3 (a long guard trace that kept the 3 multi-line printer tests; the key is
+  the 5 `glue.rs` tests that `SearcherTester` runs in multi-line mode), `cross` /
+  `make_inexact` 0.43 / 0.49 in one trial (part of the whole walk list),
+  `trim_line_terminator` 0.04 once, `append_char` 0.8 (the `FromStr` gap).
+
+### Round 6 changes — 2026-11-18, offline
+Where Haiku lost in round 5 (S vs A, per answer: hits / size / key):
+- Kept too much: `cross` 13/47 of 13, `make_inexact` 10/31 of 10, `trim_line_terminator`
+  20/70 of 20. Grep agents build the list bottom-up and start small; S agents get 70–134
+  tests and must filter.
+- Dropped the wrong tests: `sink_matched_inverted` 0/3 of 5 in 3/3. The 6 printer
+  `invert*` tests do not run it (checked with a marker: `multi_line_with_matcher` is
+  false, as `grep_regex::RegexMatcher` cannot match `\n` for `(?s:.{0})Sherlock`). Haiku
+  read that guard and judged the regex the wrong way round. No tool change fixes that.
+- `append_char` 4/4 of 6: two tests call `.parse::<HyperlinkFormat>()`.
+
+Changes:
+- **Early exits are guards** (`bind::guard_parts`): `if C { …; return }` before a call →
+  `unless C` (`if !C` → `if C`), `let P = V else { return }` → `let P = V`; also
+  `continue`, `break`, `panic!`, `unreachable!`, `bail!`; nearest 3 per line. The
+  decisive guard of `cross` was invisible: `InnerLiterals::new` returns early when no
+  line terminator is set, so the 100 `RegexMatcher` tests do not run it. Same for
+  `write_colored_matches` (`unless !…supports_color() || spec.is_none()`: printer tests
+  use `NoColor`).
+- `likely` still takes only the condition around the call: with the early exits too,
+  `quit_byte` went 9 → 86 tests (`unless self.sink.match_count == 0` adds `sink`).
+- **Guards per test group**: JSON `chain_guards` `{calls_at: [[depth, "FN LINE: GUARD"]]}`;
+  the text prints `guards 3+ calls away:` under each group (at most 4), as the list of
+  calls near it stops at 2 calls. Largest text: ripgrep 12,130 → 12,996 B, tokio 17,725 →
+  19,017 B.
+- **`str::parse`**: for `from_str` in `impl FromStr for T`, a line with `parse::<T>` or
+  `: T = ….parse()` is a call. Walk recall on the 24 ripgrep keys 0.986 → 1.000.
+- Offline `likely` unchanged (ripgrep likely-first F1 0.646 → 0.655 with the parse fix;
+  tokio walk recall 0.955 both).
+
+### Live round 6 — 2026-11-18, walk6 (early exits + group guards, no parse fix), S only
+S arm only, 3 trials; A pooled from rounds 4 and 5 (6 trials). API-equivalent cost.
+
+| Model | Set | S cost vs pooled A | S acc (round 5) | S acc (round 6) | pooled A acc |
+| --- | --- | --- | --- | --- | --- |
+| Haiku 5.5 | hard | 0.38× | 0.836 | 0.844 | 0.912 |
+| Haiku 5.5 | hard2 | 0.44× | 0.765 | **0.838** | 0.903 |
+| Haiku 5.5 | tokio | 0.17× | 0.968 | 0.812 | 0.931 |
+| Sonnet 5.5 | hard | 0.97× | 0.933 | 0.924 | 0.859 |
+| Sonnet 5.5 | hard2 | 0.74× | 0.928 | 0.917 | 0.949 |
+| Sonnet 5.5 | tokio | 0.58× | 0.934 | 0.901 | 0.898 |
+
+- Haiku hard sets: `cross` 0.43/0.93/1.0 → 0.96/0.96/0.93, `trim_line_terminator`
+  0.44/0.87/0.04 → 0.78/0.89/0.74, `make_inexact` 0.49 → 0.87–0.95.
+- Haiku tokio: 2 of 3 sessions were short (28 and 18 tool calls; round 5: 58–70) and
+  returned the whole walk list (`globals` 52 for a key of 4). Short sessions so far:
+  rounds 1, 2, 4, 5, 6 = 0, 1, 1, 0, 2 of 3. The short session read the walk through
+  `--json` from question 3 on, and the JSON had no guard rule: the walk JSON now carries
+  it as `note` (walk7).
+
+### Live round 7 — 2026-11-18, walk7 (round 6 + `str::parse` + JSON `note`), S only
+Haiku: tokio 6 trials, hard sets 3 each; Sonnet 3 each. A pooled from rounds 4 and 5.
+
+| Model | Set | S cost vs pooled A | S acc | pooled A acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard | 0.87× | **0.929** | 0.859 |
+| Sonnet 5.5 | hard2 | 0.74× | 0.948 | 0.949 |
+| Sonnet 5.5 | tokio | **0.67×** | **0.938** | 0.898 |
+| Sonnet 5.5 | all | **0.75×** | **0.939** | 0.902 |
+| Haiku 5.5 | hard | 0.49× | 0.756 | 0.912 |
+| Haiku 5.5 | hard2 | 0.49× | 0.888 | 0.903 |
+| Haiku 5.5 | tokio | 0.38× | 0.858 | 0.931 |
+| Haiku 5.5 | all | 0.43× | 0.834 | 0.916 |
+
+- Sonnet meets D5 against pooled A (+0.037 at 0.75×). `append_char` 1.0 in 3/3 on Haiku.
+- Haiku: 2 of 12 sessions short (8 and 13 tool calls), each returning the whole walk
+  list (`cross` 115 tests for 13). The JSON `note` did not stop it: tokio trial 4 quoted
+  the rule and listed 51 tests anyway.
+- Haiku rounds 6 + 7 by session kind: normal sessions hard 0.876, hard2 0.863, tokio
+  0.881 (pooled A 0.912 / 0.903 / 0.931); short sessions 0.418 (hard), 0.766 (tokio).
+  So the gap is both: the short "whole list" sessions, and filtering that drops too much
+  or too little in normal ones (`globals` 1/7, 1/6, 3/51 of 4 hits).
+
+### Round 8 changes — 2026-11-19, the setter check (walk8, Reflex 2.3.1 dev)
+Goal: make Haiku's lazy answer (the whole walk list) close to right, so the walk itself
+leaves out the tests that cannot pass a guard.
+- The walk records every call edge with its guard parts, also into functions seen
+  before (`calls_of`), and every function each test calls (`test_calls`).
+- `set_words`: the names a guard needs on. `if x.w`, `while x.w`, `let Some(p) = x.w`,
+  `unless x.w.is_none()`, `else of if !x.w`, each part of `a && b`. Nothing for `||`,
+  comparisons or negated parts. A standalone name bound in the function (`if enabled`)
+  is a local, not a setting. A call with arguments (`self.include(&label)`) is a
+  computation: not a setting itself, but a one-expression function is expanded
+  (`exceeds_max_columns` → `self.config().max_columns.map_or(false, …)` → `max_columns`).
+- `bind::sets_word`: a body sets `w` with `.w(v)`, `w: v`, `w = v`, where `v` is not
+  `None`, `false` or empty. So `.w()` (a getter) and `path: None` do not count.
+- A name is a setting only when a walked test, or a walked function other than the
+  guard's own, sets it (`binary_byte_offset` is state `detect_binary` keeps).
+- A test is left out (`unset`) when no path to the target passes: on each path, a guard
+  needs a setting that neither the test nor a function above it sets, up to the call
+  line. The cut at the call line matters: `build_many` writes `config.line_terminator`
+  after it calls `InnerLiterals::new`.
+- Dead ends: expanding a predicate through a method call with arguments
+  (`with_inner(|inner| …)` → `with_mut`) lost a `waker_ref` key test: tests call
+  `.with_mut(closure)`. Fixed by taking only field reads and empty getters.
+
+Offline (32 questions, compiled keys), walk7 → walk8:
+
+| | walk recall | walk F1 | likely-first F1 | likely-first recall |
+| --- | --- | --- | --- | --- |
+| walk7 | 0.989 | 0.600 | 0.670 | 0.913 |
+| walk8 | 0.989 | **0.742** | **0.751** | 0.913 |
+
+Key tests lost: 0. Questions that narrowed (tests kept / key):
+`trim_ascii_prefix` (util) 70 → 3 / 3, `write_exceeded_line` 70 → 17 / 17,
+`is_line_dependent` 70 → 8 / 7, `cross` 115 → 21 / 13, `make_not_prefix` 115 → 21 / 6,
+`make_inexact` 115 → 21 / 10, `sink_slow_multi_line` 70 → 26 / 11,
+`sink_matched_inverted` 134 → 11 / 5.
+Not narrowed: `trim_line_terminator` and `trim_ascii_prefix` (standard) pass through
+`supports_color()`, which depends on the writer type; tokio guards (`globals`
+`if enabled`, a parameter set from `cfg.enable_io`) need the argument followed to the
+caller. `sink_matched_inverted` keeps 6 printer `invert` tests: the binder links
+`search_reader` to `SliceByLine::run`, not `ReadByLine::run`.
+
+### Live round 8 — 2026-11-19, walk8 (setter check), S only
+Haiku: tokio 6 trials, hard sets 3 each; Sonnet 3 each. A pooled from rounds 4 and 5.
+
+| Model | Set | S cost vs pooled A | S acc (round 7) | pooled A acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard | 0.58× | 0.826 (0.929) | 0.859 |
+| Sonnet 5.5 | hard2 | 0.69× | 0.930 (0.948) | 0.949 |
+| Sonnet 5.5 | tokio | 0.59× | **0.979** (0.938) | 0.898 |
+| Sonnet 5.5 | all | 0.62× | 0.912 (0.939) | 0.902 |
+| Haiku 5.5 | hard | 0.06× | 0.709 (0.756) | 0.912 |
+| Haiku 5.5 | hard2 | 0.28× | 0.834 (0.888) | 0.903 |
+| Haiku 5.5 | tokio | 0.27× | 0.841 (0.858) | 0.931 |
+| Haiku 5.5 | all | 0.22× | 0.795 (0.834) | 0.916 |
+
+- Worse on ripgrep: both models now trust the narrowed list. Sonnet `sink_slow_multi_line`:
+  round 7 saw "70 tests" and "likely: 26 of the 70", read `needs_match_granularity` and
+  answered 18 (key 11); round 8 saw "26 tests", "likely: 26 of the 26", ran one call and
+  answered 26. `trim_ascii_prefix` (no test left out): Sonnet read "no tests left out"
+  as "every guard passed" and answered 70 (round 7: 19).
+- All 3 Haiku hard sessions were short (~100 s): each answer is the walk list.
+- walk9: `likely` is dropped when it marks every kept test; the `left out` line and the
+  JSON `note` add "the walk checks no other guard: check the rest for the N tests kept".
+
+### Live round 9 — 2026-11-19, walk9 (round 8 + "the walk checks no other guard"), S only
+Same plan as round 8. A pooled from rounds 4 and 5. Cost is API-equivalent.
+
+| Model | Set | S cost vs pooled A | S acc (round 8, round 7) | pooled A acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard | 0.83× | **0.908** (0.826, 0.929) | 0.859 |
+| Sonnet 5.5 | hard2 | 0.80× | 0.953 (0.930, 0.948) | 0.949 |
+| Sonnet 5.5 | tokio | **0.70×** | **0.975** (0.979, 0.938) | 0.898 |
+| Sonnet 5.5 | all | **0.77×** | **0.945** (0.912, 0.939) | 0.902 |
+| Haiku 5.5 | hard | 0.06× | 0.709 (0.709, 0.756) | 0.912 |
+| Haiku 5.5 | hard2 | 0.80× | 0.894 (0.834, 0.888) | 0.903 |
+| Haiku 5.5 | tokio | 0.23× | 0.847 (0.841, 0.858) | 0.931 |
+| Haiku 5.5 | all | 0.30× | 0.816 (0.795, 0.834) | 0.916 |
+
+- Sonnet meets D5 (+0.043 at 0.77×), its best round. The sentence brought back its own
+  guard checks: `cross` 13/14 in 3 of 3 (round 8: 16–21), `make_not_prefix` 6–7 (7–9),
+  `trim_ascii_prefix` 19–27 (19–70).
+- Haiku: all 3 hard-set sessions were short again ($0.11 each); each answer is the walk
+  list. The setter check made those lists shorter (`cross` 21, was 115), but
+  `trim_ascii_prefix` (1620) still returns 70 for a key of 12. Haiku's score on the hard
+  set is the walk's F1, so the next gain is in the walk: more guard kinds judged.
+
+### Round 10 changes — 2026-11-21, more guard kinds (walk10, Reflex 2.3.1 dev)
+Goal (from round 9): Haiku's hard-set answer is the walk list, so the walk must judge
+more guards itself.
+- **Parameter guards** (`if enabled`): `param_need` follows the parameter to what each
+  caller passes (`create_io_stack(cfg.enable_io)` → `enable_io`), up to `PARAM_DEPTH`=3
+  callers; call sites off the walk are found by name, at most `PARAM_SITES`=8.
+- **Variant guards** (`match self { TimeDriver::Enabled { driver, .. } => …}`):
+  `variant_need` reads where the variant is built (at most `VARIANT_BUILDS`=8 lines) and
+  takes the conditions around each build (`if enable` → the parameter → `enable_time`).
+  A build with no condition, or in a test, gives no need. Std types are skipped.
+- **Setter functions** (`setters_of`): free functions count only in their own file and
+  only in files on the walk; methods only when they act on `self` (`self.enable_io()`);
+  associated functions with no `self` are named with their type (`Builder::new`) and
+  count only in walk files (ripgrep's test-only `RegexMatcher::new` in
+  `searcher/testutil.rs` set `multi_line` for every printer test). Past
+  `SETTERS_DIRECT`=6 direct setters (counting the ones off the walk), only a direct
+  setting counts: `Config::default { path: true }` → `StandardBuilder::new` credited
+  every test with the sink's `path` (`is_line_dependent` 8 → 70 tests).
+- `line_sets`: a condition (`if self.multi_line(..)`) or `let m = self.w(..)` reads the
+  word, it does not set it; a one-line function's body after `{` is read.
+- **Forwarders cost no level** (`forwards`: every body line calls the callee, or is a
+  `let` / `if` / `match` / brace). tokio's typed path from `smoke` to `instant_to_tick`
+  is 11 calls. On a chain with a possible hop the forwarders cost a level again: untyped
+  `new` calls reach `Walk::new`, and free hops took `add_child_path` 41 → 153 tests.
+  Walk depth 12 instead was tried: `smoke` found, but 18 s and 28 KB (forwarders: 13–17 s).
+- Binder: a same-name function whose argument takes no closure no longer stops closure
+  parameter typing (`self.enter(|mut core, context| ..)` next to `Context::enter(&self,
+  core, f)`); a path through a `use std::…` import is std (`thread::sleep`); a `cfg` pair
+  of aliases (`type ProcessDriver = process::Driver` / `= SignalDriver`) is `This` when
+  either is the target's type. Variant fields (`Pick::Named`) and `Option<T>` fields type
+  their bindings; `take` keeps the type.
+
+Offline (32 questions, compiled keys), walk8 → walk10:
+
+| | walk recall | walk F1 | likely-first F1 | likely-first recall |
+| --- | --- | --- | --- | --- |
+| walk8 | 0.989 | 0.742 | 0.751 | 0.913 |
+| walk10 | 0.989 | **0.749** | **0.759** | 0.913 |
+
+Key tests lost: 0. `globals` 23 → 9 tests (F1 0.30 → 0.62; 15 left out, they set no
+`enable_io`), `instant_to_tick` 9 → 8 (F1 1.00). Worse: `async_trace_leaf` 23 → 28
+(F1 0.56 → 0.49); `cross`, `make_not_prefix`, `make_inexact` keep one more test.
+Not judged yet: `supports_color()` (writer type), `needs_match_granularity`, tests in
+`cfg(loom)` files (tokio's `cfg_loom!`: a plain `rfx refs instant_to_tick --tests`
+keeps 2 loom tests; the scorers count tests in files the test build never compiles
+neither way, `score_tests.py`).
+
+### Live round 10 — 2026-11-21, walk10 (more guard kinds), S only
+Same plan as rounds 8–9. A pooled from rounds 4 and 5. Cost is API-equivalent.
+
+| Model | Set | S cost vs pooled A | S acc (round 9) | pooled A acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard | 0.74× | 0.869 (0.908) | 0.859 |
+| Sonnet 5.5 | hard2 | 0.69× | 0.928 (0.953) | 0.949 |
+| Sonnet 5.5 | tokio | 0.67× | 0.961 (0.975) | 0.898 |
+| Sonnet 5.5 | all | **0.70×** | 0.920 (0.945) | 0.902 |
+| Haiku 5.5 | hard | 0.42× | **0.784** (0.709) | 0.912 |
+| Haiku 5.5 | hard2 | 0.32× | **0.912** (0.894) | 0.903 |
+| Haiku 5.5 | tokio | 0.48× | **0.904** (0.847) | 0.931 |
+| Haiku 5.5 | all | 0.43× | **0.867** (0.816) | 0.916 |
+
+- Haiku: best round on the tests sets (+0.051). tokio: `globals` 4/9 in 5 of 6 trials
+  (round 9: 1/9, 1/16, 4/52), `instant_to_tick` finds all 8 in 4 of 6 (round 9: 2 of 6).
+  Hard set: 1 session in 3 checks the guards itself (`cross` 13/13, `make_inexact`
+  10/10, `make_not_prefix` 6/6, `trim_ascii_prefix` 12/18); the other 2 still return
+  walk lists (`trim_ascii_prefix` 70 for a key of 12: `supports_color()` is not judged).
+- Sonnet: −0.025, still over A at 0.70× (meets D5's cost bar at higher accuracy). Most
+  of the drop is one `cross` answer: the walk kept all 13 key tests in 22, Sonnet read the
+  regex patterns itself and kept 3. `trim_line_terminator` 31 (round 9: 24–26). With 3
+  trials per set this is within run-to-run noise; no walk change caused it.
+- Next for Haiku's hard set: judge `supports_color()` (the writer type) and
+  `needs_match_granularity`; the walk list is its answer in 2 of 3 sessions.
+
+### Round 11 changes — 2026-11-21, locals and filled collections (walk11, Reflex 2.3.1 dev)
+Goal (from round 10): judge ripgrep's color and match-granularity guards, so the walk
+list for `trim_ascii_prefix` is close to its key.
+- `supports_color()` itself is not judged: the writer type (`NoColor`, `Ansi`) is in
+  termcolor, outside the tree. The walk judges the guard's other part instead:
+  `unless !…supports_color() || spec.is_none()` needs `spec` on.
+- **A local read from the settings** (`let spec = self.config().colors.matched()`):
+  `bind::let_value` reads the last `let` of the local before the guard; the need is the
+  last field of the `self` chain (`colors`, set by `color_specs`). The last field, not
+  each: `self.config.colors` also reads `config`, which every build copies.
+- **A collection that must not be empty** (`else of if self.sunk.matches().is_empty()`,
+  `if !x.is_empty()`): `fill_need` finds the lines in the walk's files that fill it
+  (`matches.push(…)`, at most `FILL_SITES`=4) and takes their conditions (`if
+  !self.needs_match_granularity { return }` in `record_matches`). A field named like a
+  method of its file holds what the method returns: `bind::fn_tail` reads the method's
+  last expression with its `let`s put in, and `or_clauses` turns `(color && colored) ||
+  column || …` into clauses that each need one word (`colors or column or replacement or
+  per_match or only_matching or stats`). A part of an `&&` with no setting is left out
+  (the need is weaker); a truthy call names itself (`supports_color`, no setter, so its
+  clause is dropped). Naming the field instead (`wtr`) lost the one color test.
+- **Conditions around the nearest one** (`bind::guard_parts_outer`, at most 3) are
+  judged too, not shown: ripgrep's `sink` calls `sink_slow_multi_line` under `if
+  self.multi_line()`, inside `else of if …matches().is_empty()`.
+- `sets_word`: a default value (`ColorSpecs::default()`, `Default::default()`) and a
+  wrapped off value (`Arc::new(None)`) are off; a `let` of a local with the setting's
+  name sets nothing (`let stats = if self.config.stats { … }` in `Standard::sink`
+  credited every test with `stats`).
+
+Offline (33 questions, compiled keys):
+
+| | walk recall | walk F1 | likely-first F1 | likely-first recall |
+| --- | --- | --- | --- | --- |
+| walk10 | 0.989 | 0.749 | 0.759 | 0.913 |
+| rule A only (locals) | 0.989 | 0.769 | 0.778 | 0.913 |
+| walk11 (A + collections) | 0.989 | **0.781** | **0.790** | 0.913 |
+
+Key tests lost: 0; no other question changed. `trim_ascii_prefix` (key 12) 70 → 20
+tests (F1 0.29 → 0.75), `trim_line_terminator` (key 20) 70 → 27 (0.44 → 0.85),
+`sink_slow_multi_line` 26 → 19 (0.59 → 0.73). Left: the 8 extra `trim_ascii_prefix`
+tests set every setting, but their regex cannot match a line terminator, so
+`multi_line()` is false at run time (`multi_line_with_matcher`): not static.
+
+### Live round 11 — 2026-11-21, walk11 (locals and filled collections), S only
+Same plan as rounds 8–10. A pooled from rounds 4 and 5. Cost is API-equivalent.
+
+| Model | Set | S cost vs pooled A | S acc (round 10) | pooled A acc |
+| --- | --- | --- | --- | --- |
+| Sonnet 5.5 | hard | 0.79× | **0.908** (0.869) | 0.859 |
+| Sonnet 5.5 | hard2 | 0.50× | 0.938 (0.928) | 0.949 |
+| Sonnet 5.5 | tokio | 0.72× | **0.977** (0.961) | 0.898 |
+| Sonnet 5.5 | all | **0.68×** | **0.941** (0.920) | 0.902 |
+| Haiku 5.5 | hard | 0.23× | **0.826** (0.784) | 0.912 |
+| Haiku 5.5 | hard2 | 0.15× | 0.911 (0.912) | 0.903 |
+| Haiku 5.5 | tokio | 0.29× | 0.857 (0.904) | 0.931 |
+| Haiku 5.5 | all | **0.25×** | 0.865 (0.867) | 0.916 |
+
+- Haiku hard set: every session returns the walk lists, now close to the keys:
+  `trim_ascii_prefix` 12/20 in 3 of 3 (round 10: 12/70, 12/70, 12/18),
+  `trim_line_terminator` 20/27 in 3 of 3 (19/33, 20/70, 20/31), `sink_slow_multi_line`
+  11/19. Cost fell 0.43× → 0.25×: it checks less by hand.
+- Haiku tokio −0.047 is not the walk (no tokio question changed offline): one
+  `async_trace_leaf` answer 2/49 of 9, one `globals` 1/6 of 4, `waker_ref` 11/20 of 14
+  in 3 of 6 (round 10: 14/26 in 3). Run-to-run noise with 6 trials.
+- Sonnet: best round, +0.039 over A at 0.68× its cost (D5 met).
+- Haiku is still 0.051 under A overall, at a quarter of its cost. Its errors now are
+  walk precision (`async_trace_leaf` 9 in 19–52, `set_thread_id` 18 in 48–56,
+  `spawn_named` 2 in 15) and one-off misses on tokio.
+
+## Held-out check of the walk rounds — 2026-11-22, offline, frozen walk1–walk11 (2.3.1 dev)
+
+Why: rounds 8–11 were tuned on the same 33 questions they were scored on
+(`MULTI_LANGUAGE_PLAN.md`, risk "overfitting"). New questions, keys from test runs only:
+- ripgrep: 39 (`tasks/tests_holdout_ripgrep.json`): every `tests_hard_probes.json`
+  pick after sets 1–2 (5–40 key tests, sha1 order), less `quit_byte` (easy set).
+- tokio: 16 (`tasks/tests_holdout_tokio.json`): `tests_keys.py --per-repo 24`, the 16
+  after the 8 used; 7 have 5+ key tests, 9 have 1–4.
+
+| build | tuned 33: recall / F1 | ripgrep held-out: recall / F1 / likely-first F1 | tokio held-out: recall / F1 |
+| --- | --- | --- | --- |
+| walk1 | — | 0.880 / 0.477 / 0.477 | 0.790 / 0.445 |
+| walk5 | — | **0.931** / 0.496 / 0.517 | 0.852 / 0.440 |
+| walk8 | 0.989 / 0.742 | 0.901 / 0.595 / **0.576** | 0.852 / 0.440 |
+| walk9 | — | 0.901 / 0.595 / 0.576 | 0.852 / 0.440 |
+| walk10 | 0.989 / 0.749 | 0.897 / 0.581 / 0.536 | **0.873** / **0.463** |
+| walk11 | 0.989 / **0.781** | 0.892 / **0.598** / 0.541 | 0.873 / 0.463 |
+
+Findings:
+- **The setter check (walk8) carries over**: ripgrep held-out F1 0.496 → 0.595. Most of
+  it is the regex-crate questions (`union` 115 → 22 tests, `enforce_literal_len`,
+  `is_poisonous`, `has_poisonous_literal`, `match_by_line_fast_invert` 134 → 11).
+- **Rounds 10–11 mostly fit the tuned set**: tuned F1 +0.039, ripgrep held-out +0.003,
+  tokio +0.023. Walk11's rules fire on 2 held-out questions (`write_colored_matches`
+  70 → 27, `start_color_match` 70 → 27), not on tokio.
+- **"No key test lost" did not hold out.** Walk11 drops 23 key tests on 5 questions:
+  `allocate` and `replace_with_captures_in_context` lose all 10 (since walk10);
+  `add_bytes_printed`, `add_searches`, `add_elapsed` lose 1 each (walk11, `stats`).
+  Cause of the 10s: `StandardSink::replace` has two callers, `matched` (no guard) and
+  `context` (`if searcher.invert_match()`). The walk keeps one path,
+  `context → replace`, so the setting check judges only that guard and leaves out 64
+  tests, 10 of them in the key. A function with several callers must count each path.
+- **Recall was lower than the tuned set says**: 0.89 ripgrep, 0.87 tokio (tuned 0.989).
+  Misses in every build: `from_entry_os` 0/13, `absolute_base` 0/29 (the walk finds 1
+  test), `value_to_bucket` 0/4.
+- **`likely` got worse after walk8** (ripgrep likely-first recall 0.759 → 0.702,
+  tokio `new_unnamed` 1.00 → 0.07, `file_type` 1.00 → 0.07 in walk10).
+- Absolute level: held-out F1 ~0.60 (ripgrep), ~0.46 (tokio) vs 0.78 tuned. The live
+  numbers of rounds 8–11 were on tuned questions; they overstate the held-out case.
+
+These held-out sets are now used (the `replace` cause was read from them). The next
+check needs new probes.
+
+### Walk12 — 2026-11-22, two fixes from the held-out check (2.3.1 dev)
+
+- **Every trait method of a hopped type is a path.** The walk hopped a type once
+  (`hopped: HashSet`); a second method of the same impl (`matched` after `context`)
+  got no callers. Now the type's callers are kept (`hopped: HashMap<type, edges>`) and
+  given to each method: no function is walked twice (`seen`), but `calls_of` records
+  each path. Test: `refs_tests_counts_every_trait_method_of_a_hopped_type`.
+- **`definition` is the target's.** Forwarders taken at depth 0 (`free_hops`) were bound
+  at depth 0 too and overwrote it (`leaf` showed `replace`). `likely` takes words from
+  `definition.impl`, so this also fed it a wrong type.
+
+| set | walk11 recall / F1 / likely-first F1 / likely-first recall | walk12 |
+| --- | --- | --- |
+| tuned 33 | 0.989 / 0.781 / 0.790 / 0.913 | same |
+| ripgrep held-out 39 | 0.892 / 0.598 / 0.541 / 0.702 | **0.944** / **0.611** / **0.554** / **0.753** |
+| tokio held-out 16 | 0.873 / 0.463 / 0.539 / 0.735 | 0.873 / 0.463 / **0.555** / **0.793** |
+
+Changed questions: `allocate`, `replace_with_captures_in_context` 6 tests (0 of 10 in
+the key) → 70 (10 of 10; F1 0.00 → 0.25); tokio `new_unnamed` likely 1 → none, F1
+0.13 → 0.38. Still lost on held-out: 1 key test each on `add_bytes_printed`,
+`add_searches`, `add_elapsed` (`stats`).
+
+### Walk13 — 2026-11-22, a field built from a conditional local (2.3.1 dev)
+
+Cause of the 3 `stats` losses: ripgrep's `SummaryBuilder::sink_with_path` builds the
+sink's `stats` from `let stats = if self.config.stats ||
+self.config.kind.requires_stats() { Some(…) } else { None };`. Since walk11 a `let`
+sets nothing, so `SummarySink::finish` (`if let Some(ref mut stats) = self.stats`)
+needed `stats`, and `count_matches` (`.kind(SummaryKind::CountMatches)`) was left out.
+
+Rules (`local_need`, `bind::true_variants`, `bind::sets_word`):
+- A field read by a guard, built in the guard's own file (else the walk's files) from
+  `let w = if COND { on } else { None | false }`, needs what `COND` needs
+  (`or_clauses`). Only lines that are the `let` itself; the same condition twice is one.
+- A method in `COND` whose body is a `match` of `true` / `false` arms
+  (`requires_stats`) needs one of its `true` variants (`CountMatches`).
+- A variant given as a value (`.kind(SummaryKind::CountMatches)`, `kind: Kind::Quiet`)
+  sets it; a pattern (`=>`, `|`) or a comparison (`==`, `!=`, `matches!`) does not.
+
+| set | walk12 recall / F1 | walk13 |
+| --- | --- | --- |
+| tuned 33 | 0.989 / 0.781 | same |
+| ripgrep held-out 39 | 0.944 / 0.611 | **0.949** / **0.612** |
+| tokio held-out 16 | 0.873 / 0.463 | same |
+
+The 3 questions: 77 tests (14 of 15 in the key) → 78 (15 of 15); the 16 summary tests
+of other kinds stay out ("stats or CountMatches"). No question of the 88 loses a key
+test now.
+
+## Fresh held-out sets 2 and 3 — 2026-11-22, offline, frozen walk1 / walk11 / walk13 / walk14 (2.3.1 dev)
+
+Why: the first held-out sets are used (the `replace` and `stats` causes were read from
+them). Keys come from test runs only (`tests_keys_hard.py`, now `--repo`).
+
+How:
+- **Candidates**, as for the hard ripgrep sets: non-test `fn`s, not in a trait impl,
+  with a caller outside tests and at most 2 mentions in test code. ripgrep 733 (430 new
+  probed), tokio 1,664 (450 probed), delta 378 (all probed). Probes take ~5 s each.
+- **Pick**: 5–40 key tests, sha1 order of `path:line`, no name used in
+  `tests_keys.json` or the first held-out sets. ripgrep 87, tokio 53, delta 71.
+- **Repeats**: ripgrep's 87 questions have 49 distinct key sets (one group of 14
+  functions shares one set), tokio 53 → 27, delta 71 → 46. Kept: at most 2 questions per
+  key set; a group goes whole to one set; groups go to set 2 and set 3 in turn.
+- **Set 2** (`tasks/tests_holdout2.json`, 77: ripgrep 32, tokio 17, delta 28) is for
+  checks. **Set 3** (`tasks/tests_holdout3.json`, 78: 32 / 17 / 29) is sealed: score it
+  only for a final check.
+- **delta** (`dandavison/delta` 0.21.2, `c3962af`, 35k lines, 551 unit tests in
+  `--bins`) is a new corpus. Config-driven, a different author. Its libgit2 build needs
+  zlib headers (repos.md).
+- Checks: every key test line is a test `fn` named in the run's test names (3,167
+  lines, 0 bad); two delta keys read by hand (`write_boxed_with_underline` ←
+  `test_commit_style_box_ul`, `hunk_removes_and_adds_lines` ← the side-by-side tests).
+
+Key script fixes found on delta (`tests_keys.py`):
+- `#[rstest]` makes a test (`TEST_ATTR`), and an attribute block can be longer than 6
+  lines (`is_test_fn`: many `#[case]` lines).
+- An rstest test name has case segments after the fn (`…::test_diff_real_files::
+  case_1::args_1_vec___`): the fn is the last segment that names a test fn.
+- Same test name in two files (`ansi::tests::test_truncate_str` in `ansi/mod.rs` and
+  `ansi/console_tests.rs`): the file whose module path starts the name wins. Where the
+  old rule gave an answer, the new rule gives the same one (ripgrep 35, tokio 77, delta
+  3 names with 2+ test fns checked). 203 delta probes had failed as "unlocated"; 0 now.
+- ripgrep keeps 52 "unlocated" probes: tests made by a macro (`glob::tests::any1`).
+- `compiled_files` reads cargo's new layout too (`debug/build/<pkg>/<hash>/out/*.d`).
+  ripgrep gains only `build.rs`, `build/probe.rs`; tokio unchanged.
+
+Reflex bug found: walk11–walk13 panic on delta's `parse_command_line`
+(`src/utils/process.rs:236`): `last_name` sliced at `rfind(..) + 1`, inside a `…`
+(3 bytes). The whole `find_references` call failed. Walk14 fixes it; no crash on any of
+the 378 delta functions. The scorer counts a crash as an empty answer.
+
+Set 2 results (walk recall / walk F1 / likely-first F1; key tests left out by `unset`):
+
+| build | ripgrep 32 | tokio 17 | delta 28 |
+| --- | --- | --- | --- |
+| walk1 | 0.930 / 0.418 / 0.418 | 0.745 / 0.529 / 0.529 | 0.730 / 0.142 / 0.142 |
+| walk11 | 0.906 / 0.566 / 0.473; 10 lost | 0.815 / 0.549 / 0.592 | 0.771 / 0.137 / 0.153 (1 crash) |
+| walk13 | 0.938 / 0.598 / 0.485; 0 lost | same as walk11 | same as walk11 |
+| walk14 | 0.938 / 0.598 / 0.485 | 0.815 / 0.549 / 0.592 | **0.806 / 0.144 / 0.161** |
+
+Findings:
+- **ripgrep carries over**: walk1 → walk14 F1 0.418 → 0.598, recall up too. The
+  walk12–13 fixes hold on new questions (walk11 lost 10 key tests, walk13 none).
+- **tokio**: recall 0.745 → 0.815, F1 +0.020. `likely` helps (0.592 > 0.549).
+- **delta is the weak case.** Median walk list 201 tests for a median 12 in the key; 23
+  of 28 lists are over 3× the key. Recall 0.806. The rules add little there (F1 0.142 →
+  0.144). Not yet read why (the set is for checks; read causes on set 2 only, then
+  confirm on set 3).
+- `likely` is below the walk on ripgrep (0.485 < 0.598): the `likely` regression of
+  walk8–11 holds on new questions.
+- `#[rstest]` fns are not tests to the binder (`bind::is_test_fn`, "do not count"):
+  0 key tests in set 2, 5 of 522 in set 3.
+
+### delta's settings in text — 2026-11-22, offline, frozen walk14 / walk15–18 (2.3.1 dev)
+
+Cause of delta's long lists, read on set 2: delta's tests set options as text, not as
+fields. A test passes `"--side-by-side"` to `make_config_from_args`, or a git config
+string `"side-by-side = true"`. `sets_word` saw neither, so `side_by_side` was "not a
+setting" (0 of 204 tests set it) and its guard was dropped. Every test then passed.
+
+Rules added (`bind.rs`):
+- `flag_sets`: `--w-w` (clap's flag for field `w_w`) sets `w_w`, unless an off value
+  follows (`--w=false`) or it is `--no-w`. A 2+ word key first in a string or on its
+  line (`"side-by-side = true"`) sets it too, unless its value is off.
+- `built_flag_sets`: a test that builds its flags at run time (`format!("--{feature}")`)
+  sets each flag its file names as a string (`"color-only"` in `BUILTIN_FEATURES`).
+- `walk_tests` binds one level past `WALK_DEPTH` and records the calls of tests already
+  listed. `test_word_diff` calls `with_input` (on level 8) and `with_args`. Only the
+  `with_args` path was seen, and it needs `map_styles`, so 3 key tests were left out.
+
+Set 2 delta (walk recall / walk F1 / likely-first F1; key tests left out by `unset`):
+
+| build | delta 28 |
+| --- | --- |
+| walk14 | 0.806 / 0.144 / 0.161; 0 lost |
+| walk15: `flag_sets` | 0.794 / 0.182 / 0.195; 4 lost |
+| walk16: + level 9 that also lists its tests | 0.854 / 0.177 / 0.191; 0 lost |
+| walk17: + level 9 for calls only | 0.804 / 0.181 / 0.195; 1 lost |
+| walk18: + `built_flag_sets` | 0.806 / 0.177 / 0.187; 0 lost |
+| walk20: + a variant's string (`variant_strings`) | 0.806 / 0.226 / 0.236; 0 lost |
+| walk21: + derived values, declarations | 0.805 / 0.262 / 0.249; 1 lost (and ripgrep worse) |
+| walk22: + declarations count as common, short flags | **0.806 / 0.262 / 0.248; 0 lost** |
+
+Tuned, old held-out ripgrep and tokio, and set 2 ripgrep and tokio: walk18 = walk14,
+0 lost. Example: `hunk_removes_and_adds_lines` 204 tests listed → 36.
+
+Tried and not kept: walk16 (list level 9's tests). Recall rose (tuned 0.989 → 1.000,
+old tokio 0.873 → 0.922, delta 0.806 → 0.854), but most new tests were wrong: ripgrep's
+`matched_dir_entry` 20 → 41 tests, tuned F1 0.781 → 0.762. A deeper walk needs its own
+precision first.
+
+Walk20 (2026-11-22): `match decoration_style => DecorationStyle::BoxWithUnderline`
+had no need, because both builds of the variant are match arms
+(`bits if bits == BOX | UL => …`), which `variant_need` skips. When a variant has no
+other build, the need is the string the code writes on one line with it, outside the
+tests (`BoxWithUnderline(style) => (style, "box ul")`). A test sets it when one of its
+strings holds the words between quotes or spaces (`"blue box ul"`). It is no need
+when the string is also a `default_value`. `write_boxed_with_underline` 194 tests
+listed → 6 (5 key), `write_boxed_with_horizontal_whisker` 88 → 2. Only these 2 of the
+183 questions changed; the other sets are byte-identical.
+
+Walk22 (2026-11-22): `if opt.computed.side_by_side` left out no test, because every
+path "set" `side_by_side` three wrong ways:
+- `set_options` assigns `opt.computed.side_by_side = side_by_side_is_active(opt.side_by_side, …)`
+  and `Config::from` writes `side_by_side: opt.computed.side_by_side && !is_word_diff()`.
+  A value that reads `.w` itself (with no `||`) passes the setting on; it sets nothing.
+- `paint_minus_and_plus_lines` has the parameter `side_by_side: bool,` on its own line.
+  `w: <type>` (`type_like`: a primitive, `&…`, `impl`/`dyn`, `Foo<…>`) declares `w`; it
+  is no value.
+- Short flags: `test_diff_header_relative_paths` passes `"-s"`. `short_flag` reads
+  `#[arg(short = 's', …)]` above the field; a test naming `"-s"` sets the word.
+Walk21 (the first two rules alone) lost ripgrep's `path` need (`from_path` 22 → 88
+tests): the parameter lines had pushed `path` past `SETTERS_DIRECT` (6), the cut for a
+word that many types share. Without them, `Config::default` (`path: true`) credited
+every test. Declarations now count toward that cut without being setters (`declares`).
+Changed questions: `config_max_line_length` 227 → 38 tests (34 key),
+`wrap_minusplus_block` 194 → 34, ripgrep's `write_path`, `start_hyperlink` and
+`end_hyperlink` 18 → 14 (F1 0.62 → 0.73). No other question changed.
+
+Still open on delta: most lists are over 3× the key.
+
+### The `likely` regression — 2026-11-22, offline, frozen walk23 / walk24 (2.3.1 dev)
+
+`likely` (the tests whose body names the target, its type or a guard word) was worse
+than the walk list on ripgrep: set 2 likely-first F1 0.492 vs walk F1 0.605. Per
+question, `likely` hurt when the walk list was already short (22–45 tests) and `likely`
+named 1–6 tests: `build_global` 45 tests, F1 0.85 → 0.00; `extract_untagged`,
+`union`, `choose`, `file_type`: 1 test each. It helped on long lists (78–205 tests:
+`add_bytes_printed`, `quit_byte`, `read_from`, delta's `write_hunk_header_raw`).
+
+Rules simulated on the walk23 rows (likely-first F1; tuned / old ripgrep / old tokio /
+set 2 ripgrep / set 2 tokio / set 2 delta):
+
+| rule | F1 |
+| --- | --- |
+| `likely` past 20 tests (walk23) | 0.790 / 0.557 / 0.554 / 0.492 / 0.592 / 0.248 |
+| past 40 | 0.809 / 0.631 / 0.483 / 0.579 / 0.592 / 0.275 |
+| **past 50 (= past 60)** | **0.822 / 0.648 / 0.483 / 0.605 / 0.592 / 0.275** |
+| 3+ marked tests | 0.809 / 0.646 / 0.554 / 0.569 / 0.592 / 0.238 |
+| past 50, or under 30 tests with no `unset` and 3+ marked | 0.822 / 0.648 / 0.554 / 0.605 / 0.592 / 0.275 |
+| never | 0.780 / 0.615 / 0.463 / 0.604 / 0.550 / 0.262 |
+
+Kept: past 50 (`WALK_LIKELY_MIN`). The last rule is best on every set, but its extra
+clause fits 2 old tokio questions (`push_back` 16 tests, `from_histogram` 25); not kept.
+
+Walk24 measured: tuned 0.822 (recall 0.913 → 0.963), old ripgrep 0.648 (0.753 → 0.918),
+old tokio 0.526 (was 0.555), set 2 ripgrep 0.605 (0.735 → 0.906), tokio 0.592 same,
+delta 0.276 (0.570 → 0.612). Walk F1 and recall unchanged, 0 lost. Set 3 checks it.
+
+
+## Set 3 final check — 2026-11-23, offline, frozen walk14 / walk22 / walk23 / walk24 (2.3.1 dev, `c279652`)
+
+Set 3 (`tasks/tests_holdout3.json`, 78 questions: ripgrep 32, tokio 17, delta 29) was
+sealed until now. It is now used: a cause below was read from it. It is no longer a
+clean held-out set.
+
+| corpus | build | walk recall | walk F1 | likely-first F1 | likely-first recall |
+| --- | --- | --- | --- | --- | --- |
+| ripgrep | walk14 | 0.903 | 0.602 | 0.545 | 0.697 |
+| ripgrep | walk24 | 0.903 | 0.602 | 0.642 | 0.852 |
+| tokio | walk14 | 0.790 | 0.515 | 0.489 | 0.671 |
+| tokio | walk24 | 0.790 | 0.515 | 0.489 | 0.671 |
+| delta | walk14 | 0.810 | 0.277 | 0.246 | 0.496 |
+| delta | walk22 | 0.800 | 0.387 | 0.323 | 0.555 |
+| delta | walk23 | 0.817 | 0.396 | 0.332 | 0.573 |
+| delta | walk24 | 0.817 | 0.396 | 0.398 | 0.652 |
+
+- The walk20–24 rules carry over: delta walk F1 0.277 → 0.396 (set 2: 0.144 → 0.262).
+  9 delta questions fall from ~200 tests to 34–37 (`has_long_lines` F1 0.25 → 0.86,
+  `paint_minus_and_plus_lines` 0.28 → 0.94, `look_ahead_at_hunk` 0.07 → 0.32).
+- `likely` past 50 (walk24) carries over: ripgrep likely-first F1 0.545 → 0.642; 6
+  ripgrep walks of 22–41 tests lose a bad `likely` (`sink_slow` 0.34 → 0.84). Delta
+  0.332 → 0.398. Tokio: no change.
+- `#[rstest]` (walk23): the key test is `test_diff_real_files`
+  (`src/subcommands/diff.rs:134`) in 5 questions. Walk23 lists it in 3
+  (`hostname`, `handle_help_and_version`, `from_args_and_git_config`). The other 2
+  (`parse_first_style`, `ansi_term_color_equality`) stop at `WALK_DEPTH` (8) before
+  `run_app`.
+- **New key-test loss (walk18+)**: `ansi_term_color_equality_key` (`src/style.rs:327`)
+  loses 3 of 10 key tests (`src/handlers/hunk.rs:283, 301, 342`) to `unset` need
+  `map_styles` (`parse_styles_map 45: if let Some(styles_map_str) = &opt.map_styles`).
+  The target has a second, unguarded path: `paint::parse_style_sections`
+  (`src/paint.rs:857`, `styles_map` is `unwrap_or(&empty_map)`) ←
+  `update_diff_style_sections` ← `paint_zero_line` … ← the test. The walk stops at
+  depth (`stopped: "depth"`) before that path reaches any test, so every test it does
+  reach comes through `parse_styles_map`. Cause: `unset` trusts the paths the walk saw
+  when the walk was cut. Walk14 had no `map_styles` unset here (listed all 227).
+- **Old loss (walk14 and earlier)**: `set_unified_format` (`src/features/line_numbers.rs:213`)
+  loses 5 key tests to need `line_numbers` (`new 84: if config.line_numbers`). The tests
+  turn on side-by-side; delta's `side-by-side` feature turns `line-numbers` on. The walk
+  does not see a setting turned on by a feature.
+
+### The depth fix (walk25–walk28) — 2026-11-23, offline, 2.3.1 dev
+
+Cause (above): `unset` judged a test only on the paths the walk saw, and a walk cut at
+`WALK_DEPTH` hides paths. Walk14 already looked one level past the depth for the calls of
+listed tests; `ansi_term_color_equality_key` is one call further down.
+
+| build | rule | result |
+| --- | --- | --- |
+| walk25 | every function cut at the last level is one more start for every test | fixed (10/10), but F1 tuned 0.781 → 0.742, set 2 ripgrep 0.605 → 0.568: ripgrep's cut `search_path` / `search_reader` (`crates/core/search.rs`) are binary code no test reaches (`is_line_dependent` 8 → 70 tests) |
+| walk26 | 4 more levels (`WALK_SHADOW_DEPTH`, ≤ 300 functions) record calls, guards and test calls, list nothing; only what is still cut is a start | ripgrep back to walk24; set 2 tokio F1 0.549 → 0.521: `fire` kept 10 tests through cut `Handle::spawn_blocking`, reached by a possible hop (`shutdown` by name) |
+| walk27 | a function on a possible-hop path is never cut | tokio 0.527: the extra levels still took possible hops (`fire` 8 → 15 tests) |
+| walk28 | the extra levels take only sure calls | **kept** |
+
+Walk28 vs walk24: every set the same (tuned, old ripgrep, old tokio, set 2 ripgrep /
+tokio, set 3 ripgrep / tokio), except delta: set 3 recall 0.817 → 0.828 (F1 0.396 →
+0.395), `ansi_term_color_equality_key` 7/10 → 10/10 key tests (92 → 206 tests listed);
+set 2 `ansi_term_style_equality_key` 201 → 206 tests. 0 key tests lost on any set.
+Test: `refs_tests_keeps_a_test_that_can_reach_the_target_past_the_depth` (a 10-call
+path found by the extra levels, a 14-call path cut, a path no test calls).
+Time (set 3, one run each, sequential): delta 29 questions 75.8 s → 87.1 s (median
+2.69 → 2.84 s, max 5.09 → 6.02 s); tokio 17 questions 397.8 s → 426.7 s (median 13.08 →
+13.22 s). +7–15 %.

@@ -24,7 +24,7 @@ from pathlib import Path
 import compiler_keys as ck
 
 HERE = Path(__file__).resolve().parent
-SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src"}
+SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "delta": "src"}
 USE = re.compile(r"^\s*(pub(\([^)]*\))?\s+)?use\b")
 
 

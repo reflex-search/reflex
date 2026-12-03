@@ -1,0 +1,4950 @@
+{
+ "keys": [
+  {
+   "repo": "yamldotnet",
+   "name": "JsonCompatible",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:365",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/DateOnlyConverterTests.cs:328",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1058",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1761",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:881",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:895",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:912",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:924",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:935",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:998",
+    "YamlDotNet.Test/Serialization/TimeOnlyConverterTests.cs:316"
+   ],
+   "callers": [
+    "DeserializationOfDefaultsWorkInJson",
+    "DeserializationOfEnumWorksInJson",
+    "GuidsShouldBeQuotedWhenSerializedAsJson",
+    "JsonCompatible_EncaseDateOnlyInDoubleQuotes",
+    "JsonCompatible_EncaseTimeOnlyInDoubleQuotes",
+    "SerializationOfAnchorWorksInJson",
+    "SerializationOfDefaultsWorkInJson",
+    "SerializationOfLongKeysWorksInJson",
+    "SerializationOfNumericsAsJsonRountTrip",
+    "SerializationOfUtf32WorksInJson"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/DateOnlyConverterTests.cs:328": "JsonCompatible_EncaseDateOnlyInDoubleQuotes",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:881": "SerializationOfDefaultsWorkInJson",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:895": "SerializationOfLongKeysWorksInJson",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:912": "SerializationOfAnchorWorksInJson",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:924": "SerializationOfUtf32WorksInJson",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:935": "DeserializationOfDefaultsWorkInJson",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:998": "SerializationOfNumericsAsJsonRountTrip",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1058": "DeserializationOfEnumWorksInJson",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1761": "GuidsShouldBeQuotedWhenSerializedAsJson",
+    "YamlDotNet.Test/Serialization/TimeOnlyConverterTests.cs:316": "JsonCompatible_EncaseTimeOnlyInDoubleQuotes"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "JsonCompatible",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:369",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "CreateRegistrationLocationSelector",
+   "where": "YamlDotNet/Serialization/LazyComponentRegistrationList.cs:104",
+   "recv": "LazyComponentRegistrationList",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:181",
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:264",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:221",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:323",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:202",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:453",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:485",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:619",
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:121",
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:204",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:179",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:301",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:207",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:457",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:488",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:622"
+   ],
+   "callers": [
+    "WithEmissionPhaseObjectGraphVisitor",
+    "WithEventEmitter",
+    "WithNodeDeserializer",
+    "WithNodeTypeResolver",
+    "WithPreProcessingPhaseObjectGraphVisitor",
+    "WithTypeConverter",
+    "WithTypeInspector"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:181": "WithTypeConverter",
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:264": "WithTypeInspector",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:221": "WithNodeDeserializer",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:323": "WithNodeTypeResolver",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:202": "WithEventEmitter",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:453": "WithPreProcessingPhaseObjectGraphVisitor",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:485": "WithPreProcessingPhaseObjectGraphVisitor",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:619": "WithEmissionPhaseObjectGraphVisitor",
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:121": "WithTypeConverter",
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:204": "WithTypeInspector",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:179": "WithNodeDeserializer",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:301": "WithNodeTypeResolver",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:207": "WithEventEmitter",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:457": "WithPreProcessingPhaseObjectGraphVisitor",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:488": "WithPreProcessingPhaseObjectGraphVisitor",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:622": "WithEmissionPhaseObjectGraphVisitor"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "NonNullValue",
+   "where": "YamlDotNet/Serialization/IObjectDescriptor.cs:62",
+   "recv": "ObjectDescriptorExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:223",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:248",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:266",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/AnchorAssigningObjectGraphVisitor.cs:58",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/AnchorAssigningObjectGraphVisitor.cs:64"
+   ],
+   "callers": [
+    "TraverseDictionary",
+    "TraverseList",
+    "TraverseProperties",
+    "VisitMappingStart",
+    "VisitSequenceStart"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:223": "TraverseDictionary",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:248": "TraverseList",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:266": "TraverseProperties",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/AnchorAssigningObjectGraphVisitor.cs:58": "VisitMappingStart",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/AnchorAssigningObjectGraphVisitor.cs:64": "VisitSequenceStart"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutNodeDeserializer",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:253",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutNodeDeserializer",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:262",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:256"
+   ],
+   "callers": [
+    "WithoutNodeDeserializer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:256": "WithoutNodeDeserializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutNodeDeserializer",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:231",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutNodeDeserializer",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:240",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:234"
+   ],
+   "callers": [
+    "WithoutNodeDeserializer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:234": "WithoutNodeDeserializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsBreak",
+   "where": "YamlDotNet/Core/CharacterAnalyzer.cs:133",
+   "recv": "CharacterAnalyzer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/CharacterAnalyzer.cs:145",
+    "YamlDotNet/Core/Emitter.cs:1818",
+    "YamlDotNet/Core/Emitter.cs:1825",
+    "YamlDotNet/Core/Emitter.cs:1829",
+    "YamlDotNet/Core/Emitter.cs:397",
+    "YamlDotNet/Core/Emitter.cs:423",
+    "YamlDotNet/Core/Scanner.cs:1577",
+    "YamlDotNet/Core/Scanner.cs:1708",
+    "YamlDotNet/Core/Scanner.cs:1714",
+    "YamlDotNet/Core/Scanner.cs:1720",
+    "YamlDotNet/Core/Scanner.cs:1870",
+    "YamlDotNet/Core/Scanner.cs:2017",
+    "YamlDotNet/Core/Scanner.cs:2229",
+    "YamlDotNet/Core/Scanner.cs:2236",
+    "YamlDotNet/Core/Scanner.cs:2470",
+    "YamlDotNet/Core/Scanner.cs:581",
+    "YamlDotNet/Core/Scanner.cs:617",
+    "YamlDotNet/Core/Scanner.cs:811",
+    "YamlDotNet/Core/Scanner.cs:836",
+    "YamlDotNet/Core/Scanner.cs:875"
+   ],
+   "callers": [
+    "AnalyzeScalar",
+    "FetchDocumentIndicator",
+    "IsBreakOrZero",
+    "ScanBlockScalar",
+    "ScanBlockScalarBreaks",
+    "ScanDirective",
+    "ScanFlowScalar",
+    "ScanPlainScalar",
+    "ScanTagUri",
+    "ScanToNextToken",
+    "SkipLine",
+    "WriteBlockScalarHints"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/CharacterAnalyzer.cs:145": "IsBreakOrZero",
+    "YamlDotNet/Core/Emitter.cs:397": "AnalyzeScalar",
+    "YamlDotNet/Core/Emitter.cs:423": "AnalyzeScalar",
+    "YamlDotNet/Core/Emitter.cs:1818": "WriteBlockScalarHints",
+    "YamlDotNet/Core/Emitter.cs:1825": "WriteBlockScalarHints",
+    "YamlDotNet/Core/Emitter.cs:1829": "WriteBlockScalarHints",
+    "YamlDotNet/Core/Scanner.cs:581": "SkipLine",
+    "YamlDotNet/Core/Scanner.cs:617": "ScanToNextToken",
+    "YamlDotNet/Core/Scanner.cs:811": "ScanDirective",
+    "YamlDotNet/Core/Scanner.cs:836": "ScanDirective",
+    "YamlDotNet/Core/Scanner.cs:875": "FetchDocumentIndicator",
+    "YamlDotNet/Core/Scanner.cs:1577": "ScanBlockScalar",
+    "YamlDotNet/Core/Scanner.cs:1708": "ScanBlockScalarBreaks",
+    "YamlDotNet/Core/Scanner.cs:1714": "ScanBlockScalarBreaks",
+    "YamlDotNet/Core/Scanner.cs:1720": "ScanBlockScalarBreaks",
+    "YamlDotNet/Core/Scanner.cs:1870": "ScanFlowScalar",
+    "YamlDotNet/Core/Scanner.cs:2017": "ScanFlowScalar",
+    "YamlDotNet/Core/Scanner.cs:2229": "ScanPlainScalar",
+    "YamlDotNet/Core/Scanner.cs:2236": "ScanPlainScalar",
+    "YamlDotNet/Core/Scanner.cs:2470": "ScanTagUri"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsBreak",
+   "where": "YamlDotNet/Core/Emitter.cs:1356",
+   "recv": "Emitter",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Emitter.cs:1025",
+    "YamlDotNet/Core/Emitter.cs:1075",
+    "YamlDotNet/Core/Emitter.cs:1116",
+    "YamlDotNet/Core/Emitter.cs:1271",
+    "YamlDotNet/Core/Emitter.cs:1305",
+    "YamlDotNet/Core/Emitter.cs:1315",
+    "YamlDotNet/Core/Emitter.cs:1319"
+   ],
+   "callers": [
+    "WriteDoubleQuotedScalar",
+    "WriteFoldedScalar",
+    "WriteLiteralScalar",
+    "WritePlainScalar",
+    "WriteSingleQuotedScalar"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Emitter.cs:1025": "WritePlainScalar",
+    "YamlDotNet/Core/Emitter.cs:1075": "WriteSingleQuotedScalar",
+    "YamlDotNet/Core/Emitter.cs:1116": "WriteDoubleQuotedScalar",
+    "YamlDotNet/Core/Emitter.cs:1271": "WriteLiteralScalar",
+    "YamlDotNet/Core/Emitter.cs:1305": "WriteFoldedScalar",
+    "YamlDotNet/Core/Emitter.cs:1315": "WriteFoldedScalar",
+    "YamlDotNet/Core/Emitter.cs:1319": "WriteFoldedScalar"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithMaximumRecursion",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:498",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/MaximumRecursionTests.cs:54",
+    "YamlDotNet.Test/Serialization/MaximumRecursionTests.cs:66",
+    "YamlDotNet.Test/Serialization/MaximumRecursionTests.cs:78"
+   ],
+   "callers": [
+    "Given_DeeplyNestedMappingAndSequenceMix_Deserializer_Should_Throw_MaximumRecursionLevelReachedException_When_WithMaximumRecursion_Is_Specified",
+    "Given_DeeplyNestedMapping_Deserializer_Should_Throw_MaximumRecursionLevelReachedException_When_WithMaximumRecursion_Is_Specified",
+    "Given_DeeplyNestedSequence_Deserializer_Should_Throw_MaximumRecursionLevelReachedException_When_WithMaximumRecursion_Is_Specified"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/MaximumRecursionTests.cs:54": "Given_DeeplyNestedSequence_Deserializer_Should_Throw_MaximumRecursionLevelReachedException_When_WithMaximumRecursion_Is_Specified",
+    "YamlDotNet.Test/Serialization/MaximumRecursionTests.cs:66": "Given_DeeplyNestedMapping_Deserializer_Should_Throw_MaximumRecursionLevelReachedException_When_WithMaximumRecursion_Is_Specified",
+    "YamlDotNet.Test/Serialization/MaximumRecursionTests.cs:78": "Given_DeeplyNestedMappingAndSequenceMix_Deserializer_Should_Throw_MaximumRecursionLevelReachedException_When_WithMaximumRecursion_Is_Specified"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithMaximumRecursion",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:146",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/MaximumRecursionTests.cs:42"
+   ],
+   "callers": [
+    "Given_DeeplyNestedObject_Serializer_Should_Throw_MaximumRecursionLevelReachedException_When_WithMaximumRecursion_Is_Specified"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/MaximumRecursionTests.cs:42": "Given_DeeplyNestedObject_Serializer_Should_Throw_MaximumRecursionLevelReachedException_When_WithMaximumRecursion_Is_Specified"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithMaximumRecursion",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:475",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithMaximumRecursion",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:151",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Decrement",
+   "where": "YamlDotNet/Core/RecursionLevel.cs:71",
+   "recv": "RecursionLevel",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:319",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:358",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:230",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:269",
+    "YamlDotNet/Serialization/ValueDeserializers/MaximumRecursionValueDeserializer.cs:49"
+   ],
+   "callers": [
+    "DeserializeValue",
+    "SafeAllNodes",
+    "ToString"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:319": "SafeAllNodes",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:358": "ToString",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:230": "SafeAllNodes",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:269": "ToString",
+    "YamlDotNet/Serialization/ValueDeserializers/MaximumRecursionValueDeserializer.cs:49": "DeserializeValue"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutNodeTypeResolver",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:384",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutNodeTypeResolver",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:393",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:387"
+   ],
+   "callers": [
+    "WithoutNodeTypeResolver"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:387": "WithoutNodeTypeResolver"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutNodeTypeResolver",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:333",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutNodeTypeResolver",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:342",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:336"
+   ],
+   "callers": [
+    "WithoutNodeTypeResolver"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:336": "WithoutNodeTypeResolver"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "RemoveAt",
+   "where": "YamlDotNet/Helpers/GenericCollectionToNonGenericAdapter.cs:83",
+   "recv": "GenericCollectionToNonGenericAdapter",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "RemoveAt",
+   "where": "YamlDotNet/Helpers/OrderedDictionary.cs:170",
+   "recv": "OrderedDictionary",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Helpers/OrderedDictionaryTests.cs:94"
+   ],
+   "callers": [
+    "CanInsertAndRemoveAtIndex"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Helpers/OrderedDictionaryTests.cs:94": "CanInsertAndRemoveAtIndex"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetProperty",
+   "where": "YamlDotNet/Serialization/TypeInspectors/TypeInspectorSkeleton.cs:39",
+   "recv": "TypeInspectorSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/ObjectNodeDeserializer.cs:99"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ExecuteOnSerialized",
+   "where": "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:47",
+   "recv": "ObjectFactoryBase",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:281"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithTypeMapping",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:431",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:103",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:104",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:63"
+   ],
+   "callers": [
+    "Deserialize_YamlWithInterfaceTypeAndMapping_ReturnsModel",
+    "Deserialize_YamlWithTwoInterfaceTypesAndMappings_ReturnsModel"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:63": "Deserialize_YamlWithInterfaceTypeAndMapping_ReturnsModel",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:103": "Deserialize_YamlWithTwoInterfaceTypesAndMappings_ReturnsModel",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:104": "Deserialize_YamlWithTwoInterfaceTypesAndMappings_ReturnsModel"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithTypeMapping",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:380",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeTypeResolver",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:298",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeTypeResolver",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:308",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:300"
+   ],
+   "callers": [
+    "WithNodeTypeResolver"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:300": "WithNodeTypeResolver"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeTypeResolver",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:332",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeTypeResolver",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:276",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeTypeResolver",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:286",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:278"
+   ],
+   "callers": [
+    "WithNodeTypeResolver"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:278": "WithNodeTypeResolver"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeTypeResolver",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:310",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsBreakOrZero",
+   "where": "YamlDotNet/Core/CharacterAnalyzer.cs:143",
+   "recv": "CharacterAnalyzer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/CharacterAnalyzer.cs:150",
+    "YamlDotNet/Core/Scanner.cs:1570",
+    "YamlDotNet/Core/Scanner.cs:1644",
+    "YamlDotNet/Core/Scanner.cs:654",
+    "YamlDotNet/Core/Scanner.cs:829"
+   ],
+   "callers": [
+    "IsWhiteBreakOrZero",
+    "ProcessComment",
+    "ScanBlockScalar",
+    "ScanDirective"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/CharacterAnalyzer.cs:150": "IsWhiteBreakOrZero",
+    "YamlDotNet/Core/Scanner.cs:654": "ProcessComment",
+    "YamlDotNet/Core/Scanner.cs:829": "ScanDirective",
+    "YamlDotNet/Core/Scanner.cs:1570": "ScanBlockScalar",
+    "YamlDotNet/Core/Scanner.cs:1644": "ScanBlockScalar"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ToPascalCase",
+   "where": "YamlDotNet/Serialization/Utilities/StringExtensions.cs:59",
+   "recv": "StringExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/NamingConventions/CamelCaseNamingConvention.cs:44",
+    "YamlDotNet/Serialization/NamingConventions/HyphenatedNamingConvention.cs:42",
+    "YamlDotNet/Serialization/NamingConventions/PascalCaseNamingConvention.cs:39",
+    "YamlDotNet/Serialization/NamingConventions/PascalCaseNamingConvention.cs:44",
+    "YamlDotNet/Serialization/NamingConventions/UnderscoredNamingConvention.cs:42"
+   ],
+   "callers": [
+    "Apply",
+    "Reverse"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/NamingConventions/CamelCaseNamingConvention.cs:44": "Reverse",
+    "YamlDotNet/Serialization/NamingConventions/HyphenatedNamingConvention.cs:42": "Reverse",
+    "YamlDotNet/Serialization/NamingConventions/PascalCaseNamingConvention.cs:39": "Apply",
+    "YamlDotNet/Serialization/NamingConventions/PascalCaseNamingConvention.cs:44": "Reverse",
+    "YamlDotNet/Serialization/NamingConventions/UnderscoredNamingConvention.cs:42": "Reverse"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetGenericArguments",
+   "where": "YamlDotNet/ReflectionExtensions.cs:204",
+   "recv": "ReflectionExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Return",
+   "where": "YamlDotNet/Core/ObjectPool/DefaultPooledObjectPolicy.cs:42",
+   "recv": "DefaultPooledObjectPolicy",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Core/ObjectPool/DefaultObjectPool.cs:66"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Return",
+   "where": "YamlDotNet/Core/ObjectPool/StringBuilderPooledObjectPolicy.cs:56",
+   "recv": "StringBuilderPooledObjectPolicy",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Core/ObjectPool/DefaultObjectPool.cs:66"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutTypeInspector",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:296",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutTypeInspector",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:305",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:299"
+   ],
+   "callers": [
+    "WithoutTypeInspector"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:299": "WithoutTypeInspector"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutTypeInspector",
+   "where": "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:236",
+   "recv": "StaticBuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutTypeInspector",
+   "where": "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:245",
+   "recv": "StaticBuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:239"
+   ],
+   "callers": [
+    "WithoutTypeInspector"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:239": "WithoutTypeInspector"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "EnablePrivateConstructors",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:92",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:138",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:148",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:41",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:81"
+   ],
+   "callers": [
+    "PrivateConstructorsAreConsideredInRoundTripWhenEnabled",
+    "PrivateConstructorsAreConsideredWhenEnabled",
+    "Test"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:41": "PrivateConstructorsAreConsideredInRoundTripWhenEnabled",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:81": "PrivateConstructorsAreConsideredWhenEnabled",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:138": "Test",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:148": "Test"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ContainsKey",
+   "where": "YamlDotNet/Helpers/OrderedDictionary.cs:137",
+   "recv": "OrderedDictionary",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:265",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:287",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:310",
+    "YamlDotNet/Serialization/BufferedDeserialization/TypeDiscriminators/UniqueKeyTypeDiscriminator.cs:76"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithEnforceNullability",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:366",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:409",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:433",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:457",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:479"
+   ],
+   "callers": [
+    "EnforceNullableTypesWhenNotNullDoesNotThrowException",
+    "EnforceNullableTypesWhenNullThrowsException",
+    "EnforceNullableWhenClassIsDefaultNullableThrows",
+    "EnforceNullableWhenClassIsNotDefaultNullableThrows"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:409": "EnforceNullableWhenClassIsDefaultNullableThrows",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:433": "EnforceNullableWhenClassIsNotDefaultNullableThrows",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:457": "EnforceNullableTypesWhenNullThrowsException",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:479": "EnforceNullableTypesWhenNotNullDoesNotThrowException"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithEnforceNullability",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:222",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Enter",
+   "where": "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:36",
+   "recv": "ChainedObjectGraphVisitor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/ObjectGraphVisitors/AnchorAssigningObjectGraphVisitor.cs:53",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/CustomSerializationObjectGraphVisitor.cs:72"
+   ],
+   "callers": [
+    "Enter"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/ObjectGraphVisitors/AnchorAssigningObjectGraphVisitor.cs:53": "Enter",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/CustomSerializationObjectGraphVisitor.cs:72": "Enter"
+   },
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:108",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:38"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithAttributeOverride",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:137",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/EmitDefaultValuesTests.cs:177",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1113",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1142",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1143",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1183",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1201",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1790",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1798",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:500",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:509",
+    "YamlDotNet.Test/Serialization/TypeConverterAttributeTests.cs:36",
+    "YamlDotNet.Test/Serialization/TypeConverterAttributeTests.cs:52"
+   ],
+   "callers": [
+    "AttributeOverridesAndNamingConventionDoNotConflict",
+    "RoundtripAliasOverride",
+    "SerializationBaseAttributeOverride",
+    "SerializationDerivedAttributeOverride",
+    "SerializationRespectsScalarStyleOverride",
+    "SerializationRespectsYamlIgnoreOverride",
+    "TestConverterInAttributeOverride_Deserializes",
+    "TestConverterInAttributeOverride_Serializes",
+    "YamlMember_overrides_default_value_handling"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/EmitDefaultValuesTests.cs:177": "YamlMember_overrides_default_value_handling",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:500": "RoundtripAliasOverride",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:509": "RoundtripAliasOverride",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1113": "SerializationRespectsYamlIgnoreOverride",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1142": "SerializationRespectsScalarStyleOverride",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1143": "SerializationRespectsScalarStyleOverride",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1183": "SerializationDerivedAttributeOverride",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1201": "SerializationBaseAttributeOverride",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1790": "AttributeOverridesAndNamingConventionDoNotConflict",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1798": "AttributeOverridesAndNamingConventionDoNotConflict",
+    "YamlDotNet.Test/Serialization/TypeConverterAttributeTests.cs:36": "TestConverterInAttributeOverride_Deserializes",
+    "YamlDotNet.Test/Serialization/TypeConverterAttributeTests.cs:52": "TestConverterInAttributeOverride_Serializes"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithAttributeOverride",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:147",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithTypeDiscriminatingNodeDeserializer",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:281",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:108",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:132",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:155",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:179",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:38",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:61",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:85",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializerTests.cs:39",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializerTests.cs:60",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/UniqueKeyTypeDiscriminatorTests.cs:38",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/UniqueKeyTypeDiscriminatorTests.cs:62"
+   ],
+   "callers": [
+    "KeyValueTypeDiscriminator_MultipleWithSameKey",
+    "KeyValueTypeDiscriminator_WithInterfaceBaseType_List",
+    "KeyValueTypeDiscriminator_WithInterfaceBaseType_Single",
+    "KeyValueTypeDiscriminator_WithObjectBaseType_List",
+    "KeyValueTypeDiscriminator_WithObjectBaseType_Single",
+    "KeyValueTypeDiscriminator_WithParentBaseType_List",
+    "KeyValueTypeDiscriminator_WithParentBaseType_Single",
+    "TypeDiscriminatingNodeDeserializer_ThrowsWhen_MaxDepthExceeded",
+    "TypeDiscriminatingNodeDeserializer_ThrowsWhen_MaxLengthExceeded",
+    "UniqueKeyTypeDiscriminator_WithInterfaceBaseType",
+    "UniqueKeyTypeDiscriminator_WithObjectBaseType"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:38": "KeyValueTypeDiscriminator_WithParentBaseType_Single",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:61": "KeyValueTypeDiscriminator_WithParentBaseType_List",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:85": "KeyValueTypeDiscriminator_WithObjectBaseType_Single",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:108": "KeyValueTypeDiscriminator_WithObjectBaseType_List",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:132": "KeyValueTypeDiscriminator_WithInterfaceBaseType_Single",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:155": "KeyValueTypeDiscriminator_WithInterfaceBaseType_List",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:179": "KeyValueTypeDiscriminator_MultipleWithSameKey",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializerTests.cs:39": "TypeDiscriminatingNodeDeserializer_ThrowsWhen_MaxDepthExceeded",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializerTests.cs:60": "TypeDiscriminatingNodeDeserializer_ThrowsWhen_MaxLengthExceeded",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/UniqueKeyTypeDiscriminatorTests.cs:38": "UniqueKeyTypeDiscriminator_WithInterfaceBaseType",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/UniqueKeyTypeDiscriminatorTests.cs:62": "UniqueKeyTypeDiscriminator_WithObjectBaseType"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithTypeDiscriminatingNodeDeserializer",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:259",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsInterface",
+   "where": "YamlDotNet/ReflectionExtensions.cs:75",
+   "recv": "ReflectionExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/ReflectionExtensions.cs:230",
+    "YamlDotNet/Serialization/ObjectFactories/DefaultObjectFactory.cs:90"
+   ],
+   "callers": [
+    "Create",
+    "GetProperties"
+   ],
+   "site_callers": {
+    "YamlDotNet/ReflectionExtensions.cs:230": "GetProperties",
+    "YamlDotNet/Serialization/ObjectFactories/DefaultObjectFactory.cs:90": "Create"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsRequired",
+   "where": "YamlDotNet/ReflectionExtensions.cs:85",
+   "recv": "ReflectionExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/TypeInspectors/ReadableFieldsTypeInspector.cs:69",
+    "YamlDotNet/Serialization/TypeInspectors/ReadablePropertiesTypeInspector.cs:81",
+    "YamlDotNet/Serialization/TypeInspectors/WritablePropertiesTypeInspector.cs:82"
+   ],
+   "callers": [
+    "Required"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/TypeInspectors/ReadableFieldsTypeInspector.cs:69": "Required",
+    "YamlDotNet/Serialization/TypeInspectors/ReadablePropertiesTypeInspector.cs:81": "Required",
+    "YamlDotNet/Serialization/TypeInspectors/WritablePropertiesTypeInspector.cs:82": "Required"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildTypeConverters",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:328",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:100",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:117",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:705"
+   ],
+   "callers": [
+    "BuildValueSerializer",
+    "DeserializerBuilder"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:100": "DeserializerBuilder",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:117": "DeserializerBuilder",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:705": "BuildValueSerializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildTypeConverters",
+   "where": "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:268",
+   "recv": "StaticBuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:111",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:96",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:706"
+   ],
+   "callers": [
+    "BuildValueSerializer",
+    "StaticDeserializerBuilder"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:96": "StaticDeserializerBuilder",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:111": "StaticDeserializerBuilder",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:706": "BuildValueSerializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "EnsureRoundtrip",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:300",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:143",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:42",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:63",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1058",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:218",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2708",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:409",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:428",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:456",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:530",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:556",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:657",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:935",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:947",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:972",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:985"
+   ],
+   "callers": [
+    "DeserializationOfDefaultsWorkInJson",
+    "DeserializationOfEnumWorksInJson",
+    "NestedDictionaryTypes_ShouldRoundtrip",
+    "NonNullTypeRoundTrips",
+    "NullTypeRoundTrips",
+    "NullsRoundTrip",
+    "PrivateConstructorsAreConsideredInRoundTripWhenEnabled",
+    "PrivateConstructorsAreNotConsideredInRoundTripWhenNotEnabled",
+    "RoundtripDerivedClass",
+    "RoundtripDerivedClassWithSerializeAs",
+    "RoundtripList",
+    "RoundtripObject",
+    "RoundtripObjectWithDefaults",
+    "RoundtripWithYamlTypeConverter",
+    "SerializeCircularReference",
+    "Test"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:42": "PrivateConstructorsAreConsideredInRoundTripWhenEnabled",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:63": "PrivateConstructorsAreNotConsideredInRoundTripWhenNotEnabled",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:143": "Test",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:218": "SerializeCircularReference",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:409": "RoundtripObject",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:428": "RoundtripObjectWithDefaults",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:456": "RoundtripWithYamlTypeConverter",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:530": "RoundtripDerivedClass",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:556": "RoundtripDerivedClassWithSerializeAs",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:657": "RoundtripList",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:935": "DeserializationOfDefaultsWorkInJson",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:947": "NullsRoundTrip",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:972": "NullTypeRoundTrips",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:985": "NonNullTypeRoundTrips",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1058": "DeserializationOfEnumWorksInJson",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2708": "NestedDictionaryTypes_ShouldRoundtrip"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "EnsureRoundtrip",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:306",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildComponentChain",
+   "where": "YamlDotNet/Serialization/LazyComponentRegistrationListExtensions.cs:30",
+   "recv": "LazyComponentRegistrationListExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:153",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:708",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:735",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:138",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:709",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:728"
+   ],
+   "callers": [
+    "BuildTypeInspector",
+    "BuildValueSerializer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:153": "BuildTypeInspector",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:708": "BuildValueSerializer",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:735": "BuildTypeInspector",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:138": "BuildTypeInspector",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:709": "BuildValueSerializer",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:728": "BuildTypeInspector"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildComponentChain",
+   "where": "YamlDotNet/Serialization/LazyComponentRegistrationListExtensions.cs:40",
+   "recv": "LazyComponentRegistrationListExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/SerializerBuilder.cs:774",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:773"
+   ],
+   "callers": [
+    "SerializeValue"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:774": "SerializeValue",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:773": "SerializeValue"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ExecuteOnSerializing",
+   "where": "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:52",
+   "recv": "ObjectFactoryBase",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:261"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Reset",
+   "where": "YamlDotNet/Helpers/GenericDictionaryToNonGenericAdapter.cs:161",
+   "recv": "DictionaryEnumerator",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Helpers/GenericDictionaryToNonGenericAdapter.cs:163"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Reset",
+   "where": "YamlDotNet/Serialization/BufferedDeserialization/ParserBuffer.cs:87",
+   "recv": "ParserBuffer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializer.cs:107",
+    "YamlDotNet/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializer.cs:93"
+   ],
+   "callers": [
+    "Deserialize"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializer.cs:93": "Deserialize",
+    "YamlDotNet/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializer.cs:107": "Deserialize"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ConsumeScalarValue",
+   "where": "YamlDotNet/Serialization/Converters/ScalarConverterBase.cs:50",
+   "recv": "ScalarConverterBase",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/Converters/DateOnlyConverter.cs:65",
+    "YamlDotNet/Serialization/Converters/DateTime8601Converter.cs:62",
+    "YamlDotNet/Serialization/Converters/DateTimeConverter.cs:67",
+    "YamlDotNet/Serialization/Converters/DateTimeOffsetConverter.cs:72",
+    "YamlDotNet/Serialization/Converters/TimeOnlyConverter.cs:65"
+   ],
+   "callers": [
+    "ReadYaml"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/Converters/DateOnlyConverter.cs:65": "ReadYaml",
+    "YamlDotNet/Serialization/Converters/DateTime8601Converter.cs:62": "ReadYaml",
+    "YamlDotNet/Serialization/Converters/DateTimeConverter.cs:67": "ReadYaml",
+    "YamlDotNet/Serialization/Converters/DateTimeOffsetConverter.cs:72": "ReadYaml",
+    "YamlDotNet/Serialization/Converters/TimeOnlyConverter.cs:65": "ReadYaml"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "StateMachine",
+   "where": "YamlDotNet/Core/Emitter.cs:563",
+   "recv": "Emitter",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Emitter.cs:172"
+   ],
+   "callers": [
+    "Emit"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Emitter.cs:172": "Emit"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "StateMachine",
+   "where": "YamlDotNet/Core/Parser.cs:114",
+   "recv": "Parser",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Parser.cs:107"
+   ],
+   "callers": [
+    "MoveNext"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Parser.cs:107": "MoveNext"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetValueType",
+   "where": "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:71",
+   "recv": "ObjectFactoryBase",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:242"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsValueType",
+   "where": "YamlDotNet/ReflectionExtensions.cs:37",
+   "recv": "ReflectionExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionNodeDeserializer.cs:103",
+    "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:34",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:38",
+    "YamlDotNet/Serialization/Utilities/TypeConverter.cs:94"
+   ],
+   "callers": [
+    "ChangeType",
+    "CreatePrimitive",
+    "DeserializeHelper",
+    "GetDefault"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionNodeDeserializer.cs:103": "DeserializeHelper",
+    "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:34": "CreatePrimitive",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:38": "GetDefault",
+    "YamlDotNet/Serialization/Utilities/TypeConverter.cs:94": "ChangeType"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetValue",
+   "where": "YamlDotNet/Helpers/DefaultFsharpHelper.cs:48",
+   "recv": "DefaultFsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Helpers/FsharpHelper.cs:35"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetValue",
+   "where": "YamlDotNet/Helpers/FsharpHelper.cs:35",
+   "recv": "FsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:154",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:175"
+   ],
+   "callers": [
+    "Traverse"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:154": "Traverse",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:175": "Traverse"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetValue",
+   "where": "YamlDotNet/Helpers/NullFsharpHelper.cs:36",
+   "recv": "NullFsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Helpers/FsharpHelper.cs:35"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsAssignableFrom",
+   "where": "YamlDotNet/ReflectionExtensions.cs:115",
+   "recv": "ReflectionExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsAssignableFrom",
+   "where": "YamlDotNet/ReflectionExtensions.cs:120",
+   "recv": "ReflectionExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithAttemptingUnquotedStringTypeDeserialization",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:160",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:140",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:158",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:171",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:185",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:250",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:282",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:306",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2536",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2554",
+    "YamlDotNet.Test/Spec/SerializerSpecTests.cs:75"
+   ],
+   "callers": [
+    "ConformsWithYamlSpec",
+    "EmptyQuotedStringsArentNull",
+    "KeyAnchorIsHandledWithTypeDeserialization",
+    "KeysOnConcreteClassDontGetQuoted_TypeBoolDoesNotGetQuoted",
+    "KeysOnConcreteClassDontGetQuoted_TypeStringGetsQuoted",
+    "KeysOnDynamicClassDontGetQuoted",
+    "NonScalarKeyIsHandledWithTypeDeserialization",
+    "UnquotedStringTypeDeserializationHandlesInfAndNaN",
+    "UnquotedStringTypeDeserialization_HexNumbers",
+    "UnquotedStringTypeDeserialization_RegularNumbers"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:140": "KeysOnDynamicClassDontGetQuoted",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:158": "EmptyQuotedStringsArentNull",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:171": "KeyAnchorIsHandledWithTypeDeserialization",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:185": "NonScalarKeyIsHandledWithTypeDeserialization",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:250": "UnquotedStringTypeDeserialization_RegularNumbers",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:282": "UnquotedStringTypeDeserialization_HexNumbers",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:306": "UnquotedStringTypeDeserializationHandlesInfAndNaN",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2536": "KeysOnConcreteClassDontGetQuoted_TypeStringGetsQuoted",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2554": "KeysOnConcreteClassDontGetQuoted_TypeBoolDoesNotGetQuoted",
+    "YamlDotNet.Test/Spec/SerializerSpecTests.cs:75": "ConformsWithYamlSpec"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithAttemptingUnquotedStringTypeDeserialization",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:145",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Traverse",
+   "where": "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:77",
+   "recv": "FullObjectGraphTraversalStrategy",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:160",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:172",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:232",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:233",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:250",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:272",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:273",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:62"
+   ],
+   "callers": [
+    "Traverse",
+    "TraverseDictionary",
+    "TraverseList",
+    "TraverseProperties"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:62": "Traverse",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:160": "Traverse",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:172": "Traverse",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:232": "TraverseDictionary",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:233": "TraverseDictionary",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:250": "TraverseList",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:272": "TraverseProperties",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:273": "TraverseProperties"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "CreateTrackingRegistrationLocationSelector",
+   "where": "YamlDotNet/Serialization/LazyComponentRegistrationList.cs:115",
+   "recv": "LazyComponentRegistrationList",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:206",
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:289",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:246",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:348",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:228",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:516",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:547",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:645",
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:146",
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:229",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:204",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:326",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:233",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:519",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:550",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:648"
+   ],
+   "callers": [
+    "WithEmissionPhaseObjectGraphVisitor",
+    "WithEventEmitter",
+    "WithNodeDeserializer",
+    "WithNodeTypeResolver",
+    "WithPreProcessingPhaseObjectGraphVisitor",
+    "WithTypeConverter",
+    "WithTypeInspector"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:206": "WithTypeConverter",
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:289": "WithTypeInspector",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:246": "WithNodeDeserializer",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:348": "WithNodeTypeResolver",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:228": "WithEventEmitter",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:516": "WithPreProcessingPhaseObjectGraphVisitor",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:547": "WithPreProcessingPhaseObjectGraphVisitor",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:645": "WithEmissionPhaseObjectGraphVisitor",
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:146": "WithTypeConverter",
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:229": "WithTypeInspector",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:204": "WithNodeDeserializer",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:326": "WithNodeTypeResolver",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:233": "WithEventEmitter",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:519": "WithPreProcessingPhaseObjectGraphVisitor",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:550": "WithPreProcessingPhaseObjectGraphVisitor",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:648": "WithEmissionPhaseObjectGraphVisitor"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNewLine",
+   "where": "YamlDotNet/Core/EmitterSettings.cs:150",
+   "recv": "EmitterSettings",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/SerializerBuilder.cs:390",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:394"
+   ],
+   "callers": [
+    "WithNewLine"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:390": "WithNewLine",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:394": "WithNewLine"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNewLine",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:388",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:290",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:308",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:326"
+   ],
+   "callers": [
+    "SerializeWithCRLFNewLine",
+    "SerializeWithCRNewLine",
+    "SerializeWithLFNewLine"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:290": "SerializeWithCRLFNewLine",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:308": "SerializeWithLFNewLine",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:326": "SerializeWithCRNewLine"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNewLine",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:392",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IndexOf",
+   "where": "YamlDotNet/Helpers/GenericCollectionToNonGenericAdapter.cs:58",
+   "recv": "GenericCollectionToNonGenericAdapter",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Rent",
+   "where": "YamlDotNet/Core/ObjectPool/StringBuilderPool.cs:40",
+   "recv": "StringBuilderPool",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Emitter.cs:1913",
+    "YamlDotNet/Core/Scanner.cs:1305",
+    "YamlDotNet/Core/Scanner.cs:1481",
+    "YamlDotNet/Core/Scanner.cs:1484",
+    "YamlDotNet/Core/Scanner.cs:1487",
+    "YamlDotNet/Core/Scanner.cs:1811",
+    "YamlDotNet/Core/Scanner.cs:1814",
+    "YamlDotNet/Core/Scanner.cs:1817",
+    "YamlDotNet/Core/Scanner.cs:1820",
+    "YamlDotNet/Core/Scanner.cs:2118",
+    "YamlDotNet/Core/Scanner.cs:2121",
+    "YamlDotNet/Core/Scanner.cs:2124",
+    "YamlDotNet/Core/Scanner.cs:2127",
+    "YamlDotNet/Core/Scanner.cs:2329",
+    "YamlDotNet/Core/Scanner.cs:2448",
+    "YamlDotNet/Core/Scanner.cs:2593",
+    "YamlDotNet/Core/Scanner.cs:652",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:343",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:254",
+    "YamlDotNet/Serialization/NodeDeserializers/ScalarNodeDeserializer.cs:186"
+   ],
+   "callers": [
+    "DeserializeIntegerHelper",
+    "ProcessComment",
+    "ScanAnchor",
+    "ScanBlockScalar",
+    "ScanDirectiveName",
+    "ScanFlowScalar",
+    "ScanPlainScalar",
+    "ScanTagHandle",
+    "ScanTagUri",
+    "ToString",
+    "UrlEncode"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Emitter.cs:1913": "UrlEncode",
+    "YamlDotNet/Core/Scanner.cs:652": "ProcessComment",
+    "YamlDotNet/Core/Scanner.cs:1305": "ScanAnchor",
+    "YamlDotNet/Core/Scanner.cs:1481": "ScanBlockScalar",
+    "YamlDotNet/Core/Scanner.cs:1484": "ScanBlockScalar",
+    "YamlDotNet/Core/Scanner.cs:1487": "ScanBlockScalar",
+    "YamlDotNet/Core/Scanner.cs:1811": "ScanFlowScalar",
+    "YamlDotNet/Core/Scanner.cs:1814": "ScanFlowScalar",
+    "YamlDotNet/Core/Scanner.cs:1817": "ScanFlowScalar",
+    "YamlDotNet/Core/Scanner.cs:1820": "ScanFlowScalar",
+    "YamlDotNet/Core/Scanner.cs:2118": "ScanPlainScalar",
+    "YamlDotNet/Core/Scanner.cs:2121": "ScanPlainScalar",
+    "YamlDotNet/Core/Scanner.cs:2124": "ScanPlainScalar",
+    "YamlDotNet/Core/Scanner.cs:2127": "ScanPlainScalar",
+    "YamlDotNet/Core/Scanner.cs:2329": "ScanDirectiveName",
+    "YamlDotNet/Core/Scanner.cs:2448": "ScanTagUri",
+    "YamlDotNet/Core/Scanner.cs:2593": "ScanTagHandle",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:343": "ToString",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:254": "ToString",
+    "YamlDotNet/Serialization/NodeDeserializers/ScalarNodeDeserializer.cs:186": "DeserializeIntegerHelper"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Rent",
+   "where": "YamlDotNet/Core/ObjectPool/StringLookAheadBufferPool.cs:35",
+   "recv": "StringLookAheadBufferPool",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Emitter.cs:1815",
+    "YamlDotNet/Core/Emitter.cs:316"
+   ],
+   "callers": [
+    "AnalyzeScalar",
+    "WriteBlockScalarHints"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Emitter.cs:316": "AnalyzeScalar",
+    "YamlDotNet/Core/Emitter.cs:1815": "WriteBlockScalarHints"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "SkipThisAndNestedEvents",
+   "where": "YamlDotNet/Core/ParserExtensions.cs:114",
+   "recv": "ParserExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/ParserExtensions.cs:197",
+    "YamlDotNet/Core/ParserExtensions.cs:202",
+    "YamlDotNet/Serialization/NodeDeserializers/NullNodeDeserializer.cs:37",
+    "YamlDotNet/Serialization/NodeDeserializers/ObjectNodeDeserializer.cs:102"
+   ],
+   "callers": [
+    "Deserialize",
+    "TryFindMappingEntry"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/ParserExtensions.cs:197": "TryFindMappingEntry",
+    "YamlDotNet/Core/ParserExtensions.cs:202": "TryFindMappingEntry",
+    "YamlDotNet/Serialization/NodeDeserializers/NullNodeDeserializer.cs:37": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/ObjectNodeDeserializer.cs:102": "Deserialize"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "TryGetConverterForType",
+   "where": "YamlDotNet/Serialization/Utilities/TypeConverterCache.cs:54",
+   "recv": "TypeConverterCache",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/TypeConverterNodeDeserializer.cs:41",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/RoundtripObjectGraphTraversalStrategy.cs:50",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/CustomSerializationObjectGraphVisitor.cs:52",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/PreProcessingPhaseObjectGraphVisitorSkeleton.cs:47"
+   ],
+   "callers": [
+    "Deserialize",
+    "Enter",
+    "TraverseProperties"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/NodeDeserializers/TypeConverterNodeDeserializer.cs:41": "Deserialize",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/RoundtripObjectGraphTraversalStrategy.cs:50": "TraverseProperties",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/CustomSerializationObjectGraphVisitor.cs:52": "Enter",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/PreProcessingPhaseObjectGraphVisitorSkeleton.cs:47": "Enter"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "FormatNumber",
+   "where": "YamlDotNet/Serialization/YamlFormatter.cs:47",
+   "recv": "YamlFormatter",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:115",
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:84",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:151",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:167"
+   ],
+   "callers": [
+    "Emit"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:84": "Emit",
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:115": "Emit",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:151": "Emit",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:167": "Emit"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "FormatNumber",
+   "where": "YamlDotNet/Serialization/YamlFormatter.cs:52",
+   "recv": "YamlFormatter",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:110",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:162"
+   ],
+   "callers": [
+    "Emit"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:110": "Emit",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:162": "Emit"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "FormatNumber",
+   "where": "YamlDotNet/Serialization/YamlFormatter.cs:57",
+   "recv": "YamlFormatter",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:96",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:157"
+   ],
+   "callers": [
+    "Emit"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:96": "Emit",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:157": "Emit"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithEmissionPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:591",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithEmissionPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:603",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/SerializerBuilder.cs:594"
+   ],
+   "callers": [
+    "WithEmissionPhaseObjectGraphVisitor"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:594": "WithEmissionPhaseObjectGraphVisitor"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithEmissionPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:629",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithEmissionPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:594",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithEmissionPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:606",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:597"
+   ],
+   "callers": [
+    "WithEmissionPhaseObjectGraphVisitor"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:597": "WithEmissionPhaseObjectGraphVisitor"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithEmissionPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:632",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithQuotingNecessaryStrings",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:127",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:139",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1603",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1613",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2503",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2526",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2535",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2553",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2654",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2668",
+    "YamlDotNet.Test/Spec/SerializerSpecTests.cs:76"
+   ],
+   "callers": [
+    "ConformsWithYamlSpec",
+    "EmptyStringsAreQuoted",
+    "KeysOnConcreteClassDontGetQuoted_TypeBoolDoesNotGetQuoted",
+    "KeysOnConcreteClassDontGetQuoted_TypeStringGetsQuoted",
+    "KeysOnDynamicClassDontGetQuoted",
+    "RoundTripSpecialEnum",
+    "SpacesGetQuotedWhenQuoteNecessaryStringsIsOn",
+    "StringsThatMatchKeywordsAreQuoted",
+    "StringsThatMatchYaml1_1KeywordsAreQuoted",
+    "TabsGetQuotedWhenQuoteNecessaryStringsIsOn"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:139": "KeysOnDynamicClassDontGetQuoted",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1603": "RoundTripSpecialEnum",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1613": "EmptyStringsAreQuoted",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2503": "StringsThatMatchKeywordsAreQuoted",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2526": "StringsThatMatchYaml1_1KeywordsAreQuoted",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2535": "KeysOnConcreteClassDontGetQuoted_TypeStringGetsQuoted",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2553": "KeysOnConcreteClassDontGetQuoted_TypeBoolDoesNotGetQuoted",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2654": "TabsGetQuotedWhenQuoteNecessaryStringsIsOn",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2668": "SpacesGetQuotedWhenQuoteNecessaryStringsIsOn",
+    "YamlDotNet.Test/Spec/SerializerSpecTests.cs:76": "ConformsWithYamlSpec"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithQuotingNecessaryStrings",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:123",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithQuotingNecessaryStrings",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:133",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "DeserializeHelper",
+   "where": "YamlDotNet/Serialization/NodeDeserializers/CollectionDeserializer.cs:34",
+   "recv": "CollectionDeserializer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "DeserializeHelper",
+   "where": "YamlDotNet/Serialization/NodeDeserializers/CollectionNodeDeserializer.cs:84",
+   "recv": "CollectionNodeDeserializer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/ArrayNodeDeserializer.cs:52",
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionNodeDeserializer.cs:79",
+    "YamlDotNet/Serialization/NodeDeserializers/FsharpListNodeDeserializer.cs:54"
+   ],
+   "callers": [
+    "Deserialize"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/NodeDeserializers/ArrayNodeDeserializer.cs:52": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionNodeDeserializer.cs:79": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/FsharpListNodeDeserializer.cs:54": "Deserialize"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "DeserializeHelper",
+   "where": "YamlDotNet/Serialization/NodeDeserializers/StaticCollectionNodeDeserializer.cs:57",
+   "recv": "StaticCollectionNodeDeserializer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/StaticArrayNodeDeserializer.cs:47",
+    "YamlDotNet/Serialization/NodeDeserializers/StaticCollectionNodeDeserializer.cs:52"
+   ],
+   "callers": [
+    "Deserialize"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/NodeDeserializers/StaticArrayNodeDeserializer.cs:47": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/StaticCollectionNodeDeserializer.cs:52": "Deserialize"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsGenericType",
+   "where": "YamlDotNet/ReflectionExtensions.cs:42",
+   "recv": "ReflectionExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/ObjectFactories/DefaultObjectFactory.cs:92",
+    "YamlDotNet/Serialization/Utilities/TypeConverter.cs:106"
+   ],
+   "callers": [
+    "ChangeType",
+    "Create"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/ObjectFactories/DefaultObjectFactory.cs:92": "Create",
+    "YamlDotNet/Serialization/Utilities/TypeConverter.cs:106": "ChangeType"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildValueDeserializer",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:524",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/Deserializer.cs:46",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:516"
+   ],
+   "callers": [
+    "Build",
+    "Deserializer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/Deserializer.cs:46": "Deserializer",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:516": "Build"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildValueDeserializer",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:445",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:437"
+   ],
+   "callers": [
+    "Build"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:437": "Build"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "StartsWith",
+   "where": "YamlDotNet/Core/Scanner.cs:256",
+   "recv": "Scanner",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Scanner.cs:1616",
+    "YamlDotNet/Core/Scanner.cs:2055",
+    "YamlDotNet/Core/Scanner.cs:2188"
+   ],
+   "callers": [
+    "ScanBlockScalar",
+    "ScanFlowScalar",
+    "ScanPlainScalar"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Scanner.cs:1616": "ScanBlockScalar",
+    "YamlDotNet/Core/Scanner.cs:2055": "ScanFlowScalar",
+    "YamlDotNet/Core/Scanner.cs:2188": "ScanPlainScalar"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "VisitSequenceEnd",
+   "where": "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:71",
+   "recv": "ChainedObjectGraphVisitor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:254",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:73"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "VisitScalar",
+   "where": "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:51",
+   "recv": "ChainedObjectGraphVisitor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:134",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:143",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:148",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:53"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BaseType",
+   "where": "YamlDotNet/ReflectionExtensions.cs:32",
+   "recv": "ReflectionExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/YamlAttributeOverrides.cs:99"
+   ],
+   "callers": [
+    "Matches"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/YamlAttributeOverrides.cs:99": "Matches"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithIndentedSequences",
+   "where": "YamlDotNet/Core/EmitterSettings.cs:189",
+   "recv": "EmitterSettings",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/SerializerBuilder.cs:683",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:686"
+   ],
+   "callers": [
+    "WithIndentedSequences"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:683": "WithIndentedSequences",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:686": "WithIndentedSequences"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithIndentedSequences",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:681",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2297"
+   ],
+   "callers": [
+    "ShouldIndentSequences"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2297": "ShouldIndentSequences"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithIndentedSequences",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:684",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildValueSerializer",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:703",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/Serializer.cs:41",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:695"
+   ],
+   "callers": [
+    "Build",
+    "Serializer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/Serializer.cs:41": "Serializer",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:695": "Build"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildValueSerializer",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:704",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:696"
+   ],
+   "callers": [
+    "Build"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:696": "Build"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildComponentList",
+   "where": "YamlDotNet/Serialization/LazyComponentRegistrationListExtensions.cs:50",
+   "recv": "LazyComponentRegistrationListExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:330",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:288",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:527",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:528",
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:270",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:266",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:448",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:449"
+   ],
+   "callers": [
+    "BuildTypeConverters",
+    "BuildValueDeserializer",
+    "WithTypeDiscriminatingNodeDeserializer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:330": "BuildTypeConverters",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:288": "WithTypeDiscriminatingNodeDeserializer",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:527": "BuildValueDeserializer",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:528": "BuildValueDeserializer",
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:270": "BuildTypeConverters",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:266": "WithTypeDiscriminatingNodeDeserializer",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:448": "BuildValueDeserializer",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:449": "BuildValueDeserializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildComponentList",
+   "where": "YamlDotNet/Serialization/LazyComponentRegistrationListExtensions.cs:57",
+   "recv": "LazyComponentRegistrationListExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/SerializerBuilder.cs:767",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:766"
+   ],
+   "callers": [
+    "SerializeValue"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:767": "SerializeValue",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:766": "SerializeValue"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ExecuteOnDeserializing",
+   "where": "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:42",
+   "recv": "ObjectFactoryBase",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/ObjectNodeDeserializer.cs:84"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsSpace",
+   "where": "YamlDotNet/Core/CharacterAnalyzer.cs:113",
+   "recv": "CharacterAnalyzer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/CharacterAnalyzer.cs:130",
+    "YamlDotNet/Core/Emitter.cs:1818",
+    "YamlDotNet/Core/Emitter.cs:402",
+    "YamlDotNet/Core/Scanner.cs:1696",
+    "YamlDotNet/Core/Scanner.cs:1714",
+    "YamlDotNet/Core/Scanner.cs:647"
+   ],
+   "callers": [
+    "AnalyzeScalar",
+    "IsWhite",
+    "ProcessComment",
+    "ScanBlockScalarBreaks",
+    "WriteBlockScalarHints"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/CharacterAnalyzer.cs:130": "IsWhite",
+    "YamlDotNet/Core/Emitter.cs:402": "AnalyzeScalar",
+    "YamlDotNet/Core/Emitter.cs:1818": "WriteBlockScalarHints",
+    "YamlDotNet/Core/Scanner.cs:647": "ProcessComment",
+    "YamlDotNet/Core/Scanner.cs:1696": "ScanBlockScalarBreaks",
+    "YamlDotNet/Core/Scanner.cs:1714": "ScanBlockScalarBreaks"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsSpace",
+   "where": "YamlDotNet/Core/Emitter.cs:1351",
+   "recv": "Emitter",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Emitter.cs:1013"
+   ],
+   "callers": [
+    "WritePlainScalar"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Emitter.cs:1013": "WritePlainScalar"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Dispose",
+   "where": "YamlDotNet/Core/ObjectPool/StringBuilderPool.cs:63",
+   "recv": "BuilderWrapper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:68",
+    "YamlDotNet/Serialization/Utilities/SerializerState.cs:69"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Dispose",
+   "where": "YamlDotNet/Core/ObjectPool/StringLookAheadBufferPool.cs:60",
+   "recv": "BufferWrapper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:68",
+    "YamlDotNet/Serialization/Utilities/SerializerState.cs:69"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Dispose",
+   "where": "YamlDotNet/Serialization/Utilities/SerializerState.cs:65",
+   "recv": "SerializerState",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:68",
+    "YamlDotNet/Serialization/Utilities/SerializerState.cs:69"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ParseNode",
+   "where": "YamlDotNet/Core/Parser.cs:455",
+   "recv": "Parser",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Parser.cs:1022",
+    "YamlDotNet/Core/Parser.cs:1033",
+    "YamlDotNet/Core/Parser.cs:1038",
+    "YamlDotNet/Core/Parser.cs:1062",
+    "YamlDotNet/Core/Parser.cs:134",
+    "YamlDotNet/Core/Parser.cs:137",
+    "YamlDotNet/Core/Parser.cs:140",
+    "YamlDotNet/Core/Parser.cs:415",
+    "YamlDotNet/Core/Parser.cs:688",
+    "YamlDotNet/Core/Parser.cs:726",
+    "YamlDotNet/Core/Parser.cs:769",
+    "YamlDotNet/Core/Parser.cs:832",
+    "YamlDotNet/Core/Parser.cs:899",
+    "YamlDotNet/Core/Parser.cs:932",
+    "YamlDotNet/Core/Parser.cs:958"
+   ],
+   "callers": [
+    "ParseBlockMappingKey",
+    "ParseBlockMappingValue",
+    "ParseBlockSequenceEntry",
+    "ParseDocumentContent",
+    "ParseFlowMappingKey",
+    "ParseFlowMappingValue",
+    "ParseFlowSequenceEntry",
+    "ParseFlowSequenceEntryMappingKey",
+    "ParseFlowSequenceEntryMappingValue",
+    "ParseIndentlessSequenceEntry",
+    "StateMachine"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Parser.cs:134": "StateMachine",
+    "YamlDotNet/Core/Parser.cs:137": "StateMachine",
+    "YamlDotNet/Core/Parser.cs:140": "StateMachine",
+    "YamlDotNet/Core/Parser.cs:415": "ParseDocumentContent",
+    "YamlDotNet/Core/Parser.cs:688": "ParseBlockSequenceEntry",
+    "YamlDotNet/Core/Parser.cs:726": "ParseIndentlessSequenceEntry",
+    "YamlDotNet/Core/Parser.cs:769": "ParseBlockMappingKey",
+    "YamlDotNet/Core/Parser.cs:832": "ParseBlockMappingValue",
+    "YamlDotNet/Core/Parser.cs:899": "ParseFlowSequenceEntry",
+    "YamlDotNet/Core/Parser.cs:932": "ParseFlowSequenceEntryMappingKey",
+    "YamlDotNet/Core/Parser.cs:958": "ParseFlowSequenceEntryMappingValue",
+    "YamlDotNet/Core/Parser.cs:1022": "ParseFlowMappingKey",
+    "YamlDotNet/Core/Parser.cs:1033": "ParseFlowMappingKey",
+    "YamlDotNet/Core/Parser.cs:1038": "ParseFlowMappingKey",
+    "YamlDotNet/Core/Parser.cs:1062": "ParseFlowMappingValue"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ParseNode",
+   "where": "YamlDotNet/RepresentationModel/YamlNode.cs:81",
+   "recv": "YamlNode",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlDocument.cs:70",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:76",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:77",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:77"
+   ],
+   "callers": [
+    "Load",
+    "YamlDocument"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlDocument.cs:70": "YamlDocument",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:76": "Load",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:77": "Load",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:77": "Load"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ExecuteOnDeserialized",
+   "where": "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:37",
+   "recv": "ObjectFactoryBase",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/ObjectNodeDeserializer.cs:173"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetImplementationOfOpenGenericInterface",
+   "where": "YamlDotNet/ReflectionExtensions.cs:52",
+   "recv": "ReflectionExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionNodeDeserializer.cs:50",
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionNodeDeserializer.cs:61",
+    "YamlDotNet/Serialization/NodeDeserializers/DictionaryNodeDeserializer.cs:44",
+    "YamlDotNet/Serialization/NodeDeserializers/EnumerableNodeDeserializer.cs:41",
+    "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:58",
+    "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:73"
+   ],
+   "callers": [
+    "Deserialize",
+    "GetDictionary",
+    "GetValueType"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionNodeDeserializer.cs:50": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionNodeDeserializer.cs:61": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/DictionaryNodeDeserializer.cs:44": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/EnumerableNodeDeserializer.cs:41": "Deserialize",
+    "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:58": "GetDictionary",
+    "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:73": "GetValueType"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetDefault",
+   "where": "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:36",
+   "recv": "DefaultExclusiveObjectGraphVisitor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:43",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:52"
+   ],
+   "callers": [
+    "EnterMapping"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:43": "EnterMapping",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:52": "EnterMapping"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetDefault",
+   "where": "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:41",
+   "recv": "DefaultValuesObjectGraphVisitor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:80"
+   ],
+   "callers": [
+    "EnterMapping"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:80": "EnterMapping"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IncludeNonPublicProperties",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:83",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:569",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:139",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:149",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2187",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2217"
+   ],
+   "callers": [
+    "DeserializationNonPublicPropertiesAreIncluded",
+    "PrivateMembersExposeYamlMemberAttribute",
+    "SerializationNonPublicPropertiesAreIncluded",
+    "Test"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:569": "PrivateMembersExposeYamlMemberAttribute",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:139": "Test",
+    "YamlDotNet.Test/Serialization/PrivateConstructorTests.cs:149": "Test",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2187": "SerializationNonPublicPropertiesAreIncluded",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2217": "DeserializationNonPublicPropertiesAreIncluded"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "CreateFsharpListFromArray",
+   "where": "YamlDotNet/Helpers/DefaultFsharpHelper.cs:68",
+   "recv": "DefaultFsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Helpers/FsharpHelper.cs:39"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "CreateFsharpListFromArray",
+   "where": "YamlDotNet/Helpers/FsharpHelper.cs:39",
+   "recv": "FsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/FsharpListNodeDeserializer.cs:59"
+   ],
+   "callers": [
+    "Deserialize"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/NodeDeserializers/FsharpListNodeDeserializer.cs:59": "Deserialize"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "CreateFsharpListFromArray",
+   "where": "YamlDotNet/Helpers/NullFsharpHelper.cs:32",
+   "recv": "NullFsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Helpers/FsharpHelper.cs:39"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Insert",
+   "where": "YamlDotNet/Core/InsertionQueue.cs:105",
+   "recv": "InsertionQueue",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:233",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:313",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:326",
+    "YamlDotNet/Core/Scanner.cs:1149",
+    "YamlDotNet/Core/Scanner.cs:1194",
+    "YamlDotNet/Core/Scanner.cs:1258"
+   ],
+   "callers": [
+    "FetchValue",
+    "Resize_is_is_correct_when_inserting",
+    "RollIndent",
+    "ShouldCorrectlyDequeueElementsWhenInserting",
+    "ShouldThrowExceptionWhenDequeuingAfterInserting"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Scanner.cs:1149": "FetchValue",
+    "YamlDotNet/Core/Scanner.cs:1194": "FetchValue",
+    "YamlDotNet/Core/Scanner.cs:1258": "RollIndent",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:233": "Resize_is_is_correct_when_inserting",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:313": "ShouldThrowExceptionWhenDequeuingAfterInserting",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:326": "ShouldCorrectlyDequeueElementsWhenInserting"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Insert",
+   "where": "YamlDotNet/Helpers/GenericCollectionToNonGenericAdapter.cs:63",
+   "recv": "GenericCollectionToNonGenericAdapter",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Insert",
+   "where": "YamlDotNet/Helpers/OrderedDictionary.cs:144",
+   "recv": "OrderedDictionary",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Helpers/OrderedDictionaryTests.cs:95"
+   ],
+   "callers": [
+    "CanInsertAndRemoveAtIndex"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Helpers/OrderedDictionaryTests.cs:95": "CanInsertAndRemoveAtIndex"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "VisitMappingEnd",
+   "where": "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:61",
+   "recv": "ChainedObjectGraphVisitor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:237",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:277",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:63"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutEventEmitter",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:235",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutEventEmitter",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:244",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/SerializerBuilder.cs:238"
+   ],
+   "callers": [
+    "WithoutEventEmitter"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:238": "WithoutEventEmitter"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutEventEmitter",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:241",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutEventEmitter",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:250",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:244"
+   ],
+   "callers": [
+    "WithoutEventEmitter"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:244": "WithoutEventEmitter"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsWhite",
+   "where": "YamlDotNet/Core/CharacterAnalyzer.cs:128",
+   "recv": "CharacterAnalyzer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/CharacterAnalyzer.cs:150",
+    "YamlDotNet/Core/Scanner.cs:1561",
+    "YamlDotNet/Core/Scanner.cs:1612",
+    "YamlDotNet/Core/Scanner.cs:1640",
+    "YamlDotNet/Core/Scanner.cs:2017",
+    "YamlDotNet/Core/Scanner.cs:2019",
+    "YamlDotNet/Core/Scanner.cs:2229",
+    "YamlDotNet/Core/Scanner.cs:2236",
+    "YamlDotNet/Core/Scanner.cs:2238",
+    "YamlDotNet/Core/Scanner.cs:2367",
+    "YamlDotNet/Core/Scanner.cs:2421",
+    "YamlDotNet/Core/Scanner.cs:515",
+    "YamlDotNet/Core/Scanner.cs:820",
+    "YamlDotNet/Core/Scanner.cs:877"
+   ],
+   "callers": [
+    "FetchDocumentIndicator",
+    "FetchNextToken",
+    "IsWhiteBreakOrZero",
+    "ScanBlockScalar",
+    "ScanDirective",
+    "ScanFlowScalar",
+    "ScanPlainScalar",
+    "ScanTagDirectiveValue",
+    "SkipWhitespaces"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/CharacterAnalyzer.cs:150": "IsWhiteBreakOrZero",
+    "YamlDotNet/Core/Scanner.cs:515": "FetchNextToken",
+    "YamlDotNet/Core/Scanner.cs:820": "ScanDirective",
+    "YamlDotNet/Core/Scanner.cs:877": "FetchDocumentIndicator",
+    "YamlDotNet/Core/Scanner.cs:1561": "ScanBlockScalar",
+    "YamlDotNet/Core/Scanner.cs:1612": "ScanBlockScalar",
+    "YamlDotNet/Core/Scanner.cs:1640": "ScanBlockScalar",
+    "YamlDotNet/Core/Scanner.cs:2017": "ScanFlowScalar",
+    "YamlDotNet/Core/Scanner.cs:2019": "ScanFlowScalar",
+    "YamlDotNet/Core/Scanner.cs:2229": "ScanPlainScalar",
+    "YamlDotNet/Core/Scanner.cs:2236": "ScanPlainScalar",
+    "YamlDotNet/Core/Scanner.cs:2238": "ScanPlainScalar",
+    "YamlDotNet/Core/Scanner.cs:2367": "SkipWhitespaces",
+    "YamlDotNet/Core/Scanner.cs:2421": "ScanTagDirectiveValue"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutEmissionPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:652",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutEmissionPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:661",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/SerializerBuilder.cs:655"
+   ],
+   "callers": [
+    "WithoutEmissionPhaseObjectGraphVisitor"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:655": "WithoutEmissionPhaseObjectGraphVisitor"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutEmissionPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:655",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutEmissionPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:664",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:658"
+   ],
+   "callers": [
+    "WithoutEmissionPhaseObjectGraphVisitor"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:658": "WithoutEmissionPhaseObjectGraphVisitor"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ResolveAliases",
+   "where": "YamlDotNet/RepresentationModel/DocumentLoadingState.cs:96",
+   "recv": "DocumentLoadingState",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlDocument.cs:78"
+   ],
+   "callers": [
+    "YamlDocument"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlDocument.cs:78": "YamlDocument"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ConsumeCurrent",
+   "where": "YamlDotNet/Core/Scanner.cs:185",
+   "recv": "Scanner",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Scanner.cs:157"
+   ],
+   "callers": [
+    "MoveNext"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Scanner.cs:157": "MoveNext"
+   },
+   "dispatch_sites": [
+    "YamlDotNet/Core/Parser.cs:198",
+    "YamlDotNet/Core/Parser.cs:57"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsZero",
+   "where": "YamlDotNet/Core/CharacterAnalyzer.cs:118",
+   "recv": "CharacterAnalyzer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/CharacterAnalyzer.cs:145",
+    "YamlDotNet/Core/Scanner.cs:1606",
+    "YamlDotNet/Core/Scanner.cs:1836",
+    "YamlDotNet/Core/Scanner.cs:586"
+   ],
+   "callers": [
+    "IsBreakOrZero",
+    "ScanBlockScalar",
+    "ScanFlowScalar",
+    "SkipLine"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/CharacterAnalyzer.cs:145": "IsBreakOrZero",
+    "YamlDotNet/Core/Scanner.cs:586": "SkipLine",
+    "YamlDotNet/Core/Scanner.cs:1606": "ScanBlockScalar",
+    "YamlDotNet/Core/Scanner.cs:1836": "ScanFlowScalar"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ConfigureDefaultValuesHandling",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:356",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/EmitDefaultValuesTests.cs:124",
+    "YamlDotNet.Test/Serialization/EmitDefaultValuesTests.cs:153",
+    "YamlDotNet.Test/Serialization/EmitDefaultValuesTests.cs:176",
+    "YamlDotNet.Test/Serialization/EmitDefaultValuesTests.cs:95",
+    "YamlDotNet.Test/Serialization/ForcedPlainStyleTests.cs:52",
+    "YamlDotNet.Test/Serialization/ForcedPlainStyleTests.cs:63",
+    "YamlDotNet.Test/Serialization/ForcedPlainStyleTests.cs:75",
+    "YamlDotNet.Test/Serialization/ForcedPlainStyleTests.cs:87",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1218",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:270",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:474",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:499",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:868",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:346"
+   ],
+   "callers": [
+    "All_default_values_are_omitted_when_DefaultValuesHandling_is_OmitAll",
+    "EmitDefaults",
+    "Empty_enumerables_are_omitted_when_DefaultValuesHandling_is_OmitEmpty",
+    "Forced_Plain_Values_With_Control_Flow_Chars_Should_Not_Be_Quoted",
+    "Forced_Plain_Values_With_No_Control_Flow_Chars_Should_Not_Be_Quoted",
+    "Only_null_values_are_omitted_when_DefaultValuesHandling_is_OmitNull",
+    "Plain_Values_With_Control_Flow_Chars_Should_Be_Quoted",
+    "RoundtripAlias",
+    "RoundtripAliasOverride",
+    "SerializationDoesNotIncludeKeyWhenDisregardingDefaults",
+    "SerializationSkipsPropertyWhenUsingDefaultValueAttribute",
+    "SerializeCustomTags",
+    "Values_With_No_Control_Flow_Chars_Should_Not_Be_Quoted",
+    "YamlMember_overrides_default_value_handling"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:346": "EmitDefaults",
+    "YamlDotNet.Test/Serialization/EmitDefaultValuesTests.cs:95": "Only_null_values_are_omitted_when_DefaultValuesHandling_is_OmitNull",
+    "YamlDotNet.Test/Serialization/EmitDefaultValuesTests.cs:124": "All_default_values_are_omitted_when_DefaultValuesHandling_is_OmitAll",
+    "YamlDotNet.Test/Serialization/EmitDefaultValuesTests.cs:153": "Empty_enumerables_are_omitted_when_DefaultValuesHandling_is_OmitEmpty",
+    "YamlDotNet.Test/Serialization/EmitDefaultValuesTests.cs:176": "YamlMember_overrides_default_value_handling",
+    "YamlDotNet.Test/Serialization/ForcedPlainStyleTests.cs:52": "Plain_Values_With_Control_Flow_Chars_Should_Be_Quoted",
+    "YamlDotNet.Test/Serialization/ForcedPlainStyleTests.cs:63": "Values_With_No_Control_Flow_Chars_Should_Not_Be_Quoted",
+    "YamlDotNet.Test/Serialization/ForcedPlainStyleTests.cs:75": "Forced_Plain_Values_With_Control_Flow_Chars_Should_Not_Be_Quoted",
+    "YamlDotNet.Test/Serialization/ForcedPlainStyleTests.cs:87": "Forced_Plain_Values_With_No_Control_Flow_Chars_Should_Not_Be_Quoted",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:270": "SerializeCustomTags",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:474": "RoundtripAlias",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:499": "RoundtripAliasOverride",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:868": "SerializationDoesNotIncludeKeyWhenDisregardingDefaults",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1218": "SerializationSkipsPropertyWhenUsingDefaultValueAttribute"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "ConfigureDefaultValuesHandling",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:360",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:350"
+   ],
+   "callers": [
+    "EmitDefaults"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:350": "EmitDefaults"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildTypeInspector",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:141",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:102",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:103",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:105",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:109",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:119",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:531"
+   ],
+   "callers": [
+    "BuildValueDeserializer",
+    "DeserializerBuilder"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:102": "DeserializerBuilder",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:103": "DeserializerBuilder",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:105": "DeserializerBuilder",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:109": "DeserializerBuilder",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:119": "DeserializerBuilder",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:531": "BuildValueDeserializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildTypeInspector",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:723",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/SerializerBuilder.cs:111",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:202",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:320",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:381",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:706"
+   ],
+   "callers": [
+    "BuildValueSerializer",
+    "EnsureRoundtrip",
+    "JsonCompatible",
+    "SerializerBuilder",
+    "WithEventEmitter"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:111": "SerializerBuilder",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:202": "WithEventEmitter",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:320": "EnsureRoundtrip",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:381": "JsonCompatible",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:706": "BuildValueSerializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildTypeInspector",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:134",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:103",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:452",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:98"
+   ],
+   "callers": [
+    "BuildValueDeserializer",
+    "StaticDeserializerBuilder"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:98": "StaticDeserializerBuilder",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:103": "StaticDeserializerBuilder",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:452": "BuildValueDeserializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "BuildTypeInspector",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:724",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:109",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:207",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:324",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:385",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:707"
+   ],
+   "callers": [
+    "BuildValueSerializer",
+    "EnsureRoundtrip",
+    "JsonCompatible",
+    "StaticSerializerBuilder",
+    "WithEventEmitter"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:109": "StaticSerializerBuilder",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:207": "WithEventEmitter",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:324": "EnsureRoundtrip",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:385": "JsonCompatible",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:707": "BuildValueSerializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IgnoreUnmatchedProperties",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:470",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:629",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1447",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1471",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1490",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1884",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2203",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2239"
+   ],
+   "callers": [
+    "DeserializationNonPublicFieldsAreIgnored",
+    "DeserializationNonPublicPropertiesAreIgnored",
+    "DeserializationOfStreamWithDuplicateAnchorsSucceeds",
+    "IgnoreExtraPropertiesIfWanted",
+    "IgnoreExtraPropertiesIfWantedBefore",
+    "IgnoreExtraPropertiesIfWantedNamingScheme",
+    "WithRequiredMemberSet_ThrowsWhenBothMissing_ListsBothNames"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:629": "WithRequiredMemberSet_ThrowsWhenBothMissing_ListsBothNames",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1447": "IgnoreExtraPropertiesIfWanted",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1471": "IgnoreExtraPropertiesIfWantedBefore",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1490": "IgnoreExtraPropertiesIfWantedNamingScheme",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1884": "DeserializationOfStreamWithDuplicateAnchorsSucceeds",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2203": "DeserializationNonPublicPropertiesAreIgnored",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2239": "DeserializationNonPublicFieldsAreIgnored"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IgnoreUnmatchedProperties",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:416",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "EmitScalar",
+   "where": "YamlDotNet/Core/Emitter.cs:891",
+   "recv": "Emitter",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Emitter.cs:863"
+   ],
+   "callers": [
+    "EmitNode"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Emitter.cs:863": "EmitNode"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "EmitScalar",
+   "where": "YamlDotNet/Serialization/Converters/ScalarConverterBase.cs:58",
+   "recv": "ScalarConverterBase",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/Converters/DateOnlyConverter.cs:93",
+    "YamlDotNet/Serialization/Converters/DateTime8601Converter.cs:89",
+    "YamlDotNet/Serialization/Converters/DateTimeConverter.cs:98",
+    "YamlDotNet/Serialization/Converters/DateTimeOffsetConverter.cs:100",
+    "YamlDotNet/Serialization/Converters/TimeOnlyConverter.cs:93"
+   ],
+   "callers": [
+    "WriteYaml"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/Converters/DateOnlyConverter.cs:93": "WriteYaml",
+    "YamlDotNet/Serialization/Converters/DateTime8601Converter.cs:89": "WriteYaml",
+    "YamlDotNet/Serialization/Converters/DateTimeConverter.cs:98": "WriteYaml",
+    "YamlDotNet/Serialization/Converters/DateTimeOffsetConverter.cs:100": "WriteYaml",
+    "YamlDotNet/Serialization/Converters/TimeOnlyConverter.cs:93": "WriteYaml"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "CreatePrimitive",
+   "where": "YamlDotNet/Serialization/ObjectFactories/ObjectFactoryBase.cs:34",
+   "recv": "ObjectFactoryBase",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionDeserializer.cs:46",
+    "YamlDotNet/Serialization/NodeDeserializers/StaticCollectionNodeDeserializer.cs:67",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:41"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "CreatePrimitive",
+   "where": "YamlDotNet/Serialization/ObjectFactories/StaticObjectFactory.cs:87",
+   "recv": "StaticObjectFactory",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionDeserializer.cs:46",
+    "YamlDotNet/Serialization/NodeDeserializers/StaticCollectionNodeDeserializer.cs:67",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:41"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsEnum",
+   "where": "YamlDotNet/ReflectionExtensions.cs:80",
+   "recv": "ReflectionExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/ReflectionExtensions.cs:127",
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:76",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:132",
+    "YamlDotNet/Serialization/NodeDeserializers/ScalarNodeDeserializer.cs:76",
+    "YamlDotNet/Serialization/Utilities/TypeConverter.cs:118"
+   ],
+   "callers": [
+    "ChangeType",
+    "Deserialize",
+    "Emit",
+    "GetTypeCode"
+   ],
+   "site_callers": {
+    "YamlDotNet/ReflectionExtensions.cs:127": "GetTypeCode",
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:76": "Emit",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:132": "Emit",
+    "YamlDotNet/Serialization/NodeDeserializers/ScalarNodeDeserializer.cs:76": "Deserialize",
+    "YamlDotNet/Serialization/Utilities/TypeConverter.cs:118": "ChangeType"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutPreProcessingPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:554",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutPreProcessingPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:563",
+   "recv": "SerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/SerializerBuilder.cs:557"
+   ],
+   "callers": [
+    "WithoutPreProcessingPhaseObjectGraphVisitor"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:557": "WithoutPreProcessingPhaseObjectGraphVisitor"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutPreProcessingPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:557",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutPreProcessingPhaseObjectGraphVisitor",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:566",
+   "recv": "StaticSerializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:560"
+   ],
+   "callers": [
+    "WithoutPreProcessingPhaseObjectGraphVisitor"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:560": "WithoutPreProcessingPhaseObjectGraphVisitor"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "VisitSequenceStart",
+   "where": "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:66",
+   "recv": "ChainedObjectGraphVisitor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:244",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:68"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetOptionUnderlyingType",
+   "where": "YamlDotNet/Helpers/DefaultFsharpHelper.cs:43",
+   "recv": "DefaultFsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Helpers/FsharpHelper.cs:33"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetOptionUnderlyingType",
+   "where": "YamlDotNet/Helpers/FsharpHelper.cs:33",
+   "recv": "FsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/ObjectNodeDeserializer.cs:80",
+    "YamlDotNet/Serialization/NodeDeserializers/ScalarNodeDeserializer.cs:73",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:153"
+   ],
+   "callers": [
+    "Deserialize",
+    "Traverse"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/NodeDeserializers/ObjectNodeDeserializer.cs:80": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/ScalarNodeDeserializer.cs:73": "Deserialize",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:153": "Traverse"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetOptionUnderlyingType",
+   "where": "YamlDotNet/Helpers/NullFsharpHelper.cs:34",
+   "recv": "NullFsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Helpers/FsharpHelper.cs:33"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "VisitMappingStart",
+   "where": "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:56",
+   "recv": "ChainedObjectGraphVisitor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:220",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:264",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/ChainedObjectGraphVisitor.cs:58"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "SerializeValue",
+   "where": "YamlDotNet/Serialization/SerializerBuilder.cs:761",
+   "recv": "ValueSerializer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/SerializerBuilder.cs:771"
+   ],
+   "callers": [
+    "NestedObjectSerializer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:771": "NestedObjectSerializer"
+   },
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/Serializer.cs:150"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "SerializeValue",
+   "where": "YamlDotNet/Serialization/StaticSerializerBuilder.cs:754",
+   "recv": "ValueSerializer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:763"
+   ],
+   "callers": [
+    "NestedObjectSerializer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:763": "NestedObjectSerializer"
+   },
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/Serializer.cs:150"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutTypeConverter",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:213",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutTypeConverter",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:222",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:216"
+   ],
+   "callers": [
+    "WithoutTypeConverter"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:216": "WithoutTypeConverter"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutTypeConverter",
+   "where": "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:153",
+   "recv": "StaticBuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithoutTypeConverter",
+   "where": "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:162",
+   "recv": "StaticBuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:156"
+   ],
+   "callers": [
+    "WithoutTypeConverter"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:156": "WithoutTypeConverter"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "DeserializeValue",
+   "where": "YamlDotNet/Serialization/ValueDeserializers/AliasValueDeserializer.cs:99",
+   "recv": "AliasValueDeserializer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/Deserializer.cs:137",
+    "YamlDotNet/Serialization/ValueDeserializers/AliasValueDeserializer.cs:124",
+    "YamlDotNet/Serialization/ValueDeserializers/MaximumRecursionValueDeserializer.cs:48",
+    "YamlDotNet/Serialization/ValueDeserializers/NodeValueDeserializer.cs:63"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "DeserializeValue",
+   "where": "YamlDotNet/Serialization/ValueDeserializers/MaximumRecursionValueDeserializer.cs:43",
+   "recv": "MaximumRecursionValueDeserializer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/Deserializer.cs:137",
+    "YamlDotNet/Serialization/ValueDeserializers/AliasValueDeserializer.cs:124",
+    "YamlDotNet/Serialization/ValueDeserializers/MaximumRecursionValueDeserializer.cs:48",
+    "YamlDotNet/Serialization/ValueDeserializers/NodeValueDeserializer.cs:63"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "DeserializeValue",
+   "where": "YamlDotNet/Serialization/ValueDeserializers/NodeValueDeserializer.cs:52",
+   "recv": "NodeValueDeserializer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/ValueDeserializers/NodeValueDeserializer.cs:56"
+   ],
+   "callers": [
+    "DeserializeValue"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/ValueDeserializers/NodeValueDeserializer.cs:56": "DeserializeValue"
+   },
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/Deserializer.cs:137",
+    "YamlDotNet/Serialization/ValueDeserializers/AliasValueDeserializer.cs:124",
+    "YamlDotNet/Serialization/ValueDeserializers/MaximumRecursionValueDeserializer.cs:48",
+    "YamlDotNet/Serialization/ValueDeserializers/NodeValueDeserializer.cs:63"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Increment",
+   "where": "YamlDotNet/Core/RecursionLevel.cs:46",
+   "recv": "RecursionLevel",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:306",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:221",
+    "YamlDotNet/Serialization/ValueDeserializers/MaximumRecursionValueDeserializer.cs:47"
+   ],
+   "callers": [
+    "DeserializeValue",
+    "SafeAllNodes"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:306": "SafeAllNodes",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:221": "SafeAllNodes",
+    "YamlDotNet/Serialization/ValueDeserializers/MaximumRecursionValueDeserializer.cs:47": "DeserializeValue"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsWhiteBreakOrZero",
+   "where": "YamlDotNet/Core/CharacterAnalyzer.cs:148",
+   "recv": "CharacterAnalyzer",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Emitter.cs:319",
+    "YamlDotNet/Core/Emitter.cs:455",
+    "YamlDotNet/Core/Emitter.cs:459",
+    "YamlDotNet/Core/Scanner.cs:1307",
+    "YamlDotNet/Core/Scanner.cs:1316",
+    "YamlDotNet/Core/Scanner.cs:1332",
+    "YamlDotNet/Core/Scanner.cs:1447",
+    "YamlDotNet/Core/Scanner.cs:1850",
+    "YamlDotNet/Core/Scanner.cs:2163",
+    "YamlDotNet/Core/Scanner.cs:2169",
+    "YamlDotNet/Core/Scanner.cs:2355",
+    "YamlDotNet/Core/Scanner.cs:2434",
+    "YamlDotNet/Core/Scanner.cs:400",
+    "YamlDotNet/Core/Scanner.cs:414",
+    "YamlDotNet/Core/Scanner.cs:416",
+    "YamlDotNet/Core/Scanner.cs:425",
+    "YamlDotNet/Core/Scanner.cs:429",
+    "YamlDotNet/Core/Scanner.cs:511",
+    "YamlDotNet/Core/Scanner.cs:516",
+    "YamlDotNet/Core/Scanner.cs:549",
+    "YamlDotNet/Core/Scanner.cs:88",
+    "YamlDotNet/Core/Scanner.cs:96"
+   ],
+   "callers": [
+    "AnalyzeScalar",
+    "FetchNextToken",
+    "IsDocumentEnd",
+    "IsDocumentStart",
+    "ScanAnchor",
+    "ScanDirectiveName",
+    "ScanFlowScalar",
+    "ScanPlainScalar",
+    "ScanTag",
+    "ScanTagDirectiveValue"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Emitter.cs:319": "AnalyzeScalar",
+    "YamlDotNet/Core/Emitter.cs:455": "AnalyzeScalar",
+    "YamlDotNet/Core/Emitter.cs:459": "AnalyzeScalar",
+    "YamlDotNet/Core/Scanner.cs:88": "IsDocumentStart",
+    "YamlDotNet/Core/Scanner.cs:96": "IsDocumentEnd",
+    "YamlDotNet/Core/Scanner.cs:400": "FetchNextToken",
+    "YamlDotNet/Core/Scanner.cs:414": "FetchNextToken",
+    "YamlDotNet/Core/Scanner.cs:416": "FetchNextToken",
+    "YamlDotNet/Core/Scanner.cs:425": "FetchNextToken",
+    "YamlDotNet/Core/Scanner.cs:429": "FetchNextToken",
+    "YamlDotNet/Core/Scanner.cs:511": "FetchNextToken",
+    "YamlDotNet/Core/Scanner.cs:516": "FetchNextToken",
+    "YamlDotNet/Core/Scanner.cs:549": "FetchNextToken",
+    "YamlDotNet/Core/Scanner.cs:1307": "ScanAnchor",
+    "YamlDotNet/Core/Scanner.cs:1316": "ScanAnchor",
+    "YamlDotNet/Core/Scanner.cs:1332": "ScanAnchor",
+    "YamlDotNet/Core/Scanner.cs:1447": "ScanTag",
+    "YamlDotNet/Core/Scanner.cs:1850": "ScanFlowScalar",
+    "YamlDotNet/Core/Scanner.cs:2163": "ScanPlainScalar",
+    "YamlDotNet/Core/Scanner.cs:2169": "ScanPlainScalar",
+    "YamlDotNet/Core/Scanner.cs:2355": "ScanDirectiveName",
+    "YamlDotNet/Core/Scanner.cs:2434": "ScanTagDirectiveValue"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "TryConsume",
+   "where": "YamlDotNet/Core/ParserExtensions.cs:54",
+   "recv": "ParserExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1826",
+    "YamlDotNet/Core/ParserExtensions.cs:135",
+    "YamlDotNet/Core/ParserExtensions.cs:173",
+    "YamlDotNet/RepresentationModel/YamlDocument.cs:67",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:74",
+    "YamlDotNet/RepresentationModel/YamlNode.cs:98",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:75",
+    "YamlDotNet/RepresentationModel/YamlStream.cs:99",
+    "YamlDotNet/Serialization/Deserializer.cs:129",
+    "YamlDotNet/Serialization/Deserializer.cs:131",
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionDeserializer.cs:37",
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionNodeDeserializer.cs:94",
+    "YamlDotNet/Serialization/NodeDeserializers/DictionaryDeserializer.cs:50",
+    "YamlDotNet/Serialization/NodeDeserializers/ObjectNodeDeserializer.cs:72",
+    "YamlDotNet/Serialization/NodeDeserializers/ObjectNodeDeserializer.cs:90",
+    "YamlDotNet/Serialization/NodeDeserializers/ScalarNodeDeserializer.cs:65",
+    "YamlDotNet/Serialization/NodeDeserializers/StaticCollectionNodeDeserializer.cs:60",
+    "YamlDotNet/Serialization/ValueDeserializers/AliasValueDeserializer.cs:102"
+   ],
+   "callers": [
+    "Allow",
+    "Deserialize",
+    "DeserializeHelper",
+    "DeserializeValue",
+    "Load",
+    "ParseNode",
+    "Read",
+    "TryFindMappingEntry",
+    "YamlDocument"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/ParserExtensions.cs:135": "Allow",
+    "YamlDotNet/Core/ParserExtensions.cs:173": "TryFindMappingEntry",
+    "YamlDotNet/RepresentationModel/YamlDocument.cs:67": "YamlDocument",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:74": "Load",
+    "YamlDotNet/RepresentationModel/YamlNode.cs:98": "ParseNode",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:75": "Load",
+    "YamlDotNet/RepresentationModel/YamlStream.cs:99": "Load",
+    "YamlDotNet/Serialization/Deserializer.cs:129": "Deserialize",
+    "YamlDotNet/Serialization/Deserializer.cs:131": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionDeserializer.cs:37": "DeserializeHelper",
+    "YamlDotNet/Serialization/NodeDeserializers/CollectionNodeDeserializer.cs:94": "DeserializeHelper",
+    "YamlDotNet/Serialization/NodeDeserializers/DictionaryDeserializer.cs:50": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/ObjectNodeDeserializer.cs:72": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/ObjectNodeDeserializer.cs:90": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/ScalarNodeDeserializer.cs:65": "Deserialize",
+    "YamlDotNet/Serialization/NodeDeserializers/StaticCollectionNodeDeserializer.cs:60": "DeserializeHelper",
+    "YamlDotNet/Serialization/ValueDeserializers/AliasValueDeserializer.cs:102": "DeserializeValue",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:1826": "Read"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "MoveNextWithoutConsuming",
+   "where": "YamlDotNet/Core/Scanner.cs:163",
+   "recv": "Scanner",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Scanner.cs:160"
+   ],
+   "callers": [
+    "MoveNext"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Scanner.cs:160": "MoveNext"
+   },
+   "dispatch_sites": [
+    "YamlDotNet/Core/Parser.cs:310",
+    "YamlDotNet/Core/Parser.cs:50",
+    "YamlDotNet/Core/Parser.cs:567",
+    "YamlDotNet/Core/Parser.cs:579",
+    "YamlDotNet/Core/Parser.cs:909"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Clone",
+   "where": "YamlDotNet/Core/MergingParser.cs:274",
+   "recv": "ParsingEventCloner",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/MergingParser.cs:179"
+   ],
+   "callers": [
+    "GetMappingEvents"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/MergingParser.cs:179": "GetMappingEvents"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Clone",
+   "where": "YamlDotNet/Serialization/LazyComponentRegistrationList.cs:33",
+   "recv": "LazyComponentRegistrationList",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/SerializerBuilder.cs:714",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:715",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:715",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:716"
+   ],
+   "callers": [
+    "BuildValueSerializer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/SerializerBuilder.cs:714": "BuildValueSerializer",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:715": "BuildValueSerializer",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:715": "BuildValueSerializer",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:716": "BuildValueSerializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Clone",
+   "where": "YamlDotNet/Serialization/YamlAttributeOverrides.cs:167",
+   "recv": "YamlAttributeOverrides",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:91",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:73"
+   ],
+   "callers": [
+    "DeserializerBuilder",
+    "SerializerBuilder"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:91": "DeserializerBuilder",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:73": "SerializerBuilder"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithEnforceRequiredMembers",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:375",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:588",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:599",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:610",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:628",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:643"
+   ],
+   "callers": [
+    "WithRequiredMemberSet_DoesNotThrow",
+    "WithRequiredMemberSet_ThrowsWhenBothMissing_ListsBothNames",
+    "WithRequiredMemberSet_ThrowsWhenFieldNotSet",
+    "WithRequiredMemberSet_ThrowsWhenPropertyNotSet",
+    "WithRequiredMemberSet_ThrowsWithDescriptiveMessage"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:588": "WithRequiredMemberSet_ThrowsWhenFieldNotSet",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:599": "WithRequiredMemberSet_ThrowsWhenPropertyNotSet",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:610": "WithRequiredMemberSet_DoesNotThrow",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:628": "WithRequiredMemberSet_ThrowsWhenBothMissing_ListsBothNames",
+    "YamlDotNet.Test/Serialization/DeserializerTest.cs:643": "WithRequiredMemberSet_ThrowsWithDescriptiveMessage"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Load",
+   "where": "YamlDotNet/RepresentationModel/YamlMappingNode.cs:67",
+   "recv": "YamlMappingNode",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:384",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:64"
+   ],
+   "callers": [
+    "Read",
+    "YamlMappingNode"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:64": "YamlMappingNode",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:384": "Read"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Load",
+   "where": "YamlDotNet/RepresentationModel/YamlNode.cs:65",
+   "recv": "YamlNode",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:70",
+    "YamlDotNet/RepresentationModel/YamlScalarNode.cs:84",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:71"
+   ],
+   "callers": [
+    "Load"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:70": "Load",
+    "YamlDotNet/RepresentationModel/YamlScalarNode.cs:84": "Load",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:71": "Load"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Load",
+   "where": "YamlDotNet/RepresentationModel/YamlScalarNode.cs:80",
+   "recv": "YamlScalarNode",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlScalarNode.cs:227",
+    "YamlDotNet/RepresentationModel/YamlScalarNode.cs:76"
+   ],
+   "callers": [
+    "Read",
+    "YamlScalarNode"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlScalarNode.cs:76": "YamlScalarNode",
+    "YamlDotNet/RepresentationModel/YamlScalarNode.cs:227": "Read"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Load",
+   "where": "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:68",
+   "recv": "YamlSequenceNode",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:295",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:65"
+   ],
+   "callers": [
+    "Read",
+    "YamlSequenceNode"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:65": "YamlSequenceNode",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:295": "Read"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Load",
+   "where": "YamlDotNet/RepresentationModel/YamlStream.cs:87",
+   "recv": "YamlStream",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Core/EmitterTests.cs:228",
+    "YamlDotNet.Test/Core/EmitterTests.cs:243",
+    "YamlDotNet.Test/Core/EmitterTests.cs:262",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:123",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:280",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:296",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:302",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:41",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:79",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:97"
+   ],
+   "callers": [
+    "AllAliasesMustBeResolved",
+    "BackwardAliasReferenceWorks",
+    "FoldedStyleDoesNotCollapseLineBreaks",
+    "FoldedStyleDoesNotGenerateExtraLineBreaks",
+    "FoldedStylePreservesNewLines",
+    "ForwardAliasReferenceWorks",
+    "ImplicitNullRoundtrips",
+    "LoadSimpleDocument",
+    "RoundtripTest"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Core/EmitterTests.cs:228": "FoldedStyleDoesNotGenerateExtraLineBreaks",
+    "YamlDotNet.Test/Core/EmitterTests.cs:243": "FoldedStyleDoesNotCollapseLineBreaks",
+    "YamlDotNet.Test/Core/EmitterTests.cs:262": "FoldedStylePreservesNewLines",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:41": "LoadSimpleDocument",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:79": "BackwardAliasReferenceWorks",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:97": "ForwardAliasReferenceWorks",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:123": "ImplicitNullRoundtrips",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:280": "AllAliasesMustBeResolved",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:296": "RoundtripTest",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:302": "RoundtripTest"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Load",
+   "where": "YamlDotNet/RepresentationModel/YamlStream.cs:95",
+   "recv": "YamlStream",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:287",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:55",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:68",
+    "YamlDotNet/RepresentationModel/YamlStream.cs:89"
+   ],
+   "callers": [
+    "AccessingAllNodesOnInfinitelyRecursiveDocumentThrows",
+    "CanReadValueWithQuotes",
+    "InfinitelyRecursiveNodeToStringSucceeds",
+    "Load"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlStream.cs:89": "Load",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:55": "AccessingAllNodesOnInfinitelyRecursiveDocumentThrows",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:68": "InfinitelyRecursiveNodeToStringSucceeds",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:287": "CanReadValueWithQuotes"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithEnumNamingConvention",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:112",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2688",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2697"
+   ],
+   "callers": [
+    "NamingConventionAppliedToEnum",
+    "NamingConventionAppliedToEnumWhenDeserializing"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2688": "NamingConventionAppliedToEnum",
+    "YamlDotNet.Test/Serialization/SerializationTests.cs:2697": "NamingConventionAppliedToEnumWhenDeserializing"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithEnumNamingConvention",
+   "where": "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:76",
+   "recv": "StaticBuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Analyzers/StaticGenerator/ObjectTests.cs:161",
+    "YamlDotNet.Test/Analyzers/StaticGenerator/ObjectTests.cs:170"
+   ],
+   "callers": [
+    "NamingConventionAppliedToEnum",
+    "NamingConventionAppliedToEnumWhenDeserializing"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/Analyzers/StaticGenerator/ObjectTests.cs:161": "NamingConventionAppliedToEnum",
+    "YamlDotNet.Test/Analyzers/StaticGenerator/ObjectTests.cs:170": "NamingConventionAppliedToEnumWhenDeserializing"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithTypeInspector",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:237",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithTypeInspector",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:248",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:240",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:322"
+   ],
+   "callers": [
+    "EnsureRoundtrip",
+    "WithTypeInspector"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/BuilderSkeleton.cs:240": "WithTypeInspector",
+    "YamlDotNet/Serialization/SerializerBuilder.cs:322": "EnsureRoundtrip"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithTypeInspector",
+   "where": "YamlDotNet/Serialization/BuilderSkeleton.cs:273",
+   "recv": "BuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithTypeInspector",
+   "where": "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:177",
+   "recv": "StaticBuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithTypeInspector",
+   "where": "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:188",
+   "recv": "StaticBuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:180",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:326"
+   ],
+   "callers": [
+    "EnsureRoundtrip",
+    "WithTypeInspector"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:180": "WithTypeInspector",
+    "YamlDotNet/Serialization/StaticSerializerBuilder.cs:326": "EnsureRoundtrip"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithTypeInspector",
+   "where": "YamlDotNet/Serialization/StaticBuilderSkeleton.cs:213",
+   "recv": "StaticBuilderSkeleton",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "OnDeserialization",
+   "where": "YamlDotNet/Serialization/Utilities/SerializerState.cs:57",
+   "recv": "SerializerState",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/Deserializer.cs:138"
+   ],
+   "callers": [
+    "Deserialize"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/Deserializer.cs:138": "Deserialize"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "OnDeserialization",
+   "where": "YamlDotNet/Serialization/ValueDeserializers/AliasValueDeserializer.cs:41",
+   "recv": "AliasState",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/Utilities/SerializerState.cs:61"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "TryAdd",
+   "where": "YamlDotNet/Helpers/OrderedDictionary.cs:106",
+   "recv": "OrderedDictionary",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Helpers/OrderedDictionary.cs:94",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:79"
+   ],
+   "callers": [
+    "Add",
+    "Load"
+   ],
+   "site_callers": {
+    "YamlDotNet/Helpers/OrderedDictionary.cs:94": "Add",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:79": "Load"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "TryAdd",
+   "where": "YamlDotNet/Helpers/OrderedDictionary.cs:118",
+   "recv": "OrderedDictionary",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Helpers/OrderedDictionary.cs:86"
+   ],
+   "callers": [
+    "Add"
+   ],
+   "site_callers": {
+    "YamlDotNet/Helpers/OrderedDictionary.cs:86": "Add"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Merge",
+   "where": "YamlDotNet/Core/MergingParser.cs:75",
+   "recv": "MergingParser",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/MergingParser.cs:66"
+   ],
+   "callers": [
+    "MoveNext"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/MergingParser.cs:66": "MoveNext"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Matches",
+   "where": "YamlDotNet/Serialization/YamlAttributeOverrides.cs:88",
+   "recv": "AttributeMapping",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/YamlAttributeOverrides.cs:123"
+   ],
+   "callers": [
+    "GetAttribute"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/YamlAttributeOverrides.cs:123": "GetAttribute"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Save",
+   "where": "YamlDotNet/RepresentationModel/YamlDocument.cs:179",
+   "recv": "YamlDocument",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlStream.cs:136"
+   ],
+   "callers": [
+    "Save"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlStream.cs:136": "Save"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Save",
+   "where": "YamlDotNet/RepresentationModel/YamlNode.cs:117",
+   "recv": "YamlNode",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlDocument.cs:187",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:238",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:239",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:157"
+   ],
+   "callers": [
+    "Emit",
+    "Save"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlDocument.cs:187": "Save",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:238": "Emit",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:239": "Emit",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:157": "Emit"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Save",
+   "where": "YamlDotNet/RepresentationModel/YamlStream.cs:110",
+   "recv": "YamlStream",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:134",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:148",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:162",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:299"
+   ],
+   "callers": [
+    "EmptyScalarsAreEmptySingleQuoted",
+    "ImplicitNullRoundtrips",
+    "NullScalarsAreEmptyPlain",
+    "RoundtripTest"
+   ],
+   "site_callers": {
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:134": "ImplicitNullRoundtrips",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:148": "EmptyScalarsAreEmptySingleQuoted",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:162": "NullScalarsAreEmptyPlain",
+    "YamlDotNet.Test/RepresentationModel/YamlStreamTests.cs:299": "RoundtripTest"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Save",
+   "where": "YamlDotNet/RepresentationModel/YamlStream.cs:120",
+   "recv": "YamlStream",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlStream.cs:112"
+   ],
+   "callers": [
+    "Save"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlStream.cs:112": "Save"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Save",
+   "where": "YamlDotNet/RepresentationModel/YamlStream.cs:130",
+   "recv": "YamlStream",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlStream.cs:122"
+   ],
+   "callers": [
+    "Save"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlStream.cs:122": "Save"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Dequeue",
+   "where": "YamlDotNet/Core/InsertionQueue.cs:87",
+   "recv": "InsertionQueue",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:175",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:221",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:268",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:279",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:280",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:301",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:314",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:315",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:349",
+    "YamlDotNet/Core/Scanner.cs:171"
+   ],
+   "callers": [
+    "MoveNextWithoutConsuming",
+    "OrderOfElementsIn",
+    "Resize_is_is_correct_when_enqueuing",
+    "Resize_is_is_correct_when_inserting",
+    "ShouldCorrectlyDequeueElementsWhenIntermixingEnqueuing",
+    "ShouldThrowExceptionWhenDequeuingAfterInserting",
+    "ShouldThrowExceptionWhenDequeuingContainerThatBecomesEmpty",
+    "ShouldThrowExceptionWhenDequeuingEmptyContainer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Scanner.cs:171": "MoveNextWithoutConsuming",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:175": "Resize_is_is_correct_when_enqueuing",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:221": "Resize_is_is_correct_when_inserting",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:268": "ShouldThrowExceptionWhenDequeuingEmptyContainer",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:279": "ShouldThrowExceptionWhenDequeuingContainerThatBecomesEmpty",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:280": "ShouldThrowExceptionWhenDequeuingContainerThatBecomesEmpty",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:301": "ShouldCorrectlyDequeueElementsWhenIntermixingEnqueuing",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:314": "ShouldThrowExceptionWhenDequeuingAfterInserting",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:315": "ShouldThrowExceptionWhenDequeuingAfterInserting",
+    "YamlDotNet.Test/Core/InsertionQueueTests.cs:349": "OrderOfElementsIn"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "Dequeue",
+   "where": "YamlDotNet/Core/Parser.cs:1099",
+   "recv": "EventQueue",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/Parser.cs:110"
+   ],
+   "callers": [
+    "MoveNext"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/Parser.cs:110": "MoveNext"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "AddKeyValueTypeDiscriminator",
+   "where": "YamlDotNet/Serialization/BufferedDeserialization/ITypeDiscriminatingNodeDeserializerOptions.cs:38",
+   "recv": "ITypeDiscriminatingNodeDeserializerOptions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "AddKeyValueTypeDiscriminator",
+   "where": "YamlDotNet/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializerOptions.cs:51",
+   "recv": "TypeDiscriminatingNodeDeserializerOptions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:110",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:134",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:157",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:181",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:187",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:40",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:63",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/KeyValueTypeDiscriminatorTests.cs:87",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializerTests.cs:41",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializerTests.cs:62",
+    "YamlDotNet/Serialization/BufferedDeserialization/ITypeDiscriminatingNodeDeserializerOptions.cs:38"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsFsharpListType",
+   "where": "YamlDotNet/Helpers/DefaultFsharpHelper.cs:63",
+   "recv": "DefaultFsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Helpers/DefaultFsharpHelper.cs:70"
+   ],
+   "callers": [
+    "CreateFsharpListFromArray"
+   ],
+   "site_callers": {
+    "YamlDotNet/Helpers/DefaultFsharpHelper.cs:70": "CreateFsharpListFromArray"
+   },
+   "dispatch_sites": [
+    "YamlDotNet/Helpers/FsharpHelper.cs:37"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsFsharpListType",
+   "where": "YamlDotNet/Helpers/FsharpHelper.cs:37",
+   "recv": "FsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/NodeDeserializers/FsharpListNodeDeserializer.cs:44"
+   ],
+   "callers": [
+    "Deserialize"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/NodeDeserializers/FsharpListNodeDeserializer.cs:44": "Deserialize"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsFsharpListType",
+   "where": "YamlDotNet/Helpers/NullFsharpHelper.cs:38",
+   "recv": "NullFsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Helpers/FsharpHelper.cs:37"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetCustomAttribute",
+   "where": "YamlDotNet/Serialization/PropertyDescriptor.cs:76",
+   "recv": "PropertyDescriptor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphVisitors/CommentsObjectGraphVisitor.cs:35",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:49",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:46",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:80",
+    "YamlDotNet/Serialization/PropertyDescriptor.cs:78",
+    "YamlDotNet/Serialization/TypeInspectors/NamingConventionTypeInspector.cs:52",
+    "YamlDotNet/Serialization/YamlAttributeOverridesInspector.cs:107",
+    "YamlDotNet/Serialization/YamlAttributesTypeInspector.cs:48",
+    "YamlDotNet/Serialization/YamlAttributesTypeInspector.cs:52"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetCustomAttribute",
+   "where": "YamlDotNet/Serialization/TypeInspectors/ReadableFieldsTypeInspector.cs:83",
+   "recv": "ReflectionFieldDescriptor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphVisitors/CommentsObjectGraphVisitor.cs:35",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:49",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:46",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:80",
+    "YamlDotNet/Serialization/PropertyDescriptor.cs:78",
+    "YamlDotNet/Serialization/TypeInspectors/NamingConventionTypeInspector.cs:52",
+    "YamlDotNet/Serialization/YamlAttributeOverridesInspector.cs:107",
+    "YamlDotNet/Serialization/YamlAttributesTypeInspector.cs:48",
+    "YamlDotNet/Serialization/YamlAttributesTypeInspector.cs:52"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetCustomAttribute",
+   "where": "YamlDotNet/Serialization/TypeInspectors/ReadablePropertiesTypeInspector.cs:97",
+   "recv": "ReflectionPropertyDescriptor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphVisitors/CommentsObjectGraphVisitor.cs:35",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:49",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:46",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:80",
+    "YamlDotNet/Serialization/PropertyDescriptor.cs:78",
+    "YamlDotNet/Serialization/TypeInspectors/NamingConventionTypeInspector.cs:52",
+    "YamlDotNet/Serialization/YamlAttributeOverridesInspector.cs:107",
+    "YamlDotNet/Serialization/YamlAttributesTypeInspector.cs:48",
+    "YamlDotNet/Serialization/YamlAttributesTypeInspector.cs:52"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetCustomAttribute",
+   "where": "YamlDotNet/Serialization/TypeInspectors/WritablePropertiesTypeInspector.cs:96",
+   "recv": "ReflectionPropertyDescriptor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphVisitors/CommentsObjectGraphVisitor.cs:35",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:49",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:46",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:80",
+    "YamlDotNet/Serialization/PropertyDescriptor.cs:78",
+    "YamlDotNet/Serialization/TypeInspectors/NamingConventionTypeInspector.cs:52",
+    "YamlDotNet/Serialization/YamlAttributeOverridesInspector.cs:107",
+    "YamlDotNet/Serialization/YamlAttributesTypeInspector.cs:48",
+    "YamlDotNet/Serialization/YamlAttributesTypeInspector.cs:52"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetCustomAttribute",
+   "where": "YamlDotNet/Serialization/YamlAttributeOverridesInspector.cs:104",
+   "recv": "OverridePropertyDescriptor",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/YamlAttributeOverridesInspector.cs:85"
+   ],
+   "callers": [
+    "ConverterType"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/YamlAttributeOverridesInspector.cs:85": "ConverterType"
+   },
+   "dispatch_sites": [
+    "YamlDotNet/Serialization/ObjectGraphVisitors/CommentsObjectGraphVisitor.cs:35",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultExclusiveObjectGraphVisitor.cs:49",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:46",
+    "YamlDotNet/Serialization/ObjectGraphVisitors/DefaultValuesObjectGraphVisitor.cs:80",
+    "YamlDotNet/Serialization/PropertyDescriptor.cs:78",
+    "YamlDotNet/Serialization/TypeInspectors/NamingConventionTypeInspector.cs:52",
+    "YamlDotNet/Serialization/YamlAttributeOverridesInspector.cs:107",
+    "YamlDotNet/Serialization/YamlAttributesTypeInspector.cs:48",
+    "YamlDotNet/Serialization/YamlAttributesTypeInspector.cs:52"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "AddUniqueKeyTypeDiscriminator",
+   "where": "YamlDotNet/Serialization/BufferedDeserialization/ITypeDiscriminatingNodeDeserializerOptions.cs:44",
+   "recv": "ITypeDiscriminatingNodeDeserializerOptions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "AddUniqueKeyTypeDiscriminator",
+   "where": "YamlDotNet/Serialization/BufferedDeserialization/TypeDiscriminatingNodeDeserializerOptions.cs:62",
+   "recv": "TypeDiscriminatingNodeDeserializerOptions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/UniqueKeyTypeDiscriminatorTests.cs:40",
+    "YamlDotNet.Test/Serialization/BufferedDeserialization/UniqueKeyTypeDiscriminatorTests.cs:64",
+    "YamlDotNet/Serialization/BufferedDeserialization/ITypeDiscriminatingNodeDeserializerOptions.cs:44"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsOptionType",
+   "where": "YamlDotNet/Helpers/DefaultFsharpHelper.cs:38",
+   "recv": "DefaultFsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Helpers/DefaultFsharpHelper.cs:45",
+    "YamlDotNet/Helpers/DefaultFsharpHelper.cs:50"
+   ],
+   "callers": [
+    "GetOptionUnderlyingType",
+    "GetValue"
+   ],
+   "site_callers": {
+    "YamlDotNet/Helpers/DefaultFsharpHelper.cs:45": "GetOptionUnderlyingType",
+    "YamlDotNet/Helpers/DefaultFsharpHelper.cs:50": "GetValue"
+   },
+   "dispatch_sites": [
+    "YamlDotNet/Helpers/FsharpHelper.cs:31"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsOptionType",
+   "where": "YamlDotNet/Helpers/FsharpHelper.cs:31",
+   "recv": "FsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/Utilities/TypeConverter.cs:109"
+   ],
+   "callers": [
+    "ChangeType"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/Utilities/TypeConverter.cs:109": "ChangeType"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "IsOptionType",
+   "where": "YamlDotNet/Helpers/NullFsharpHelper.cs:40",
+   "recv": "NullFsharpHelper",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": [
+    "YamlDotNet/Helpers/FsharpHelper.cs:31"
+   ]
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeDeserializer",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:196",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeDeserializer",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:206",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:198",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:292"
+   ],
+   "callers": [
+    "WithNodeDeserializer",
+    "WithTypeDiscriminatingNodeDeserializer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:198": "WithNodeDeserializer",
+    "YamlDotNet/Serialization/DeserializerBuilder.cs:292": "WithTypeDiscriminatingNodeDeserializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeDeserializer",
+   "where": "YamlDotNet/Serialization/DeserializerBuilder.cs:230",
+   "recv": "DeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeDeserializer",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:154",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeDeserializer",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:164",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:156",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:270"
+   ],
+   "callers": [
+    "WithNodeDeserializer",
+    "WithTypeDiscriminatingNodeDeserializer"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:156": "WithNodeDeserializer",
+    "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:270": "WithTypeDiscriminatingNodeDeserializer"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "WithNodeDeserializer",
+   "where": "YamlDotNet/Serialization/StaticDeserializerBuilder.cs:188",
+   "recv": "StaticDeserializerBuilder",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [],
+   "callers": [],
+   "site_callers": {},
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "CombineHashCodes",
+   "where": "YamlDotNet/Core/HashCode.cs:35",
+   "recv": "HashCode",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Core/HashCode.cs:42",
+    "YamlDotNet/Core/Mark.cs:100",
+    "YamlDotNet/Core/Mark.cs:102",
+    "YamlDotNet/Core/Version.cs:79",
+    "YamlDotNet/Serialization/YamlAttributeOverrides.cs:57",
+    "YamlDotNet/Serialization/YamlAttributeOverrides.cs:81"
+   ],
+   "callers": [
+    "CombineHashCodes",
+    "GetHashCode"
+   ],
+   "site_callers": {
+    "YamlDotNet/Core/HashCode.cs:42": "CombineHashCodes",
+    "YamlDotNet/Core/Mark.cs:100": "GetHashCode",
+    "YamlDotNet/Core/Mark.cs:102": "GetHashCode",
+    "YamlDotNet/Core/Version.cs:79": "GetHashCode",
+    "YamlDotNet/Serialization/YamlAttributeOverrides.cs:57": "GetHashCode",
+    "YamlDotNet/Serialization/YamlAttributeOverrides.cs:81": "GetHashCode"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "CombineHashCodes",
+   "where": "YamlDotNet/Core/HashCode.cs:40",
+   "recv": "HashCode",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:291",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:293",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:294",
+    "YamlDotNet/RepresentationModel/YamlScalarNode.cs:183",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:208",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:210"
+   ],
+   "callers": [
+    "GetHashCode"
+   ],
+   "site_callers": {
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:291": "GetHashCode",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:293": "GetHashCode",
+    "YamlDotNet/RepresentationModel/YamlMappingNode.cs:294": "GetHashCode",
+    "YamlDotNet/RepresentationModel/YamlScalarNode.cs:183": "GetHashCode",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:208": "GetHashCode",
+    "YamlDotNet/RepresentationModel/YamlSequenceNode.cs:210": "GetHashCode"
+   },
+   "dispatch_sites": []
+  },
+  {
+   "repo": "yamldotnet",
+   "name": "GetTypeCode",
+   "where": "YamlDotNet/ReflectionExtensions.cs:125",
+   "recv": "ReflectionExtensions",
+   "lang": "csharp",
+   "source": "checker",
+   "sites": [
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:61",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:115",
+    "YamlDotNet/Serialization/NodeDeserializers/ScalarNodeDeserializer.cs:86",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:116",
+    "YamlDotNet/Serialization/TypeResolvers/StaticTypeResolver.cs:40"
+   ],
+   "callers": [
+    "Deserialize",
+    "Emit",
+    "Resolve",
+    "Traverse"
+   ],
+   "site_callers": {
+    "YamlDotNet/Serialization/EventEmitters/JsonEventEmitter.cs:61": "Emit",
+    "YamlDotNet/Serialization/EventEmitters/TypeAssigningEventEmitter.cs:115": "Emit",
+    "YamlDotNet/Serialization/NodeDeserializers/ScalarNodeDeserializer.cs:86": "Deserialize",
+    "YamlDotNet/Serialization/ObjectGraphTraversalStrategies/FullObjectGraphTraversalStrategy.cs:116": "Traverse",
+    "YamlDotNet/Serialization/TypeResolvers/StaticTypeResolver.cs:40": "Resolve"
+   },
+   "dispatch_sites": []
+  }
+ ]
+}

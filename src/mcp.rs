@@ -360,15 +360,17 @@ const HIDDEN_TOOLS: [&str; 4] = [
 /// were ~1.2K of the 8,054 characters of the six listed schemas. The server still
 /// accepts them: [`tool_specs`] validates against the full schemas in [`tool_list`].
 /// `offset` stays listed, because the `search_code` description pages with it.
-const HIDDEN_PARAMS: [&str; 7] = [
+const HIDDEN_PARAMS: [&str; 8] = [
     "exclude",
     "force",
     "dependencies",
     "preview_length",
     "expand",
     "exact",
-    // `find_references` `at` (task 2.x, `bind.rs`): unlisted until it is measured.
+    // `find_references` `at` (task 2.x, `src/bind/`): unlisted until it is measured.
     "at",
+    // `find_references` `tests`: uses in tests only; with `at`, the walk to the tests.
+    "tests",
 ];
 
 /// The tools whose listed schemas drop [`HIDDEN_PARAMS`]. `search_ast` and
@@ -473,7 +475,8 @@ fn tool_list() -> Vec<Value> {
                 "contains": contains,
                 "kind": {"type": "string", "description": "Symbol kind of the definition"},
                 "include_strings": {"type": "boolean", "description": "Keep matches in strings and comments"},
-                "at": {"type": "string", "description": "path:line of one Rust fn: only uses of that fn, each with its caller (in); unsure lines in possible"},
+                "at": {"type": "string", "description": "path:line of one Rust, Go, TS, JS, Python, Java, Kotlin, C#, PHP, Ruby, C, C++ or Zig fn: only uses of that fn, each with its caller (in); unsure lines in possible"},
+                "tests": {"type": "boolean", "description": "Only uses inside test functions; with at, walk callers up to the tests that reach the fn"},
                 "mode": mode,
                 "limit": limit,
                 "offset": offset
@@ -798,6 +801,7 @@ const BOOL_ARG_KEYS: &[&str] = &[
     "include_strings",
     "preview",
     "reverse",
+    "tests",
     "structure",
     "file_types",
     "project_type",
@@ -2819,8 +2823,11 @@ fn dispatch_tool(
                 arguments["force"].as_bool().unwrap_or(false) || pattern.chars().count() < 3;
             let include_strings = arguments["include_strings"].as_bool().unwrap_or(false);
             // `at: "path:line"`: keep only the uses of THE function defined there
-            // (`bind.rs`); every use is checked, so paging does not apply.
+            // (`src/bind/`); every use is checked, so paging does not apply.
             let at = arguments["at"].as_str().map(|s| s.to_string());
+            // `tests: true`: the uses inside test functions; with `at`, the walk from
+            // that function up to the tests (`walk_tests`).
+            let tests = arguments["tests"].as_bool().unwrap_or(false);
 
             let language = parse_language(lang);
             let parsed_kind = parse_symbol_kind(kind);
@@ -2955,14 +2962,15 @@ fn dispatch_tool(
             // Every function or method with exactly this name. A name search mixes
             // their uses: tokio has three `waker_ref` functions.
             let mut definitions: Vec<serde_json::Value> = Vec::new();
-            let mut rust_definitions = 0usize;
+            // Definitions in a language with `at` (L2): several earn the hint naming it.
+            let mut bindable_definitions = 0usize;
             for fg in &def_response.results {
                 for m in &fg.matches {
                     if matches!(m.kind, SymbolKind::Function | SymbolKind::Method)
                         && m.symbol.as_deref() == Some(pattern.as_str())
                     {
-                        if fg.language == Language::Rust {
-                            rust_definitions += 1;
+                        if crate::bind::spec_for(root, &fg.path).is_some_and(|s| s.binds()) {
+                            bindable_definitions += 1;
                         }
                         definitions.push(json!({
                             "path": fg.path,
@@ -2981,7 +2989,7 @@ fn dispatch_tool(
                 use_regex: false,
                 // REF-191: default to the one-call page size so "find all callers"
                 // returns the full set instead of paginating at 50.
-                limit: if at.is_some() {
+                limit: if at.is_some() || tests {
                     None
                 } else {
                     limit.map(|l| l.min(500)).or(Some(DEFAULT_MCP_RESULT_LIMIT))
@@ -3001,7 +3009,7 @@ fn dispatch_tool(
                 glob_patterns,
                 exclude_patterns,
                 paths_only: false,
-                offset: if at.is_some() { None } else { offset },
+                offset: if at.is_some() || tests { None } else { offset },
                 force,
                 suppress_output: true,
                 include_dependencies: false,
@@ -3011,35 +3019,34 @@ fn dispatch_tool(
                 ..Default::default()
             };
 
-            let ref_response = engine.search_with_metadata(&pattern, ref_filter)?;
+            let ref_response = engine.search_with_metadata(&pattern, ref_filter.clone())?;
 
             // Flatten references to compact {path, line, preview} array,
             // excluding matches inside string literals or comments (unless include_strings).
-            let mut references: Vec<serde_json::Value> = ref_response.results.iter()
-                .flat_map(|fg| {
-                    let file = if include_strings { None } else { file_regions(root, fg) };
-                    let pattern = &pattern;
-                    fg.matches.iter()
-                        .filter(move |m| {
-                            include_strings
-                                || !reference_is_non_code(
-                                    file.as_ref(),
-                                    fg.language,
-                                    m,
-                                    pattern,
-                                    !contains,
-                                )
-                        })
-                        .map(move |m| {
-                            json!({
-                                "path": fg.path,
-                                "line": m.span.start_line,
-                                "preview": crate::cli::truncate_preview(&m.preview, DEFAULT_MCP_PREVIEW_LENGTH)
-                            })
-                        })
-                })
-                .collect();
+            let mut references =
+                code_rows(root, &ref_response, &pattern, include_strings, contains);
 
+            if let Some(at) = &at
+                && tests
+            {
+                let mut response = crate::bind::walk::walk_tests(
+                    root,
+                    at,
+                    &pattern,
+                    &engine,
+                    &ref_filter,
+                    include_strings,
+                )?;
+                response["status"] = json!(ref_response.status);
+                annotate_literal_fields(
+                    &mut response,
+                    &ref_response.warnings,
+                    ref_response.hint.as_deref(),
+                    ref_response.excluded_reason,
+                    ref_response.excluded_by_default,
+                );
+                return Ok(response);
+            }
             if let Some(at) = &at {
                 let mut response = bind_references(root, at, &pattern, &references, &engine)?;
                 response["status"] = json!(ref_response.status);
@@ -3080,6 +3087,9 @@ fn dispatch_tool(
                 if let Some(l) = f.caller_line {
                     r["in_line"] = json!(l);
                 }
+                if f.caller_test {
+                    r["in_test"] = json!(true);
+                }
                 // A definition the symbol cache missed (inside `cfg_rt! { … }`).
                 if let Some(kind) = f.defines {
                     let path = r["path"].clone();
@@ -3091,7 +3101,7 @@ fn dispatch_tool(
                                 .is_some_and(|l| l <= line && line <= l + 3)
                     });
                     if !known {
-                        rust_definitions += 1;
+                        bindable_definitions += 1;
                         definitions.push(json!({"path": path, "line": line, "kind": kind}));
                     }
                 }
@@ -3113,9 +3123,17 @@ fn dispatch_tool(
             //   filtered_out      — how many this page dropped. The missing number.
             //   total_references  — kept as an alias of pagination.total for callers
             //                       that already read it.
-            let returned_count = references.len();
             let page_matches: usize = ref_response.results.iter().map(|fg| fg.matches.len()).sum();
-            let filtered_out = page_matches.saturating_sub(returned_count);
+            let filtered_out = page_matches.saturating_sub(references.len());
+            // `tests`: keep the uses inside test functions; the rest are counted.
+            let not_in_tests = if tests {
+                let before = references.len();
+                references.retain(|r| r["in_test"] == json!(true));
+                Some(before - references.len())
+            } else {
+                None
+            };
+            let returned_count = references.len();
             let total_references = ref_response.pagination.total;
             let has_more = ref_response.pagination.has_more;
             // Plus what only the definition search knows (Swift has no symbols), once.
@@ -3140,6 +3158,9 @@ fn dispatch_tool(
                 "has_more": has_more,
                 "pagination": ref_response.pagination,
             });
+            if let Some(n) = not_in_tests {
+                response["not_in_tests"] = json!(n);
+            }
             annotate_literal_fields(
                 &mut response,
                 &engine_warnings,
@@ -3148,7 +3169,7 @@ fn dispatch_tool(
                 engine_excluded,
             );
             if definitions.len() > 1 {
-                if rust_definitions > 1 {
+                if bindable_definitions > 1 {
                     let hint = format!(
                         "{} functions are named {pattern}; these references are uses of the \
                          NAME. For the uses of one, pass at: \"path:line\" (CLI: rfx refs \
@@ -3194,33 +3215,9 @@ fn bind_references(
             ))
         })
         .collect();
-    // Every line that defines a type of a given name (the binder resolves a
-    // receiver's type path when two types share the target's `impl` type name).
-    let type_defs = |t: &str| -> Vec<(String, usize)> {
-        let filter = QueryFilter {
-            language: Some(Language::Rust),
-            use_regex: true,
-            limit: None,
-            exclude_text: true,
-            suppress_output: true,
-            timeout_secs: 10,
-            ..Default::default()
-        };
-        let pat = format!(r"\b(struct|enum|union|type|trait)\s+{}\b", regex::escape(t));
-        engine
-            .search_with_metadata(&pat, filter)
-            .map(|r| {
-                r.results
-                    .iter()
-                    .flat_map(|fg| {
-                        fg.matches
-                            .iter()
-                            .map(|m| (fg.path.clone(), m.span.start_line))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
+    let (at_path, _) = crate::bind::parse_at(at)?;
+    let spec = crate::bind::spec_for(root, &at_path);
+    let type_defs = |t: &str| spec.map(|s| type_defs_in(engine, s, t)).unwrap_or_default();
     let binding = crate::bind::bind(root, at, pattern, &lines, &type_defs)?;
     let preview: std::collections::HashMap<(String, usize), &serde_json::Value> = references
         .iter()
@@ -3239,17 +3236,35 @@ fn bind_references(
     // The lines that name other items, with their text: an agent checks what was
     // left out, and fetched these with a second search when only the count was given.
     let mut left_out = Vec::new();
+    // A line the binder added (an aliased import's call, `baseServeStatic(…)`) was not
+    // in the search answer: its text is read from the file.
+    let mut texts: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
+    let mut text_of = |p: &str, line: usize| -> serde_json::Value {
+        let rows = texts.entry(p.to_string()).or_insert_with(|| {
+            std::fs::read_to_string(root.join(p))
+                .map(|s| s.lines().map(|l| l.trim().to_string()).collect())
+                .unwrap_or_default()
+        });
+        json!(rows.get(line.wrapping_sub(1)).cloned().unwrap_or_default())
+    };
     for l in &binding.lines {
         let mut row = json!({
             "path": l.path,
             "line": l.line,
-            "preview": preview.get(&(l.path.clone(), l.line)).copied().cloned().unwrap_or(json!("")),
+            "preview": match preview.get(&(l.path.clone(), l.line)) {
+                Some(v) => (*v).clone(),
+                None => text_of(&l.path, l.line),
+            },
         });
         if let Some(c) = &l.caller {
             row["in"] = json!(c);
         }
         if let Some(n) = l.caller_line {
             row["in_line"] = json!(n);
+        }
+        if l.caller_test {
+            row["in_test"] = json!(true);
         }
         if l.import {
             row["import"] = json!(true);
@@ -3276,16 +3291,7 @@ fn bind_references(
         }
         serde_json::Value::Object(by_file)
     });
-    let t = &binding.target;
-    let mut definition = json!({
-        "path": t.path,
-        "line": t.line,
-        "symbol": pattern,
-        "kind": if t.has_self || !t.free { "Method" } else { "Function" },
-    });
-    if let Some(ty) = &t.impl_type {
-        definition["impl"] = json!(ty);
-    }
+    let definition = definition_of(&binding.target, pattern);
     let mut out = json!({
         "definition": definition,
         "references": bound,
@@ -3299,6 +3305,89 @@ fn bind_references(
         None => out["left_out"] = json!(left_out),
     }
     Ok(out)
+}
+
+/// The code lines that name `pattern` in a search answer, as `{path, line, preview}`
+/// rows: lines where it is only in a comment or a string are dropped (unless
+/// `include_strings`).
+pub(crate) fn code_rows(
+    root: &Path,
+    response: &crate::models::QueryResponse,
+    pattern: &str,
+    include_strings: bool,
+    contains: bool,
+) -> Vec<Value> {
+    response
+        .results
+        .iter()
+        .flat_map(|fg| {
+            let file = if include_strings { None } else { file_regions(root, fg) };
+            fg.matches
+                .iter()
+                .filter(move |m| {
+                    include_strings
+                        || !reference_is_non_code(file.as_ref(), fg.language, m, pattern, !contains)
+                })
+                .map(move |m| {
+                    json!({
+                        "path": fg.path,
+                        "line": m.span.start_line,
+                        "preview": crate::cli::truncate_preview(&m.preview, DEFAULT_MCP_PREVIEW_LENGTH)
+                    })
+                })
+        })
+        .collect()
+}
+
+/// Every line that defines a type of a given name (the binder resolves a receiver's
+/// type path when two types share the target's `impl` type name).
+pub(crate) fn type_defs_in(
+    engine: &QueryEngine,
+    spec: &dyn crate::bind::Spec,
+    t: &str,
+) -> Vec<(String, usize)> {
+    let Some(pat) = spec.type_def_pattern(t) else {
+        return Vec::new();
+    };
+    let filter = QueryFilter {
+        language: Some(spec.language()),
+        use_regex: true,
+        limit: None,
+        exclude_text: true,
+        suppress_output: true,
+        timeout_secs: 10,
+        ..Default::default()
+    };
+    engine
+        .search_with_metadata(&pat, filter)
+        .map(|r| {
+            r.results
+                .iter()
+                .flat_map(|fg| {
+                    fg.matches
+                        .iter()
+                        .map(|m| (fg.path.clone(), m.span.start_line))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The `definition` object of an `at` answer.
+pub(crate) fn definition_of(t: &crate::bind::Def, pattern: &str) -> Value {
+    let mut definition = json!({
+        "path": t.path,
+        "line": t.line,
+        "symbol": pattern,
+        "kind": if t.has_self || !t.free { "Method" } else { "Function" },
+    });
+    if let Some(ty) = &t.impl_type {
+        definition["impl"] = json!(ty);
+    }
+    if let Some(tr) = &t.trait_impl {
+        definition["trait"] = json!(tr);
+    }
+    definition
 }
 
 /// The most lines `find_references` with `at` lists as rows (path, line, text) under

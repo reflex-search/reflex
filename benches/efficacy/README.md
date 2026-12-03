@@ -275,7 +275,7 @@ tests cargo skips, macro bodies) are dropped. Findings:
 `score_at.py` runs `rfx refs X` with and without `--at` on the scratch copies the keys
 were built from, and prints F1 against each key (sites; callers from `in`).
 `holdout_keys.py --per-repo 16 --out FILE [--exclude EARLIER]` builds impact keys for
-names not used before (a blind set: score it once before changing `src/bind.rs`).
+names not used before (a blind set: score it once before changing `src/bind/`).
 
 ```bash
 python3 score_at.py -v                                   # the 48 tuning questions

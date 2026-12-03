@@ -1,0 +1,11 @@
+#!/bin/sh
+# Bench arm L on C#: csharp-ls 0.28.0 (`dotnet tool install csharp-ls --version 0.28.0
+# --tool-path /scratch/cache/csharp-ls`; 0.29.0's package has no DotnetToolSettings.xml)
+# on stdio, on the .NET 10 SDK from nixpkgs (the system SDK 8 cannot load the net10.0
+# targets). It loads the solution in the working directory through MSBuild.
+D=/nix/store/i1zabwrbg1w191n2kq3bilymjfnsvvsl-dotnet-sdk-10.0.403/share/dotnet
+DOTNET_ROOT=$D; export DOTNET_ROOT
+PATH=$D:$PATH; export PATH
+DOTNET_CLI_HOME=/scratch/cache/dotnet-home; export DOTNET_CLI_HOME
+DOTNET_CLI_TELEMETRY_OPTOUT=1; export DOTNET_CLI_TELEMETRY_OPTOUT
+exec /scratch/cache/csharp-ls/csharp-ls "$@"

@@ -20,59 +20,78 @@
 //! Rust only. Measured on compiler answer keys: `.context/AGENT_EDGE_RESEARCH.md`.
 
 use anyhow::{Result, bail};
-use serde::Serialize;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use tree_sitter::{Node, Parser, Tree};
 
-/// What one line that names `X` refers to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Verdict {
-    Other,
-    Possible,
-    This,
-}
+use super::model::*;
 
-/// A function (or trait method declaration) named `X`.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Def {
-    pub path: String,
-    pub line: usize,
-    /// The `impl` block's type, or the trait's name for a method declared in a trait.
-    pub impl_type: Option<String>,
-    /// In a trait, or in an `impl Trait for Type` block.
-    pub in_trait: bool,
-    pub has_self: bool,
-    /// Not in an `impl` or a trait.
-    pub free: bool,
-    pub krate: String,
-    pub module: Vec<String>,
-    first_row: usize,
-    last_row: usize,
-}
+/// The Rust spec: every level.
+pub(crate) struct RustSpec;
 
-/// One line and what it refers to.
-#[derive(Clone, Debug, Serialize)]
-pub struct BoundLine {
-    pub path: String,
-    pub line: usize,
-    pub verdict: Verdict,
-    /// The function the use is in.
-    pub caller: Option<String>,
-    /// The line of that function's name (`[in f:LINE]`): the next `--at` when an
-    /// agent walks callers up. None for a `macro_rules!` body.
-    pub caller_line: Option<usize>,
-    /// A `use` line: it names the function but does not call it.
-    pub import: bool,
-}
+pub(crate) static RUST: RustSpec = RustSpec;
 
-pub struct Binding {
-    pub target: Def,
-    /// Every input line except the target's own definition line, in input order.
-    pub lines: Vec<BoundLine>,
+impl super::Spec for RustSpec {
+    fn language(&self) -> crate::models::Language {
+        crate::models::Language::Rust
+    }
+
+    fn enclosing_fns(&self, root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<LineFn> {
+        enclosing_fns(root, name, lines)
+    }
+
+    fn in_test_code(&self, root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
+        in_test_code(root, lines)
+    }
+
+    fn bodies_name(&self, root: &Path, lines: &[(String, usize)], words: &[String]) -> Vec<bool> {
+        bodies_name(root, lines, words)
+    }
+
+    fn bind(
+        &self,
+        root: &Path,
+        at: &str,
+        name: &str,
+        lines: &[(String, usize)],
+        type_defs: &dyn Fn(&str) -> Vec<(String, usize)>,
+    ) -> Result<Binding> {
+        bind(root, at, name, lines, type_defs)
+    }
+
+    fn type_def_pattern(&self, t: &str) -> Option<String> {
+        Some(format!(
+            r"\b(struct|enum|union|type|trait)\s+{}\b",
+            regex::escape(t)
+        ))
+    }
+
+    fn walks(&self) -> bool {
+        true
+    }
+
+    fn binds(&self) -> bool {
+        true
+    }
+
+    fn guard_parts_outer(
+        &self,
+        root: &Path,
+        name: &str,
+        lines: &[(String, usize)],
+    ) -> Vec<(GuardParts, Vec<Guard>)> {
+        guard_parts_outer(root, name, lines)
+    }
+
+    fn bound_names(&self, root: &Path, path: &str, line: usize) -> HashSet<String> {
+        bound_names(root, path, line)
+    }
+
+    fn settings(&self) -> bool {
+        true
+    }
 }
 
 struct File {
@@ -97,19 +116,6 @@ enum Origin {
     External,
     /// This workspace, or not known.
     Local,
-}
-
-/// Parse `path:line`.
-pub fn parse_at(at: &str) -> Result<(String, usize)> {
-    let Some((path, line)) = at.rsplit_once(':') else {
-        bail!("at: expected path:line, got {at:?}");
-    };
-    let line: usize = line
-        .trim()
-        .parse()
-        .map_err(|_| anyhow::anyhow!("at: expected path:line, got {at:?}"))?;
-    let path = path.trim().trim_start_matches("./").to_string();
-    Ok((path, line))
 }
 
 /// Sort `lines` (code lines that name `name`, relative paths) by what they refer to,
@@ -210,6 +216,7 @@ pub fn bind(
         target_home: None,
         type_defs,
         aliases: RefCell::new(HashMap::new()),
+        alias_alts: RefCell::new(HashMap::new()),
         homes: RefCell::new(HashMap::new()),
         depth: std::cell::Cell::new(0),
     };
@@ -238,12 +245,22 @@ pub fn bind(
             Some(f) => cx.line(p, f, *line),
             None => (Verdict::Other, None, false), // not Rust: not a use of a Rust function
         };
+        let caller_line = at.as_ref().and_then(|(_, l)| *l);
+        let caller_test = match (files.get(p), &at, caller_line) {
+            (Some(f), Some((c, _)), Some(l)) => {
+                fn_named_at(f, c, l).is_some_and(|n| is_test_fn(n, &f.src))
+            }
+            _ => false,
+        };
         out.push(BoundLine {
+            dispatch: false,
+            stored: false,
             path: p.clone(),
             line: *line,
             verdict,
-            caller: at.as_ref().map(|(c, _)| c.clone()),
-            caller_line: at.and_then(|(_, l)| l),
+            caller: at.map(|(c, _)| c),
+            caller_line,
+            caller_test,
             import,
         });
     }
@@ -307,19 +324,6 @@ fn exported(
         })
 }
 
-/// What plain `rfx refs X` knows of one line, from the Rust syntax tree.
-#[derive(Clone, Debug, Default)]
-pub struct LineFn {
-    /// The function the line's first `name` is in (`[in f]`).
-    pub caller: Option<String>,
-    /// The line of that function's name. None for a macro.
-    pub caller_line: Option<usize>,
-    /// The line defines a function named `name`: `Some("Method")` in an `impl` or a
-    /// trait, else `Some("Function")`. It sees definitions inside item-level macros
-    /// (`cfg_rt! { … }`), which the symbol cache misses.
-    pub defines: Option<&'static str>,
-}
-
 /// [`LineFn`] for each line (default: not Rust, or the file cannot be read).
 pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<LineFn> {
     let mut parser = Parser::new();
@@ -364,6 +368,7 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
                     } else if c.kind() == "function_item" {
                         out.caller = Some(src[nm.start_byte()..nm.end_byte()].to_string());
                         out.caller_line = Some(nm.start_position().row + 1);
+                        out.caller_test = is_test_fn(c, src);
                         break;
                     }
                 }
@@ -712,6 +717,1091 @@ fn crate_name(cargo_toml: &Path) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
+/// The `function_item` whose name `name` is on line `line` of `f`.
+fn fn_named_at<'t>(f: &'t File, name: &str, line: usize) -> Option<Node<'t>> {
+    let row = f.src.split('\n').nth(line - 1)?;
+    let start: usize = f.src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+    row.match_indices(name).find_map(|(col, _)| {
+        let a = start + col;
+        let n = f
+            .tree
+            .root_node()
+            .descendant_for_byte_range(a, a + name.len())?;
+        let p = n.parent()?;
+        (p.kind() == "function_item" && p.child_by_field_name("name") == Some(n)).then_some(p)
+    })
+}
+
+/// A test function: an attribute whose path ends in `test` (`#[test]`,
+/// `#[tokio::test(flavor = "multi_thread")]`, `#[crate::test]`), among the attributes
+/// and comments written right above it. `#[test_case]` and `#[rstest]` do not count.
+pub(crate) fn is_test_fn(func: Node, src: &str) -> bool {
+    let mut cur = func.prev_named_sibling();
+    while let Some(n) = cur {
+        match n.kind() {
+            "attribute_item" => {
+                let t = text(n, src).trim_start_matches("#[").trim_start();
+                let path = t
+                    .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
+                    .next()
+                    .unwrap_or("");
+                // `#[rstest]` makes a test of each `#[case]` (delta's `subcommands/diff.rs`).
+                if matches!(path.rsplit("::").next(), Some("test" | "rstest")) {
+                    return true;
+                }
+            }
+            "line_comment" | "block_comment" => {}
+            _ => return false,
+        }
+        cur = n.prev_named_sibling();
+    }
+    false
+}
+
+/// Whether each line is test code that is not itself a test function: a file under a
+/// `tests` directory or named `tests.rs` / `test.rs` / `testutil.rs`, or a line inside a
+/// module gated by `#[cfg(test)]` (`#[cfg(all(test, not(loom)))]` too). The walk to the
+/// tests goes on past a hub through these helpers: tokio's `run_test` in
+/// `process/unix/pidfd_reaper.rs` calls `block_on`, a hub, and is the only way to its
+/// three tests.
+pub fn in_test_code(root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
+    let mut parser = Parser::new();
+    if parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .is_err()
+    {
+        return vec![false; lines.len()];
+    }
+    let test_file = |p: &str| {
+        let parts: Vec<&str> = p.split('/').collect();
+        let stem = parts
+            .last()
+            .and_then(|f| f.strip_suffix(".rs"))
+            .unwrap_or("");
+        parts[..parts.len().saturating_sub(1)].contains(&"tests")
+            || matches!(
+                stem,
+                "tests" | "test" | "testutil" | "test_util" | "test_utils"
+            )
+    };
+    let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
+    lines
+        .iter()
+        .map(|(p, line)| {
+            if !p.ends_with(".rs") {
+                return false;
+            }
+            if test_file(p) {
+                return true;
+            }
+            let entry = parsed.entry(p.clone()).or_insert_with(|| {
+                let src = std::fs::read_to_string(root.join(p)).ok()?;
+                parse_flat(&mut parser, src)
+            });
+            let Some((src, tree)) = entry.as_ref() else {
+                return false;
+            };
+            let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+            let Some(mut n) = tree.root_node().descendant_for_byte_range(start, start) else {
+                return false;
+            };
+            while let Some(up) = n.parent() {
+                n = up;
+                if n.kind() == "mod_item" && cfg_test(n, src) {
+                    return true;
+                }
+            }
+            false
+        })
+        .collect()
+}
+
+/// Whether the body of the function named on each line mentions one of `words` as a
+/// whole identifier. The walk to the tests marks such tests as likely to run the target:
+/// ripgrep's 6 `quit_byte` tests are the ones of 134 that name `binary_detection`.
+pub fn bodies_name(root: &Path, lines: &[(String, usize)], words: &[String]) -> Vec<bool> {
+    if words.is_empty() {
+        return vec![false; lines.len()];
+    }
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    with_bodies(root, lines, false, |body, _| {
+        let b = body.as_bytes();
+        words.iter().any(|w| {
+            body.match_indices(w.as_str()).any(|(i, _)| {
+                (i == 0 || !is_word(b[i - 1])) && b.get(i + w.len()).is_none_or(|&c| !is_word(c))
+            })
+        })
+    })
+}
+
+/// For the function named on each line, which of `words` it sets (`sets_word`) up to
+/// the line of `until` (the call itself: `inner(&Cfg { term: Some(1) })`), when there
+/// is one: ripgrep's `build_many` sets
+/// `config.line_terminator` after it calls `InnerLiterals::new`, which reads it.
+///
+/// `setters[i]` are the functions that set `words[i]` (`enable_all` sets `enable_io`):
+/// a call of one sets it too, with an argument that is not off when the setter takes
+/// one (`.multi_line(true)`).
+pub fn bodies_set(
+    root: &Path,
+    lines: &[(String, usize)],
+    until: &[Option<usize>],
+    words: &[String],
+    setters: &[Vec<Setter>],
+) -> Vec<Vec<bool>> {
+    let mut ends = until.iter();
+    let mut paths = lines.iter().map(|(p, _)| p);
+    with_bodies(root, lines, vec![false; words.len()], |body, first| {
+        let here = paths.next();
+        let end = ends.next().copied().flatten();
+        let body = match end {
+            Some(e) if e >= first => body
+                .split('\n')
+                .take(e - first + 1)
+                .collect::<Vec<_>>()
+                .join("\n"),
+            _ => body.to_string(),
+        };
+        // Flags built at run time (`format!("--{feature}")`): the file's strings name them.
+        let file = (body.contains("\"--{"))
+            .then(|| here.and_then(|p| std::fs::read_to_string(root.join(p)).ok()))
+            .flatten();
+        words
+            .iter()
+            .enumerate()
+            .map(|(i, w)| {
+                // A string the code maps to a variant (`"box ul"`): the test names it,
+                // alone or with other words in one string (`"blue box ul"`).
+                if let Some(s) = w.strip_prefix('"').and_then(|w| w.strip_suffix('"')) {
+                    return names_in_string(&body, s);
+                }
+                sets_word(&body, w)
+                    || file.as_deref().is_some_and(|f| built_flag_sets(f, w))
+                    || setters.get(i).is_some_and(|s| {
+                        s.iter().any(|(f, args, file)| {
+                            // A flag string (`"-s"`, from `short_flag`): the test passes it.
+                            if f.starts_with('"') {
+                                body.contains(f.as_str())
+                            } else if file.as_ref().is_some_and(|x| Some(x) != here) {
+                                false
+                            } else if *args {
+                                sets_word(&body, f)
+                            } else {
+                                calls_fn(&body, f)
+                            }
+                        })
+                    })
+            })
+            .collect()
+    })
+}
+
+/// Whether a string literal in `body` holds `s` between quotes or spaces: `"box ul"`
+/// and `"blue box ul"` hold `box ul`; `"box ulx"` does not.
+pub fn names_in_string(body: &str, s: &str) -> bool {
+    body.match_indices(s).any(|(i, _)| {
+        body[..i].ends_with(['"', ' '])
+            && body[i + s.len()..].starts_with(['"', ' '])
+            && body[..i]
+                .rsplit('\n')
+                .next()
+                .is_some_and(|l| l.contains('"'))
+    })
+}
+
+/// Whether `body` calls the function `f` (`f(`, `.f(`, `X::f(`), not defines it.
+pub fn calls_fn(body: &str, f: &str) -> bool {
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let b = body.as_bytes();
+    body.match_indices(f).any(|(i, _)| {
+        (i == 0 || !is_word(b[i - 1]))
+            && body[i + f.len()..].starts_with('(')
+            && !body[..i].trim_end().ends_with("fn")
+    })
+}
+
+/// Whether `s` names `w` as a whole word.
+pub fn names_word(s: &str, w: &str) -> bool {
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    s.match_indices(w)
+        .any(|(i, _)| !s[..i].ends_with(word) && !s[i + w.len()..].starts_with(word))
+}
+
+/// Whether the line gives `w` a value that is not off (`sets_word`), outside a function's
+/// signature: `fn enable_io(&mut self)` and `fn f(enable_io: bool)` set nothing; the body
+/// of a one-line function does (`fn on(&mut self) { self.enable_io = true; }`).
+pub fn line_sets(line: &str, w: &str) -> bool {
+    // A condition reads it: `if self.multi_line(searcher) {` calls a getter.
+    let t = line.trim_start().trim_start_matches('}').trim_start();
+    if ["if ", "else if ", "while ", "match "]
+        .iter()
+        .any(|k| t.starts_with(k))
+    {
+        return false;
+    }
+    // `let m = self.multi_line(searcher);` reads it too.
+    if t.starts_with("let ") && t.contains(&format!("= self.{w}(")) {
+        return false;
+    }
+
+    let body = match line.find("fn ") {
+        Some(i) => line[i..].split_once('{').map_or("", |(_, b)| b),
+        None => line,
+    };
+    sets_word(body, w)
+}
+
+/// Whether `body` turns setting `w` on in text: a command-line flag (`"--side-by-side"`;
+/// clap names the flag of field `side_by_side` so) or, for a name of 2+ words, a config
+/// key at the start of a string or line (`"side-by-side = true"`). delta's tests set their
+/// options so. An off value (`--w=false`, `w = off`) and `--no-w` set nothing.
+fn flag_sets(body: &str, w: &str) -> bool {
+    if w.len() < 3
+        || !w
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+    {
+        return false;
+    }
+    let k = w.replace('_', "-");
+    let b = body.as_bytes();
+    let key_char = |c: u8| c.is_ascii_alphanumeric() || c == b'-' || c == b'_';
+    let on = |rest: &str| {
+        let r = rest.trim_start_matches([' ', '\t']);
+        let Some(v) = r.strip_prefix('=') else {
+            return true;
+        };
+        let v = v.trim_start_matches([' ', '\t']);
+        let v: String = v.chars().take_while(|c| c.is_alphanumeric()).collect();
+        !v.is_empty() && !["false", "no", "off", "0"].contains(&v.to_ascii_lowercase().as_str())
+    };
+    body.match_indices(k.as_str()).any(|(i, _)| {
+        let end = i + k.len();
+        if b.get(end).is_some_and(|&c| key_char(c)) {
+            return false;
+        }
+        let rest = &body[end..];
+        let before = &body[..i];
+        if let Some(pre) = before.strip_suffix("--") {
+            return !pre.as_bytes().last().is_some_and(|&c| key_char(c)) && on(rest);
+        }
+        // A config key: first in a string or on its line.
+        k.contains('-')
+            && (before.ends_with('"')
+                || before
+                    .rsplit('\n')
+                    .next()
+                    .is_some_and(|l| l.trim().is_empty()))
+            && (rest.starts_with('"')
+                || rest.starts_with('\n')
+                || rest.trim_start().starts_with('='))
+            && on(rest)
+    })
+}
+
+/// Whether a file whose test builds its flags at run time (`format!("--{feature}")` over
+/// `BUILTIN_FEATURES`) can set `w`: the file has the string `"k"`, `k` being the flag of
+/// `w` (`"color-only"` for `color_only`). delta's
+/// `every_builtin_feature_gives_the_same_output_however_it_is_turned_on` sets so.
+fn built_flag_sets(file: &str, w: &str) -> bool {
+    if w.len() < 3
+        || !w
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+    {
+        return false;
+    }
+    file.contains(&format!("\"{}\"", w.replace('_', "-")))
+}
+
+/// Whether `body` gives `w` a value that is not `None` or `false`: an argument
+/// (`.w(true)`, not the getter `.w()`), a field or a parameter (`w: v`), an assignment
+/// (`w = v`). A guard reads a setting that is off by default (`line_terminator`): a test
+/// that never sets it does not pass the guard.
+pub fn sets_word(body: &str, w: &str) -> bool {
+    if flag_sets(body, w) {
+        return true;
+    }
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let b = body.as_bytes();
+    // The value is not off: not `None`, not `false`, not empty.
+    let on = |v: &str| {
+        let v = v.trim_start();
+        // A wrapper of an off value is off: `replacement: Arc::new(None)`.
+        let inner = ["Arc::new(", "Rc::new(", "Box::new("]
+            .iter()
+            .find_map(|w| v.strip_prefix(w))
+            .map_or(v, str::trim_start);
+        let off = |k: &str| {
+            inner
+                .strip_prefix(k)
+                .is_some_and(|r| !r.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+        };
+        // A copy (`enable_io: self.enable_io`, `c.line_terminator = chir.line_terminator()`)
+        // passes a value on; it sets nothing.
+        let head = v
+            .split([',', ';', '}', ')', '\n'])
+            .next()
+            .unwrap_or("")
+            .trim()
+            .trim_end_matches('(');
+        // A value computed from the setting itself passes it on too (`||` could turn it
+        // on): delta's `opt.computed.side_by_side = side_by_side_is_active(opt.side_by_side,
+        // …)` and `side_by_side: opt.computed.side_by_side && !is_word_diff()`.
+        let derived = !head.contains("||")
+            && head
+                .match_indices(&format!(".{w}"))
+                .any(|(k, _)| names_word(&head[k + 1..], w));
+        let copy = head == w || head.ends_with(&format!(".{w}")) || derived;
+        // A default value is off: `colors: ColorSpecs::default()` in ripgrep's
+        // `Config::default` sets no color.
+        let default = head == "Default::default" || head.ends_with("::default");
+        !(v.is_empty() || v.starts_with(')') || off("None") || off("false") || copy || default)
+    };
+    body.match_indices(w).any(|(i, _)| {
+        if (i > 0 && is_word(b[i - 1])) || b.get(i + w.len()).is_some_and(|&c| is_word(c)) {
+            return false;
+        }
+        // A local of that name is no setting: ripgrep's `Standard::sink` has
+        // `let stats = if self.config.stats { … }`.
+        let before = body[..i].trim_end();
+        let before = before.strip_suffix("mut").map_or(before, str::trim_end);
+        if before.ends_with("let")
+            && !before[..before.len() - 3].ends_with(|c: char| is_word(c as u8))
+        {
+            return false;
+        }
+        let rest = &body[i + w.len()..];
+        // A variant given as a value (`.kind(SummaryKind::CountMatches)`): not a pattern
+        // (`V =>`, `A | V`), not a comparison (`k == V`, `matches!(k, V)`).
+        if w.starts_with(|c: char| c.is_ascii_uppercase()) && body[..i].ends_with("::") {
+            let start = body[..i]
+                .rfind(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
+                .map_or(0, |k| k + 1);
+            let pre = body[..start].trim_end();
+            let r = rest.trim_start();
+            let pattern = r.starts_with("=>") || r.starts_with('|') || pre.ends_with('|');
+            let in_matches = body[..start].rfind("matches!(").is_some_and(|k| {
+                let inside = &body[k..start];
+                inside.matches('(').count() > inside.matches(')').count()
+            });
+            let compared = pre.ends_with("==") || pre.ends_with("!=") || in_matches;
+            if !pattern && !compared && !r.starts_with("::") {
+                return true;
+            }
+        }
+        if let Some(a) = rest.strip_prefix('(') {
+            return on(a);
+        }
+        let r = rest.trim_start();
+        if let Some(v) = r.strip_prefix(':') {
+            return !v.starts_with(':') && !type_like(v) && on(v);
+        }
+        if let Some(v) = r.strip_prefix('=') {
+            return !v.starts_with(['=', '>']) && on(v);
+        }
+        false
+    })
+}
+
+/// Whether `line` declares `w` with a type, as a parameter or a field: `path: &Path,`,
+/// `pub side_by_side: bool,`.
+pub fn declares(line: &str, w: &str) -> bool {
+    let t = line.trim_start();
+    let t = t.strip_prefix("pub ").unwrap_or(t);
+    let t = t.strip_prefix("mut ").unwrap_or(t);
+    t.strip_prefix(w)
+        .and_then(|r| r.trim_start().strip_prefix(':'))
+        .is_some_and(|v| !v.starts_with(':') && type_like(v))
+}
+
+/// Whether the text after `w:` is a type, so the line declares `w` (a parameter in a
+/// signature over several lines, a struct field): `bool,`, `&str)`, `Option<usize>,`.
+/// `SideBySide::On(..)`, `self.w` and `&self.w` are values.
+fn type_like(v: &str) -> bool {
+    let h = v.trim_start();
+    if let Some(r) = h.strip_prefix('&') {
+        let r = r.trim_start();
+        let r = if r.starts_with('\'') {
+            r.split_once(' ').map_or("", |(_, x)| x)
+        } else {
+            r
+        };
+        let r = r.strip_prefix("mut ").unwrap_or(r);
+        return r.starts_with('[') || type_like(r);
+    }
+    if h.starts_with("impl ") || h.starts_with("dyn ") {
+        return true;
+    }
+    let head = h
+        .split([',', ')', '\n', '{', '=', ';'])
+        .next()
+        .unwrap_or("")
+        .trim();
+    let name = head.split('<').next().unwrap_or("");
+    const PRIM: &[&str] = &[
+        "bool", "char", "str", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32",
+        "i64", "i128", "isize", "f32", "f64",
+    ];
+    PRIM.contains(&name)
+        || (name.starts_with(|c: char| c.is_ascii_uppercase())
+            && name.chars().nth(1).is_some_and(|c| c.is_ascii_lowercase())
+            && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+            && !head.contains("::")
+            && !head.contains('('))
+}
+
+/// The variants for which the method `name` of `path` is true, when its body is a
+/// `match` whose every arm is `true` or `false`: ripgrep's `SummaryKind::requires_stats`
+/// is true for `CountMatches` only. A condition `kind.requires_stats()` needs one of them.
+pub fn true_variants(root: &Path, path: &str, name: &str) -> Option<Vec<String>> {
+    let body = fn_body(root, path, name)?;
+    let arms = body.split_once("match ")?.1.split_once('{')?.1;
+    let arms = arms
+        .trim_end()
+        .trim_end_matches('}')
+        .trim_end()
+        .trim_end_matches('}');
+    let mut out = Vec::new();
+    for arm in arms.split(',') {
+        let arm = arm.trim();
+        if arm.is_empty() {
+            continue;
+        }
+        let (pat, v) = arm.split_once("=>")?;
+        let on = match v.trim() {
+            "true" => true,
+            "false" => false,
+            _ => return None,
+        };
+        for alt in pat.split('|') {
+            let alt = alt.trim().rsplit("::").next()?.trim();
+            if !alt.starts_with(|c: char| c.is_ascii_uppercase())
+                || !alt.chars().all(|c| c.is_alphanumeric() || c == '_')
+            {
+                return None;
+            }
+            if on {
+                out.push(alt.to_string());
+            }
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// The body of the function `name` of `path`, on one line, without comments.
+fn fn_body(root: &Path, path: &str, name: &str) -> Option<String> {
+    let src = std::fs::read_to_string(root.join(path)).ok()?;
+    let head = format!("fn {name}");
+    let at = src
+        .match_indices(&head)
+        .find(|(i, _)| src[i + head.len()..].starts_with(['(', '<']))?
+        .0;
+    let open = at + src[at..].find('{')?;
+    let mut depth = 0usize;
+    let mut end = None;
+    for (i, c) in src[open..].char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    end = Some(open + i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let body = src[open + 1..end?]
+        .lines()
+        .map(|l| l.split("//").next().unwrap_or("").trim())
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    Some(body)
+}
+
+/// The value of the function `name` of `path` when its body is `let`s and then one
+/// expression, with each local replaced by its value: ripgrep's
+/// `needs_match_granularity` is `(self.wtr.borrow().supports_color() && …) ||
+/// self.config.column || …`.
+pub fn fn_tail(root: &Path, path: &str, name: &str) -> Option<String> {
+    let body = fn_body(root, path, name)?;
+    let mut parts: Vec<&str> = body.split(';').map(str::trim).collect();
+    let mut tail = parts.pop()?.to_string();
+    // Whole words: `self.config.per_match || …` is no `match`.
+    if tail.is_empty()
+        || tail.contains('{')
+        || ["match", "if", "return"]
+            .iter()
+            .any(|k| names_word(&tail, k))
+    {
+        return None;
+    }
+    for p in parts.iter().rev() {
+        let (pat, v) = p.strip_prefix("let ")?.split_once(" = ")?;
+        let local = pat.split(':').next()?.trim();
+        if !local.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            return None;
+        }
+        let mut out = String::new();
+        let mut rest = tail.as_str();
+        while let Some(i) = rest.find(local) {
+            let before = rest[..i].chars().last();
+            let after = rest[i + local.len()..].chars().next();
+            let word =
+                |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.');
+            out.push_str(&rest[..i]);
+            if word(before) || after.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                out.push_str(local);
+            } else {
+                out.push_str(&format!("({})", v.trim()));
+            }
+            rest = &rest[i + local.len()..];
+        }
+        out.push_str(rest);
+        tail = out;
+    }
+    Some(tail)
+}
+
+/// The expression that the function `name` of `path` is, when its body is one
+/// expression: `self.config().max_columns.map_or(false, |m| …)` for ripgrep's
+/// `exceeds_max_columns`. A guard that calls it needs what the expression needs.
+pub fn fn_expr(root: &Path, path: &str, name: &str) -> Option<String> {
+    let body = fn_body(root, path, name)?;
+    let one = !body.is_empty()
+        && !body.contains(';')
+        && !body.starts_with("let ")
+        && !body.contains("match ")
+        && !body.contains("if ");
+    one.then_some(body)
+}
+
+/// The value of the last `let name = …;` of the function on `path:from` before line
+/// `until`: `self.config().colors.matched()` for ripgrep's `let spec = …` in
+/// `write_colored_line`. A guard on the local (`spec.is_none()`) needs what it reads.
+pub fn let_value(root: &Path, path: &str, from: usize, until: usize, name: &str) -> Option<String> {
+    let src = std::fs::read_to_string(root.join(path)).ok()?;
+    let rows: Vec<&str> = src.lines().collect();
+    let mut out = None;
+    let mut i = from;
+    while i < until.min(rows.len() + 1) {
+        let t = rows[i - 1].trim();
+        let rest = t
+            .strip_prefix("let ")
+            .map(|r| r.strip_prefix("mut ").unwrap_or(r))
+            .and_then(|r| r.strip_prefix(name))
+            .filter(|r| r.starts_with([' ', ':', '=']));
+        if let Some(r) = rest.and_then(|r| r.split_once('=')).map(|(_, v)| v) {
+            let mut v = r.trim().to_string();
+            let mut j = i;
+            while !v.ends_with(';') && j < until.min(rows.len()) {
+                v.push_str(rows[j].trim());
+                j += 1;
+            }
+            out = v.strip_suffix(';').map(str::to_string);
+            i = j;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The parameters of the function named on `path:line`, in order and without `self`,
+/// and whether it takes `self`. A guard on a parameter (`if enabled`) needs what each
+/// caller passes (tokio `create_io_stack(cfg.enable_io, cfg.nevents)`).
+pub fn fn_params(root: &Path, path: &str, line: usize) -> Option<(bool, Vec<String>)> {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .ok()?;
+    let (src, tree) = parse_flat(&mut parser, std::fs::read_to_string(root.join(path)).ok()?)?;
+    let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+    let row = src.split('\n').nth(line - 1)?;
+    let col = row.len() - row.trim_start().len();
+    let mut cur = tree
+        .root_node()
+        .descendant_for_byte_range(start + col, start + col);
+    let func = loop {
+        match cur {
+            Some(n) if n.kind() == "function_item" => break n,
+            Some(n) => cur = n.parent(),
+            None => return None,
+        }
+    };
+    let ps = func.child_by_field_name("parameters")?;
+    let mut has_self = false;
+    let mut out = Vec::new();
+    let mut c = ps.walk();
+    for p in ps.named_children(&mut c) {
+        match p.kind() {
+            "self_parameter" => has_self = true,
+            "parameter" => out.push(
+                p.child_by_field_name("pattern")
+                    .filter(|x| x.kind() == "identifier")
+                    .map_or("_".to_string(), |x| text(x, &src).to_string()),
+            ),
+            _ => {}
+        }
+    }
+    Some((has_self, out))
+}
+
+/// The type whose `impl` holds the function named on `path:line` (`""` in a trait), or
+/// None for a free function (a test file's `rt()` helper, which another file's `rt()`
+/// is not).
+pub fn impl_of(root: &Path, path: &str, line: usize) -> Option<String> {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .ok()?;
+    let (src, tree) = parse_flat(&mut parser, std::fs::read_to_string(root.join(path)).ok()?)?;
+    let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+    let row = src.split('\n').nth(line - 1)?;
+    let col = row.len() - row.trim_start().len();
+    let mut cur = tree
+        .root_node()
+        .descendant_for_byte_range(start + col, start + col);
+    while let Some(n) = cur {
+        if n.kind() == "function_item" {
+            let owner = ancestor(n, &["impl_item", "trait_item"])?;
+            if owner.kind() == "trait_item" {
+                return Some(String::new());
+            }
+            let ty = owner.child_by_field_name("type")?;
+            let t = text(ty, &src);
+            return Some(t.split('<').next().unwrap_or(t).trim().to_string());
+        }
+        cur = n.parent();
+    }
+    None
+}
+
+/// The arguments of the first call of `name` on `path:line` (the call may go on over
+/// the next lines), and whether it is a path call (`Type::name(recv, …)` passes the
+/// receiver as the first argument).
+pub fn call_args(root: &Path, path: &str, line: usize, name: &str) -> Option<(bool, Vec<String>)> {
+    let src = std::fs::read_to_string(root.join(path)).ok()?;
+    let text = src
+        .split('\n')
+        .skip(line - 1)
+        .take(30)
+        .map(|l| l.split("//").next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let b = text.as_bytes();
+    let (i, _) = text.match_indices(name).find(|(i, _)| {
+        (*i == 0 || !is_word(b[i - 1]))
+            && text[i + name.len()..].trim_start().starts_with('(')
+            && !text[..*i].trim_end().ends_with("fn")
+    })?;
+    let path_call = text[..i].ends_with("::");
+    let open = i + name.len() + text[i + name.len()..].find('(')?;
+    let mut depth = 0i32;
+    let mut args = Vec::new();
+    let mut from = open + 1;
+    for (j, c) in text[open..].char_indices() {
+        let j = open + j;
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    let a = text[from..j].trim();
+                    if !a.is_empty() {
+                        args.push(a.to_string());
+                    }
+                    return Some((path_call, args));
+                }
+            }
+            ',' if depth == 1 => {
+                args.push(text[from..j].trim().to_string());
+                from = j + 1;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `f` over the text of the function named on each line and the line it starts on
+/// (`default` when there is none). `f` runs once per line, in order.
+fn with_bodies<T: Clone>(
+    root: &Path,
+    lines: &[(String, usize)],
+    default: T,
+    mut f: impl FnMut(&str, usize) -> T,
+) -> Vec<T> {
+    let mut parser = Parser::new();
+    if parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .is_err()
+    {
+        return vec![default; lines.len()];
+    }
+    let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
+    lines
+        .iter()
+        .map(|(p, line)| {
+            let entry = parsed.entry(p.clone()).or_insert_with(|| {
+                let src = std::fs::read_to_string(root.join(p)).ok()?;
+                parse_flat(&mut parser, src)
+            });
+            let found = entry.as_ref().and_then(|(src, tree)| {
+                let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+                let row = src.split('\n').nth(line - 1)?;
+                let col = row.len() - row.trim_start().len();
+                let mut cur = tree
+                    .root_node()
+                    .descendant_for_byte_range(start + col, start + col);
+                while let Some(n) = cur {
+                    if n.kind() == "function_item" {
+                        return Some((text(n, src), n.start_position().row + 1));
+                    }
+                    cur = n.parent();
+                }
+                None
+            });
+            match found {
+                Some((body, first)) => f(body, first),
+                None => {
+                    f("", 0);
+                    default.clone()
+                }
+            }
+        })
+        .collect()
+}
+
+/// The names that the function at `path:line` binds: its parameters and the names its
+/// `let`, `if let`, `while let`, `for`, `match` arms and closures bind. A test cannot set
+/// such a name, so a guard word that is one says nothing about the test (ripgrep
+/// `while let Some((start, end)) = stepper.next(bytes)`).
+pub fn bound_names(root: &Path, path: &str, line: usize) -> HashSet<String> {
+    let mut out = HashSet::new();
+    let mut parser = Parser::new();
+    if parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .is_err()
+    {
+        return out;
+    }
+    let Some((src, tree)) = std::fs::read_to_string(root.join(path))
+        .ok()
+        .and_then(|s| parse_flat(&mut parser, s))
+    else {
+        return out;
+    };
+    let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+    let Some(row) = src.split('\n').nth(line - 1) else {
+        return out;
+    };
+    let col = row.len() - row.trim_start().len();
+    let mut cur = tree
+        .root_node()
+        .descendant_for_byte_range(start + col, start + col);
+    let func = loop {
+        match cur {
+            Some(n) if n.kind() == "function_item" => break n,
+            Some(n) => cur = n.parent(),
+            None => return out,
+        }
+    };
+    // The identifiers of a pattern that it binds: not a tuple struct's type (`Some`),
+    // not a path segment (`hir::Repetition`).
+    fn names(p: Node, src: &str, out: &mut HashSet<String>) {
+        match p.kind() {
+            "identifier" | "shorthand_field_identifier" => {
+                let skip = p.parent().is_some_and(|q| {
+                    q.kind().starts_with("scoped_")
+                        || (q.kind() == "tuple_struct_pattern"
+                            && q.child_by_field_name("type") == Some(p))
+                });
+                if !skip {
+                    out.insert(text(p, src).to_string());
+                }
+            }
+            _ => {
+                // `Some(x) if x > limit`: the arm's condition uses names, it binds none.
+                let cond = p.child_by_field_name("condition");
+                let mut c = p.walk();
+                for ch in p.named_children(&mut c) {
+                    if Some(ch) != cond {
+                        names(ch, src, out);
+                    }
+                }
+            }
+        }
+    }
+    let mut stack = vec![func];
+    while let Some(n) = stack.pop() {
+        match n.kind() {
+            "parameter" | "let_declaration" | "let_condition" | "for_expression" | "match_arm" => {
+                if let Some(p) = n.child_by_field_name("pattern") {
+                    names(p, &src, &mut out);
+                }
+            }
+            "closure_parameters" => names(n, &src, &mut out),
+            _ => {}
+        }
+        let mut c = n.walk();
+        stack.extend(n.named_children(&mut c));
+    }
+    out
+}
+
+/// A `#[cfg(…)]` attribute before `item` that turns it on for tests (`not(test)` does not).
+fn cfg_test(item: Node, src: &str) -> bool {
+    let mut cur = item.prev_named_sibling();
+    while let Some(n) = cur {
+        match n.kind() {
+            "attribute_item" => {
+                let t = text(n, src).replace(' ', "").replace("not(test)", "");
+                if t.starts_with("#[cfg(")
+                    && t.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                        .any(|w| w == "test")
+                {
+                    return true;
+                }
+            }
+            "line_comment" | "block_comment" => {}
+            _ => return false,
+        }
+        cur = n.prev_named_sibling();
+    }
+    false
+}
+
+/// [`Guard`] for each line (None: no condition, not Rust, or the file cannot be read):
+/// the condition around the line, then the early exits before it (`L: TEXT; L2: TEXT2`).
+pub fn guards(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<Option<Guard>> {
+    guard_parts(root, name, lines)
+        .into_iter()
+        .map(|(cond, exits)| {
+            let mut all = cond.into_iter().chain(exits);
+            let (line, mut out) = all.next()?;
+            for (l, t) in all {
+                out.push_str(&format!("; {l}: {t}"));
+            }
+            Some((line, out))
+        })
+        .collect()
+}
+
+/// [`GuardParts`] for each line.
+pub fn guard_parts(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<GuardParts> {
+    guard_parts_outer(root, name, lines)
+        .into_iter()
+        .map(|(g, _)| g)
+        .collect()
+}
+
+/// Most conditions around the innermost one that [`guard_parts_outer`] keeps.
+const OUTER_GUARDS: usize = 3;
+
+/// [`GuardParts`] for each line, with the conditions around the innermost one (nearest
+/// first): ripgrep's `sink` calls `sink_slow_multi_line` under `if self.multi_line()`,
+/// inside `else of if self.sunk.matches().is_empty()`.
+pub fn guard_parts_outer(
+    root: &Path,
+    name: &str,
+    lines: &[(String, usize)],
+) -> Vec<(GuardParts, Vec<Guard>)> {
+    let mut parser = Parser::new();
+    if parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .is_err()
+    {
+        return vec![Default::default(); lines.len()];
+    }
+    let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
+    lines
+        .iter()
+        .map(|(p, line)| {
+            if !p.ends_with(".rs") {
+                return Default::default();
+            }
+            let entry = parsed.entry(p.clone()).or_insert_with(|| {
+                let src = std::fs::read_to_string(root.join(p)).ok()?;
+                parse_flat(&mut parser, src)
+            });
+            let at = |entry: &Option<(String, Tree)>| -> Option<(GuardParts, Vec<Guard>)> {
+                let (src, tree) = entry.as_ref()?;
+                let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
+                let row = src.split('\n').nth(line - 1)?;
+                let col = row.find(name)?;
+                let n = tree
+                    .root_node()
+                    .descendant_for_byte_range(start + col, start + col + name.len())?;
+                Some(guard_of(n, src))
+            };
+            at(entry).unwrap_or_default()
+        })
+        .collect()
+}
+
+fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
+    let flat = |x: Node| -> String {
+        let t = text(x, src)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if t.chars().count() > 100 {
+            format!("{}…", t.chars().take(100).collect::<String>())
+        } else {
+            t
+        }
+    };
+    // The innermost condition around the line, then the early exits before it.
+    let mut cond: Option<Guard> = None;
+    let mut exits: Vec<Guard> = Vec::new();
+    let mut outer: Vec<Guard> = Vec::new();
+    let mut prev = n;
+    let mut cur = n.parent();
+    while let Some(c) = cur {
+        let row = c.start_position().row + 1;
+        match c.kind() {
+            "function_item" => break,
+            "if_expression" | "while_expression"
+                if cond.is_none() || outer.len() < OUTER_GUARDS =>
+            {
+                if let Some(cn) = c.child_by_field_name("condition")
+                    && cn != prev
+                {
+                    let kw = if c.kind() == "if_expression" {
+                        "if"
+                    } else {
+                        "while"
+                    };
+                    let els = if prev.kind() == "else_clause" {
+                        "else of "
+                    } else {
+                        ""
+                    };
+                    let g = (
+                        cn.start_position().row + 1,
+                        format!("{els}{kw} {}", flat(cn)),
+                    );
+                    if cond.is_none() {
+                        cond = Some(g);
+                    } else {
+                        outer.push(g);
+                    }
+                }
+            }
+            "match_arm" if cond.is_none() => {
+                if c.child_by_field_name("pattern") != Some(prev) {
+                    let value = ancestor(c, &["match_expression"])
+                        .and_then(|m| m.child_by_field_name("value"))
+                        .map(flat)
+                        .unwrap_or_default();
+                    let pat = c
+                        .child_by_field_name("pattern")
+                        .map(flat)
+                        .unwrap_or_default();
+                    cond = Some((row, format!("match {value} => {pat}")));
+                }
+            }
+            "binary_expression" if cond.is_none() => {
+                let op = c.child_by_field_name("operator").map(|o| text(o, src));
+                if let Some(op @ ("&&" | "||")) = op
+                    && c.child_by_field_name("right") == Some(prev)
+                    && let Some(left) = c.child_by_field_name("left")
+                {
+                    cond = Some((
+                        left.start_position().row + 1,
+                        format!("{} {op}", flat(left)),
+                    ));
+                }
+            }
+            "block" => {
+                let mut s = prev.prev_named_sibling();
+                while let Some(x) = s
+                    && exits.len() < EXIT_GUARDS
+                {
+                    if let Some(g) = exit_guard(x, src, &flat) {
+                        exits.push(g);
+                    }
+                    s = x.prev_named_sibling();
+                }
+            }
+            _ => {}
+        }
+        prev = c;
+        cur = c.parent();
+    }
+    ((cond, exits), outer)
+}
+
+/// Early exits kept per line: ripgrep's `InnerLiterals::new` has 3 before its call.
+const EXIT_GUARDS: usize = 3;
+
+/// The guard an early exit before a line sets: `if C { …; return }` → `unless C`,
+/// `let P = V else { return }` → `let P = V`. `continue`, `break`, `panic!`,
+/// `unreachable!` and `bail!` exit too. ripgrep's `cross` runs from
+/// `RegexMatcher::new` only when a line terminator is set, and the only sign of that
+/// is `if chir.config().line_terminator.is_none() { return … }` (2026-11-18).
+fn exit_guard(x: Node, src: &str, flat: &dyn Fn(Node) -> String) -> Option<Guard> {
+    let exits = |b: Node| -> bool {
+        let mut last = None;
+        let mut k = b.walk();
+        for ch in b.named_children(&mut k) {
+            if !matches!(ch.kind(), "line_comment" | "block_comment") {
+                last = Some(ch);
+            }
+        }
+        let Some(mut l) = last else { return false };
+        if l.kind() == "expression_statement"
+            && let Some(e) = l.named_child(0)
+        {
+            l = e;
+        }
+        match l.kind() {
+            "return_expression" | "continue_expression" | "break_expression" => true,
+            "macro_invocation" => l.child_by_field_name("macro").is_some_and(|m| {
+                matches!(
+                    text(m, src).rsplit("::").next(),
+                    Some("panic" | "unreachable" | "bail")
+                )
+            }),
+            _ => false,
+        }
+    };
+    let e = if x.kind() == "expression_statement" {
+        x.named_child(0)?
+    } else {
+        x
+    };
+    match e.kind() {
+        "if_expression" if e.child_by_field_name("alternative").is_none() => {
+            let c = e.child_by_field_name("condition")?;
+            // `if !A { return }` → `if A`, not `unless !A`.
+            let g = match (c.kind(), c.child(0).map(|o| text(o, src))) {
+                ("unary_expression", Some("!")) => format!("if {}", flat(c.named_child(0)?)),
+                _ => format!("unless {}", flat(c)),
+            };
+            exits(e.child_by_field_name("consequence")?).then(|| (c.start_position().row + 1, g))
+        }
+        "let_declaration" => {
+            let alt = e.child_by_field_name("alternative")?;
+            let (p, v) = (
+                e.child_by_field_name("pattern")?,
+                e.child_by_field_name("value")?,
+            );
+            exits(alt).then(|| {
+                (
+                    e.start_position().row + 1,
+                    format!("let {} = {}", flat(p), flat(v)),
+                )
+            })
+        }
+        _ => None,
+    }
+}
+
 // Syntax helpers
 // ---------------------------------------------------------------------------
 
@@ -981,18 +2071,21 @@ fn collect_defs(path: &str, f: &File, name: &str, out: &mut Vec<Def>) {
             })
         });
         let owner = ancestor(n, &["impl_item", "trait_item", "function_item"]);
-        let (impl_type, in_trait) = match owner {
+        let (impl_type, in_trait, trait_impl) = match owner {
             Some(o) if o.kind() == "impl_item" => (
                 o.child_by_field_name("type")
                     .map(|t| type_name(impl_written(o, t, &f.src))),
                 o.child_by_field_name("trait").is_some(),
+                o.child_by_field_name("trait")
+                    .map(|t| type_name(text(t, &f.src))),
             ),
             Some(o) if o.kind() == "trait_item" => (
                 o.child_by_field_name("name")
                     .map(|t| text(t, &f.src).to_string()),
                 true,
+                None,
             ),
-            _ => (None, false),
+            _ => (None, false, None),
         };
         out.push(Def {
             path: path.to_string(),
@@ -1000,6 +2093,7 @@ fn collect_defs(path: &str, f: &File, name: &str, out: &mut Vec<Def>) {
             free: impl_type.is_none(),
             impl_type,
             in_trait,
+            trait_impl,
             has_self,
             krate: f.krate.clone(),
             module: module_of(f, n),
@@ -1200,6 +2294,9 @@ struct Cx<'a> {
     type_defs: &'a dyn Fn(&str) -> Vec<(String, usize)>,
     /// `type T = X;`: T → X tagged where it is written; None when T is not one alias.
     aliases: RefCell<HashMap<String, Option<String>>>,
+    /// The types of a `cfg` pair of aliases (`type ProcessDriver = process::Driver;`
+    /// and `type ProcessDriver = SignalDriver;`), when they differ.
+    alias_alts: RefCell<HashMap<String, Vec<String>>>,
     /// Each type name's defining modules (`homes_of`), read once.
     homes: RefCell<HashMap<String, Rc<Vec<Home>>>>,
     /// `receiver_type` nesting: a cycle the rules missed gives "unknown", never a
@@ -1473,6 +2570,9 @@ impl Cx<'_> {
         let owner = bare(&type_name(t)).to_string();
         let field_in = |g: &File| {
             let (t, m) = field_decl(g, &owner, field)?;
+            // `driver: Option<Driver>`: `.take()`, `.expect(..)` and `Some(d)` give a
+            // `Driver`; a method of `Option` itself is not in the crate either way.
+            let t = without_option(&t).to_string();
             let t = if elem { element_type(&t)? } else { t };
             Some(self.tag(g, &m, None, &t))
         };
@@ -1614,8 +2714,8 @@ impl Cx<'_> {
                 let field = match v.as_str() {
                     "Some" | "Ok" => whole,
                     "Err" | "None" => None,
-                    _ if e.is_empty() => self.tuple_field(f, ty, v, None, j),
-                    _ => self.tuple_field(f, ty, &e.join("::"), Some(v), j),
+                    _ if e.is_empty() => self.tuple_field(f, ty, v, None, Pick::At(j)),
+                    _ => self.tuple_field(f, ty, &e.join("::"), Some(v), Pick::At(j)),
                 };
                 self.pattern_type(f, kids[j], var, field)
             }
@@ -1631,7 +2731,7 @@ impl Cx<'_> {
         at: Node,
         e: &str,
         variant: Option<&String>,
-        j: usize,
+        j: Pick,
     ) -> Option<String> {
         let t = if e == "Self" {
             self.impl_tag(f, at)?
@@ -1655,15 +2755,39 @@ impl Cx<'_> {
             .into_iter()
             .filter(|(rel, _)| want.as_ref().is_none_or(|w| w == rel))
             .collect();
-        let [(rel, line)] = defs.as_slice() else {
+        // Each definition in turn: a `cfg` pair (`enum IoStack` / `struct IoStack`) has
+        // the variant in one only. Two answers that differ give none.
+        if defs.is_empty() || defs.len() > 4 {
             return None;
-        };
+        }
+        let mut got: Option<String> = None;
+        for (rel, line) in &defs {
+            let Some(t) = self.def_field(rel, *line, &name, variant, j) else {
+                continue;
+            };
+            if got.as_ref().is_some_and(|g| *g != t) {
+                return None;
+            }
+            got = Some(t);
+        }
+        got
+    }
+
+    /// Field `j` of the type `name` (its variant `variant`) defined on `rel:line`.
+    fn def_field(
+        &self,
+        rel: &str,
+        line: usize,
+        name: &str,
+        variant: Option<&String>,
+        j: Pick,
+    ) -> Option<String> {
         self.with_file(rel, |g| {
             let mut stack = vec![g.tree.root_node()];
             while let Some(x) = stack.pop() {
                 if matches!(x.kind(), "enum_item" | "struct_item")
-                    && x.start_position().row < *line
-                    && *line <= x.end_position().row + 1
+                    && x.start_position().row < line
+                    && line <= x.end_position().row + 1
                     && x.child_by_field_name("name")
                         .is_some_and(|nm| text(nm, &g.src) == name)
                 {
@@ -1681,11 +2805,22 @@ impl Cx<'_> {
                             found?.child_by_field_name("body")?
                         }
                     };
-                    if fields.kind() != "ordered_field_declaration_list" {
-                        return None;
-                    }
-                    let mut w = fields.walk();
-                    let ty = fields.children_by_field_name("type", &mut w).nth(j)?;
+                    let ty = match (fields.kind(), j) {
+                        ("ordered_field_declaration_list", Pick::At(j)) => {
+                            let mut w = fields.walk();
+                            fields.children_by_field_name("type", &mut w).nth(j)?
+                        }
+                        ("field_declaration_list", Pick::Named(want)) => {
+                            let mut w = fields.walk();
+                            let d = fields.named_children(&mut w).find(|d| {
+                                d.kind() == "field_declaration"
+                                    && d.child_by_field_name("name")
+                                        .is_some_and(|nm| text(nm, &g.src) == want)
+                            })?;
+                            d.child_by_field_name("type")?
+                        }
+                        _ => return None,
+                    };
                     return Some(self.tag(g, &module_of(g, x), None, text(ty, &g.src)));
                 }
                 let mut w = x.walk();
@@ -1719,7 +2854,12 @@ impl Cx<'_> {
                     && n.child_by_field_name("name")
                         .is_some_and(|x| text(x, &g.src) == name)
                 {
-                    let t = self.fn_closure_param(g, n, k, method, i)?;
+                    // A function of that name whose argument `k` takes no closure
+                    // (tokio's `Context::enter(&self, core, f)` next to
+                    // `CoreGuard::enter(self, f)`) is not the one called.
+                    let Some(t) = self.fn_closure_param(g, n, k, method, i) else {
+                        continue;
+                    };
                     if found.as_ref().is_some_and(|x| *x != t) {
                         return None; // two functions of that name disagree
                     }
@@ -1790,6 +2930,16 @@ impl Cx<'_> {
             Some(ty.start_byte()),
             text(ty, &f.src),
         );
+        // `TimeDriver::Enabled { driver }`: a struct variant's field.
+        let segs = path_segments(text(ty, &f.src));
+        let variant = match segs.as_slice() {
+            [.., e, v] if is_upper(e) && is_upper(v) && e != "Self" => Some((e.clone(), v.clone())),
+            _ => None,
+        };
+        let field_type = |field: &str| match &variant {
+            Some((e, v)) => self.tuple_field(f, ty, e, Some(v), Pick::Named(field)),
+            None => self.field_type(f, &owner, field),
+        };
         let mut w = pat.walk();
         for fp in pat.named_children(&mut w) {
             if fp.kind() != "field_pattern" {
@@ -1800,12 +2950,12 @@ impl Cx<'_> {
             match fp.child_by_field_name("pattern") {
                 // `ctx: x` (a plain name) binds `x` to the field.
                 Some(sub) if sub.kind() == "identifier" && text(sub, &f.src) == var => {
-                    return self.field_type(f, &owner, field);
+                    return field_type(field);
                 }
                 Some(sub) if pattern_binds(sub, &f.src, var) => {
                     return self.struct_field_bound(f, sub, var);
                 }
-                None if field == var => return self.field_type(f, &owner, field),
+                None if field == var => return field_type(field),
                 _ => {}
             }
         }
@@ -2065,6 +3215,7 @@ impl Cx<'_> {
                     | "unwrap_or_else"
                     | "cloned"
                     | "copied"
+                    | "take"
             );
             return (same && !b.starts_with("std::") && !STD_TYPES.contains(&b))
                 .then(|| ty.to_string());
@@ -2264,6 +3415,19 @@ impl Cx<'_> {
         if let Some(x) = self.alias(t) {
             return self.of_type(&x);
         }
+        // A `cfg` pair of aliases: each is the type in some build.
+        let alts = self.alias_alts.borrow().get(t).cloned().unwrap_or_default();
+        if !alts.is_empty() {
+            self.alias_alts.borrow_mut().remove(t); // a cycle stops here
+            let vs: Vec<Verdict> = alts.iter().map(|a| self.of_type(a)).collect();
+            self.alias_alts.borrow_mut().insert(t.to_string(), alts);
+            if vs.contains(&Verdict::This) {
+                return Verdict::This;
+            }
+            if vs.iter().all(|v| *v == Verdict::Other) {
+                return Verdict::Other;
+            }
+        }
         // A type with no method of this name here: a trait impl, `Deref`, or an
         // external type.
         Verdict::Possible
@@ -2295,6 +3459,10 @@ impl Cx<'_> {
         // The path read through this file's `use` lines and the modules' `pub use`
         // re-exports: where the function is defined.
         if let Some((k, mut p)) = self.absolute(f, &here, q, 6, Some(n.start_byte())) {
+            // `use std::thread;` then `thread::sleep(..)`: a std function.
+            if matches!(k.as_str(), "std" | "core" | "alloc") {
+                return Verdict::Other;
+            }
             p.push(self.name.to_string());
             let (k, p) = self.defined_at(&k, &p, 6);
             if let Some((_, m)) = p.split_last() {
@@ -2564,6 +3732,16 @@ fn pattern_binds(p: Node, src: &str, name: &str) -> bool {
 
 /// The first segment of the `use` path that imports `name` into `f`
 /// (`use std::time::{Duration, Instant}` → `std` for `Instant`).
+/// The path of `use a::X as Y`: the use binds `Y`, not `X`.
+fn renamed(x: Node) -> bool {
+    let mut node = x;
+    if let Some(p) = x.parent().filter(|p| p.kind() == "scoped_identifier") {
+        node = p;
+    }
+    node.parent()
+        .is_some_and(|p| p.kind() == "use_as_clause" && p.child_by_field_name("path") == Some(node))
+}
+
 fn imported_root(f: &File, name: &str) -> Option<String> {
     let mut stack = vec![f.tree.root_node()];
     while let Some(c) = stack.pop() {
@@ -2574,7 +3752,8 @@ fn imported_root(f: &File, name: &str) -> Option<String> {
                     && text(x, &f.src) == name
                     && x.parent().is_none_or(|p| {
                         p.kind() != "scoped_identifier" || p.child_by_field_name("name") == Some(x)
-                    });
+                    })
+                    && !renamed(x);
                 if leaf {
                     // The highest node above the name that is not a `{…}` list: its
                     // leftmost identifier is the path's first segment.
@@ -2800,6 +3979,17 @@ fn return_type(ret: &str, impl_ty: &str) -> Option<String> {
         .then_some(n)
 }
 
+/// `Option<T>` → `T`; any other type as it is.
+fn without_option(t: &str) -> &str {
+    let t = t.trim();
+    match t.find('<') {
+        Some(i) if t[..i].trim().rsplit("::").next() == Some("Option") && t.ends_with('>') => {
+            first_generic(&t[i + 1..t.len() - 1])
+        }
+        _ => t,
+    }
+}
+
 /// The first top-level argument of a generic list `A, B<C, D>`.
 /// Lifetimes are skipped: `'_, InnerState` → `InnerState` (tokio's
 /// `MutexGuard<'_, InnerState>`).
@@ -2850,6 +4040,14 @@ fn element_type(t: &str) -> Option<String> {
 
 fn field_type_text(f: &File, owner: &str, field: &str) -> Option<String> {
     field_decl(f, owner, field).map(|(t, _)| t)
+}
+
+/// Which field of a tuple or struct variant: by position (`Disabled(v)`) or by name
+/// (`Enabled { driver }`).
+#[derive(Clone, Copy)]
+enum Pick<'a> {
+    At(usize),
+    Named(&'a str),
 }
 
 /// The written type of `field` in `struct owner` in `f` (named or tuple field `0`),
@@ -3186,14 +4384,26 @@ impl Cx<'_> {
             .flatten()
         };
         let mut x: Option<String> = None;
+        let mut alts: Vec<String> = Vec::new();
         for (rel, line) in &defs {
             match one(rel, line) {
                 Some(a) if x.as_ref().is_none_or(|b| *b == a) => x = Some(a),
-                _ => {
+                Some(a) => {
+                    alts.extend(x.take());
+                    alts.push(a);
+                }
+                None => {
                     x = None;
+                    alts.clear();
                     break;
                 }
             }
+        }
+        if !alts.is_empty() {
+            x = None;
+            alts.sort();
+            alts.dedup();
+            self.alias_alts.borrow_mut().insert(t.to_string(), alts);
         }
         self.aliases.borrow_mut().insert(t.to_string(), x.clone());
         x
@@ -3718,6 +4928,398 @@ mod tests {
     }
 
     #[test]
+    fn bound_names_are_the_names_a_function_binds() {
+        let src = "fn go(cfg: &Config, rep: &Rep) {\n\
+    let stepper = Step::new();\n\
+    while let Some((start, end)) = stepper.next(bytes) {}\n\
+    match *rep { hir::Repetition { min, max: Some(max), .. } if min == LIMIT => {} _ => {} }\n\
+    for item in cfg.items() {}\n\
+    let f = |arg| arg;\n\
+}\n";
+        let root = tree(&[CARGO, ("src/lib.rs", src)]);
+        let got = bound_names(root.path(), "src/lib.rs", 1);
+        let mut got: Vec<&str> = got.iter().map(String::as_str).collect();
+        got.sort();
+        // Not `Some`, `hir`, `Repetition` (types and paths), not `LIMIT` (the arm's
+        // condition), not `bytes` (used, never bound).
+        assert_eq!(
+            got,
+            [
+                "arg", "cfg", "end", "f", "item", "max", "min", "rep", "start", "stepper"
+            ]
+        );
+    }
+
+    #[test]
+    fn test_helpers_and_bodies_that_name_a_word() {
+        let src = "fn go() {}\n\
+#[cfg(all(test, not(loom)))]\n\
+mod t {\n\
+    fn helper() { super::go(); }\n\
+    #[test]\n\
+    fn names() { let d = BinaryDetection::quit(0); helper(); }\n\
+    #[test]\n\
+    fn plain() { helper(); }\n\
+}\n\
+#[cfg(not(test))]\n\
+mod live {\n\
+    fn run() { super::go(); }\n\
+}\n";
+        let root = tree(&[CARGO, ("src/lib.rs", src), ("tests/it.rs", "fn h() {}\n")]);
+        let p = |l: usize| ("src/lib.rs".to_string(), l);
+        assert_eq!(
+            in_test_code(root.path(), &[p(4), p(12), ("tests/it.rs".into(), 1)]),
+            vec![true, false, true]
+        );
+        let words = vec![
+            "binary_detection".to_string(),
+            "BinaryDetection".to_string(),
+        ];
+        assert_eq!(
+            bodies_name(root.path(), &[p(6), p(8)], &words),
+            vec![true, false]
+        );
+        // Whole identifiers only.
+        let part = vec!["Binary".to_string()];
+        assert_eq!(bodies_name(root.path(), &[p(6)], &part), vec![false]);
+    }
+
+    #[test]
+    fn enclosing_fns_marks_tests_and_guards_name_the_condition() {
+        let src = "fn go(x: u8) -> u8 { x }\n\
+fn a(c: bool, d: Option<u8>) {\n\
+    if c {\n\
+        go(1);\n\
+    } else {\n\
+        go(2);\n\
+    }\n\
+    match d {\n\
+        Some(v) => { go(v); }\n\
+        None => {}\n\
+    }\n\
+    let _ = c && go(3) > 0;\n\
+    go(4);\n\
+}\n\
+#[cfg(test)]\n\
+mod tests {\n\
+    #[test]\n\
+    fn t1() { super::go(5); }\n\
+    #[tokio::test(flavor = \"multi_thread\")]\n\
+    // a comment\n\
+    async fn t2() { super::go(6); }\n\
+    #[test_case(1)]\n\
+    fn t3() { super::go(7); }\n\
+    #[rstest]\n\
+    #[case(1)]\n\
+    fn t4(#[case] n: u8) { super::go(n); }\n\
+}\n";
+        let root = tree(&[CARGO, ("src/lib.rs", src)]);
+        let lines: Vec<(String, usize)> = [4, 6, 9, 12, 13, 18, 21, 23, 26]
+            .iter()
+            .map(|l| ("src/lib.rs".to_string(), *l))
+            .collect();
+        let tests: Vec<bool> = enclosing_fns(root.path(), "go", &lines)
+            .into_iter()
+            .map(|f| f.caller_test)
+            .collect();
+        assert_eq!(
+            tests,
+            vec![false, false, false, false, false, true, true, false, true]
+        );
+        let g = guards(root.path(), "go", &lines);
+        assert_eq!(g[0], Some((3, "if c".to_string())));
+        assert_eq!(g[1], Some((3, "else of if c".to_string())));
+        assert_eq!(g[2], Some((9, "match d => Some(v)".to_string())));
+        assert_eq!(g[3], Some((12, "c &&".to_string())));
+        assert_eq!(g[4], None);
+    }
+
+    #[test]
+    fn a_local_and_a_function_tail_read_their_values() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("a.rs"),
+            "impl P {
+    fn write_colored_line(&self) {
+        let spec = self.config().colors
+            .matched();
+        if spec.is_none() {
+            return;
+        }
+    }
+    fn needs(&self) -> bool {
+        let color = self.wtr.supports_color();
+        // Coloring needs each match.
+        (color && self.colored)
+        || self.config.column
+    }
+    fn one(&self) -> bool { self.config.column || self.per_match }
+}
+",
+        )
+        .unwrap();
+        let root = dir.path();
+        assert_eq!(
+            let_value(root, "a.rs", 2, 5, "spec").as_deref(),
+            Some("self.config().colors.matched()")
+        );
+        assert_eq!(let_value(root, "a.rs", 2, 3, "spec"), None);
+        assert_eq!(let_value(root, "a.rs", 2, 5, "spe"), None);
+        assert_eq!(
+            fn_tail(root, "a.rs", "needs").as_deref(),
+            Some("((self.wtr.supports_color()) && self.colored) || self.config.column")
+        );
+        assert_eq!(
+            fn_tail(root, "a.rs", "one").as_deref(),
+            Some("self.config.column || self.per_match")
+        );
+        assert_eq!(fn_tail(root, "a.rs", "write_colored_line"), None);
+    }
+
+    #[test]
+    fn a_match_of_true_and_false_names_its_true_variants() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("a.rs"),
+            "impl SummaryKind {
+    fn requires_stats(&self) -> bool {
+        use self::SummaryKind::*;
+
+        match *self {
+            CountMatches => true,
+            Count | PathWithMatch | Quiet => false,
+        }
+    }
+    fn quit_early(&self) -> bool {
+        match *self {
+            SummaryKind::PathWithMatch | SummaryKind::Quiet => true,
+            _ => false,
+        }
+    }
+    fn name(&self) -> &str {
+        match *self {
+            Count => \"count\",
+            _ => \"other\",
+        }
+    }
+}
+",
+        )
+        .unwrap();
+        let root = dir.path();
+        assert_eq!(
+            true_variants(root, "a.rs", "requires_stats"),
+            Some(vec!["CountMatches".to_string()])
+        );
+        // `_` is not a variant: the arms cannot be read.
+        assert_eq!(true_variants(root, "a.rs", "quit_early"), None);
+        assert_eq!(true_variants(root, "a.rs", "name"), None);
+    }
+
+    #[test]
+    fn a_value_computed_from_the_setting_itself_sets_nothing() {
+        let w = "side_by_side";
+        assert!(!sets_word(
+            "opt.computed.side_by_side =\n        side_by_side_is_active(opt.side_by_side, opt.computed.side_by_side_width);",
+            w
+        ));
+        assert!(!sets_word(
+            "side_by_side: opt.computed.side_by_side && !handlers::hunk::is_word_diff(),",
+            w
+        ));
+        assert!(sets_word("side_by_side: opt.side_by_side || opt.wide,", w));
+        // A parameter or a field declared, not given a value.
+        assert!(!sets_word("    side_by_side: bool,", w));
+        assert!(!sets_word("    side_by_side: &'a mut Option<usize>,", w));
+        assert!(!sets_word("    side_by_side: Option<SideBySide>,", w));
+        assert!(sets_word("side_by_side: SideBySide::On(scope),", w));
+        assert!(sets_word("side_by_side: &self.wide,", w));
+        assert!(sets_word(
+            "opt.computed.side_by_side = is_wide(opt.width);",
+            w
+        ));
+    }
+
+    #[test]
+    fn a_string_holds_its_words_between_quotes_or_spaces() {
+        assert!(names_in_string(r#"f(&["--x", "box ul"])"#, "box ul"));
+        assert!(names_in_string(r#"f(&["--x", "blue box ul"])"#, "box ul"));
+        assert!(!names_in_string(r#"f(&["blue box ulx"])"#, "box ul"));
+        assert!(!names_in_string("let box ul = 1;", "box ul"));
+    }
+
+    #[test]
+    fn a_flag_or_config_key_in_text_sets_a_setting() {
+        // delta's tests pass command-line flags and git config text.
+        assert!(sets_word(
+            r#"make_config_from_args(&["--side-by-side", "--width", "40"])"#,
+            "side_by_side"
+        ));
+        assert!(sets_word(
+            r#"("side-by-side = true", true),"#,
+            "side_by_side"
+        ));
+        assert!(sets_word(
+            "let c = r#\"\n[delta]\n    side-by-side = on\n\"#;",
+            "side_by_side"
+        ));
+        assert!(sets_word(r#"args(&["--navigate"])"#, "navigate"));
+        assert!(sets_word(
+            r#"args(&["--line-numbers=true"])"#,
+            "line_numbers"
+        ));
+        // Off, another flag, or plain prose: not set.
+        assert!(!sets_word(
+            r#"args(&["--no-side-by-side"])"#,
+            "side_by_side"
+        ));
+        assert!(!sets_word(
+            r#"args(&["--side-by-side=false"])"#,
+            "side_by_side"
+        ));
+        assert!(!sets_word(
+            r#"("side-by-side = off", false),"#,
+            "side_by_side"
+        ));
+        assert!(!sets_word(
+            r#"args(&["--side-by-side-width"])"#,
+            "side_by_side"
+        ));
+        assert!(!sets_word(r#""navigate""#, "navigate"));
+        assert!(!sets_word(r#"msg("a side-by-side view")"#, "side_by_side"));
+        // A flag built at run time: the file's strings name it.
+        let file = "const F: [&str; 2] = [\"color-only\", \"navigate\"];";
+        assert!(built_flag_sets(file, "color_only"));
+        assert!(built_flag_sets(file, "navigate"));
+        assert!(!built_flag_sets(file, "side_by_side"));
+    }
+
+    #[test]
+    fn a_setting_is_set_by_a_value_that_is_not_off() {
+        assert!(sets_word(
+            "b.line_terminator(Some(b'\\n'))",
+            "line_terminator"
+        ));
+        assert!(sets_word("Cfg { term: Some(1) }", "term"));
+        assert!(sets_word("fn sink_with_path(&mut self, path: P)", "path"));
+        // A copy passes a value on: the caller of `new` sets nothing.
+        assert!(!sets_word(
+            "config.line_terminator = chir.line_terminator();",
+            "line_terminator"
+        ));
+        assert!(!sets_word(
+            "Builder { enable_io: self.enable_io }",
+            "enable_io"
+        ));
+        assert!(!sets_word("b.line_terminator(None)", "line_terminator"));
+        assert!(!sets_word("b.multi_line(false)", "multi_line"));
+        assert!(!sets_word("if self.multi_line() {", "multi_line"));
+        assert!(!sets_word("StandardSink { path: None }", "path"));
+        // A default value is off: ripgrep's `Config::default` sets no color.
+        assert!(!sets_word("colors: ColorSpecs::default(),", "colors"));
+        assert!(!sets_word("Cfg { colors: Default::default() }", "colors"));
+        assert!(!sets_word("replacement: Arc::new(None),", "replacement"));
+        assert!(sets_word(
+            "self.config.replacement = Arc::new(replacement);",
+            "replacement"
+        ));
+        assert!(sets_word(
+            ".color_specs(ColorSpecs::default_with_color())",
+            "color_specs"
+        ));
+        assert!(!sets_word("if c.term == x {", "term"));
+        assert!(!sets_word("x.terminal(Some(1))", "term"));
+        assert!(!sets_word("match t { term => 1 }", "term"));
+        assert!(!line_sets(
+            "        let stats = if self.config.stats { Some(Stats::new()) } else { None };",
+            "stats"
+        ));
+        assert!(!line_sets(
+            "        let mut stats: Stats = Stats::new();",
+            "stats"
+        ));
+        assert!(sets_word("let outlet = 1; c.stats = true;", "stats"));
+        // A variant given as a value sets it; a pattern or a comparison does not.
+        assert!(sets_word(
+            ".kind(SummaryKind::CountMatches).build_no_color(vec![])",
+            "CountMatches"
+        ));
+        assert!(sets_word("Cfg { kind: Kind::Quiet }", "Quiet"));
+        assert!(!sets_word("match k { Kind::Quiet => 1, _ => 0 }", "Quiet"));
+        assert!(!sets_word(
+            "match k { Kind::Count | Kind::Quiet => 1 }",
+            "Quiet"
+        ));
+        assert!(!sets_word("if self.kind == Kind::Quiet {", "Quiet"));
+        assert!(!sets_word("matches!(self.kind, Kind::Quiet)", "Quiet"));
+        assert!(!sets_word("Quiet => true,", "Quiet"));
+        // A condition calls a getter of that name; a one-line function's body sets it.
+        assert!(!line_sets(
+            "        if self.multi_line(searcher) {",
+            "multi_line"
+        ));
+        assert!(!line_sets(
+            "        let is_multi_line = self.multi_line(searcher);",
+            "multi_line"
+        ));
+        assert!(!line_sets(
+            "    fn f(&mut self, enable_io: bool) {",
+            "enable_io"
+        ));
+        assert!(line_sets(
+            "    fn on(&mut self) { self.enable_io = true; }",
+            "enable_io"
+        ));
+        assert!(line_sets(
+            "        self.config.multi_line = yes;",
+            "multi_line"
+        ));
+    }
+
+    #[test]
+    fn an_early_exit_before_a_call_is_a_guard() {
+        let src = "fn go() {}\n\
+fn a(c: Option<u8>, d: bool, e: bool) {\n\
+    if c.is_none() {\n\
+        log(1);\n\
+        return;\n\
+    }\n\
+    if d {\n\
+        side();\n\
+    }\n\
+    let Some(v) = c else { return };\n\
+    if e {\n\
+        go();\n\
+    }\n\
+    for i in 0..v {\n\
+        if i == 2 { continue; }\n\
+        // a comment\n\
+        go();\n\
+    }\n\
+}\n";
+        let root = tree(&[CARGO, ("src/lib.rs", src)]);
+        let lines: Vec<(String, usize)> = [12, 17]
+            .iter()
+            .map(|l| ("src/lib.rs".to_string(), *l))
+            .collect();
+        let g = guards(root.path(), "go", &lines);
+        assert_eq!(
+            g[0],
+            Some((
+                11,
+                "if e; 10: let Some(v) = c; 3: unless c.is_none()".to_string()
+            ))
+        );
+        assert_eq!(
+            g[1],
+            Some((
+                15,
+                "unless i == 2; 10: let Some(v) = c; 3: unless c.is_none()".to_string()
+            ))
+        );
+    }
+
+    #[test]
     fn free_fn_binds_through_imports_and_qualifiers() {
         let files = [
             CARGO,
@@ -3832,6 +5434,50 @@ mod tests {
     }
 
     #[test]
+    fn a_cfg_pair_of_aliases_names_each_type() {
+        // tokio driver.rs: `type ProcessDriver = process::Driver;` and, under another
+        // cfg, `type ProcessDriver = SignalDriver;`.
+        let files = [
+            CARGO,
+            (
+                "src/lib.rs",
+                "pub struct Proc;\nimpl Proc {\n    pub fn park(&self) {}\n}\npub struct Sig;\nimpl Sig {\n    pub fn park(&self) {}\n}\npub struct Other;\nimpl Other {\n    pub fn park(&self) {}\n}\n#[cfg(unix)]\ntype Drv = Proc;\n#[cfg(not(unix))]\ntype Drv = Sig;\nfn a(v: Drv, o: Other) {\n    v.park();\n    o.park();\n}\n",
+            ),
+        ];
+        let v = verdicts(&files, "src/lib.rs:3", "park");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
+        assert_eq!(
+            get("src/lib.rs:18"),
+            Some(Verdict::This),
+            "Drv is Proc in one build"
+        );
+        assert_eq!(get("src/lib.rs:19"), Some(Verdict::Other));
+        let v = verdicts(&files, "src/lib.rs:11", "park");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
+        assert_eq!(
+            get("src/lib.rs:18"),
+            Some(Verdict::Other),
+            "neither alias is Other"
+        );
+    }
+
+    #[test]
+    fn a_path_through_a_std_import_is_std() {
+        // tokio runtime/tests/queue.rs: `use std::thread;` then `thread::sleep(..)`.
+        let files = [
+            CARGO,
+            (
+                "src/lib.rs",
+                "pub mod time {\n    pub fn sleep(d: u64) {}\n}\nmod thread {\n    pub fn sleep(d: u64) {}\n}\nmod t {\n    use std::thread;\n    fn a() {\n        thread::sleep(1);\n        crate::time::sleep(1);\n    }\n}\n",
+            ),
+        ];
+        let v = verdicts(&files, "src/lib.rs:2", "sleep");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
+        assert_eq!(get("src/lib.rs:10"), Some(Verdict::Other), "std::thread");
+        assert_eq!(get("src/lib.rs:11"), Some(Verdict::This));
+    }
+
+    #[test]
     fn self_call_binds_to_the_enclosing_impl() {
         let files = [
             CARGO,
@@ -3885,6 +5531,83 @@ mod tests {
             get("src/lib.rs:9"),
             Some(Verdict::Other),
             "a field read in a macro"
+        );
+    }
+
+    /// tokio's `driver.rs` (2026-11-20): `IoStack` and `TimeDriver` each have a `cfg`
+    /// pair of definitions, `TimeDriver::Enabled { driver }` is a struct variant and
+    /// `current_thread::Core::driver` is an `Option<Driver>`.
+    #[test]
+    fn variant_fields_and_option_fields_type_their_bindings() {
+        let files = [
+            CARGO,
+            (
+                "src/lib.rs",
+                "pub struct Driver;
+impl Driver {
+    pub fn park(&mut self) {}
+}
+pub struct Other;
+impl Other {
+    pub fn park(&mut self) {}
+}
+#[cfg(a)]
+pub enum Stack {
+    Enabled(Driver),
+    Disabled(Other),
+}
+#[cfg(not(a))]
+pub struct Stack(Other);
+pub enum Time {
+    Enabled { driver: Driver },
+    Disabled(Stack),
+}
+struct Core {
+    driver: Option<Driver>,
+}
+fn a(s: &mut Stack, t: &mut Time, mut core: Box<Core>, c: Core) {
+    match s {
+        Stack::Enabled(v) => v.park(),
+        Stack::Disabled(v) => v.park(),
+    }
+    match t {
+        Time::Enabled { driver } => driver.park(),
+        Time::Disabled(_) => {}
+    }
+    let mut d = core.driver.take().expect(\"x\");
+    d.park();
+    let mut e = c.driver.expect(\"x\");
+    e.park();
+}
+",
+            ),
+        ];
+        let v = verdicts(&files, "src/lib.rs:3", "park");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|(_, x)| *x);
+        assert_eq!(
+            get("src/lib.rs:25"),
+            Some(Verdict::This),
+            "a cfg pair's variant"
+        );
+        assert_eq!(
+            get("src/lib.rs:26"),
+            Some(Verdict::Other),
+            "the other variant"
+        );
+        assert_eq!(
+            get("src/lib.rs:29"),
+            Some(Verdict::This),
+            "a struct variant"
+        );
+        assert_eq!(
+            get("src/lib.rs:33"),
+            Some(Verdict::This),
+            "Option field, take"
+        );
+        assert_eq!(
+            get("src/lib.rs:35"),
+            Some(Verdict::This),
+            "Option field, expect"
         );
     }
 
@@ -4185,7 +5908,7 @@ mod tests {
             CARGO,
             (
                 "src/lib.rs",
-                "pub struct Cell;\nimpl Cell {\n    pub fn replace(&self) {}\n}\npub struct Other;\nimpl Other {\n    pub fn replace(&self) {}\n}\nstruct Holder;\nimpl Holder {\n    fn fetch<F, T>(&self, f: F) -> T\n    where\n        F: FnMut(Cell) -> (T, Option<Cell>),\n    {\n        todo!()\n    }\n    fn each(&self, f: impl Fn(u8, &Other)) {}\n}\nfn a(h: Holder) {\n    h.fetch(|mut c| (c.replace(), None));\n    h.each(|_, o| o.replace());\n}\n",
+                "pub struct Cell;\nimpl Cell {\n    pub fn replace(&self) {}\n}\npub struct Other;\nimpl Other {\n    pub fn replace(&self) {}\n}\nstruct Holder;\nimpl Holder {\n    fn fetch<F, T>(&self, f: F) -> T\n    where\n        F: FnMut(Cell) -> (T, Option<Cell>),\n    {\n        todo!()\n    }\n    fn each(&self, f: impl Fn(u8, &Other)) {}\n}\nfn a(h: Holder) {\n    h.fetch(|mut c| (c.replace(), None));\n    h.each(|_, o| o.replace());\n}\nstruct Guard;\nimpl Guard {\n    fn enter<F>(self, f: F) where F: FnOnce(Box<Other>) {}\n}\nimpl Holder {\n    fn enter(&self, core: Box<Cell>, f: impl FnOnce()) {}\n}\nfn b(g: Guard) {\n    g.enter(|mut core| core.replace());\n}\n",
             ),
         ];
         let v = verdicts(&files, "src/lib.rs:3", "replace");
@@ -4195,6 +5918,13 @@ mod tests {
             get("src/lib.rs:21"),
             Some(Verdict::Other),
             "impl Fn(u8, &Other)"
+        );
+        // tokio current_thread: `self.enter(|mut core, context| ..)` next to an `enter`
+        // whose first argument is no closure.
+        assert_eq!(
+            get("src/lib.rs:31"),
+            Some(Verdict::Other),
+            "F: FnOnce(Box<Other>)"
         );
     }
 
@@ -4442,6 +6172,25 @@ mod tests {
         let v = verdicts(&files, "src/sem.rs:3", "new");
         let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
         assert_eq!(get("src/user.rs:3"), Some(Verdict::This));
+    }
+
+    #[test]
+    fn a_renamed_import_does_not_hide_the_local_type() {
+        // ripgrep ignore/walk.rs: `use crossbeam_deque::{Stealer, Worker as Deque}` next to
+        // its own `struct Worker`: `self.generate_work(..)` is a call on the local `Worker`.
+        let files = [
+            (
+                "Cargo.toml",
+                "[package]\nname = \"demo\"\n[dependencies]\ncrossbeam_deque = \"0.8\"\n",
+            ),
+            (
+                "src/lib.rs",
+                "use {\n    crossbeam_deque::{Stealer, Worker as Deque},\n};\nstruct Worker<'s> {\n    s: &'s str,\n}\nimpl<'s> Worker<'s> {\n    fn run_one(&mut self) -> usize {\n        self.generate_work(1)\n    }\n    fn generate_work(&mut self, d: usize) -> usize {\n        d\n    }\n}\n",
+            ),
+        ];
+        let v = verdicts(&files, "src/lib.rs:11", "generate_work");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
+        assert_eq!(get("src/lib.rs:9"), Some(Verdict::This));
     }
 
     #[test]

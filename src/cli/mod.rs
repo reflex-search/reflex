@@ -378,11 +378,16 @@ pub enum Command {
         #[arg(short, long)]
         offset: Option<usize>,
 
-        /// Only the uses of the Rust function defined at PATH:LINE, each with the
-        /// function it is in. Lines that name other items with the same name are left
-        /// out; lines it cannot place are listed apart.
+        /// Only the uses of the Rust, Go, TypeScript, JavaScript, Python or Java function
+        /// defined at PATH:LINE, each with the function it is in. Lines that name other items with
+        /// the same name are left out; lines it cannot place are listed apart.
         #[arg(long, value_name = "PATH:LINE")]
         at: Option<String>,
+
+        /// Only the uses inside test functions. With --at: walk the callers of that
+        /// function up to the tests that reach it, with the condition each call runs under
+        #[arg(long)]
+        tests: bool,
     },
 
     /// List every matching line, by file (the MCP `list_locations`)
@@ -1521,6 +1526,7 @@ impl Cli {
                 limit,
                 offset,
                 at,
+                tests,
             }) => tools::handle_refs(
                 filters,
                 tools::RefsOptions {
@@ -1530,6 +1536,7 @@ impl Cli {
                     limit,
                     offset,
                     at,
+                    tests,
                 },
                 no_update,
             ),

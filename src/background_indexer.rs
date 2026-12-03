@@ -1186,8 +1186,6 @@ mod tests {
 
     #[test]
     fn test_stale_lock_detection() {
-        use filetime::{FileTime, set_file_mtime};
-
         let temp = TempDir::new().unwrap();
         let cache_mgr = CacheManager::new(temp.path());
         cache_mgr.init().unwrap();
@@ -1200,7 +1198,11 @@ mod tests {
 
         // Backdate mtime to 2 hours ago (exceeds LOCK_MAX_AGE of 1 hour)
         let two_hours_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 3600);
-        set_file_mtime(&lock_path, FileTime::from_system_time(two_hours_ago)).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&lock_path)
+            .and_then(|f| f.set_modified(two_hours_ago))
+            .unwrap();
 
         assert!(is_lock_stale(&lock_path), "2-hour-old lock should be stale");
 
@@ -1214,8 +1216,6 @@ mod tests {
 
     #[test]
     fn test_is_running_cleans_stale_lock() {
-        use filetime::{FileTime, set_file_mtime};
-
         let temp = TempDir::new().unwrap();
         let cache_mgr = CacheManager::new(temp.path());
         cache_mgr.init().unwrap();
@@ -1225,7 +1225,11 @@ mod tests {
         // Create a stale lock file (backdated 2 hours)
         std::fs::write(&lock_path, "99999999").unwrap();
         let two_hours_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 3600);
-        set_file_mtime(&lock_path, FileTime::from_system_time(two_hours_ago)).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&lock_path)
+            .and_then(|f| f.set_modified(two_hours_ago))
+            .unwrap();
 
         assert!(
             lock_path.exists(),
@@ -1242,8 +1246,6 @@ mod tests {
 
     #[test]
     fn test_acquire_lock_cleans_stale_lock() {
-        use filetime::{FileTime, set_file_mtime};
-
         let temp = TempDir::new().unwrap();
         let cache_mgr = CacheManager::new(temp.path());
         cache_mgr.init().unwrap();
@@ -1253,7 +1255,11 @@ mod tests {
         // Create a stale lock file
         std::fs::write(&lock_path, "99999999").unwrap();
         let two_hours_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 3600);
-        set_file_mtime(&lock_path, FileTime::from_system_time(two_hours_ago)).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&lock_path)
+            .and_then(|f| f.set_modified(two_hours_ago))
+            .unwrap();
 
         // acquire_lock() should succeed by treating the stale lock as removable
         let indexer = BackgroundIndexer::new(temp.path()).unwrap();

@@ -1,0 +1,15 @@
+{
+  "name": "lsp-py",
+  "version": "1.0.0",
+  "description": "Bench arm L on Python: pyright for Claude Code's LSP tool (the official pyright-lsp plugin's server entry, loaded with --plugin-dir next to lsp-rust, lsp-go and lsp-ts)",
+  "lspServers": {
+    "pyright": {
+      "command": "pyright-langserver",
+      "args": ["--stdio"],
+      "extensionToLanguage": {
+        ".py": "python",
+        ".pyi": "python"
+      }
+    }
+  }
+}

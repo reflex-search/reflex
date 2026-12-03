@@ -39,6 +39,7 @@ CHECKS = {
     "ripgrep": [["--workspace", "--lib", "--bins"], ["--workspace", "--lib", "--bins", "--profile", "test"]],
     "tokio": [["-p", "tokio", "--lib", "--features", "full"],
               ["-p", "tokio", "--lib", "--features", "full", "--profile", "test"]],
+    "delta": [["--bins"], ["--bins", "--profile", "test"]],
 }
 
 # Extra cfgs per corpus, so more of the tree is compiled (tokio's CI builds with
@@ -74,7 +75,9 @@ def compiled_files(repo: str, tree: Path) -> set[str]:
     outside this set (`signal/windows/sys.rs` on Linux) is code the compiler key
     cannot see."""
     out = set()
-    for d in (KEYS_WORK / f"target-{repo}" / "debug" / "deps").glob("*.d"):
+    debug = KEYS_WORK / f"target-{repo}" / "debug"
+    # Old cargo layout: debug/deps/*.d; new layout: debug/build/<pkg>/<hash>/out/*.d.
+    for d in [*(debug / "deps").glob("*.d"), *(debug / "build").glob("*/*/out/*.d")]:
         for tok in d.read_text(errors="replace").replace("\\\n", " ").split():
             tok = tok.rstrip(":")
             if not tok.endswith(".rs"):

@@ -37,6 +37,86 @@
   several functions share the name, lists them all (`definitions`) with a hint to pass
   `--at` (MCP: `at`). Definitions inside item-level macros (`cfg_rt! { … }`) count too.
   A use inside a `macro_rules!` body shows `[in macro_rules! name]`.
+- **`rfx refs X --at path:line --tests`: the tests that run a function, in one call**
+  (MCP: `find_references` with `at` and `tests: true`). The walk follows the callers up
+  to the test functions. It groups the tests by the function they call, with the chain
+  (`test -> … -> X`) and the guard of each call (`if`, `match` arms, early exits). It
+  leaves out the tests that never turn on a setting that every path's guard needs
+  (`left out:`; JSON `unset`). It follows trait methods and `str::parse` to `from_str`,
+  and walks test helpers past hub functions. `#[rstest]` functions are tests. Past 50
+  tests it marks the `likely` ones: the test names the function, its type or a guard
+  word. The text then names only the likely tests; `--json` has every test. Without
+  `--at`, `--tests` keeps only the uses inside tests (`[in test f:LINE]`). On Rust
+  answer keys from `cargo test` runs, the walk finds 0.989 of the tests that run the
+  function. Sonnet 5.5 answered "which tests run X?" at 0.941 accuracy (grep 0.902),
+  at 0.68× grep's cost.
+- **`--at`, callers and the tests walk beyond Rust.** `rfx refs X` names each use's
+  caller (`[in f]`, `[in test f]`) and `--tests` keeps the uses inside tests, in every
+  language with a grammar except Swift, Vue and Svelte. `--at path:line` and
+  `--at … --tests` (the walk up to the tests) work in Go, TypeScript, JavaScript,
+  Python, Java, Kotlin, C#, PHP, Ruby, C, C++ and Zig. Java reads the declared types: overloads by argument types, a call
+  on a base type that the method overrides, constructors, and JUnit `@BeforeEach`
+  hooks, which run for each test of their class. On jsoup (Java), `--at` matches
+  javac's call sites at F1 0.989 on unseen names (0.885 without), and the walk finds
+  0.979 of the tests that run the method. Kotlin also infers the types Kotlin code
+  leaves out (`val x = f()`, lambda parameters, `it`, smart casts), and picks
+  extensions by their receiver and overloads by named, default, `vararg` and trailing
+  lambda arguments. On kotlinpoet, `--at` matches the compiler's call sites at F1 0.995
+  on unseen names (0.604 without), and the walk finds 0.972 of the tests that run the
+  function. C# reads `using` lines, `var`, properties, `out var`, dotted type names
+  (through a `using` alias too), collection initializers (a call to `Add`), extension methods by
+  their receiver, overloads by named, `params` and optional arguments, and calls
+  through an interface the method implements; an xUnit test class's constructor runs
+  for each of its tests. The walk follows a call through an interface only for the
+  tests that can build a type inheriting the method: one a constructor creates, or one
+  the test (or its class setup, or a function above the call) names. On YamlDotNet, `--at` matches Roslyn's call sites at F1 0.970
+  on unseen names (0.527 without), and the walk finds 0.960 of the tests that run the
+  method. PHP reads `use` lines, declared and PHPDoc types (`@param`, `@var`,
+  `@return`, generics such as `array<string, Foo>`), `new`, `instanceof`, `foreach`
+  elements, traits, and calls through an interface or base class the method overrides;
+  PHPUnit `setUp` runs for each test of its class, and the walk follows string
+  callables (`[$this, 'onEvent']`). A heredoc is read as a string. On league/commonmark,
+  `--at` matches PHPStan's call sites at F1 0.980 on unseen names (0.727 without), and
+  the walk finds 0.994 of the tests that run the method. Ruby, which writes no types,
+  types a receiver from what the code assigns (`Foo.new`, `@x = …` in the class and its
+  ancestors, what a method returns) and from a name that matches a constant
+  (`parse_context` is a `ParseContext`); it follows reopened classes, `include` /
+  `prepend` / `extend`, `class << self`, `attr_*`, `alias_method` and `define_method`.
+  An untyped call is the method's when no other definition and no core class has the
+  name. The walk follows a test's string that names the method (a filter named in a
+  Liquid template), `X.instance_methods(false)` + `send`, minitest `setup`, and `X.new`
+  to `initialize`; a call through a base class only for the tests that name a class
+  that runs it, or the key a registry keeps it under (`'cycle' => Cycle`). On
+  Shopify/liquid, `--at` matches a traced run's call sites at F1 0.901 on unseen names
+  (0.714 without; recall 0.907), and the walk finds 0.916 of the tests that run the
+  method. C follows linkage: a `static` function is its file's own, an external one is
+  every file's that does not define or declare its own; a field, a parameter or local
+  of the same name, or a macro named the same is not a use, and a `#define` body that
+  calls it is. The walk reads C's guards, `switch … case` among them, and takes a
+  `test_…` function in test code (munit, Unity, CMocka) as a test. On nghttp2, `--at`
+  matches clang's call sites at F1 1.000 on unseen names (0.994 without: its names are
+  unique), and the walk finds 0.982 of the tests that run the function. C++ binds a
+  name as the compiler looks it up, without a build: classes by qualified name and
+  enclosing namespace; receivers typed through locals, fields, `auto`, range-`for`,
+  `new`, casts, smart pointers and `std` containers; using-declarations and
+  argument-dependent lookup. Constructors count in `new K(…)`, `K x(…)`, `K{…}`,
+  `make_unique<K>` and initializer lists, and `--at` on a class line means every
+  construction. A `.h` is C++ when its code is, and a gtest is `Suite.Name`. On
+  leveldb, `--at` matches clang's call sites at F1 0.951 on unseen names (0.782
+  without), and the walk finds 0.952 of the tests that run the function. Zig resolves
+  `@import`, `build.zig` modules, comptime generics (`fn … type`), `std` containers,
+  captures and tagged unions. The walk follows function values into `std` vtables and
+  interface fields, and stops at calls in container constants, which run at compile
+  time. On zigimg, `--at` matches the test binary's call sites (DWARF) at F1 0.952 on
+  unseen names (0.630 without), and the walk finds 0.990 of the tests that run the
+  function.
+- **A tests walk past 50 tests says to check it before listing it** (`check before you
+  list:`; JSON `check`). The walk checks only the settings a guard needs, not what each
+  test feeds in, so a guard that reads the input (the Markdown a parser gets) holds for
+  some tests only. Sonnet 5.5 copied such 104–315-test lists whole in 7 of 96 PHP
+  answers and 10 of 96 C# answers; with the line, in 0 of 96 and 1 of 84, and its
+  accuracy rose above grep's on PHP (0.976 vs 0.926), C# (0.971 vs 0.948) and Rust
+  (0.983 vs 0.931).
 - **`rfx refs X --at` lists the lines it leaves out**, with their text, under
   `left out (these name another item called X)` (JSON `left_out`). Agents ran a second
   search on every question to see them.
@@ -68,6 +148,19 @@
 
 ### Fixed
 
+- **A whole-identifier search for a name ending in `?` or `!` finds it.** `rfx
+  locations 'blank?'` found 0 of 32 lines: the pattern was wrapped in `\b…\b`, and no
+  word boundary follows `?`. `\b` now goes only at an edge that is a word character
+  (`::new` still matches `Foo::new`). Plain `rfx refs` on liquid (Ruby) matched the
+  traced call sites at F1 0.570 → 0.663.
+- **Ruby heredocs and `%` literals are strings** (`<<~SQL`, `<<-X`, `%q(…)`, `%w[…]`,
+  `%r{…}`; `#{…}` inside stays code). A name inside one was counted as code, so `rfx
+  refs` listed template text as a call.
+- **Kotlin: a nested class whose primary constructor is on the next line**
+  (`class Builder` + newline + `internal constructor(…)`) no longer turns the rest of
+  the file into one parse error. Its symbols, `--ast` matches and callers were lost:
+  kotlinpoet writes 5 of its 125 files so (`TypeSpec`, `FileSpec`, `PropertySpec`,
+  `ParameterSpec`, `TypeAliasSpec`).
 - **`rfx mcp` and `rfx serve` no longer answer `stale` forever after an upgrade.** A
   `.reflex/` written by an older release was never rebuilt by a server: every answer
   said `can_trust_results: false` until someone ran `rfx index` by hand, and the

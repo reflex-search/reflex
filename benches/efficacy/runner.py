@@ -45,6 +45,29 @@ CORPUS_REPOS: dict[str, Path] = {
     "reflex": CORPUS_DIR / "reflex",
     "ripgrep": CORPUS_DIR / "ripgrep",
     "tokio": CORPUS_DIR / "tokio",
+    "delta": CORPUS_DIR / "delta",
+    # Go (MULTI_LANGUAGE_PLAN.md step 3): keys from ml_keys.py.
+    "fzf": CORPUS_DIR / "fzf",
+    "gin": CORPUS_DIR / "gin",
+    # TypeScript (step 4).
+    "hono": CORPUS_DIR / "hono",
+    # Python (step 5).
+    "click": CORPUS_DIR / "click",
+    # Java (step 6).
+    "jsoup": CORPUS_DIR / "jsoup",
+    # Kotlin (step 6b).
+    "kotlinpoet": CORPUS_DIR / "kotlinpoet",
+    # C# (step 6c).
+    "yamldotnet": CORPUS_DIR / "yamldotnet",
+    "commonmark": CORPUS_DIR / "commonmark",
+    # Ruby (step 6e).
+    "liquid": CORPUS_DIR / "liquid",
+    # C (step 6f).
+    "nghttp2": CORPUS_DIR / "nghttp2",
+    # C++ (step 6g).
+    "leveldb": CORPUS_DIR / "leveldb",
+    # Zig (step 6h).
+    "zigimg": CORPUS_DIR / "zigimg",
 }
 
 # Search-specific tool names for metrics extraction (used here for verification).
@@ -162,12 +185,41 @@ ARMS = {
         "append_system_prompt": None,
     },
     "L": {
-        "description": "LSP: Claude Code's LSP tool with rust-analyzer (plugins/lsp-rust, the official rust-analyzer-lsp server entry); Grep/Glob stay allowed; no Reflex",
+        "description": "LSP: Claude Code's LSP tool with rust-analyzer (plugins/lsp-rust, the official rust-analyzer-lsp server entry), gopls (plugins/lsp-go), typescript-language-server (plugins/lsp-ts), pyright (plugins/lsp-py), JDT.LS (plugins/lsp-java), kotlin-lsp (plugins/lsp-kotlin), csharp-ls (plugins/lsp-csharp), intelephense (plugins/lsp-php), ruby-lsp (plugins/lsp-ruby), clangd (plugins/lsp-c) and ZLS (plugins/lsp-zig); Grep/Glob stay allowed; no Reflex",
         "mcp_command": None,
         # rust-analyzer starts with the session and indexes the fresh copy each trial;
         # its warm-up is wall time, not tokens (measured apart: AGENT_EDGE_RESEARCH.md).
         "extra_flags": ["--strict-mcp-config", "--dangerously-skip-permissions",
-                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-rust")],
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-rust"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-go"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-ts"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-py"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-java"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-kotlin"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-csharp"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-php"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-ruby"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-c"),
+                        "--plugin-dir", str(SCRIPT_DIR / "plugins" / "lsp-zig")],
+        # typescript-language-server and its typescript (npm install -g --prefix
+        # /scratch/cache/npm-ts typescript-language-server@6.1.0 typescript@6.0.3);
+        # pyright (npm install -g --prefix /scratch/cache/npm-py pyright@1.1.414); the
+        # jdtls wrapper (plugins/lsp-java/bin; repos.md: JDT.LS 1.63.0 on JDK 25); the
+        # kotlin-lsp wrapper (plugins/lsp-kotlin/bin; kotlin-lsp 271.2085.0 on JDK 21); the
+        # csharp-ls wrapper (plugins/lsp-csharp/bin; csharp-ls 0.28.0 on the .NET 10 SDK);
+        # intelephense (npm install -g --prefix /scratch/cache/npm-php intelephense@1.18.5);
+        # the ruby-lsp wrapper (plugins/lsp-ruby/bin; ruby-lsp 0.26.3 from nixpkgs); the
+        # clangd wrapper (plugins/lsp-c/bin; clangd 21.1.8 from nixpkgs#clang-tools); the zls
+        # wrapper (plugins/lsp-zig/bin; ZLS 0.17.0 and zig 0.17.1 from nixpkgs).
+        "path_prepend": [os.environ.get("TS_LSP_BIN", "/scratch/cache/npm-ts/bin"),
+                         os.environ.get("PY_LSP_BIN", "/scratch/cache/npm-py/bin"),
+                         os.environ.get("JAVA_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-java" / "bin")),
+                         os.environ.get("KOTLIN_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-kotlin" / "bin")),
+                         os.environ.get("CSHARP_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-csharp" / "bin")),
+                         os.environ.get("PHP_LSP_BIN", "/scratch/cache/npm-php/bin"),
+                         os.environ.get("RUBY_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-ruby" / "bin")),
+                         os.environ.get("C_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-c" / "bin")),
+                         os.environ.get("ZIG_LSP_BIN", str(SCRIPT_DIR / "plugins" / "lsp-zig" / "bin"))],
         "disallowed_tools": [],
         "allowed_tools": BUILTIN_TOOLS_MCP_ARMS + ["LSP"],
         "append_system_prompt": None,

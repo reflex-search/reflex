@@ -1,0 +1,14 @@
+{
+  "name": "lsp-csharp",
+  "version": "1.0.0",
+  "description": "Bench arm L on C#: csharp-ls 0.28.0 for Claude Code's LSP tool (the official csharp-lsp plugin's server entry, loaded with --plugin-dir next to the other lsp-* plugins). `csharp-ls` is bin/csharp-ls (the runner puts it on PATH): csharp-ls on the .NET 10 SDK; it loads the solution in the tree through MSBuild.",
+  "lspServers": {
+    "csharp-ls": {
+      "command": "csharp-ls",
+      "extensionToLanguage": {
+        ".cs": "csharp"
+      },
+      "startupTimeout": 180000
+    }
+  }
+}

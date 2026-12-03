@@ -1,0 +1,11 @@
+{
+  "name": "lsp-go",
+  "version": "1.0.0",
+  "description": "Bench arm L on Go: gopls for Claude Code's LSP tool (loaded with --plugin-dir next to lsp-rust)",
+  "lspServers": {
+    "gopls": {
+      "command": "gopls",
+      "extensionToLanguage": { ".go": "go" }
+    }
+  }
+}

@@ -273,7 +273,7 @@ impl LineMatcher {
         if filter.use_contains {
             return Ok(Self::Contains(pattern.to_string()));
         }
-        match Regex::new(&format!(r"\b{}\b", regex::escape(pattern))) {
+        match Regex::new(&crate::query::filter::whole_word_regex(pattern)) {
             Ok(re) => Ok(Self::WordBoundary(re, pattern.to_string())),
             Err(_) => {
                 log::debug!(
@@ -362,7 +362,13 @@ fn verify_files_streaming(
         .into_iter()
         .filter_map(|(file_id, lines)| {
             let path = content.get_file_path(file_id)?;
-            let lang = Language::from_path(path);
+            // `--lang c` / `--lang cpp` read a `.h` file's bytes; otherwise a
+            // header is read only when it has a match (below).
+            let lang = if matches!(file_filter.language, Some(Language::C | Language::Cpp)) {
+                open.file_language(file_id, path)
+            } else {
+                Language::from_path(path)
+            };
             let path_str = path.to_string_lossy().into_owned();
             if file_filter.accept(&path_str, lang) {
                 Some((file_id, path_str, lang, lines))
@@ -447,6 +453,10 @@ fn verify_files_streaming(
                     }
                 }
             }
+        }
+        if lang == Language::C && !out.is_empty() {
+            let l = open.file_language(file_id, std::path::Path::new(path));
+            out.iter_mut().for_each(|r| r.lang = l);
         }
         out
     };
@@ -1794,11 +1804,10 @@ impl QueryEngine {
                 None => continue,
             };
 
-            // Detect language from file extension
+            // Language from the path; a `.h` file (C by its path) may be C++, and is
+            // read only after the glob filters accept it.
             let detected_lang = Language::from_path(file_path);
-
-            // Filter by language
-            if detected_lang != lang {
+            if detected_lang != lang && !(detected_lang == Language::C && lang == Language::Cpp) {
                 continue;
             }
 
@@ -1813,6 +1822,9 @@ impl QueryEngine {
                 .is_some_and(|m| m.is_match(&file_path_str));
 
             if !included || excluded {
+                continue;
+            }
+            if detected_lang == Language::C && open.file_language(file_id, file_path) != lang {
                 continue;
             }
 
@@ -2389,9 +2401,17 @@ impl QueryEngine {
         // Combine cached and parsed symbols
         let mut all_symbols: Vec<SearchResult> = Vec::new();
 
-        // Add all cached symbols
-        for symbols in cached_symbols.values() {
+        // Add all cached symbols. The cache labels them by path: a C++ `.h` file's
+        // symbols are relabelled by its bytes (`OpenIndex::file_language`).
+        for (path, symbols) in &cached_symbols {
+            let start = all_symbols.len();
             all_symbols.extend_from_slice(symbols);
+            if symbols.first().is_some_and(|s| s.lang == Language::C)
+                && let Some(id) = open.file_id_for(path)
+            {
+                let l = open.file_language(id, std::path::Path::new(path));
+                all_symbols[start..].iter_mut().for_each(|s| s.lang = l);
+            }
         }
 
         // Add all parsed symbols
@@ -2612,12 +2632,12 @@ impl QueryEngine {
                 None => continue,
             };
 
-            // Detect language from file extension
-            let detected_lang = Language::from_path(file_path);
-
-            // Filter by language (if specified)
+            // Language from the path; a `.h` file (C by its path) may be C++, and is
+            // read only after the glob filters accept it.
+            let mut detected_lang = Language::from_path(file_path);
             if let Some(lang) = filter.language
                 && detected_lang != lang
+                && !(detected_lang == Language::C && lang == Language::Cpp)
             {
                 continue;
             }
@@ -2634,6 +2654,12 @@ impl QueryEngine {
 
             if !included || excluded {
                 continue;
+            }
+            if detected_lang == Language::C {
+                detected_lang = open.file_language(file_id, file_path);
+                if filter.language.is_some_and(|l| l != detected_lang) {
+                    continue;
+                }
             }
 
             // Apply file path filter if specified
@@ -2822,6 +2848,10 @@ impl QueryEngine {
                             ),
                             dependencies: None,
                         });
+                    }
+                    if lang == Language::C && !file_results.is_empty() {
+                        let l = open.file_language(file_id, &file_path);
+                        file_results.iter_mut().for_each(|r| r.lang = l);
                     }
 
                     file_results

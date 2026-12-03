@@ -116,10 +116,17 @@ fn session_start_hook_routes_to_rfx() {
     // the impact sessions their `--at` use (16 of 16 → 0 of 16), so both stay whole.
     // 1300 → 1400 (2026-11-13): the tests line names where to stop the walk; Haiku 5.5
     // walked into runtime-wide callers and gave up (haiku55-explain-tests).
-    assert!(text.len() < 1400, "routing.md is {} bytes", text.len());
+    // 2026-11-16: the tests line names the one-call walk (`--tests`) and the setter
+    // check instead of the hand walk and its stop rule.
+    // 1400 → 1450 (2026-11-17): "X runs even if it returns at once"; on the hard ripgrep
+    // tests set, agents read an early `return` in X as a guard (S 0.0 in 4 of 6 trials).
+    // Keep "only if": "when" (round 4) dropped the filter, Sonnet `globals` 1.0 → 0.27.
+    // 1450 → 1500 (2026-11-28): "Past 50 tests, check each test's input"; Sonnet 5.5
+    // copied 104–135-test walk lists in 7 of 96 CommonMark answers (PHP round 1).
+    assert!(text.len() < 1500, "routing.md is {} bytes", text.len());
     for needle in [
         "Callers of a function, or what breaks if it changes: `rfx refs X --at FILE:LINE` (its definition) lists only its uses.",
-        "Tests that run it: repeat `--at` on each `[in CALLER:LINE]` up to the tests. At a caller most tests reach (runtime setup, `block_on`), stop the walk and list every test that uses it.",
+        "Tests that run it: `rfx refs X --at FILE:LINE --tests` walks its callers up to the tests in one call. A test runs X only if it makes each guard on the way true; X runs even if it returns at once. List the tests that set what a guard reads (`rfx refs SETTER --tests`).",
     ] {
         assert!(text.contains(needle), "lost: {needle}");
     }

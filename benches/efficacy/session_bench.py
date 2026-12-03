@@ -71,7 +71,17 @@ import rust_code
 HERE = Path(__file__).resolve().parent
 SESSIONS_JSON = HERE / "tasks" / "sessions.json"
 WORK = Path(os.environ.get("SESSION_BENCH_WORK", "/scratch/cache/session-bench"))
-SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src"}
+SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "src", "gin": ".",
+          "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
+          "yamldotnet": ".", "commonmark": ".", "liquid": ".",
+          # C (step 6f): the tests questions name tests/ (src/ holds the C++ apps' tests).
+          "nghttp2": "tests",
+          # C++ (step 6g): gtest files sit next to the code (db/db_test.cc).
+          "leveldb": ".",
+          # Zig (step 6h): `test` blocks sit in src/ and tests/.
+          "zigimg": "."}
+# A TypeScript test: an `it(…)` / `test(…)` call (`it.each(t)("x", fn)`, `test.skip(…)`).
+TS_TEST_START = re.compile(r"^\s*(it|test|specify)\b[\w.]*\s*[(`]")
 # Where `run` writes transcripts; set SESSION_BENCH_RESULTS to run two waves at once.
 RESULTS = Path(os.environ.get("SESSION_BENCH_RESULTS", runner.RESULTS_DIR / "sessions"))
 
@@ -504,24 +514,70 @@ def generate_impact_wide(repos: list[str], n: int, skip: int, keys: list[str]) -
     print(f"wrote {SESSIONS_JSON}: {', '.join(f'{x['id']} ({len(x['steps'])})' for x in new)}")
 
 
-def generate_tests() -> None:
+def tests_prompt(key: dict, scope: str) -> str:
+    where = "the repository" if scope == "." else f"`{scope}/`"
+    kinds = {
+        "rust": "(`#[test]`, `#[tokio::test]` and the like) by the line of its `fn`",
+        "go": "(`func TestX(t *testing.T)`; a subtest counts as its `TestX`) by the line of its `func`",
+        "ts": "(an `it(…)` or `test(…)` call; an `it.each(…)` counts once) by the line of that call",
+        "python": ("(a `def test_…` function, or a `test_…` method of a `Test…` class; a "
+                   "parametrized test counts once) by the line of its `def`"),
+        "java": ("(a `@Test` method, or `@ParameterizedTest` and the like; one in a `@Nested` "
+                 "class too) by the line of its name"),
+        "kotlin": ("(a `@Test` function, or `@ParameterizedTest` and the like; one in a nested "
+                   "class too) by the line of its `fun`"),
+        "csharp": ("(a `[Fact]` or `[Theory]` method; a theory counts once) by the line of its "
+                   "name"),
+        "php": ("(a PHPUnit `test…` method or one marked `#[Test]`; a test with a data provider "
+                "counts once; a test a base class defines counts once, at its line there) by the "
+                "line of its name"),
+        "ruby": ("(a minitest `def test_…` method; a test a base class or module defines counts "
+                 "once, at its line there) by the line of its `def`"),
+        "c": "(a `void test_…(void)` function that a munit suite lists) by the line of its name",
+        "cpp": ("(a googletest `TEST`, `TEST_F` or `TEST_P` macro; a parameterized test counts "
+                "once) by the line of that macro"),
+        "zig": "(a `test \"…\" { … }` block, or an unnamed `test { … }`) by the line of its `test`",
+    }[key.get("lang", "rust")]
+    return (f"I plan to change the function `{key['name']}` defined at `{key['where']}`. Which "
+            f"unit tests under {where} run it, directly or through other functions? List each "
+            f"test function {kinds}. Do not run the tests, edit files or build the project. "
+            f"{FORMAT_LIST}")
+
+
+def generate_tests(keys: list[str] | None = None, per: int = 8, half: str = "all",
+                   repos: list[str] | None = None, max_tests: int = 0, sessions: int = 1) -> None:
     """Add (or replace) the `tests` sessions ("find the tests for a change") from
-    tasks/tests_keys.json (tests_keys.py: a test run, not any arm's tool)."""
+    tasks/tests_keys.json (tests_keys.py: a test run, not any arm's tool), or from the
+    multi-language keys (`--keys tasks/ml_tests_keys.json`, ml_keys.py): the first `per`
+    probes of each repo with tests, of one `half` (score_ml_at.half). `repos` limits the
+    repos; `max_tests` > 0 drops probes with more key tests (an agent cannot list 784
+    tests: hono's `dispatch`); `sessions` > 1 adds `-2`, `-3` … with the next probes."""
     data = json.loads(SESSIONS_JSON.read_text())
-    keyed = json.loads((HERE / "tasks" / "tests_keys.json").read_text())["sessions"]
     new = []
-    for s in keyed:
-        scope = SCOPES[s["repo"]]
-        steps = [{
-            "kind": "tests",
-            "prompt": f"I plan to change the function `{st['key']['name']}` defined at "
-                      f"`{st['key']['where']}`. Which unit tests under `{scope}/` run it, directly "
-                      f"or through other functions? List each test function (`#[test]`, "
-                      f"`#[tokio::test]` and the like) by the line of its `fn`. Do not run the "
-                      f"tests, edit files or build the project. {FORMAT_LIST}",
-            "expected": st["key"]["tests"], "key": st["key"],
-        } for st in s["steps"]]
-        new.append({"id": s["id"], "repo": s["repo"], "kind": "tests", "steps": steps})
+    if not keys:
+        keyed = json.loads((HERE / "tasks" / "tests_keys.json").read_text())["sessions"]
+        for s in keyed:
+            scope = SCOPES[s["repo"]]
+            steps = [{"kind": "tests", "prompt": tests_prompt(st["key"], scope),
+                      "expected": st["key"]["tests"], "key": st["key"]} for st in s["steps"]]
+            new.append({"id": s["id"], "repo": s["repo"], "kind": "tests", "steps": steps})
+    for path in keys or []:
+        from score_ml_at import half as half_of
+        by_repo: dict[str, list[dict]] = collections.defaultdict(list)
+        for k in json.loads(Path(path).read_text())["probes"]:
+            if (k.get("tests") and k["repo"] in SCOPES and (half == "all" or half_of(k["where"]) == half)
+                    and (not repos or k["repo"] in repos)
+                    and (max_tests <= 0 or len(k["tests"]) <= max_tests)):
+                by_repo[k["repo"]].append(k)
+        for repo, ks in by_repo.items():
+            for i in range(sessions):
+                part = ks[i * per:(i + 1) * per]
+                if not part:
+                    break
+                steps = [{"kind": "tests", "prompt": tests_prompt(k, SCOPES[repo]),
+                          "expected": k["tests"], "key": k} for k in part]
+                sid = f"{repo}-session-tests" + (f"-{i + 1}" if i else "")
+                new.append({"id": sid, "repo": repo, "kind": "tests", "steps": steps})
     ids = {s["id"] for s in new}
     data["sessions"] = [s for s in data["sessions"] if s["id"] not in ids] + new
     SESSIONS_JSON.write_text(json.dumps(data, indent=1) + "\n")
@@ -534,7 +590,36 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
     compiled (`cfg(loom)`, Windows) never run, so they count neither way."""
     import compiler_keys as ck
     want = set(step["expected"])
-    compiled = ck.compiled_files(repo, ck.KEYS_WORK / repo)
+    go = step.get("key", {}).get("lang") == "go"
+    if step.get("key", {}).get("lang") == "ts":
+        return grade_ts_tests(want, ans, tree)
+    if step.get("key", {}).get("lang") == "python":
+        return grade_py_tests(want, ans, tree)
+    if step.get("key", {}).get("lang") == "ruby":
+        return grade_py_tests(want, ans, tree, RB_DEF)
+    if step.get("key", {}).get("lang") == "c":
+        return grade_py_tests(want, ans, tree, C_DEF)
+    if step.get("key", {}).get("lang") == "cpp":
+        return grade_cpp_tests(want, ans, tree)
+    if step.get("key", {}).get("lang") == "zig":
+        return grade_cpp_tests(want, ans, tree, ZIG_TEST, ())
+    if step.get("key", {}).get("lang") == "java":
+        return grade_java_tests(want, ans, tree)
+    if step.get("key", {}).get("lang") == "kotlin":
+        return grade_java_tests(want, ans, tree, KOTLIN_FUN, KOTLIN_CLASS)
+    if step.get("key", {}).get("lang") == "csharp":
+        return grade_java_tests(want, ans, tree, CS_METHOD, CS_CLASS, "[")
+    if step.get("key", {}).get("lang") == "php":
+        return grade_java_tests(want, ans, tree, PHP_METHOD, PHP_CLASS, "#[")
+    if go:
+        # Files the default Go build ignores (`//go:build tcell`) never run.
+        from score_ml_at import go_ignored
+        ignored = go_ignored(runner.CORPUS_REPOS[repo])
+        compiled = {p for p in (a.rsplit(":", 1)[0] for a in (ans if isinstance(ans, list) else []))
+                    if p not in ignored} | {w.rsplit(":", 1)[0] for w in want}
+    else:
+        compiled = ck.compiled_files(repo, ck.KEYS_WORK / repo)
+    test_def = re.compile(r"^func\s+Test\w*\s*\(" if go else r"\bfn\s+\w+")
     got = set()
     for a in ans if isinstance(ans, list) else []:
         loc = norm_loc(a)
@@ -549,12 +634,235 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
             got.add(loc)
             continue
         n = int(line)
-        # The `fn` at or within 6 lines below an attribute line.
+        # The `fn` at or within 6 lines below an attribute line; in Go, a line inside
+        # a test counts as its `func TestX` (a subtest is its top-level test).
+        if go:
+            top = next((k for k in range(min(n, len(lines)), 0, -1) if lines[k - 1].startswith("func ")), None)
+            if top and test_def.search(lines[top - 1]):
+                n = top
         for k in range(n, min(n + 7, len(lines) + 1)):
-            if re.search(r"\bfn\s+\w+", lines[k - 1]):
+            if test_def.search(lines[k - 1]):
                 n = k
                 break
         got.add(f"{path}:{n}")
+    if not want and not got:
+        return 1.0
+    tp = len(want & got)
+    return 0.0 if tp == 0 else 2 * tp / (len(got) + len(want))
+
+
+PY_DEF = re.compile(r"^(\s*)(?:async\s+)?def\s+(\w+)")
+# Ruby: `def test_x`, `def self.x`; minitest has no decorators (an `@` line is an ivar).
+RB_DEF = re.compile(r"^(\s*)def\s+(?:self\.)?([\w?!]+)")
+# A C test: `void test_x(void) {` at column 0; its body is indented.
+C_DEF = re.compile(r"^(\s*)(?:static\s+)?void\s+(test_\w+)\s*\(")
+
+
+CPP_TEST = re.compile(r"^(TEST|TEST_F|TEST_P|TYPED_TEST|TYPED_TEST_P)\s*\(")
+# A Zig test: `test "name" {` or `test {` (zig fmt puts a top-level one at column 0).
+ZIG_TEST = re.compile(r"^\s*test\b\s*(\"|\{|\w)")
+
+
+def grade_cpp_tests(want: set[str], ans, tree: Path, test_re: re.Pattern = CPP_TEST,
+                    unbuilt: tuple | None = None) -> float:
+    """F1 for a C++ tests question. A test is its gtest macro line (`TEST_F(DBTest, Get)
+    {`, the line `TestInfo::line()` names). A line inside a test's body counts as that
+    test. Files the key's build does not compile (`CPP_UNBUILT`: `issues/`,
+    `fault_injection_test.cc` …) never run, so they count neither way. Zig (`test_re`
+    ZIG_TEST, no unbuilt files) is read the same way: a test is its `test` line."""
+    from score_ml_at import CPP_UNBUILT
+    if unbuilt is None:
+        unbuilt = CPP_UNBUILT
+    files: dict[str, list[str]] = {}
+    got = set()
+    for a in ans if isinstance(ans, list) else []:
+        loc = norm_loc(a)
+        if ":" not in loc:
+            continue
+        path, line = loc.rsplit(":", 1)
+        if unbuilt and path.startswith(unbuilt):
+            continue
+        if path not in files:
+            try:
+                files[path] = (tree / path).read_text(errors="replace").split("\n")
+            except OSError:
+                files[path] = []
+        lines, n = files[path], int(line)
+        if f"{path}:{n}" in want or not lines or not 0 < n <= len(lines):
+            got.add(f"{path}:{n}")
+            continue
+        # Up to the macro; a `}` in column 0 above the line closes another body first.
+        for k in range(n, 0, -1):
+            t = lines[k - 1]
+            if test_re.match(t):
+                n = k
+                break
+            if k < n and t.startswith("}"):
+                break
+        got.add(f"{path}:{n}")
+    if not want and not got:
+        return 1.0
+    tp = len(want & got)
+    return 0.0 if tp == 0 else 2 * tp / (len(got) + len(want))
+
+
+def grade_py_tests(want: set[str], ans, tree: Path, def_re: re.Pattern = PY_DEF) -> float:
+    """F1 for a Python tests question. A test is its `def test_…` line (a method of a
+    `Test…` class too). An answered decorator line counts as the `def` below it; a line
+    inside a test (in a function nested in it too) counts as that test. Ruby (`def_re`
+    RB_DEF) is read the same way: its code is indented by block."""
+    files: dict[str, list[str]] = {}
+    got = set()
+    indent = lambda s: len(s) - len(s.lstrip())
+    for a in ans if isinstance(ans, list) else []:
+        loc = norm_loc(a)
+        if ":" not in loc:
+            continue
+        path, line = loc.rsplit(":", 1)
+        if path not in files:
+            try:
+                files[path] = (tree / path).read_text(errors="replace").split("\n")
+            except OSError:
+                files[path] = []
+        lines, n = files[path], int(line)
+        if f"{path}:{n}" in want or not lines or not 0 < n <= len(lines):
+            got.add(f"{path}:{n}")
+            continue
+        if def_re is PY_DEF and lines[n - 1].lstrip().startswith("@"):
+            n = next((k for k in range(n, min(n + 12, len(lines) + 1)) if PY_DEF.match(lines[k - 1])), n)
+        # The outermost enclosing `def test…`: up through defs of smaller indent (a
+        # function nested in a test is part of it, `def test_callback` too).
+        found, lim = None, indent(lines[n - 1]) + 1
+        # A Ruby `end` closes the block at its own indent: start the walk above it.
+        top = n - 1 if def_re is RB_DEF and lines[n - 1].strip() == "end" else n
+        for k in range(top, 0, -1):
+            t = lines[k - 1]
+            if not t.strip():
+                continue
+            ind = indent(t)
+            if ind >= lim:
+                continue
+            m = def_re.match(t)
+            if m and m.group(2).startswith("test"):
+                found = k
+            lim = ind
+            if ind == 0:
+                break
+        got.add(f"{path}:{found or n}")
+    if not want and not got:
+        return 1.0
+    tp = len(want & got)
+    return 0.0 if tp == 0 else 2 * tp / (len(got) + len(want))
+
+
+# A Java method header: annotations, modifiers, type parameters, a return type, the name.
+JAVA_METHOD = re.compile(
+    r"^\s*(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:public|protected|private|static|final|synchronized|"
+    r"abstract|default)\s+)*(?:<[^>]+>\s+)?[\w<>\[\],.?]+(?:<[^>]*>)?(?:\[\])*\s+(\w+)\s*\(")
+JAVA_NOT_TYPE = re.compile(r"^\s*(return|new|else|throw|case|yield)\b")
+JAVA_CLASS = re.compile(r"^\s*(?:[\w@]+\s+)*(?:class|interface|enum|record)\s")
+# Kotlin: a `fun` line (annotations, modifiers, type parameters, a receiver, a
+# backticked name); a class, object or interface header.
+KOTLIN_FUN = re.compile(
+    r"^\s*(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:public|protected|private|internal|override|open|"
+    r"suspend|inline|final|abstract)\s+)*fun\s+(?:<[^>]+>\s+)?(?:[\w.<>?]+\.)?(?:\w+|`[^`]+`)\s*\(")
+KOTLIN_CLASS = re.compile(
+    r"^\s*(?:[\w@]+\s+)*(?:class|interface|object)\s|^\s*companion\s+object\b")
+
+
+# C#: a method header (attributes, modifiers, a return type, the name, type parameters);
+# a class, struct, interface or record header. `await f(` is a statement, not a header.
+CS_METHOD = re.compile(
+    r"^\s*(?:\[[^\]]*\]\s*)*(?:(?:public|protected|private|internal|static|async|virtual|override|"
+    r"sealed|unsafe|new|extern|partial)\s+)*[\w<>\[\],.?]+\s+(\w+)\s*(?:<[^>]*>)?\s*\(")
+CS_NOT_TYPE = re.compile(r"^\s*(return|new|else|throw|case|yield|await|using|var|foreach|if|while|lock)\b")
+CS_CLASS = re.compile(r"^\s*(?:\[[^\]]*\]\s*)*(?:[\w]+\s+)*(?:class|interface|struct|record)\s")
+# PHP: a named `function` (attributes, modifiers); a class, interface, trait or enum
+# header. A closure (`function (`, `fn (`) is not a header.
+PHP_METHOD = re.compile(
+    r"^\s*(?:#\[[^\]]*\]\s*)*(?:(?:public|protected|private|static|final|abstract)\s+)*function\s+&?(\w+)\s*\(")
+PHP_CLASS = re.compile(r"^\s*(?:(?:final|abstract|readonly)\s+)*(?:class|interface|trait|enum)\s")
+
+
+def grade_java_tests(want: set[str], ans, tree: Path, method: re.Pattern = JAVA_METHOD,
+                     cls: re.Pattern = JAVA_CLASS, anno: str = "@") -> float:
+    """F1 for a Java (or, with Kotlin's `method` and `cls`, Kotlin; with C#'s and `[`,
+    C#; with PHP's and `#[`, PHP) tests question. A test is the line of its method's name. An answered annotation
+    (attribute) line counts as the method below it; a line inside a method (in a lambda
+    or a local class in it too) counts as the outermost method around it."""
+    files: dict[str, list[str]] = {}
+    got = set()
+    indent = lambda s: len(s.expandtabs(4)) - len(s.expandtabs(4).lstrip())
+    header = lambda t: bool(method.match(t)) and not JAVA_NOT_TYPE.match(t) and not (
+        anno == "[" and CS_NOT_TYPE.match(t))
+    for a in ans if isinstance(ans, list) else []:
+        loc = norm_loc(a)
+        if ":" not in loc:
+            continue
+        path, line = loc.rsplit(":", 1)
+        if path not in files:
+            try:
+                files[path] = (tree / path).read_text(errors="replace").split("\n")
+            except OSError:
+                files[path] = []
+        lines, n = files[path], int(line)
+        if f"{path}:{n}" in want or not lines or not 0 < n <= len(lines):
+            got.add(f"{path}:{n}")
+            continue
+        t = lines[n - 1]
+        if t.lstrip().startswith(anno) and not header(t):
+            n = next((k for k in range(n + 1, min(n + 8, len(lines) + 1)) if header(lines[k - 1])), n)
+        elif not header(t):
+            # The outermost method header above at a smaller indent, below the class.
+            found, lim = None, indent(t)
+            for k in range(n - 1, 0, -1):
+                u = lines[k - 1]
+                if not u.strip() or indent(u) >= lim:
+                    continue
+                lim = indent(u)
+                if header(u):
+                    found = k
+                if cls.match(u):
+                    break
+            n = found or n
+        got.add(f"{path}:{n}")
+    if not want and not got:
+        return 1.0
+    tp = len(want & got)
+    return 0.0 if tp == 0 else 2 * tp / (len(got) + len(want))
+
+
+def grade_ts_tests(want: set[str], ans, tree: Path) -> float:
+    """F1 for a TypeScript tests question. A test is its `it(…)` / `test(…)` call, at
+    the line where its last call's arguments open (vitest's line: `it.each(t)` is on
+    its `)("x", fn)` line). An answered line inside a test, or on the first line of its
+    call, counts as that test."""
+    files: dict[str, list[str]] = {}
+    got = set()
+    for a in ans if isinstance(ans, list) else []:
+        loc = norm_loc(a)
+        if ":" not in loc:
+            continue
+        path, line = loc.rsplit(":", 1)
+        if path not in files:
+            try:
+                files[path] = (tree / path).read_text(errors="replace").split("\n")
+            except OSError:
+                files[path] = []
+        lines, n = files[path], int(line)
+        if f"{path}:{n}" in want or not lines:
+            got.add(f"{path}:{n}")
+            continue
+        # The test call at or above the line (tests do not nest).
+        k = next((k for k in range(min(n, len(lines)), max(0, n - 400), -1)
+                  if TS_TEST_START.match(lines[k - 1])), None)
+        if k is None:
+            got.add(f"{path}:{n}")
+            continue
+        # Its key line: the first key line from the call's start, before the next test.
+        hit = next((j for j in range(k, min(k + 16, len(lines) + 1))
+                    if f"{path}:{j}" in want and not (j > k and TS_TEST_START.match(lines[j - 1]))), None)
+        got.add(f"{path}:{hit or k}")
     if not want and not got:
         return 1.0
     tp = len(want & got)
@@ -699,6 +1007,8 @@ def arm_env(cfg: dict, rfx: Path) -> dict:
     """The agent's environment. A CLI arm (S) gets the target rfx first on PATH, so
     its Bash calls run the build under test, not an installed release."""
     env = dict(os.environ)
+    for d in cfg.get("path_prepend", []):
+        env["PATH"] = f"{d}{os.pathsep}{env.get('PATH', '')}"
     if cfg.get("cli_rfx"):
         env["PATH"] = f"{rfx.parent}{os.pathsep}{env.get('PATH', '')}"
     return env
@@ -932,7 +1242,13 @@ def main() -> None:
     sub.add_parser("generate")
     g = sub.add_parser("generate-compiled")
     g.add_argument("--repos", nargs="+", default=list(SCOPES))
-    sub.add_parser("generate-tests")
+    gt = sub.add_parser("generate-tests")
+    gt.add_argument("--keys", nargs="*", help="multi-language keys (ml_keys.py tests)")
+    gt.add_argument("--per", type=int, default=8)
+    gt.add_argument("--half", default="all", choices=["tune", "held", "all"])
+    gt.add_argument("--repos", nargs="*", default=[])
+    gt.add_argument("--max-tests", type=int, default=0)
+    gt.add_argument("--sessions", type=int, default=1)
     w = sub.add_parser("generate-impact-wide")
     w.add_argument("--repos", nargs="+", default=list(SCOPES))
     w.add_argument("--n", type=int, default=8)
@@ -951,7 +1267,7 @@ def main() -> None:
     s = sub.add_parser("score")
     s.add_argument("--results", default=str(runner.RESULTS_DIR))
     args = p.parse_args()
-    {"generate": lambda: generate(), "generate-compiled": lambda: generate_compiled(args.repos), "generate-tests": generate_tests,
+    {"generate": lambda: generate(), "generate-compiled": lambda: generate_compiled(args.repos), "generate-tests": lambda: generate_tests(args.keys, args.per, args.half, args.repos or None, args.max_tests, args.sessions),
      "generate-impact-wide": lambda: generate_impact_wide(args.repos, args.n, args.skip, args.keys), "run": lambda: run(args), "score": lambda: score(args)}[args.cmd]()
 
 

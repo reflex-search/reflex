@@ -1,0 +1,10 @@
+#!/bin/sh
+# Bench arm L on Kotlin: JetBrains kotlin-lsp 271.2085.0 (/scratch/cache/kotlin-lsp, the
+# standalone Linux archive), on stdio. A per-tree system path and a private user.home, so
+# nothing is written under ~; Gradle reads the cache ml_keys.py filled (/scratch/cache/gradle).
+d=/scratch/cache/kotlin-lsp-data/$(pwd | sha1sum | cut -c1-16)
+mkdir -p "$d" /scratch/cache/kotlin-lsp-home
+GRADLE_USER_HOME=/scratch/cache/gradle; export GRADLE_USER_HOME
+JAVA_HOME=/scratch/cache/jdk21; export JAVA_HOME
+IJ_JAVA_OPTIONS="-Duser.home=/scratch/cache/kotlin-lsp-home"; export IJ_JAVA_OPTIONS
+exec /scratch/cache/kotlin-lsp/kotlin-server-271.2085.0/bin/intellij-server --stdio --eula --system-path="$d" "$@"

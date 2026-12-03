@@ -1,0 +1,15 @@
+{
+  "name": "lsp-php",
+  "version": "1.0.0",
+  "description": "Bench arm L on PHP: intelephense 1.18.5 for Claude Code's LSP tool (the official php-lsp plugin's server entry, loaded with --plugin-dir next to the other lsp-* plugins). The runner puts /scratch/cache/npm-php/bin on PATH (npm install -g --prefix /scratch/cache/npm-php intelephense@1.18.5).",
+  "lspServers": {
+    "intelephense": {
+      "command": "intelephense",
+      "args": ["--stdio"],
+      "extensionToLanguage": {
+        ".php": "php"
+      },
+      "startupTimeout": 120000
+    }
+  }
+}
