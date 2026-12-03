@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-02
+
 ### Added
 
 - **`rfx mcp` and `rfx serve` say at startup which version wrote the index.** One stderr
