@@ -180,7 +180,7 @@ uses most:
 | Tool | Use it for |
 |------|------------|
 | `search_code` | Every occurrence of a name, with previews. `symbols: true` for definitions only. `regex: true` for regular expressions, and patterns with `->`, `::`, `(`, `[`. `mode: "count"` for how many matches, in how many files. |
-| `find_references` | Every line where a name is used in code, plus its definition, in one call. Skips lines where it is only in a comment or string (whole-file scan). Code files only. |
+| `find_references` | Every line where a name is used in code, plus its definition, in one call. Skips lines where it is only in a comment or string (whole-file scan). Code files only. With `at: "path:line"`, only the uses of the function defined there; add `tests: true` for the tests that run it. See [Callers and tests](#callers-and-tests). |
 | `list_locations` | Every matching line for a pattern, grouped by file (`{path: [line, ...]}`), without previews. A line with two matches appears once, like `grep -n`. |
 | `get_dependencies` | What a file imports. `reverse: true` for the files that import it; `depth: N` to follow imports N levels. |
 | `analyze` | Import-graph analysis: `kind` = `summary`, `hotspots`, `circular`, `unused` or `islands`. |
@@ -242,6 +242,31 @@ A pattern with brackets, such as `unwrap()`, is escaped and run as a regex
 automatically. The response says so in `warnings`. When a whole-identifier search
 finds nothing but substring matches exist, the response carries a `hint` with the
 substring count.
+
+### Callers and tests
+
+Every `find_references` row names its caller: `in` (the function) and `in_line` (the
+line of its name). A row inside a test function also carries `in_test`. Two more
+arguments narrow the answer. They are left out of the listed schema to keep it small.
+
+```json
+{ "pattern": "build", "at": "src/builder.rs:120" }
+{ "pattern": "build", "at": "src/builder.rs:120", "tests": true }
+{ "pattern": "Builder", "tests": true }
+```
+
+- `at: "path:line"` keeps only the uses of the function defined at that line, when other
+  items share its name. `left_out` lists the other lines. When several functions share
+  the name and `at` is missing, the answer lists them in `definitions`, and `hint` names
+  `at`.
+- `at` with `tests: true` walks the callers up to the test functions. `walk_tests`
+  groups the tests by the function they call, with each chain of calls and each call's
+  guard. Past 50 tests, it marks the `likely` ones and says to check the list before
+  using it.
+- `tests: true` without `at` keeps only the rows inside test functions.
+
+`at` works in Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C,
+C++ and Zig. The CLI is `rfx refs X --at path:line --tests`.
 
 ---
 
