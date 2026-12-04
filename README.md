@@ -4,6 +4,8 @@
 
 Reflex is a local-first, full-text code search engine. Use it from the command line, pipe it into scripts, or connect it to AI coding assistants (Claude Code, Cursor, and any MCP-compatible tool) for instant symbol lookup, dependency analysis, and codebase exploration — fully offline, fully deterministic, no cloud required.
 
+Beyond text search, `rfx refs X --at FILE:LINE` keeps only the uses of one definition when other items share its name, and `--tests` lists the tests that run it, in 13 languages ([measured](#measured-efficiency-ab-vs-built-in-ai-search)).
+
 [![CI](https://github.com/reflex-search/reflex/actions/workflows/ci.yml/badge.svg)](https://github.com/reflex-search/reflex/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)]()
 [![MCP Quickstart](https://img.shields.io/badge/MCP-quickstart-blue)](docs/ai-agent-integration.md)
@@ -36,6 +38,12 @@ rfx query "extract_symbols"
 
 # Symbol definitions only
 rfx query "CacheManager" --symbols
+
+# Every use in code, not in comments or strings
+rfx refs "extract_symbols"
+
+# The tests that run the extract_symbols defined at that line
+rfx refs "extract_symbols" --at src/parsers/rust.rs:67 --tests
 
 # JSON output for scripting
 rfx query "TODO" --json --limit 20
@@ -97,33 +105,36 @@ Your AI assistant can now call `search_code`, `find_references`, `get_dependenci
 ### Measured efficiency (A/B vs. built-in AI search)
 
 The A/B harness in [`benches/efficacy/`](benches/efficacy/) runs Claude Code on the same
-code-search tasks with Reflex (via MCP) and with its built-in Grep/Glob, paired per task,
-on pinned checkouts of Reflex, ripgrep and tokio. Measured on Reflex 2.0.3, 2026-09-28,
-8 trials per task and arm. Ratios are Reflex ÷ built-in, so **> 1.0 means Reflex costs more**.
+code-search questions with Reflex and with only its built-in Grep/Glob, paired per
+question, on pinned checkouts of open-source projects. Ratios are Reflex ÷ built-in, so
+**< 1.0 means Reflex costs less**; cost is API-equivalent. Newest results first.
 
-| Tasks | Model | Tokens (95% CI) | Cost | Turns (median) | Accuracy |
-|---|---|---|---|---|---|
-| 9 find-all-usages | Opus 5.5 | **1.66** [1.05, 1.69] | 1.27× | 2 → 3 | equal (both near-perfect) |
-| 9 find-all-usages | Sonnet 5 | **1.65** [1.06, 2.25] | 2.07× | 2 → 4 | Reflex more complete on 6 of 9 tasks |
-| 13 comprehension / cross-module | Opus 5.5 | **1.26** [1.07, 1.30] | 1.10× | 6 → 6 (B more in 55 of 104 pairs, fewer in 27) | equal recall |
+**Which tests run a function, in 12 languages (2.4.0 development builds, measured up to
+2026-12-01, Sonnet 5.5, held-out questions, 6 trials per arm).** The Reflex arm has the
+`reflex` plugin and calls `rfx refs X --at FILE:LINE --tests`. Answer keys come from real
+test runs: a marker at the start of the function records which tests reach it. Accuracy
+is F1 against those keys.
 
-**What drives the cost.** It is round-trips, not payload. Claude Code defers MCP tool
-schemas, so the first Reflex call costs an extra ToolSearch turn; Sonnet 5 also added
-`check_index_status` calls. Trials where the agent ignored Reflex cost the same as the
-control (1.04–1.07×); trials that used it cost 1.55–1.68×. Columnar results already save
-about 20% of bytes per call, which the extra turns outweigh.
+| Language | Project | Cost | Accuracy, Reflex | Accuracy, built-in |
+|---|---|---|---|---|
+| Go | fzf, gin | **0.58×** | 0.998 | 0.995 |
+| Zig | zigimg | **0.66×** | 0.994 | 0.953 |
+| Rust | tokio, ripgrep | **0.68×** | 0.941 | 0.902 |
+| Java | jsoup | **0.83×** | 0.967 | 0.946 |
+| TypeScript | hono | **0.84×** | 0.964 | 0.955 |
+| C# | YamlDotNet | 0.86× | 0.946 | 0.948 |
+| Kotlin | kotlinpoet | 0.88× | 0.979 | 0.987 |
+| Python | click | 0.89× | 0.956 | 0.933 |
+| C | nghttp2 | 0.90× | 0.950 | 0.936 |
+| PHP | league/commonmark | 0.95× | 0.943 | 0.921 |
+| C++ | leveldb | 0.96× | 0.881 | 0.907 |
+| Ruby | Shopify/liquid | 1.03× | 0.955 | 0.883 |
 
-**The CLI route (2.3.1 + the `reflex` plugin, 2026-11-10, Sonnet 5.5, 1 trial per task
-and corpus, 12-question sessions).** Built-in Grep/Glob = 1.00:
-
-| Sessions | `reflex` plugin (CLI) | MCP server (`alwaysLoad`) | Accuracy |
-|---|---|---|---|
-| 12 find-every-occurrence / where-defined / how-many-files | 0.96× weighted tokens, 0.98× cost | 1.11×, 1.07× | 1.000 in every arm |
-| 12 every use in code, not in comments or strings | **0.82× weighted tokens, 0.80× cost** | 1.04×, 0.95× | 1.000 in every arm |
-
-The CLI route costs less than MCP on every session measured: its fixed text is a 1 KB
-hook, not 7.8 KB of schemas. Method and per-session numbers:
-`.context/AGENT_EDGE_RESEARCH.md`.
+Reflex cost less in 11 of 12 languages and was more accurate in 9. It gains least where
+input data, not the call graph, decides which tests reach a function (Markdown in
+commonmark, HTTP/2 frames in nghttp2, compaction in leveldb): the walk then lists more
+tests than run, and the agent checks them by hand. Per-language detail:
+`.context/MULTI_LANGUAGE_PLAN.md` ("Standing").
 
 **Workflow sessions (the `reflex` plugin with `rfx refs --at`, 2026-11-12 to 2026-11-14,
 tokio, 3 trials per arm).** Each session is 8 questions of one kind. Cost of Reflex ÷ built-in
@@ -138,9 +149,36 @@ Grep/Glob (API-equivalent cost); accuracy is F1 against compiler-checked or test
 Reflex wins most where grep returns many lines that name *other* items of the same name:
 `rfx refs X --at FILE:LINE` keeps only the uses of that one definition, so the agent does
 not open files to check each line. Sonnet 5.5 filters those lines in its head about as well,
-so impact is a tie there. The tests workflow is not a win: a caller walk finds the tests that
-*may* run a function; the question is which ones *do*. Method and per-trial numbers:
+so impact is a tie there. The tests row predates `--tests` (2026-11-16): agents followed the
+callers one `rfx refs` call at a time. The 12-language table above measures `--tests`.
+Method and per-trial numbers: `.context/AGENT_EDGE_RESEARCH.md`.
+
+**The CLI route (2.3.1 + the `reflex` plugin, 2026-11-10, Sonnet 5.5, 1 trial per task
+and corpus, 12-question sessions).** Built-in Grep/Glob = 1.00:
+
+| Sessions | `reflex` plugin (CLI) | MCP server (`alwaysLoad`) | Accuracy |
+|---|---|---|---|
+| 12 find-every-occurrence / where-defined / how-many-files | 0.96× weighted tokens, 0.98× cost | 1.11×, 1.07× | 1.000 in every arm |
+| 12 every use in code, not in comments or strings | **0.82× weighted tokens, 0.80× cost** | 1.04×, 0.95× | 1.000 in every arm |
+
+The CLI route costs less than MCP on every session measured: its fixed text is a 1 KB
+hook, not 7.8 KB of schemas. Method and per-session numbers:
 `.context/AGENT_EDGE_RESEARCH.md`.
+
+**The MCP server (2.0.3, 2026-09-28, 8 trials per task and arm, on Reflex, ripgrep and
+tokio).** Here **> 1.0 means Reflex costs more**:
+
+| Tasks | Model | Tokens (95% CI) | Cost | Turns (median) | Accuracy |
+|---|---|---|---|---|---|
+| 9 find-all-usages | Opus 5.5 | **1.66** [1.05, 1.69] | 1.27× | 2 → 3 | equal (both near-perfect) |
+| 9 find-all-usages | Sonnet 5 | **1.65** [1.06, 2.25] | 2.07× | 2 → 4 | Reflex more complete on 6 of 9 tasks |
+| 13 comprehension / cross-module | Opus 5.5 | **1.26** [1.07, 1.30] | 1.10× | 6 → 6 (B more in 55 of 104 pairs, fewer in 27) | equal recall |
+
+**What drives the cost.** It is round-trips, not payload. Claude Code defers MCP tool
+schemas, so the first Reflex call costs an extra ToolSearch turn; Sonnet 5 also added
+`check_index_status` calls. Trials where the agent ignored Reflex cost the same as the
+control (1.04–1.07×); trials that used it cost 1.55–1.68×. Columnar results already save
+about 20% of bytes per call, which the extra turns outweigh.
 
 **Honest reading (2.0.3, MCP).** Reflex does not save tokens over built-in search in these agent runs.
 Its value is capability: symbol-aware search, dependency analysis, `find_references` in one
@@ -176,9 +214,11 @@ When connected via MCP, your AI assistant gets these tools:
 |---|---|
 | `search_code` | Full-text or symbol search with line numbers and context; `regex: true` for regular expressions; `mode: "count"` for match and file counts only |
 | `list_locations` | Fast file+line discovery (minimal tokens) |
-| `find_references` | Symbol definition + all usage sites in a single call; the primary code-navigation tool for AI agents |
+| `find_references` | Symbol definition + all usage sites in a single call, each with its caller; the primary code-navigation tool for AI agents. `at: "path:line"` keeps only the uses of that one definition; add `tests: true` for the tests that run it (13 languages) |
 | `get_dependencies` | Imports of a file; `reverse: true` for the files that import it, `depth: N` to follow imports N levels |
 | `analyze` | Import-graph analysis: `kind` = `summary`, `hotspots`, `circular`, `unused` or `islands` |
+
+`at` and `tests` are left out of the listed schema to keep it small. When several functions share a name, the `find_references` answer lists them in `definitions`, and its `hint` names `at`.
 
 Four more tools are not listed by default, because every listed tool costs tokens on every agent turn:
 
@@ -225,6 +265,15 @@ rfx locations "extract_symbols"            # --preview adds the line text
 
 # Definition + every use in code, not in comments or strings (the MCP find_references)
 rfx refs "extract_symbols"                 # --count, --json
+
+# Only the uses of the `run` defined at that line (other items called `run` are left out)
+rfx refs "run" --at src/a.rs:3
+
+# The tests that run it: its callers walked up to the tests, with each call's condition
+rfx refs "run" --at src/a.rs:3 --tests
+
+# Only the uses inside test functions
+rfx refs "builder" --tests
 
 # Symbol definitions only (faster, uses tree-sitter)
 rfx query "extract_symbols" --symbols
@@ -353,6 +402,8 @@ Full symbol extraction (functions, classes, methods, types, etc.) for 15 languag
 **Systems:** Rust, C, C++, Zig  
 **Backend:** Python, Go, Java, C#, PHP, Ruby, Kotlin  
 **Frontend:** TypeScript, JavaScript, Vue, Svelte
+
+`rfx refs --at` and the tests walk (`--at FILE:LINE --tests`) work in Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C, C++ and Zig. Each use names its caller (`[in f]`) in every language with a grammar except Swift, Vue and Svelte.
 
 > **Swift** symbols are temporarily disabled (tree-sitter-swift 0.7.x grammar incompatibility). `--lang swift` selects Swift files for full-text search; a `--symbols` or `--kind` search on Swift finds nothing and prints a warning that says why. Swift imports are read from the text and resolve to the targets of `Package.swift`.
 

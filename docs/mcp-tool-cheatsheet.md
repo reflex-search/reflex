@@ -50,6 +50,32 @@
 
 ---
 
+### "I want to know what calls a function, or which tests run it"
+
+| Goal | Tool | Why |
+|------|------|-----|
+| Every use in code, with its caller | `find_references` | Skips comments and strings; each row carries `in` (its caller) and `in_line`; a row inside a test carries `in_test` |
+| Uses of one definition when other items share its name | `find_references` with `at: "path:line"` | Keeps only the uses of the definition at that line; `left_out` lists the other same-name lines |
+| Which tests run one function | `find_references` with `at` and `tests: true` | Walks the callers up to the tests: `walk_tests` groups the tests by the function they call, with each chain and each call's guard |
+| Uses inside test functions only | `find_references` with `tests: true` | Keeps the rows whose caller is a test; `not_in_tests` counts the rest |
+
+```
+"Who calls the build in src/builder.rs, and not the other build functions?"
+  → find_references(pattern: "build", at: "src/builder.rs:120")
+
+"Which tests run that build?"
+  → find_references(pattern: "build", at: "src/builder.rs:120", tests: true)
+```
+
+`at` works in Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C,
+C++ and Zig. `at` and `tests` are left out of the listed schema to keep it small; when
+several functions share the name, the answer lists them in `definitions`, and its `hint`
+names `at`. The walk leaves out tests that never turn on a setting that every path needs
+(`unset`; Rust only). Past 50 tests it marks the `likely` ones and says to check the list
+before using it. CLI: `rfx refs X --at path:line --tests`.
+
+---
+
 ### "I want to understand a FILE"
 
 | Goal | Tool | Why |
@@ -123,7 +149,7 @@ and builds it when there is none; after an edit, a checkout or a rebase, just se
 | `search_code` with `mode: "count"` | ⚡ Cheap | `{count, files, pattern}` | `pattern` |
 | `search_code` | 🟡 Medium | Full results with previews | `pattern` |
 | `search_code` with `regex: true` | 🟡 Medium | Full results with previews | `pattern` |
-| `find_references` | 🟡 Medium | Definition + every usage | `pattern` |
+| `find_references` | 🟡 Medium | Definition + every usage, each with its caller; with `at`, one definition's uses; with `at` + `tests: true`, the tests that run it | `pattern` |
 | `gather_context` | 🟡 Medium | Project structure summary | — |
 | `get_dependencies` | 🟡 Medium | Imports of one file; with `reverse: true`, files importing it; with `depth: N`, `[{path, depth}]` | `path` |
 | `analyze` | 🟡 Medium | `summary` counts, `hotspots`, `circular` cycles, `unused` files or `islands` | `kind` |
@@ -283,18 +309,25 @@ which avoids repeating JSON keys per match. The flat rows still repeat `path` an
 
 ### Reflex vs built-in grep/glob (measured)
 
-Measured on Reflex 2.0.3, 2026-09-28 (full report: `.context/EFFICACY-2.0.3.md`). Reflex
-costs more tokens than built-in Grep/Glob: 1.66× on 9 find-all-usages tasks (Opus 5.5 and
-Sonnet 5 alike) and 1.26× on 13 comprehension tasks (Opus 5.5). The cost is round-trips:
-the first Reflex call needs a ToolSearch turn to load the deferred schemas, and a
-`check_index_status` call before searching adds another. Since auto-update (unreleased)
-every tool updates the index before it answers and the descriptions no longer ask for the
-status check; the A/B has not been re-run yet.
+Newest first. Cost is API-equivalent, Reflex ÷ built-in Grep/Glob. Tables:
+[README](../README.md#measured-efficiency-ab-vs-built-in-ai-search).
+
+- **Which tests run a function (2.4.0, Sonnet 5.5, 12 languages):** with the `reflex`
+  plugin, 0.58–0.96× the cost in 11 languages (Ruby 1.03×), and more accurate in 9.
+- **The CLI route (2.3.1, 2026-11-10, Sonnet 5.5):** plain searches 0.98× the cost;
+  "every use in code, not in comments or strings" 0.80×. The MCP server: 1.07× and 0.95×.
+- **2.0.3 (2026-09-28, MCP; full report `.context/EFFICACY-2.0.3.md`):** 1.66× the
+  tokens on 9 find-all-usages tasks and 1.26× on 13 comprehension tasks. The cost was
+  round-trips: a ToolSearch turn for the deferred schemas and a `check_index_status`
+  call. Auto-update (2.1.0) removed the status call; `alwaysLoad` removes the ToolSearch
+  turn.
 
 **When to prefer Reflex over built-in grep/glob** (capabilities, not measured savings):
 - Symbol-aware search (`symbols: true`, `kind: "function"`) — unavailable in grep/glob
 - Dependency analysis (`get_dependencies`, with `reverse` / `depth`, and `analyze`)
 - Definition plus every usage in one call (`find_references`)
+- The uses of one definition among same-name items, and the tests that run it
+  (`find_references` with `at`, `tests: true`)
 - Exact counts without loading content (`mode: "count"`)
 
 ### structuredContent: evaluated and rejected
