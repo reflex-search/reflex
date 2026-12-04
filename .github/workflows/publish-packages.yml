@@ -9,7 +9,9 @@ name: Publish Packages
 #   need the Release artifacts.
 # * npm needs the `*-npm-package.tar.gz` asset from the GitHub release, so
 #   it runs after Release completes (`workflow_run`), on `release`, or on
-#   `workflow_dispatch`. It is skipped on the tag push.
+#   `workflow_dispatch`. It is skipped on the tag push. Release also runs on
+#   every pull request; those runs fire `workflow_run` too, and must not
+#   publish, so the npm job checks that Release ran for a push (a tag).
 #
 # Note: the GitHub release is created by the Release workflow with
 # GITHUB_TOKEN, so the `release` event usually does not fire; it is kept as
@@ -83,7 +85,9 @@ jobs:
     runs-on: ubuntu-latest
     if: |
       (github.event_name == 'release' && !github.event.release.prerelease) ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push') ||
       github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
@@ -99,9 +103,11 @@ jobs:
             TAG="${{ github.event.release.tag_name }}"
           fi
 
-          # Skip prerelease tags (e.g. v1.5.1-beta.1)
+          # Skip prerelease tags (e.g. v1.5.1-beta.1). Every later step checks
+          # `skip`: an empty tag makes `gh release download` fetch the latest release.
           if [[ "$TAG" =~ -[a-zA-Z] ]]; then
             echo "Skipping prerelease tag: $TAG"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -114,6 +120,7 @@ jobs:
           echo "Using release tag: ${TAG}"
 
       - name: Download npm package from release
+        if: steps.get_tag.outputs.skip != 'true'
         run: |
           # List available releases for debugging
           echo "Available releases:"
@@ -128,18 +135,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
+        if: steps.get_tag.outputs.skip != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Upgrade npm for Trusted Publishing
+        if: steps.get_tag.outputs.skip != 'true'
         run: npm install -g npm@latest
 
       - name: Verify npm version
+        if: steps.get_tag.outputs.skip != 'true'
         run: npm --version
 
       - name: Publish to NPM
+        if: steps.get_tag.outputs.skip != 'true'
         run: |
           cd npm-packages
           for tarball in *-npm-package.tar.gz; do
