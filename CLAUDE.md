@@ -380,6 +380,10 @@ Library readers: `PaginationInfo::exact_total()` (the total or `None`) and
   `index_project`. The freshness verdict is memoised for `REFLEX_FRESHNESS_TTL_MS`.
 - Query-time verification runs on a pool sized by `[performance] parallel_threads`
   (`0` = 80% of cores, up to 32).
+- `find_references` names each use's caller (`bind::enclosing_fns`): one tree-sitter
+  parse per file that holds a use, on rayon's global pool (not `parallel_threads`).
+  Java, Kotlin, C# and PHP parse on the calling thread: their parsed files live in
+  per-thread caches (`Spec::keeps_files_per_thread`).
 - The background symbol pass (`rfx index-symbols-internal`, spawned by `rfx index`) runs
   on `[performance] symbol_threads` (`0` = 50% of cores, up to 32; `REFLEX_SYMBOL_THREADS`
   overrides). It is a streaming pipeline: workers parse files from `content.bin`, run

@@ -54,14 +54,20 @@ Sonnet and Opus; impact met on Haiku and Opus, parity on Sonnet.
   with `REFLEX_LATENCY_BUDGET=1`; sum of medians 63.55 → 65.01 ms (+2.3 %).
   `mcp/find_references` 6.16 → 8.23 ms (+33.5 %; ranges 5.77–6.54 vs 7.79–8.67),
   every other shape within ±7 % with overlapping ranges. Cause, by a probe build that
-  skips `bind::enclosing_fns` (8 runs each): 6.63 ms off, 8.63 ms on. It parses each
-  file that holds a reference with tree-sitter, one after another (Rust: `parse_flat`,
-  up to 8 parses to open item macros). Real corpus, tokio, `rfx refs X --json`, 10 runs
-  each (off → on): `waker_ref` 14 refs in 7 files 15 → 34 ms; `block_on` 120 in 40
-  files 19 → 76 ms; `poll_read` 101 in 54 files 19 → 156 ms; `spawn` 149 in 46 files
-  26 → 74 ms. Not fixed. Options: parse the files in parallel; keep parsed trees in
-  `rfx mcp` by content hash. The in-process harness still runs the 2.3.1 handler (two
-  searches), so `in_process/find_references` and CI's budget do not see this cost.
+  skips `bind::enclosing_fns` (8 runs each): 6.63 ms off, 8.63 ms on: a tree-sitter
+  parse of each file that holds a use, one after another.
+  **Fixed in part (branch `perf/caller-parse`):** files parsed in parallel
+  (`bind::by_file_parallel`, rayon's global pool; not Java, Kotlin, C#, PHP: their
+  parsed files live in per-thread caches, `Spec::keeps_files_per_thread`), and Rust
+  callers from `parse_items` (expression macros left closed: up to 8 parses fewer per
+  file). tokio, `rfx refs X --json`, 10 alternating runs (2.4.0 → fix): `waker_ref`
+  (14 uses, 7 files) 40 → 25 ms; `block_on` (120, 40) 80 → 31 ms; `poll_read` (101,
+  54) 173 → 41 ms; `spawn` (149, 46) 79 → 36 ms. Same answers on 620 names in 11
+  repositories and 24 tests walks (the walks: 176 s → 178 s, no change).
+  Left: one file is one parse, so the synthetic shape (1 use in 1 file) is unchanged
+  (`mcp/find_references` 9.46 → 9.34 ms, 8 runs each, load 6–8) and stays about 2 ms
+  over 2.3.1. Next step if needed: keep parsed trees in `rfx mcp` by (path, size,
+  mtime). The in-process harness now names the callers too (8.8 ms; budget 30 ms).
 - [ ] **Arm L (LSP):** agents made 0 LSP calls in every round, nudged or not (L ≈ A).
   Unmeasured: Opus, more than 1 trial.
 - [ ] **Later phases** (AGENT_EDGE_PLAN.md, items still unchecked there): 2.1 code /
