@@ -115,6 +115,13 @@ pub trait Spec: Sync {
         false
     }
 
+    /// Parsed files are kept per thread across calls (a tests walk asks about the same
+    /// files hundreds of times). [`enclosing_fns`] then stays on the calling thread;
+    /// otherwise it parses each file on its own rayon task.
+    fn keeps_files_per_thread(&self) -> bool {
+        false
+    }
+
     /// L2: a regex for the lines that define a type named `t` (`type_defs` of
     /// [`Spec::bind`]); None when the language has no such lines.
     fn type_def_pattern(&self, _t: &str) -> Option<String> {
@@ -333,9 +340,49 @@ fn by_spec<T: Clone + Default>(
 }
 
 /// [`LineFn`] for each line (default: no spec for its language, or the file cannot be
-/// read).
+/// read). Each file is parsed on its own rayon task unless the spec keeps parsed files
+/// per thread: a common name's uses span many files (tokio `poll_read`: 54), and one
+/// after another they cost 2–8× the search (2026-12-04).
 pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<LineFn> {
-    by_spec(root, lines, |s, l| s.enclosing_fns(root, name, l))
+    by_spec(root, lines, |s, l| {
+        if s.keeps_files_per_thread() {
+            s.enclosing_fns(root, name, l)
+        } else {
+            by_file_parallel(l, |f| s.enclosing_fns(root, name, f))
+        }
+    })
+}
+
+/// Run `f` on each file's lines in parallel (rayon's current pool), and put each answer
+/// back in input order. One file: `f` runs on the calling thread.
+fn by_file_parallel<T: Clone + Default + Send>(
+    lines: &[(String, usize)],
+    f: impl Fn(&[(String, usize)]) -> Vec<T> + Sync,
+) -> Vec<T> {
+    use rayon::prelude::*;
+    let mut files: Vec<Vec<usize>> = Vec::new();
+    let mut slot: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for (i, (p, _)) in lines.iter().enumerate() {
+        let k = *slot.entry(p.as_str()).or_insert_with(|| {
+            files.push(Vec::new());
+            files.len() - 1
+        });
+        files[k].push(i);
+    }
+    if files.len() < 2 {
+        return f(lines);
+    }
+    let answers: Vec<Vec<T>> = files
+        .par_iter()
+        .map(|idx| f(&idx.iter().map(|&i| lines[i].clone()).collect::<Vec<_>>()))
+        .collect();
+    let mut out = vec![T::default(); lines.len()];
+    for (idx, answer) in files.iter().zip(answers) {
+        for (&i, v) in idx.iter().zip(answer) {
+            out[i] = v;
+        }
+    }
+    out
 }
 
 /// [`Spec::in_test_code`] for each line (false: no spec).
@@ -376,5 +423,94 @@ pub fn bind(
         None => bail!(
             "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C, C++ and Zig definitions can be bound for now ({at_path})"
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lines(rows: &[(&str, usize)]) -> Vec<(String, usize)> {
+        rows.iter().map(|(p, l)| (p.to_string(), *l)).collect()
+    }
+
+    #[test]
+    fn by_file_parallel_gives_each_call_one_file_and_keeps_input_order() {
+        let rows = lines(&[
+            ("a.rs", 3),
+            ("b.rs", 1),
+            ("a.rs", 9),
+            ("c.rs", 2),
+            ("b.rs", 7),
+        ]);
+        let got = by_file_parallel(&rows, |f| {
+            assert!(
+                f.iter().all(|(p, _)| *p == f[0].0),
+                "two files in one call: {f:?}"
+            );
+            f.iter().map(|(p, l)| format!("{p}:{l}")).collect()
+        });
+        let want: Vec<String> = rows.iter().map(|(p, l)| format!("{p}:{l}")).collect();
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn enclosing_fns_across_files_matches_one_line_at_a_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = [
+            (
+                "a.rs",
+                "fn helper() -> u32 {\n    assert_eq!(target(1), 2);\n    target(3)\n}\n\n#[test]\nfn checks_target() {\n    assert!(target(0) == 1);\n}\n\npub fn target(x: u32) -> u32 {\n    x + 1\n}\n",
+            ),
+            (
+                "b.rs",
+                "macro_rules! call_target {\n    () => { target(5) };\n}\n\nfn other() {\n    println!(\"{}\", target(4));\n}\n",
+            ),
+            (
+                "c.go",
+                "package p\n\nfunc target() int { return 1 }\n\nfunc useIt() int {\n\treturn target()\n}\n",
+            ),
+        ];
+        for (p, src) in files {
+            std::fs::write(dir.path().join(p), src).unwrap();
+        }
+        let root = dir.path();
+        let rows = lines(&[
+            ("a.rs", 2),
+            ("c.go", 6),
+            ("b.rs", 6),
+            ("a.rs", 8),
+            ("b.rs", 2),
+            ("a.rs", 11),
+            ("c.go", 3),
+            ("a.rs", 3),
+        ]);
+        let got: Vec<String> = enclosing_fns(root, "target", &rows)
+            .iter()
+            .map(|f| format!("{f:?}"))
+            .collect();
+        let one_by_one: Vec<String> = rows
+            .iter()
+            .map(|row| {
+                let spec = spec_for(root, &row.0).expect("a spec");
+                format!(
+                    "{:?}",
+                    spec.enclosing_fns(root, "target", std::slice::from_ref(row))[0]
+                )
+            })
+            .collect();
+        assert_eq!(got, one_by_one);
+
+        let callers: Vec<Option<String>> = enclosing_fns(root, "target", &rows)
+            .into_iter()
+            .map(|f| f.caller)
+            .collect();
+        let name = |s: &str| Some(s.to_string());
+        assert_eq!(callers[0], name("helper"), "a use inside assert_eq!(…)");
+        assert_eq!(callers[1], name("useIt"));
+        assert_eq!(callers[2], name("other"), "a use inside println!(…)");
+        assert_eq!(callers[3], name("checks_target"));
+        assert_eq!(callers[4], name("macro_rules! call_target"));
+        assert_eq!(callers[7], name("helper"));
     }
 }

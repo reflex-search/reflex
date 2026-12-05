@@ -3747,6 +3747,11 @@ impl Spec for PhpSpec {
         enclosing(&Cx::shared(root), name, lines)
     }
 
+    /// `Cx::shared`, kept per thread across calls.
+    fn keeps_files_per_thread(&self) -> bool {
+        true
+    }
+
     fn in_test_code(&self, _root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
         lines.iter().map(|(p, _)| test_path(p)).collect()
     }

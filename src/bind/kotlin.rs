@@ -3382,6 +3382,11 @@ impl Spec for KotlinSpec {
         enclosing(&Cx::shared(root), name, lines)
     }
 
+    /// `Cx::shared`, kept per thread across calls.
+    fn keeps_files_per_thread(&self) -> bool {
+        true
+    }
+
     fn in_test_code(&self, root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
         table::KOTLIN.in_test_code(root, lines)
     }

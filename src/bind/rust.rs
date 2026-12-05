@@ -340,9 +340,11 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
             if !p.ends_with(".rs") {
                 return LineFn::default();
             }
+            // Item macros opened, expression macros not: a use inside `assert_eq!(f(x), y)`
+            // is still inside its function, and opening those costs up to 8 more parses.
             let entry = parsed.entry(p.clone()).or_insert_with(|| {
                 let src = std::fs::read_to_string(root.join(p)).ok()?;
-                parse_flat(&mut parser, src)
+                parse_items(&mut parser, src)
             });
             let Some((src, tree)) = entry.as_ref() else {
                 return LineFn::default();

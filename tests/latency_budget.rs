@@ -440,6 +440,23 @@ fn run_in_process(root: &Path, shape: &Shape) -> (Hits, f64) {
             shape.name,
             def.pagination
         );
+        // The caller of each use (`in`, `in_line`), which the handler adds since 2.4.0:
+        // a tree-sitter parse of every file that holds a use.
+        let lines: Vec<(String, usize)> = refs
+            .results
+            .iter()
+            .flat_map(|fg| {
+                fg.matches
+                    .iter()
+                    .map(move |m| (fg.path.clone(), m.span.start_line))
+            })
+            .collect();
+        let callers = reflex::bind::enclosing_fns(root, shape.pattern, &lines);
+        assert!(
+            callers.iter().any(|c| c.defines.is_some()),
+            "{}: the definition line was not named: {callers:?}",
+            shape.name
+        );
         let hits = Hits::exact(refs.pagination.total.expect("exact total"));
         return (hits, ms(start));
     }

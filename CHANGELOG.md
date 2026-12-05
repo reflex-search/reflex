@@ -1,5 +1,16 @@
 ## [Unreleased]
 
+### Performance
+
+- **`find_references` and `rfx refs` name each use's caller 2–4× faster on a common
+  name.** 2.4.0 parsed every file that holds a use, one file after another. On tokio,
+  that made a call 2–8× slower than the search itself (`poll_read`, 101 uses in 54
+  files: 173 ms). Now the files are parsed in parallel (Rust, Go, TypeScript,
+  JavaScript, Python, Ruby, C, C++, Zig). For this, Rust no longer opens expression
+  macros (`assert_eq!(…)`), which cost up to 8 more parses per file and do not change
+  the caller. `poll_read`: 173 → 41 ms. The answers are the same: 620 names on 11
+  repositories, and 24 tests walks, compared with 2.4.0 (2026-12-04).
+
 ## [2.4.0] - 2026-12-02
 
 ### Added
