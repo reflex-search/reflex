@@ -1,6 +1,5 @@
 # Rust build artifacts
 /target/**
-Cargo.lock
 
 # Binary symlink (convenience link to compiled binary)
 /rfx

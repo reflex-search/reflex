@@ -49,6 +49,19 @@ Sonnet and Opus; impact met on Haiku and Opus, parity on Sonnet.
   `stop`: 333–369 tests each), monkeypatched functions, untyped helper parameters
   (`_exit_code(cli, …)`). Java: precision through `Evaluator.matches` (27 tests →
   1,000+ listed); overrides of JDK calls (`AbstractMap.entrySet`).
+- [ ] **`find_references` latency: the caller on every use** (2026-12-04, 2.4.0).
+  `latency_budget`, 2.3.1 vs 2.4.0, 12 alternating runs each, load 4–6: all 24 green
+  with `REFLEX_LATENCY_BUDGET=1`; sum of medians 63.55 → 65.01 ms (+2.3 %).
+  `mcp/find_references` 6.16 → 8.23 ms (+33.5 %; ranges 5.77–6.54 vs 7.79–8.67),
+  every other shape within ±7 % with overlapping ranges. Cause, by a probe build that
+  skips `bind::enclosing_fns` (8 runs each): 6.63 ms off, 8.63 ms on. It parses each
+  file that holds a reference with tree-sitter, one after another (Rust: `parse_flat`,
+  up to 8 parses to open item macros). Real corpus, tokio, `rfx refs X --json`, 10 runs
+  each (off → on): `waker_ref` 14 refs in 7 files 15 → 34 ms; `block_on` 120 in 40
+  files 19 → 76 ms; `poll_read` 101 in 54 files 19 → 156 ms; `spawn` 149 in 46 files
+  26 → 74 ms. Not fixed. Options: parse the files in parallel; keep parsed trees in
+  `rfx mcp` by content hash. The in-process harness still runs the 2.3.1 handler (two
+  searches), so `in_process/find_references` and CI's budget do not see this cost.
 - [ ] **Arm L (LSP):** agents made 0 LSP calls in every round, nudged or not (L ≈ A).
   Unmeasured: Opus, more than 1 trial.
 - [ ] **Later phases** (AGENT_EDGE_PLAN.md, items still unchecked there): 2.1 code /
@@ -205,8 +218,9 @@ Indexing and freshness:
   schema (`unwrap_or(0)`): a query racing the background symbol pass right after
   `rfx index` can warn "Symbol cache schema outdated", drop the symbol cache and
   rebuild it. Seen once in 7 golden captures (2026-09-29).
-- `latency_budget`: four shapes read +6 … +12 % over 12 runs (`rare_ident`, `ci_regex`,
-  `mcp/regex_getset`; 10–325 µs), ranges overlapping; re-measure on an idle machine.
+- `latency_budget` small shapes (`rare_ident`, `ci_regex`, `zero_hit`; 0.1–0.3 ms) move
+  ±7 % between runs of the same binary (2026-12-04, 2.3.1 vs 2.4.0, load 4–6; ranges
+  overlap). Read a change under 10 % on them as noise.
 - The read pool is the indexing floor (3.4 s on Kubernetes, tree-sitter parsing every
   file for imports). A line-scan `#include`/`import` extractor needs an equivalence test first.
 - Lexical `..` resolution instead of `canonicalize()` in `c.rs`/`cpp.rs` (resolves more
