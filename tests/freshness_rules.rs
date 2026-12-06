@@ -88,6 +88,45 @@ fn hits(root: &Path, pattern: &str) -> usize {
         .len()
 }
 
+/// A repository that does not ignore `.reflex/` (an agent runs `rfx` in every
+/// repository it opens): the index writes `.reflex/.gitignore`, so git sees nothing
+/// in `.reflex/`, `git add -A` stages nothing of it, and the index stays fresh.
+#[test]
+fn the_index_ignores_itself_in_a_repo_that_does_not() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    git(root, &["init", "-q"]);
+    git(root, &["config", "user.email", "t@example.com"]);
+    git(root, &["config", "user.name", "T"]);
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/lib.rs"), "pub fn self_ignore_token() {}\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-qm", "initial"]);
+
+    index(root);
+    assert!(root.join(".reflex/meta.db").exists());
+
+    let status = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["status", "--porcelain", "--untracked-files=all"])
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&status.stdout), "", "git status");
+
+    git(root, &["add", "-A"]);
+    let staged = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["diff", "--cached", "--name-only"])
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&staged.stdout), "", "git add -A");
+
+    assert_eq!(report(root).status, IndexStatus::Fresh);
+    assert_eq!(hits(root, "self_ignore_token"), 1);
+}
+
 #[test]
 fn a_gitignore_edit_is_stale_until_the_next_index_run() {
     let temp = repo();

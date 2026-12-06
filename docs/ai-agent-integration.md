@@ -142,10 +142,8 @@ symbol pass parses every file again. `rfx index --force` rebuilds even when noth
 
 You can also skip this step. The first tool call builds a missing index.
 
-> **Tip:** keep the index out of git:
-> ```bash
-> echo ".reflex/" >> .gitignore
-> ```
+> **Note:** the index keeps itself out of git. `.reflex/.gitignore` ignores everything in
+> `.reflex/`, so `git status` does not show it and `git add -A` does not commit it.
 
 What gets indexed follows ripgrep's defaults: every non-binary file that is not
 gitignored and not under a dot-directory (`.github/`, `.cargo/`, ...). That includes docs

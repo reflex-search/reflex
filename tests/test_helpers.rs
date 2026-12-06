@@ -11,6 +11,15 @@ use std::sync::OnceLock;
 
 static CORPUS_PATH: OnceLock<PathBuf> = OnceLock::new();
 
+/// Whether another Reflex version wrote the cache under `cache`. `Indexer::index`
+/// refuses such a cache (the CLI rebuilds it; the library does not), so a fixture
+/// index left by an older build would fail every test after a version bump.
+pub fn written_by_other_version(cache: &CacheManager) -> bool {
+    cache
+        .cache_owner()
+        .is_some_and(|(version, _)| version != env!("CARGO_PKG_VERSION"))
+}
+
 /// Initialize and index the test corpus once
 /// Returns the path to the indexed corpus
 pub fn setup_corpus() -> &'static Path {
@@ -20,6 +29,11 @@ pub fn setup_corpus() -> &'static Path {
 
             // Index the corpus
             let cache = CacheManager::new(&corpus);
+            if written_by_other_version(&cache) {
+                cache
+                    .clear()
+                    .expect("clear another version's tests/corpus/.reflex");
+            }
             let indexer = Indexer::new(cache, IndexConfig::default());
             indexer
                 .index(&corpus, false)
@@ -604,9 +618,10 @@ pub mod synthetic_corpus {
         // cached index is current, and a full rebuild when a cached index was
         // written by a binary with a different cache schema (otherwise every
         // query would pay the in-memory format fallback and the harness would
-        // measure that instead of the on-disk path).
+        // measure that instead of the on-disk path) or by another version (which
+        // `Indexer::index` refuses).
         let cache = CacheManager::new(&root);
-        if !cache.check_schema_hash().unwrap_or(false) {
+        if !cache.check_schema_hash().unwrap_or(false) || super::written_by_other_version(&cache) {
             let _ = cache.clear();
         }
         let stats = Indexer::new(CacheManager::new(&root), IndexConfig::default())

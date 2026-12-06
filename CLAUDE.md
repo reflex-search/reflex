@@ -46,6 +46,7 @@ Reflex uses **trigram-based indexing** to enable instant full-text search across
       resolver-configs.json  # Resolver config files the last walk found (`update_paths` parses them without walking)
       .index-run       # Marker whose mtime is the run's start (race threshold for recorded mtimes)
       config.toml      # Project settings (index, performance)
+      .gitignore       # `*`: keeps the folder out of git (written if missing; an edited one is kept)
       index.lock       # Advisory lock held by `rfx index` for the whole run
       indexing.status  # Progress of the background symbol pass (`rfx index status`)
       pulse/           # Pulse docs-site cache (only after `rfx pulse`)
@@ -181,7 +182,9 @@ the plugin sets `REFLEX_MCP_TOOL_PREFIX` so that ToolSearch line names them.
 **Claude Code plugins** (`.claude-plugin/marketplace.json`, `plugins/`): `reflex` is a
 skill that teaches the `rfx` CLI through Bash (no server) plus a SessionStart hook
 (`plugins/reflex/hooks/routing.md`) that puts the routing rules in context: the skill
-alone never fired (0 of 12 searches, 2026-11-10); `reflex-mcp` is the server. The
+alone never fired (0 of 12 searches, 2026-11-10). A SubagentStart hook
+(`subagent-start.sh`) gives each subagent the same file as JSON `additionalContext`:
+SessionStart text never reaches a subagent (2026-12-06). `reflex-mcp` is the server. The
 `reflex` plugin is the primary route for Claude Code (D2, 2026-11-10: 0.80× Grep's cost
 on code-only questions, MCP 0.95×).
 Versions live only in each `plugin.json`; `release.toml` bumps them and
@@ -805,7 +808,8 @@ parallel_threads = 0  # 0 = auto (80% of cores, max 32)
 symbol_threads = 0  # background symbol pass (rfx index-symbols-internal); 0 = auto (50% of cores, max 32)
 ```
 
-**Git tracking**: Should be committed for team-wide consistency.
+**Git tracking**: `.reflex/.gitignore` (`*`) ignores it with the index; to share it,
+`git add -f .reflex/config.toml` once (git keeps tracking it after that).
 
 ### 2. User Configuration (`~/.reflex/config.toml`)
 Located in your home directory's `~/.reflex/` folder.
