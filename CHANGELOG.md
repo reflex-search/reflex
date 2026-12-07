@@ -28,6 +28,22 @@
   the caller. `poll_read`: 173 → 41 ms. The answers are the same: 620 names on 11
   repositories, and 24 tests walks, compared with 2.4.0 (2026-12-04).
 
+### Changed
+
+- **MCP agents can find the callers of one function and the tests that run it.**
+  `find_references` now lists its `at` and `tests` parameters, and the server
+  instructions say when to use them: the same two rules the `reflex` plugin gives CLI
+  agents. Before, both were accepted but unlisted, and MCP agents never used them. On
+  Rust "which tests run X" questions (Sonnet 5.5, 9 sessions per arm, 2026-12-07), MCP
+  agents cost 0.80× as much as Grep agents and scored 0.948 against 0.915. With the
+  old surface they cost 1.05× and scored 0.868. `tools/list` grows from 5,938 to 6,209
+  bytes; sessions that do not use the walk cost the same as before.
+- **An MCP tests walk comes back as text.** `find_references` with `at` and
+  `tests: true` returns the walk as the text `rfx refs X --at … --tests` prints (in
+  `walk`), beside `status`, `can_trust_results`, `has_more` and `test_count`. The JSON
+  walk was 2–4× larger, and Claude Code refused answers over about 50,000 characters
+  (saved to a file instead). `rfx refs --json` still prints the JSON.
+
 ## [2.4.0] - 2026-12-02
 
 ### Added

@@ -284,6 +284,16 @@ ARMS = {
         "allowed_tools": BUILTIN_TOOLS_MCP_ARMS + REFLEX_MCP_TOOLS,
         "append_system_prompt": None,
     },
+    "Beager_noat": {
+        "description": "Arm Beager with find_references at/tests unlisted and the walk sentences left out of the instructions (REFLEX_MCP_AT_TESTS=0), the MCP surface before 2026-12-06",
+        "mcp_command": "TARGET_RELEASE_RFX",
+        "mcp_always_load": True,
+        "mcp_env": {"REFLEX_MCP_AT_TESTS": "0"},
+        "extra_flags": ["--strict-mcp-config", "--dangerously-skip-permissions"],
+        "disallowed_tools": [],
+        "allowed_tools": BUILTIN_TOOLS_MCP_ARMS + REFLEX_MCP_TOOLS,
+        "append_system_prompt": None,
+    },
     "C": {
         "description": "Reflex-forced: Reflex MCP enabled; Grep/Glob disallowed; Read/Bash allowed",
         "mcp_command": "TARGET_RELEASE_RFX",
@@ -495,6 +505,8 @@ def _expected_flag_value(var: str, val: str) -> tuple[str, str] | None:
         return ("grouped", "off" if v in _FALSEY else "on")
     if var == "REFLEX_MCP_HIDDEN_PARAMS":
         return ("hidden_params", "off" if v in _FALSEY else "on")
+    if var == "REFLEX_MCP_AT_TESTS":
+        return ("at_tests", "off" if v in _FALSEY else "on")
     if var == "REFLEX_MCP_SC_STAGE2":
         return ("sc_stage2", "on" if v in _TRUTHY else "off")
     return None

@@ -56,7 +56,7 @@
 |------|------|-----|
 | Every use in code, with its caller | `find_references` | Skips comments and strings; each row carries `in` (its caller) and `in_line`; a row inside a test carries `in_test` |
 | Uses of one definition when other items share its name | `find_references` with `at: "path:line"` | Keeps only the uses of the definition at that line; `left_out` lists the other same-name lines |
-| Which tests run one function | `find_references` with `at` and `tests: true` | Walks the callers up to the tests: `walk_tests` groups the tests by the function they call, with each chain and each call's guard |
+| Which tests run one function | `find_references` with `at` and `tests: true` | Walks the callers up to the tests: the `walk` text groups the tests by the function they call, with each chain and each call's guard |
 | Uses inside test functions only | `find_references` with `tests: true` | Keeps the rows whose caller is a test; `not_in_tests` counts the rest |
 
 ```
@@ -68,9 +68,10 @@
 ```
 
 `at` works in Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C,
-C++ and Zig. `at` and `tests` are left out of the listed schema to keep it small; when
-several functions share the name, the answer lists them in `definitions`, and its `hint`
-names `at`. The walk leaves out tests that never turn on a setting that every path needs
+C++ and Zig. When several functions share the name, the answer lists them in
+`definitions`, and its `hint` names `at`. The walk comes back as text in `walk` (what
+`rfx refs X --at path:line --tests` prints), beside `status`, `can_trust_results`,
+`test_count` and a `note`; `rfx refs … --json` has the walk's JSON. The walk leaves out tests that never turn on a setting that every path needs
 (`unset`; Rust only). Past 50 tests it marks the `likely` ones and says to check the list
 before using it. CLI: `rfx refs X --at path:line --tests`.
 

@@ -6,6 +6,7 @@
 //! same freshness fields. The text form is grep-like (`path:line:text`), for agents
 //! that read the output in a shell.
 
+use crate::bind::walk::walk_text;
 use anyhow::Result;
 use serde_json::{Map, Value, json};
 
@@ -295,7 +296,7 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
         return Ok(());
     }
     if at.is_some() && tests {
-        print!("{}", walk_text(&data));
+        print!("{}", walk_text(&data, true));
         // The note goes to stderr: flush first, so a merged capture keeps the order.
         std::io::Write::flush(&mut std::io::stdout()).ok();
         eprintln!(
@@ -447,253 +448,6 @@ fn refs_text(data: &Value, at_hint: bool) -> String {
     out
 }
 
-/// The walk text lists guarded calls this many levels from the function at most: a
-/// guard far up (`main` choosing the mode) holds for nearly every test, and listing
-/// them all printed 41 KB for ripgrep's `quit_byte`.
-const TEXT_GUARD_DEPTH: u64 = 3;
-/// The most far guards a test group lists (the top of its chain first).
-const CHAIN_GUARDS_SHOWN: usize = 4;
-
-/// `rfx refs X --at P:L --tests`: the definition, the hubs, the tests grouped by the
-/// chain they reach X through, then the calls near X with a guard. Tests come first:
-/// agents cut the output with `| head -60`.
-fn walk_text(data: &Value) -> String {
-    let mut out = String::new();
-    let def = &data["definition"];
-    let s = |v: &Value| v.as_str().unwrap_or("").to_string();
-    let owner = match (def["trait"].as_str(), def["impl"].as_str()) {
-        (Some(tr), Some(t)) => format!(" in impl {tr} for {t}"),
-        (None, Some(t)) => format!(" in impl {t}"),
-        _ => String::new(),
-    };
-    out.push_str(&format!(
-        "definition {}:{} {} {}{owner}\n",
-        s(&def["path"]),
-        def["line"],
-        s(&def["kind"]),
-        s(&def["symbol"]),
-    ));
-    let functions = data["functions"]
-        .as_array()
-        .map_or(&[][..], |a| a.as_slice());
-    let tests = data["tests"].as_object();
-    let files = tests.map_or(0, |t| t.len());
-    out.push_str(&format!(
-        "walk to the tests: {} tests in {files} files, {} functions on the way\n",
-        data["test_count"],
-        functions.len()
-    ));
-    if let Some(n) = data["unset_count"].as_u64() {
-        out.push_str(&format!(
-            "left out: {n} more tests reach it only through a guard that needs a setting they never set (listed at the end). The walk checks no other guard: check the rest for the {} tests kept\n",
-            data["test_count"]
-        ));
-    }
-    if let Some(c) = data["check"].as_str() {
-        out.push_str(&format!("check before you list: {c}\n"));
-    }
-    for h in data["hubs"].as_array().into_iter().flatten() {
-        out.push_str(&format!(
-            "hub: {} at {} has {} uses ({} in tests); most tests reach it, so only its uses in tests are listed\n",
-            s(&h["fn"]),
-            s(&h["at"]),
-            h["uses"],
-            h["uses_in_tests"],
-        ));
-    }
-    // Tests grouped by the function they call, under its chain down to the target, so
-    // each test shows how it gets there: shown only `sync_all`, an agent could not
-    // check it and dropped the test (sonnet55-tests-walk, 2026-11-16). Shortest chains
-    // first; agents cut the output with `| head -60`.
-    if let Some(l) = data["likely"].as_object() {
-        let words: Vec<String> = data["likely_words"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(s)
-            .collect();
-        out.push_str(&format!(
-            "likely: {} of the {} tests name {} in their body (they set up what the guards near it read; the rest may not make the guards true):\n",
-            data["likely_count"],
-            data["test_count"],
-            words.join(", "),
-        ));
-        for (path, lines) in l {
-            let lines: Vec<String> = lines
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|n| n.to_string())
-                .collect();
-            out.push_str(&format!("  {path}: {}\n", lines.join(", ")));
-        }
-    }
-    if let Some(t) = tests {
-        let chains = data["chains"].as_object();
-        // With a `likely` list, only its tests keep their names: the names were 70–75 %
-        // of the text, and each walk stays in the session's context for every later
-        // turn (nghttp2 tune: 28 % fewer bytes). `--json` still has every name.
-        let likely = data["likely"].as_object();
-        let named = |path: &str, line: &Value| {
-            likely.is_none_or(|l| {
-                l.get(path)
-                    .and_then(Value::as_array)
-                    .is_some_and(|ls| ls.contains(line))
-            })
-        };
-        type Group = std::collections::BTreeMap<String, Vec<String>>;
-        let mut groups: std::collections::BTreeMap<String, Group> = Default::default();
-        for (path, rows) in t {
-            for r in rows.as_array().into_iter().flatten() {
-                let row = if named(path, &r[0]) {
-                    format!("{} {}", r[0], s(&r[1]))
-                } else {
-                    r[0].to_string()
-                };
-                groups
-                    .entry(s(&r[3]))
-                    .or_default()
-                    .entry(path.clone())
-                    .or_default()
-                    .push(row);
-            }
-        }
-        let chain = |at: &str| -> Vec<String> {
-            chains
-                .and_then(|c| c.get(at))
-                .and_then(Value::as_array)
-                .map(|a| a.iter().map(s).collect())
-                .unwrap_or_default()
-        };
-        let mut order: Vec<(usize, String)> = groups
-            .keys()
-            .map(|at| (chain(at).len(), at.clone()))
-            .collect();
-        order.sort();
-        out.push_str(if likely.is_some() {
-            "tests, grouped by the function they call (FN PATH:LINE -> ... -> target; names for the likely tests only, --json has all):\n"
-        } else {
-            "tests, grouped by the function they call (FN PATH:LINE -> ... -> target):\n"
-        });
-        for (_, at) in order {
-            let names = chain(&at);
-            match names.split_first() {
-                Some((first, rest)) => {
-                    out.push_str(&format!("via {first} {at} -> {}\n", rest.join(" -> ")))
-                }
-                None => out.push_str(&format!("calling it directly ({at}):\n")),
-            }
-            // The guards on this chain that the list of calls near it leaves out.
-            let far: Vec<String> = data["chain_guards"][&at]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|g| g[0].as_u64().is_some_and(|d| d >= TEXT_GUARD_DEPTH))
-                .take(CHAIN_GUARDS_SHOWN)
-                .map(|g| s(&g[1]))
-                .collect();
-            if !far.is_empty() {
-                out.push_str(&format!(
-                    "  guards {TEXT_GUARD_DEPTH}+ calls away: {}\n",
-                    far.join(" | ")
-                ));
-            }
-            for (path, rows) in &groups[&at] {
-                out.push_str(&format!("  {path}: {}\n", rows.join(", ")));
-            }
-        }
-    }
-    // Tests that pass no path's guards, by the setting they miss: counts only, the
-    // lines are in `--json` (`unset`).
-    if let Some(u) = data["unset"].as_array() {
-        out.push_str("left out (no path to it passes this guard: it needs the setting on, and the test never sets it):\n");
-        for r in u {
-            let files: Vec<String> = r["tests"]
-                .as_object()
-                .into_iter()
-                .flatten()
-                .map(|(p, l)| format!("{p} {}", l.as_array().map_or(0, Vec::len)))
-                .collect();
-            out.push_str(&format!(
-                "  needs {} ({}): {} tests: {}\n",
-                s(&r["needs"]),
-                s(&r["guard"]),
-                r["count"],
-                files.join(", ")
-            ));
-        }
-    }
-    // Only the calls that carry a condition or a hop: the rest is the path, and a
-    // 300-function walk printed 54 KB, which Claude Code saves to a file.
-    let marked: Vec<&Value> = functions
-        .iter()
-        .filter(|f| {
-            (f["guard"].is_string() || f["via"].is_string() || f["possible"] == json!(true))
-                && f["depth"].as_u64().is_none_or(|d| d < TEXT_GUARD_DEPTH)
-        })
-        .collect();
-    if !marked.is_empty() {
-        out.push_str("calls near it with a guard or a hop (FN PATH:LINE calls CALLEE at line N; guard: the condition of that call):\n");
-        for f in &marked {
-            let verb = if f["via"].is_string() {
-                "names"
-            } else {
-                "calls"
-            };
-            let mut line = format!(
-                "  {} {}:{} {verb} {} at {}",
-                s(&f["fn"]),
-                s(&f["path"]),
-                f["line"],
-                s(&f["calls"]),
-                f["use_line"],
-            );
-            if let Some(v) = f["via"].as_str() {
-                line.push_str(&format!(" (trait hop: {v})"));
-            }
-            if f["possible"] == json!(true) {
-                line.push_str(" (possible: the receiver's type is not written)");
-            }
-            if let Some(g) = f["guard"].as_str() {
-                line.push_str(&format!("; guard {g}"));
-            }
-            out.push_str(&line);
-            out.push('\n');
-        }
-    }
-    if functions.len() > marked.len() {
-        out.push_str(&format!(
-            "{} more functions on the way: no condition, or {TEXT_GUARD_DEPTH}+ calls away (--json lists them)\n",
-            functions.len() - marked.len()
-        ));
-    }
-    let possible = data["possible"]
-        .as_array()
-        .map_or(&[][..], |a| a.as_slice());
-    if !possible.is_empty() {
-        out.push_str(&format!(
-            "possible, not walked ({} lines; the receiver's type is not written):\n",
-            data["possible_count"]
-        ));
-        for p in possible {
-            out.push_str(&format!(
-                "  {}:{} calls {}{}\n",
-                s(&p["path"]),
-                p["line"],
-                s(&p["calls"]),
-                p["in"]
-                    .as_str()
-                    .map(|c| format!(" [in {c}]"))
-                    .unwrap_or_default(),
-            ));
-        }
-    }
-    if let Some(st) = data["stopped"].as_str() {
-        out.push_str(&format!("stopped early: the {st} limit was reached\n"));
-    }
-    out
-}
-
 /// `rfx locations`: every matching line, by file (`list_locations`).
 pub(super) fn handle_locations(filters: ToolFilters, preview: bool, no_update: bool) -> Result<()> {
     let mut args = filters.arguments()?;
@@ -791,13 +545,17 @@ mod tests {
             "test_count": 2,
             "functions": [],
         });
-        let all = walk_text(&data);
+        let all = walk_text(&data, true);
         assert!(all.contains("  t/a.c: 10 test_one, 20 test_two\n"), "{all}");
         data["likely"] = json!({"t/a.c": [20]});
         data["likely_words"] = json!(["f"]);
         data["likely_count"] = json!(1);
-        let some = walk_text(&data);
+        let some = walk_text(&data, true);
         assert!(some.contains("  t/a.c: 10, 20 test_two\n"), "{some}");
         assert!(some.contains("names for the likely tests only"), "{some}");
+        // The MCP reply names no CLI flag.
+        let mcp = walk_text(&data, false);
+        assert!(!mcp.contains("--json"), "{mcp}");
+        assert!(mcp.contains("names for the likely tests only):"), "{mcp}");
     }
 }

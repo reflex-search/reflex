@@ -29,6 +29,9 @@ cost, 0.941 vs 0.902), Go, TypeScript, Java and Zig; not met in C#, Kotlin, Pyth
 PHP, C++ and Ruby. Other workflows (Rust, tokio, 2026-11-12 – 14): explain met on Haiku,
 Sonnet and Opus; impact met on Haiku and Opus, parity on Sonnet.
 
+- [ ] **MCP walk in other languages and models.** `find_references` `at` / `tests`
+  are listed since 2026-12-07 (D1 win on Rust tests, Sonnet 5.5: 0.80× Grep's cost,
+  0.948 vs 0.915). Not measured on MCP: the other 12 languages, Haiku, Opus.
 - [ ] **Step 6 near misses: stopped 2026-12-01.** Reopen only with a second corpus per
   language (fresh held questions left: Kotlin 2, Python 1, C# 0, Ruby 0). Not tried: a
   separate group for the tests only a default-built interface reaches (C#); GC and

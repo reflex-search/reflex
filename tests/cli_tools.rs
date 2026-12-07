@@ -587,6 +587,31 @@ fn refs_tests_walks_to_the_tests_and_marks_test_callers() {
     );
     assert!(tests_at < text.find("calls near it"), "{text}");
 
+    // MCP sends the walk as this text, not the walk's JSON (that overflowed Claude
+    // Code's tool-result limit), and names the MCP call in its note.
+    let mcp = call_tool(
+        root,
+        "find_references",
+        json!({"pattern": "leaf", "at": "src/a.rs:2", "tests": true}),
+    );
+    assert_eq!(
+        mcp["walk"].as_str().unwrap(),
+        text.replace(" (--json lists them)", ""),
+        "{mcp}"
+    );
+    for key in ["functions", "tests", "chains", "definition"] {
+        assert!(mcp.get(key).is_none(), "{key} in {mcp}");
+    }
+    assert_eq!(mcp["test_count"], 3, "{mcp}");
+    assert_eq!(mcp["status"], "fresh", "{mcp}");
+    assert_eq!(mcp["can_trust_results"], true, "{mcp}");
+    let note = mcp["note"].as_str().unwrap();
+    assert!(
+        note.contains("find_references NAME with tests:true"),
+        "{note}"
+    );
+    assert!(!note.contains("rfx "), "{note}");
+
     let plain = json_out(root, &["refs", "mid", "--json", "--tests"]);
     let refs = plain["references"].as_array().unwrap();
     assert_eq!(refs.len(), 1, "{plain}");
