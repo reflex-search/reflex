@@ -1855,3 +1855,31 @@ path found by the extra levels, a 14-call path cut, a path no test calls).
 Time (set 3, one run each, sequential): delta 29 questions 75.8 s → 87.1 s (median
 2.69 → 2.84 s, max 5.09 → 6.02 s); tokio 17 questions 397.8 s → 426.7 s (median 13.08 →
 13.22 s). +7–15 %.
+
+## Subagents and the plugin hook — 2026-12-06, live, 2.4.0 (`reflex` plugin from `main`)
+
+Question: does the SessionStart routing text reach a subagent? Setup: ripgrep clone
+(`4649aa9`), "find every call of `search_path`" (7 call sites), `claude -p` 2.1.336,
+Sonnet 5.5 main agent, the user's own plugins and hooks loaded, `--allowedTools`
+`Bash(rfx:*)` `Bash(grep:*)` `Bash(rg:*)` `Bash(find:*)` Grep Glob Read Agent Task.
+
+| Session | Main agent's prompt to the subagent | Explore subagent's tools |
+| --- | --- | --- |
+| no subagent | — | `rfx refs` + `rfx locations` (main agent, 1 call) |
+| delegate, free prompt, 1 | no `rfx` | Grep, `grep -rIn`, Read ×4 |
+| delegate, free prompt, 2 | "Tip: … `rfx`" | `rfx locations`, `rfx refs`, then Grep and `grep -rIn` anyway |
+| delegate, task text word for word, installed plugin ×2 | no `rfx` | Grep only (2 of 2) |
+| delegate, word for word, + SubagentStart hook ×2 | no `rfx` | `rfx refs` / `rfx locations` only (2 of 2) |
+
+Every session found the 7 call sites. Cost $0.11–0.20 per session (API-equivalent),
+the same with and without the hook. So SessionStart text is parent-only (as the
+ponytail plugin documents); a SubagentStart hook must print
+`{"hookSpecificOutput":{"hookEventName":"SubagentStart","additionalContext":…}}`, plain
+text is dropped. Shipped as `plugins/reflex/hooks/subagent-start.sh`.
+
+Harness trap: in `auto` permission mode (the user's default), a PreToolUse hook that
+rewrites the Agent prompt (context-mode does) makes auto mode refuse the Agent call
+("a hook changed this call's input after auto mode reviewed it"). Agents usually resend
+the rewritten input and go on; told to pass the task "word for word", they resent the
+original and were refused twice (4 of 4 sessions, no subagent ran). Run probes with
+`--permission-mode default`.

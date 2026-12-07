@@ -264,11 +264,6 @@ MCP:
   deferred tools, in a consumer project.
 
 Tests:
-- After a version bump, a `tests/corpus/.reflex/` left by an older build fails 70 tests
-  (`corpus_test`, `query_early_termination`, …) with "this .reflex/ was written by
-  reflex 2.3.0 …": `test_helpers` indexes through `Indexer::index`, which refuses another
-  version's cache. Fix: the helper clears the fixture cache first, or builds in a temp
-  dir. Workaround: `rm -rf tests/corpus/.reflex` (found 2026-11-09).
 - `git::tests::test_is_git_repo` fails on a machine where `is_git_repo("/tmp")` is true
   (seen 2026-11-09 although `git -C /tmp rev-parse` says no repo); use a fresh temp dir.
 - A skipped update over MCP leaves `action_required: null` (seen 2026-11-09 with a

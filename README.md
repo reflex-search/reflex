@@ -61,8 +61,9 @@ claude plugin install reflex@reflex
 
 In a session, `/plugin marketplace add reflex-search/reflex` and
 `/plugin install reflex@reflex` do the same. The plugin has no server: the agent runs
-`rfx` through Bash. A SessionStart hook adds about 1 KB of routing rules to the session,
-and a skill holds the full command list. It costs less than the MCP server, which adds
+`rfx` through Bash. A SessionStart hook adds about 1.5 KB of routing rules to the session,
+a SubagentStart hook adds the same rules to each subagent (Explore and others), and a
+skill holds the full command list. It costs less than the MCP server, which adds
 about 7.8 KB of instructions and tool schemas to every call (see
 [Measured efficiency](#measured-efficiency-ab-vs-built-in-ai-search)).
 
@@ -391,7 +392,7 @@ cargo install reflex-search
 Alpine and other musl systems: from the next release, npm and the shell installer pick
 the static musl binary. Until then, use Cargo.
 
-**Setup note:** run `rfx` commands from your project root directory. Add `.reflex/` to your `.gitignore` to exclude the search index from version control.
+**Setup note:** run `rfx` commands from your project root directory. The index keeps itself out of git: `.reflex/.gitignore` ignores everything in `.reflex/`. To share the project settings, `git add -f .reflex/config.toml`.
 
 ---
 

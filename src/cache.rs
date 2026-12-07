@@ -24,6 +24,13 @@ pub const TOKENS_BIN: &str = "tokens.bin";
 #[deprecated(note = "hashes.json is no longer written; hashes live in meta.db")]
 pub const HASHES_JSON: &str = "hashes.json";
 pub const CONFIG_TOML: &str = "config.toml";
+/// `.reflex/.gitignore`: see [`CacheManager::init_gitignore`].
+pub const GITIGNORE: &str = ".gitignore";
+/// Its body. `*` also matches the file itself, so `git status` lists nothing in
+/// `.reflex/`.
+const GITIGNORE_BODY: &str = "# Written by Reflex: the index is local, built from the working tree.\n\
+# To share the project settings: git add -f .reflex/config.toml\n\
+*\n";
 /// `statistics` key: the `--languages` of the last `rfx index` run that passed one
 /// (JSON list). Older binaries ignore it.
 pub const LANGUAGES_OVERRIDE_KEY: &str = "languages_override";
@@ -119,14 +126,42 @@ impl CacheManager {
         // Create default config.toml
         self.init_config_toml()?;
 
+        self.init_gitignore();
+
         log::info!("Cache initialized successfully");
         Ok(())
     }
 
-    /// Create `config.toml` if it is missing: what `init` does besides the schema,
-    /// for a cache whose schema this binary already completed a run on.
+    /// Create `config.toml` and `.gitignore` if they are missing: what `init` does
+    /// besides the schema, for a cache whose schema this binary already completed a
+    /// run on.
     pub(crate) fn ensure_config(&self) -> Result<()> {
-        self.init_config_toml()
+        self.init_config_toml()?;
+        self.init_gitignore();
+        Ok(())
+    }
+
+    /// Write `.reflex/.gitignore` (`*`) if it is missing, like `.pytest_cache/` and
+    /// `.venv/` do. A repository that does not ignore `.reflex/` itself then never
+    /// shows the index in `git status`, and `git add -A` never commits it (an agent
+    /// runs `rfx` in every repository it opens). An existing file is left as it is.
+    /// Best-effort: a failed write never fails the index run.
+    fn init_gitignore(&self) {
+        use std::io::Write;
+        let path = self.cache_path.join(GITIGNORE);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut file) => {
+                if let Err(e) = file.write_all(GITIGNORE_BODY.as_bytes()) {
+                    log::debug!("Could not write {}: {}", path.display(), e);
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => log::debug!("Could not create {}: {}", path.display(), e),
+        }
     }
 
     /// Initialize meta.db with SQLite schema
@@ -2586,6 +2621,32 @@ mod tests {
         // Verify all expected files were created
         assert!(cache.path().join(META_DB).exists());
         assert!(cache.path().join(CONFIG_TOML).exists());
+        assert!(cache.path().join(GITIGNORE).exists());
+    }
+
+    #[test]
+    fn gitignore_ignores_everything_and_is_never_overwritten() {
+        let temp = TempDir::new().unwrap();
+        let cache = CacheManager::new(temp.path());
+        cache.init().unwrap();
+        let path = cache.path().join(GITIGNORE);
+        let body = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(body.lines().last(), Some("*"), "{body}");
+        assert!(
+            body.lines().all(|l| l == "*" || l.starts_with('#')),
+            "{body}"
+        );
+
+        // A file the user changed stays as they left it.
+        std::fs::write(&path, "meta.db\n").unwrap();
+        cache.init().unwrap();
+        cache.ensure_config().unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "meta.db\n");
+
+        // A cache from before this file existed gets it on its next run.
+        std::fs::remove_file(&path).unwrap();
+        cache.ensure_config().unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), GITIGNORE_BODY);
     }
 
     #[test]

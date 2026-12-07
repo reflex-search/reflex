@@ -1,5 +1,22 @@
 ## [Unreleased]
 
+### Fixed
+
+- **The index no longer shows up in `git status`.** Every index run (`rfx index`, a
+  first build, a full automatic update) writes `.reflex/.gitignore` (`*`) if it is
+  missing. A repository that does not ignore `.reflex/` itself then never lists the
+  index files, and `git add -A` never commits them. An agent with the `reflex` plugin
+  runs `rfx` in every repository it opens, so this is most of them. An index from an
+  older version is rebuilt at its first command, so it gets the file too. An existing
+  `.reflex/.gitignore` is left as it is. To share the project settings,
+  `git add -f .reflex/config.toml` once.
+- **Subagents get the `reflex` plugin's routing rules.** The SessionStart hook's text
+  reaches the main agent only, so an Explore subagent searched with Grep unless the main
+  agent's prompt named `rfx`. A new SubagentStart hook gives each subagent the same
+  rules. On ripgrep ("every call of `search_path`", Sonnet 5.5, 2026-12-06), the Explore
+  subagent used `rfx` in 2 of 2 sessions with the hook and in 0 of 2 without it (Grep
+  only). All four found the same 7 call sites, at the same cost.
+
 ### Performance
 
 - **`find_references` and `rfx refs` name each use's caller 2–4× faster on a common

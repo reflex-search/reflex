@@ -94,6 +94,63 @@ fn skill_keeps_the_routing_rules() {
 
 /// The skill alone did not fire (0 of 12 searches used it, 2026-11-10), so a
 /// SessionStart hook puts the routing rules in context when `rfx` is on PATH.
+/// SessionStart text reaches the main agent only (2026-12-06: an Explore subagent
+/// searched with Grep unless the main agent's prompt named `rfx`). The SubagentStart
+/// hook gives each subagent `routing.md` as JSON `additionalContext` (Claude Code drops
+/// plain text from that event), and stays silent without `rfx` on PATH.
+#[cfg(unix)]
+#[test]
+fn subagent_start_hook_gives_subagents_the_routing_rules() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let dir = root().join("plugins/reflex/hooks");
+    let hooks = json(&dir.join("hooks.json"));
+    let command = hooks["hooks"]["SubagentStart"][0]["hooks"][0]["command"]
+        .as_str()
+        .expect("SubagentStart command");
+    assert!(
+        command.contains("${CLAUDE_PLUGIN_ROOT}/hooks/subagent-start.sh"),
+        "{command}"
+    );
+    let routing = std::fs::read_to_string(dir.join("routing.md")).expect("routing.md");
+
+    // PATH without any `rfx`, then the same PATH with a stand-in `rfx` in front.
+    let path = std::env::var("PATH").unwrap_or_default();
+    let without: Vec<&str> = path
+        .split(':')
+        .filter(|d| !Path::new(d).join("rfx").exists())
+        .collect();
+    let without = without.join(":");
+    let fake = tempfile::TempDir::new().unwrap();
+    let rfx = fake.path().join("rfx");
+    std::fs::write(&rfx, "#!/bin/sh\n").unwrap();
+    std::fs::set_permissions(&rfx, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let with = format!("{}:{without}", fake.path().display());
+
+    let run = |path: &str| {
+        let out = Command::new("/bin/sh")
+            .arg(dir.join("subagent-start.sh"))
+            .env("PATH", path)
+            .output()
+            .expect("run subagent-start.sh");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+
+    assert_eq!(run(&without), "", "the hook must stay silent without rfx");
+    let out: Value = serde_json::from_str(&run(&with)).expect("the hook prints JSON");
+    assert_eq!(out["hookSpecificOutput"]["hookEventName"], "SubagentStart");
+    assert_eq!(
+        out["hookSpecificOutput"]["additionalContext"],
+        routing.as_str()
+    );
+}
+
 #[test]
 fn session_start_hook_routes_to_rfx() {
     let dir = root().join("plugins/reflex/hooks");
