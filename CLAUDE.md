@@ -271,11 +271,13 @@ edited, added or deleted, committed or not.
   disables). `check_index_status` always bypasses the memo.
 
 Five listed tools (since 2026-10-30; 6 from 2026-10-27, 10 from 2026-09-30, 17 before). Claude Code carries
-every listed schema on every turn, so `tools/list` is kept small (~5.9 KB, guarded by
-`tests/mcp_tool_surface.rs`). The search schemas leave out `HIDDEN_PARAMS` (`exclude`,
+every listed schema on every turn, so `tools/list` is kept small (~6.2 KB, guarded by
+`tests/mcp_tool_surface.rs`, cap 7,000 bytes). The search schemas leave out `HIDDEN_PARAMS` (`exclude`,
 `force`, `dependencies`, `preview_length`, `expand`, `exact`: no agent passed them in
-5,914 calls; and `at`, below); the server still accepts them; the shared matching / coverage / freshness rules live in
-`MCP_INSTRUCTIONS`, said once. Four more tools (`HIDDEN_TOOLS`) are callable by name but
+5,914 calls); the server still accepts them; the shared matching / coverage / freshness rules live in
+`MCP_INSTRUCTIONS`, said once. `find_references` lists `at` and `tests` (since
+2026-12-06), and the instructions carry routing.md's two `--at` / `--tests` lines in MCP
+words (`WALK_TEXT`); `REFLEX_MCP_AT_TESTS=0` hides both (benchmark arm `Beager_noat`). Four more tools (`HIDDEN_TOOLS`) are callable by name but
 listed only on request: `[mcp] extra_tools = ["search_ast", ...]` in
 `~/.reflex/config.toml`. `rfx mcp --no-update` lists `index_project` and
 `check_index_status` (the only way to refresh the index then). The freshness paragraph of
@@ -285,7 +287,7 @@ the instructions follows the listing (`instructions()`).
 |------|--------|---------|
 | `search_code` | yes | Literal search with previews (default limit 200); `regex: true` = regex search (`->`, `::`, alternation); `mode: "count"` → `{count, files}` |
 | `list_locations` | yes | Path+line only, grouped by file (`{path: [line, ...]}`) — cheapest; `preview: true` gives `[line, text]` (120 chars); `REFLEX_MCP_GROUPED=0` = the flat `[{path, line}]` array |
-| `find_references` | yes | Definition + all usages in one atomic call (default limit: 200); hidden `at: "path:line"` (Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C, C++, Zig: `src/bind/go.rs`, `src/bind/ts.rs`, `src/bind/py.rs`, `src/bind/java.rs`, `src/bind/kotlin.rs`, `src/bind/csharp.rs`, `src/bind/php.rs`, `src/bind/ruby.rs`, `src/bind/c.rs`, `src/bind/cpp.rs`, `src/bind/zig.rs`) keeps only the uses of that one definition (`src/bind/`; CLI `rfx refs X --at path:line`). Each reference carries `in` (its caller) and `in_line` (the line of its name; the CLI prints `[in f:LINE]`), in every language with a grammar except Swift, Vue and Svelte (`src/bind/table.rs`; a test-call block such as `it("x", …)` is named by its string, a function nested in a test is part of it); several same-name functions → `definitions` + a `hint` naming `at`. Lines of other same-name items: `left_out` rows, or past 40 `left_out_by_file` (`{path: [line, ...]}`). A row whose caller is a test function carries `in_test` (CLI `[in test f:LINE]`); hidden `tests: true` keeps only those rows (`not_in_tests` counts the rest); with `at`, the walk to the tests (`walk_tests`: `tests` `{path: [[line, name, calls, calls_at]]}`, `chains` `{calls_at: [fn, ..., target]}`, `functions` with `guard` / `via` (trait hop) / `possible`, `hubs`; past 50 tests, `likely` `{path: [line]}` (the text names only those tests): tests whose body names the target, its type or a word of a guard next to it that the caller does not bind, `likely_words`; `unset` `[{needs, guard, count, tests}]`: tests left out because every path has a guard that needs a setting on (`unless c.term.is_none()`) that neither the test nor a function above sets, `unset_count`) |
+| `find_references` | yes | Definition + all usages in one atomic call (default limit: 200); `at: "path:line"` (Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C, C++, Zig: `src/bind/go.rs`, `src/bind/ts.rs`, `src/bind/py.rs`, `src/bind/java.rs`, `src/bind/kotlin.rs`, `src/bind/csharp.rs`, `src/bind/php.rs`, `src/bind/ruby.rs`, `src/bind/c.rs`, `src/bind/cpp.rs`, `src/bind/zig.rs`) keeps only the uses of that one definition (`src/bind/`; CLI `rfx refs X --at path:line`). Each reference carries `in` (its caller) and `in_line` (the line of its name; the CLI prints `[in f:LINE]`), in every language with a grammar except Swift, Vue and Svelte (`src/bind/table.rs`; a test-call block such as `it("x", …)` is named by its string, a function nested in a test is part of it); several same-name functions → `definitions` + a `hint` naming `at`. Lines of other same-name items: `left_out` rows, or past 40 `left_out_by_file` (`{path: [line, ...]}`). A row whose caller is a test function carries `in_test` (CLI `[in test f:LINE]`); `tests: true` keeps only those rows (`not_in_tests` counts the rest); with `at`, the walk to the tests. MCP sends the walk as the CLI's text in `walk`, beside `status`, `can_trust_results`, `has_more`, `test_count` and a `note` (`mcp::walk_reply`; the JSON was 2–4× larger and over Claude Code's tool-result limit). The JSON is `rfx refs --json` (`walk_tests`: `tests` `{path: [[line, name, calls, calls_at]]}`, `chains` `{calls_at: [fn, ..., target]}`, `functions` with `guard` / `via` (trait hop) / `possible`, `hubs`; past 50 tests, `likely` `{path: [line]}` (the text names only those tests): tests whose body names the target, its type or a word of a guard next to it that the caller does not bind, `likely_words`; `unset` `[{needs, guard, count, tests}]`: tests left out because every path has a guard that needs a setting on (`unless c.term.is_none()`) that neither the test nor a function above sets, `unset_count`) |
 | `get_dependencies` | yes | What a file imports; `reverse: true` = what imports it; `depth: N` = transitive |
 | `analyze` | yes | Import graph: `kind` = summary / hotspots / circular / unused / islands (hidden with `[mcp] enable_structural_tools = false`) |
 | `search_ast` | `extra_tools` | Tree-sitter AST pattern matching (⚠️ slow — requires `glob`) |
@@ -476,6 +478,11 @@ Library readers: `PaginationInfo::exact_total()` (the total or `None`) and
   accuracy 1.000; cost vs Grep deferred 1.02×, eager 1.03× (Grep's own run was 8 %
   cheaper on tokio; eager's tokens fell 1.0–1.7 %).
   `test_instructions_keep_the_routing_rules` pins the sentences measured to matter.
+- **`at` and `tests` listed (2026-12-07, `.context/AGENT_EDGE_RESEARCH.md`):** Sonnet 5.5,
+  Rust tests questions (tokio, ripgrep hard and hard2, 3 trials each): eager MCP with the
+  walk 0.80× Grep's cost, accuracy 0.948 vs 0.915 (D5 met); the old surface
+  (`Beager_noat`) 1.05×, 0.868. Agents walked on every tests question (74 of 74
+  `find_references` calls). tokio explain and impact (2 trials): equal cost, 1.000.
 - **structuredContent: evaluated and rejected.** MCP `outputSchema`/`structuredContent` was
   built and removed: Claude Code transmits *both* `content[text]` and `structuredContent`,
   so it saved nothing. Do not re-attempt unless using a client that honors `outputSchema`

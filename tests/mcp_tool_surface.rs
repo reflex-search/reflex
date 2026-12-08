@@ -102,9 +102,10 @@ fn five_tools_are_listed_in_a_small_schema() {
     );
     // Was 44 KB with 17 tools, 10.3 KB with 10, 8.1 KB before HIDDEN_PARAMS, 6.8 KB
     // before search_regex became search_code regex:true; every byte here is carried
-    // on every agent turn.
+    // on every agent turn. 6,000 → 7,000 (AGENT_EDGE_PLAN.md D1) when find_references
+    // listed `at` and `tests` (2026-12-06: 5,938 → 6,209 bytes).
     let bytes = serde_json::to_string(&tools).unwrap().len();
-    assert!(bytes <= 6_000, "tools/list is {bytes} bytes");
+    assert!(bytes <= 7_000, "tools/list is {bytes} bytes");
 }
 
 /// Without the automatic update, the index tools are the only way to refresh the

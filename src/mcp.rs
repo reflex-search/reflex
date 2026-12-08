@@ -256,7 +256,13 @@ Coverage matches ripgrep's defaults: not gitignored, not binary, not under a dot
 
 The index updates itself before every call and is built on first use. can_trust_results: false means the update could not run; warnings say why.
 
-To list where something occurs, use list_locations: path and line only, the cheapest answer; preview:true adds each matching line. For uses in code only (no comments or strings), use find_references; it drops those lines exactly, so do not re-check. Use search_code for context or symbols, get_dependencies with reverse:true for what imports a file. If a Reflex tool fails, retry it once; only fall back to Grep/Glob after the retry also fails."#;
+To list where something occurs, use list_locations: path and line only, the cheapest answer; preview:true adds each matching line. For uses in code only (no comments or strings), use find_references; it drops those lines exactly, so do not re-check. Callers of a function X, or what breaks if it changes: find_references with at:"FILE:LINE" (X's definition) lists only its uses. Tests that run X: add tests:true; it walks the callers up to the tests in one call. A test runs X only if it makes each guard on the way true; X runs even if it returns at once. List the tests that set what a guard reads (find_references SETTER, tests:true). Past 50 tests, check each test's input against the guards before you list it. Use search_code for context or symbols, get_dependencies with reverse:true for what imports a file. If a Reflex tool fails, retry it once; only fall back to Grep/Glob after the retry also fails."#;
+
+/// The `find_references` `at` / `tests` sentences of [`MCP_INSTRUCTIONS`] (with the
+/// space before them): the CLI route's `routing.md` lines for `--at` and `--tests`,
+/// which arm S measured (`.context/AGENT_EDGE_RESEARCH.md`). `REFLEX_MCP_AT_TESTS=0`
+/// drops them with the two parameters ([`ToolListing::at_tests`]).
+const WALK_TEXT: &str = " Callers of a function X, or what breaks if it changes: find_references with at:\"FILE:LINE\" (X's definition) lists only its uses. Tests that run X: add tests:true; it walks the callers up to the tests in one call. A test runs X only if it makes each guard on the way true; X runs even if it returns at once. List the tests that set what a guard reads (find_references SETTER, tests:true). Past 50 tests, check each test's input against the guards before you list it.";
 
 /// The freshness paragraph of [`MCP_INSTRUCTIONS`]: the index updates itself and
 /// the index tools are not listed.
@@ -295,6 +301,15 @@ fn with_tool_prefix(
 
 /// [`instructions`] before the tool prefix is applied.
 fn instructions_for(listing: &ToolListing) -> std::borrow::Cow<'static, str> {
+    let text = instructions_freshness(listing);
+    if listing.at_tests {
+        return text;
+    }
+    std::borrow::Cow::Owned(text.replace(WALK_TEXT, ""))
+}
+
+/// [`MCP_INSTRUCTIONS`] with the freshness paragraph the listing needs.
+fn instructions_freshness(listing: &ToolListing) -> std::borrow::Cow<'static, str> {
     let freshness = if !listing.auto_update {
         "This server does not update the index (--no-update): after edits, call index_project before you search. can_trust_results: false means the index is stale."
     } else if listing.lists("index_project") || listing.lists("check_index_status") {
@@ -360,18 +375,21 @@ const HIDDEN_TOOLS: [&str; 4] = [
 /// were ~1.2K of the 8,054 characters of the six listed schemas. The server still
 /// accepts them: [`tool_specs`] validates against the full schemas in [`tool_list`].
 /// `offset` stays listed, because the `search_code` description pages with it.
-const HIDDEN_PARAMS: [&str; 8] = [
+/// `find_references` `at` and `tests` were here until 2026-12-06 (see [`AT_TESTS`]).
+const HIDDEN_PARAMS: [&str; 6] = [
     "exclude",
     "force",
     "dependencies",
     "preview_length",
     "expand",
     "exact",
-    // `find_references` `at` (task 2.x, `src/bind/`): unlisted until it is measured.
-    "at",
-    // `find_references` `tests`: uses in tests only; with `at`, the walk to the tests.
-    "tests",
 ];
+
+/// `find_references` `at` (the uses of one definition, `src/bind/`) and `tests` (uses
+/// in tests; with `at`, the walk to the tests). Listed since 2026-12-06, with
+/// [`WALK_TEXT`] in the instructions; `REFLEX_MCP_AT_TESTS=0` hides both (the
+/// benchmark's baseline arm, `Beager_noat`).
+const AT_TESTS: [&str; 2] = ["at", "tests"];
 
 /// The tools whose listed schemas drop [`HIDDEN_PARAMS`]. `search_ast` and
 /// `index_project` keep `force`: there it is their main switch.
@@ -391,6 +409,9 @@ struct ToolListing {
     /// Leave [`HIDDEN_PARAMS`] out of the search schemas. Default on;
     /// `REFLEX_MCP_HIDDEN_PARAMS=0` lists them (the benchmark's A/B arm).
     hidden_params: bool,
+    /// List [`AT_TESTS`] on `find_references` and keep [`WALK_TEXT`] in the
+    /// instructions. Default on; `REFLEX_MCP_AT_TESTS=0` hides both.
+    at_tests: bool,
 }
 
 impl ToolListing {
@@ -411,6 +432,7 @@ impl ToolListing {
             extra: config.extra_tools.clone(),
             auto_update,
             hidden_params: hidden_params_enabled(),
+            at_tests: at_tests_enabled(),
         }
     }
 
@@ -475,8 +497,8 @@ fn tool_list() -> Vec<Value> {
                 "contains": contains,
                 "kind": {"type": "string", "description": "Symbol kind of the definition"},
                 "include_strings": {"type": "boolean", "description": "Keep matches in strings and comments"},
-                "at": {"type": "string", "description": "path:line of one Rust, Go, TS, JS, Python, Java, Kotlin, C#, PHP, Ruby, C, C++ or Zig fn: only uses of that fn, each with its caller (in); unsure lines in possible"},
-                "tests": {"type": "boolean", "description": "Only uses inside test functions; with at, walk callers up to the tests that reach the fn"},
+                "at": {"type": "string", "description": "path:line of one fn's definition: only its uses, each with its caller (in); unsure lines in possible"},
+                "tests": {"type": "boolean", "description": "Only uses inside tests; with at, walk the callers up to the tests that reach it"},
                 "mode": mode,
                 "limit": limit,
                 "offset": offset
@@ -646,8 +668,16 @@ fn handle_list_tools(_params: Option<Value>, listing: &ToolListing) -> Result<Va
     let mut tools = tool_list();
     tools.retain(|t| t["name"].as_str().is_some_and(|name| listing.lists(name)));
     for tool in &mut tools {
+        if !listing.at_tests
+            && tool["name"] == "find_references"
+            && let Some(props) = tool["inputSchema"]["properties"].as_object_mut()
+        {
+            for param in AT_TESTS {
+                props.remove(param);
+            }
+        }
         if !listing.hidden_params {
-            break;
+            continue;
         }
         if !tool["name"]
             .as_str()
@@ -1284,6 +1314,18 @@ fn hidden_params_enabled() -> bool {
     }
 }
 
+/// [`AT_TESTS`] and [`WALK_TEXT`] are listed. Default ON; `REFLEX_MCP_AT_TESTS=0`
+/// (`false`/`off`/`no`) hides them, for the benchmark's baseline arm (`Beager_noat`).
+fn at_tests_enabled() -> bool {
+    match std::env::var("REFLEX_MCP_AT_TESTS") {
+        Ok(v) => !matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "0" | "false" | "off" | "no"
+        ),
+        Err(_) => true,
+    }
+}
+
 /// `list_locations` groups its matches by file (`{path: [line, ...]}`). Default ON;
 /// `REFLEX_MCP_GROUPED=0` (`false`/`off`/`no`) restores the flat `[{path, line}]`
 /// array. Each flat match repeated its path and two key names: replayed on the
@@ -1383,13 +1425,14 @@ fn startup_flags_line(columnar: bool, listing: &ToolListing, grouped: bool) -> S
         .map(str::to_string)
         .collect();
     format!(
-        "reflex-mcp startup: version={} build={} columnar={} structural_tools={} grouped={} hidden_params={} unlisted={}",
+        "reflex-mcp startup: version={} build={} columnar={} structural_tools={} grouped={} hidden_params={} at_tests={} unlisted={}",
         env!("CARGO_PKG_VERSION"),
         option_env!("REFLEX_GIT_SHA").unwrap_or("unknown"),
         onoff(columnar),
         onoff(listing.structural),
         onoff(grouped),
         onoff(listing.hidden_params),
+        onoff(listing.at_tests),
         if unlisted.is_empty() {
             "none".to_string()
         } else {
@@ -1600,7 +1643,62 @@ fn handle_call_tool(
     let index_tool = listing.lists("index_project");
     let (data, warnings) =
         call_tool_inner(name, params["arguments"].clone(), root, update, index_tool)?;
+    let data = if name == "find_references" {
+        walk_reply(data)
+    } else {
+        data
+    };
     Ok(finish_tool_result(data, warnings))
+}
+
+/// The keys of a `tests` walk answer that [`walk_text`](crate::bind::walk::walk_text)
+/// renders.
+const WALK_RENDERED: [&str; 16] = [
+    "definition",
+    "tests",
+    "chains",
+    "chain_guards",
+    "functions",
+    "hubs",
+    "likely",
+    "likely_words",
+    "likely_count",
+    "unset",
+    "unset_count",
+    "possible",
+    "possible_count",
+    "check",
+    "stopped",
+    "note",
+];
+
+/// The guard rule of the MCP walk reply: the line `rfx refs X --at … --tests` prints
+/// after the walk, with the MCP call in place of the CLI one.
+const MCP_WALK_NOTE: &str = "A guard is the condition a call runs under: a test runs the function only if it makes every guard on its way true; the function runs even if it returns at once. To keep those, list the tests that set what a guard reads: find_references NAME with tests:true";
+
+/// A `tests` walk (`find_references` with `at` and `tests`) goes to MCP clients as the
+/// CLI's walk text in `walk`, beside the freshness fields and `test_count`; the walk's
+/// JSON stays the CLI's `--json` answer. The JSON is 2–4× the text (tokio and ripgrep
+/// walks: 12–64 KB vs 6–19 KB), and in the first MCP run (2026-12-06, tokio tests,
+/// Sonnet 5.5) Claude Code refused 3 of 11 walk answers as over its tool-result limit
+/// (52,376 characters) and saved them to files the agent then read in pieces. The text
+/// is also what arm S was measured on. Other answers pass through.
+fn walk_reply(mut data: Value) -> Value {
+    if !(data["functions"].is_array() && data["test_count"].is_u64()) {
+        return data;
+    }
+    let text = crate::bind::walk::walk_text(&data, false);
+    let tests = data["test_count"].as_u64().is_some_and(|n| n > 0);
+    if let Some(o) = data.as_object_mut() {
+        for key in WALK_RENDERED {
+            o.remove(key);
+        }
+        if tests {
+            o.insert("note".into(), json!(MCP_WALK_NOTE));
+        }
+        o.insert("walk".into(), json!(text));
+    }
+    data
 }
 
 /// One tool call for the CLI (`rfx refs`, `rfx query --locations`): the tool's data
@@ -3501,6 +3599,7 @@ fn listing_for(enable_structural: bool, update: Option<UpdateOptions>) -> ToolLi
         extra: Vec::new(),
         auto_update: update.is_some(),
         hidden_params: true,
+        at_tests: true,
     }
 }
 
@@ -3741,6 +3840,30 @@ mod tests {
         ] {
             assert!(MCP_INSTRUCTIONS.contains(needle), "lost: {needle}");
         }
+        // The CLI route's --at / --tests lines (routing.md), for MCP agents.
+        assert!(MCP_INSTRUCTIONS.contains(WALK_TEXT));
+        let routing = include_str!("../plugins/reflex/hooks/routing.md");
+        for needle in [
+            "Callers of a function",
+            "or what breaks if it changes:",
+            "(its definition) lists only its uses.",
+            "walks its callers up to the tests in one call.",
+            "A test runs X only if it makes each guard on the way true; X runs even if it returns at once.",
+            "List the tests that set what a guard reads",
+            "Past 50 tests, check each test's input against the guards before you list it.",
+        ] {
+            assert!(routing.contains(needle), "routing.md lost: {needle}");
+        }
+        for needle in [
+            "Callers of a function X, or what breaks if it changes:",
+            "lists only its uses.",
+            "up to the tests in one call.",
+            "A test runs X only if it makes each guard on the way true; X runs even if it returns at once.",
+            "List the tests that set what a guard reads",
+            "Past 50 tests, check each test's input against the guards before you list it.",
+        ] {
+            assert!(WALK_TEXT.contains(needle), "WALK_TEXT lost: {needle}");
+        }
     }
 
     /// The instructions no longer name the canonical arguments: the server rewrites
@@ -3790,7 +3913,8 @@ mod tests {
     #[test]
     fn test_instructions_size_budget() {
         assert!(
-            // 1900 (was 2400): the call shapes and argument rules left on 2026-10-31.
+            // 1900 (was 2400): the call shapes and argument rules left on 2026-10-31;
+            // 2400 again for WALK_TEXT on 2026-12-06.
             // Claude Code puts the instructions in the prompt of every API call.
             MCP_INSTRUCTIONS.len() <= INSTRUCTIONS_BUDGET,
             "every API call carries the instructions; keep them under {INSTRUCTIONS_BUDGET} bytes (got {})",
@@ -3798,7 +3922,8 @@ mod tests {
         );
     }
 
-    const INSTRUCTIONS_BUDGET: usize = 1900;
+    // 2400 (was 1900): WALK_TEXT, 2026-12-06 (`find_references` `at` / `tests`).
+    const INSTRUCTIONS_BUDGET: usize = 2400;
 
     // ---- 1.7.0 argument validation -------------------------------------------
 
@@ -4093,6 +4218,7 @@ mod tests {
             extra: Vec::new(),
             auto_update: true,
             hidden_params: true,
+            at_tests: true,
         };
         assert_eq!(
             listed_names(&default),
@@ -4149,6 +4275,7 @@ mod tests {
             extra: vec!["search_ast".into()],
             auto_update: true,
             hidden_params: true,
+            at_tests: true,
         };
         let listed = handle_list_tools(None, &listing).unwrap();
         for tool in listed["tools"].as_array().unwrap() {
@@ -4187,6 +4314,59 @@ mod tests {
         assert!(mcp_facing_message(&e, false).contains("\"force\": true"));
     }
 
+    /// 2026-12-06: `find_references` lists `at` and `tests`, and the instructions say
+    /// when to use them; `REFLEX_MCP_AT_TESTS=0` hides both (the baseline arm).
+    #[test]
+    fn test_at_and_tests_are_listed_and_can_be_hidden() {
+        let on = listing_for(true, Some(UpdateOptions::library()));
+        let refs = |listing: &ToolListing| {
+            let listed = handle_list_tools(None, listing).unwrap();
+            listed["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|t| t["name"] == "find_references")
+                .unwrap()["inputSchema"]["properties"]
+                .clone()
+        };
+        let props = refs(&on);
+        for param in AT_TESTS {
+            assert!(props.get(param).is_some(), "{param} not listed: {props}");
+        }
+        assert!(props.get("exclude").is_none(), "{props}");
+        assert!(instructions(&on).contains(WALK_TEXT.trim()));
+
+        let off = ToolListing {
+            at_tests: false,
+            ..on.clone()
+        };
+        let props = refs(&off);
+        for param in AT_TESTS {
+            assert!(props.get(param).is_none(), "{param} listed: {props}");
+        }
+        let text = instructions(&off);
+        assert!(!text.contains("tests:true"), "{text}");
+        assert!(!text.contains("at:"), "{text}");
+        assert!(
+            text.contains("so do not re-check. Use search_code for context"),
+            "{text}"
+        );
+        // The baseline arm's text is today's text before 2026-12-06, byte for byte.
+        assert_eq!(text, MCP_INSTRUCTIONS.replace(WALK_TEXT, ""));
+
+        // Both knobs off: every hidden parameter listed, at/tests still hidden.
+        let both = ToolListing {
+            hidden_params: false,
+            ..off
+        };
+        let props = refs(&both);
+        assert!(props.get("exclude").is_some(), "{props}");
+        assert!(props.get("at").is_none(), "{props}");
+
+        let line = super::startup_flags_line(true, &on, true);
+        assert!(line.contains("at_tests=on"), "line: {line}");
+    }
+
     /// A plugin's server has another tool prefix; the ToolSearch line follows it.
     #[test]
     fn test_tool_prefix_renames_the_tool_search_line() {
@@ -4213,6 +4393,7 @@ mod tests {
             extra: Vec::new(),
             auto_update: true,
             hidden_params: true,
+            at_tests: true,
         };
         let text = instructions(&default);
         assert!(!text.contains("index_project"), "{text}");

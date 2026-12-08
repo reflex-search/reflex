@@ -1883,3 +1883,71 @@ rewrites the Agent prompt (context-mode does) makes auto mode refuse the Agent c
 the rewritten input and go on; told to pass the task "word for word", they resent the
 original and were refused twice (4 of 4 sessions, no subagent ran). Run probes with
 `--permission-mode default`.
+
+Installed check (2026-12-06, after PR #74 merged): `claude plugin install reflex@reflex`
+(user scope) took `8d25438`; a `claude -p` probe from an empty folder started one
+subagent, which quoted routing.md's first sentence (the SubagentStart hook output is in
+its transcript). $0.18.
+
+## `at` and `tests` for MCP agents — 2026-12-06, live, 2.4.0 + branch `feat/mcp-refs-at-tests`
+
+Item: the CLI route (`routing.md`) teaches `--at` and `--tests`; the MCP route hid both
+(`HIDDEN_PARAMS`) and its instructions never named them. Change: `find_references`
+lists `at` and `tests`; `MCP_INSTRUCTIONS` gets routing.md's two lines in MCP words
+(`WALK_TEXT`); `REFLEX_MCP_AT_TESTS=0` restores the old surface (arm `Beager_noat`).
+Cost of the listing: `tools/list` 5,938 → 6,209 bytes; instructions +~520 bytes.
+
+### Pilot: the walk's JSON does not fit through MCP
+
+tokio tests session, Sonnet 5.5, 1 trial each, `--warm-tree`
+(`results-sessions/sonnet55-tests-mcpwalk-pilot`). API-equivalent cost.
+
+| Arm | Turns | Reflex calls | Grep calls | Tool output chars | Cost $ | Acc |
+| --- | --- | --- | --- | --- | --- | --- |
+| Beager (walk listed) | 48 | 11 | 20 | 257,719 | 1.286 | 0.988 |
+| Beager_noat | 56 | 2 | 37 | 156,238 | 1.145 | 0.970 |
+
+- The agent called the walk on 8 of 8 questions (`at` + `tests: true`).
+- The walk JSON is 2–4× the CLI text (tokio and ripgrep: `spawn_named` 12.8 / 6.6 KB,
+  `set_thread_id` 42.3 / 18.5, `waker_ref` 64.0 / 15.5, `quit_byte` 27.0 / 10.8,
+  `add_child_path` 21.4 / 6.0).
+- Claude Code refused 3 of 11 walk answers ("result (52,376 characters across 1 line)
+  exceeds maximum allowed tokens") and saved them to files the agent read in pieces.
+  The agent passed `limit: 3`/`5` to shrink the rest; `limit` does not cut a walk.
+- The JSON `note` named the CLI (`rfx refs NAME --tests`).
+
+Fix: MCP sends a walk as the CLI's walk text in `walk` (`mcp::walk_reply`; `walk_text`
+moved to `src/bind/walk.rs`, without the `--json` hints), beside `status`,
+`can_trust_results`, `has_more`, `test_count` and a `note` that names
+`find_references NAME with tests:true`. `rfx refs --json` keeps the JSON. Replies:
+`spawn_named` 7.0 KB, `set_thread_id` 19.0, `waker_ref` 16.0, `instant_to_tick` 16.5,
+`globals` 22.1 (was 52 KB, refused), `quit_byte` 11.2, `trim_line_terminator` 6.6,
+`add_child_path` 6.4.
+
+### Live: A / Beager / Beager_noat — 2026-12-07 (00:16 EST), walk text, Sonnet 5.5
+
+Binary: the branch build (`at_tests=on` in all 13 Beager server logs, `off` in all 13
+Beager_noat logs). `--warm-tree`, 6 jobs. API-equivalent cost, mean per session.
+`results-sessions/sonnet55-tests-mcpwalk`, `…/sonnet55-explain-impact-mcpwalk`.
+
+| Set (3 trials) | A cost, acc | Beager cost, acc | Beager_noat cost, acc |
+| --- | --- | --- | --- |
+| ripgrep hard | 0.787, 0.902 | 0.629, 0.920 | 0.808, 0.844 |
+| ripgrep hard2 | 0.927, 0.953 | 0.625, 0.945 | 0.855, 0.867 |
+| tokio | 1.042, 0.891 | 1.080, **0.979** | 1.147, 0.894 |
+| all (9 sessions) | 0.837, 0.915 | **0.660, 0.948** | 0.883, 0.868 |
+
+- Cost vs A (median over sessions): Beager **0.80×** (weighted tokens 0.76×, turns
+  0.76×); Beager_noat 1.05×. **D5 met** for the MCP route on Rust tests questions:
+  ≤ 0.85× at +0.033 accuracy. Arm S's standing figure is 0.68× at 0.941 vs 0.902
+  (round 11, 2026-11-21; different A runs).
+- Beager vs Beager_noat: 0.75× the cost, +0.080 accuracy. Beager walked on every
+  question: 74 of 74 `find_references` calls had `at` + `tests`. Beager_noat made 21
+  `find_references` calls, none with `at`, and 30 Grep calls per session on average.
+- hard2 is the one set where Beager is not more accurate than A (−0.008, inside the
+  run-to-run spread: A 0.91–0.98).
+- tokio explain and impact (2 trials each): Beager used `at` in 13 of 23
+  `find_references` calls. Cost: explain A 0.244 / Beager 0.205 / noat 0.206; impact
+  0.190 / 0.184 / 0.188. Accuracy 1.000 in every session. The extra listing and
+  instructions (+~800 bytes per call) showed no cost there.
+- Spend: ~$22 (27 tests sessions) + ~$2.5 (12 explain/impact) + $2.4 pilot.
