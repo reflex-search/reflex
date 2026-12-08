@@ -716,14 +716,6 @@ impl Spec for CSpec {
         table::C.bodies_name_groups(root, lines, groups)
     }
 
-    fn binds(&self) -> bool {
-        true
-    }
-
-    fn walks(&self) -> bool {
-        true
-    }
-
     fn guard_parts_outer(
         &self,
         root: &Path,

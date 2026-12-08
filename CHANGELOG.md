@@ -1,7 +1,21 @@
 ## [Unreleased]
 
+### Added
+
+- **`docs/language-support.md`: what Reflex supports in each language.** One table
+  (`src/parity.rs`) says, for every language: symbols, imports, `find_references`, and
+  each construct the tests walk reads. It lists the 40 gaps and why each is open.
+  Tests hold every cell to the code, so the page cannot go stale.
+
 ### Fixed
 
+- **Kotlin top-level functions and Ruby top-level methods are symbols.** `--symbols`,
+  `--kind` and the definition `find_references` starts from missed every Kotlin `fun`
+  outside a class or object (extension functions too), and every Ruby `def` outside a
+  class or module. The next `rfx index` extracts them again.
+- **`rfx refs --help` and the tests-walk error named 6 languages.** Both `--at` and the
+  walk work in 13 since 2.4.0. The error now takes its list from the language table,
+  and the help points at `docs/language-support.md`.
 - **The index no longer shows up in `git status`.** Every index run (`rfx index`, a
   first build, a full automatic update) writes `.reflex/.gitignore` (`*`) if it is
   missing. A repository that does not ignore `.reflex/` itself then never lists the

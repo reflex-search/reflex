@@ -3795,14 +3795,6 @@ impl Spec for PhpSpec {
             .collect()
     }
 
-    fn binds(&self) -> bool {
-        true
-    }
-
-    fn walks(&self) -> bool {
-        true
-    }
-
     fn walk_depth(&self) -> usize {
         WALK_DEPTH
     }
@@ -3813,10 +3805,6 @@ impl Spec for PhpSpec {
 
     fn walk_functions(&self) -> usize {
         WALK_FUNCTIONS
-    }
-
-    fn string_uses(&self) -> bool {
-        true
     }
 
     fn guard_parts_outer(

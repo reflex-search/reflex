@@ -56,7 +56,7 @@ pub enum SymbolKind {
 }
 
 /// Programming language identifier
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, strum::EnumIter)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
     #[default]

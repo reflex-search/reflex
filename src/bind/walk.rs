@@ -323,9 +323,12 @@ pub(crate) fn walk_tests(
 ) -> Result<Value> {
     use std::collections::{BTreeMap, HashMap, HashSet};
     let (at_path, at_line) = crate::bind::parse_at(at)?;
-    let Some(spec) = crate::bind::spec_for(root, &at_path).filter(|s| s.walks()) else {
+    let Some((spec, support)) = crate::bind::spec_for(root, &at_path)
+        .and_then(|s| Some((s, crate::parity::walk(s.language())?)))
+    else {
         anyhow::bail!(
-            "at: the tests walk runs on Rust, Go, TypeScript, JavaScript, Python and Java definitions only for now ({at_path})"
+            "at: the tests walk runs on {} definitions only for now ({at_path})",
+            crate::parity::names(|r| r.walk().is_some())
         );
     };
     let rows_of = |name: &str| -> Result<Vec<(String, usize)>> {
@@ -339,17 +342,21 @@ pub(crate) fn walk_tests(
             ..base.clone()
         };
         let r = engine.search_with_metadata(name, filter)?;
-        Ok(
-            code_rows(root, &r, name, include_strings || spec.string_uses(), false)
-                .iter()
-                .filter_map(|r| {
-                    Some((
-                        r["path"].as_str()?.to_string(),
-                        r["line"].as_u64()? as usize,
-                    ))
-                })
-                .collect(),
+        Ok(code_rows(
+            root,
+            &r,
+            name,
+            include_strings || support.string_uses.is_yes(),
+            false,
         )
+        .iter()
+        .filter_map(|r| {
+            Some((
+                r["path"].as_str()?.to_string(),
+                r["line"].as_u64()? as usize,
+            ))
+        })
+        .collect())
     };
     let type_defs = |t: &str| type_defs_in(engine, spec, t);
     let target = at.to_string();
@@ -854,7 +861,7 @@ pub(crate) fn walk_tests(
     }
     // Tests that pass no path's guards: each needs a setting they never set.
     let rows = |w: &str| rows_of(w).unwrap_or_default();
-    let unset = if spec.settings() {
+    let unset = if support.settings.is_yes() {
         unset_tests(root, &target, &calls_of, &fn_at, &test_calls, &cut, &rows)
     } else {
         Default::default()

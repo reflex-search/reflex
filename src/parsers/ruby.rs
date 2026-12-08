@@ -67,11 +67,16 @@ const SYMQ_8: &str = r#"
 
         (#match? @method_type "^(attr_reader|attr_writer|attr_accessor)$")
     "#;
+const SYMQ_9: &str = r#"
+        (program
+            (method
+                name: (_) @name) @method)
+    "#;
 
 /// Every symbol query of this module, run as ONE query per file (see
 /// `crate::parsers::LanguageQueries`).
 static SYMBOL_QUERIES: crate::parsers::LanguageQueries = crate::parsers::LanguageQueries::new(&[
-    SYMQ_0, SYMQ_1, SYMQ_2, SYMQ_3, SYMQ_4, SYMQ_5, SYMQ_6, SYMQ_7, SYMQ_8,
+    SYMQ_0, SYMQ_1, SYMQ_2, SYMQ_3, SYMQ_4, SYMQ_5, SYMQ_6, SYMQ_7, SYMQ_8, SYMQ_9,
 ]);
 
 /// Parse Ruby source code and extract symbols
@@ -96,6 +101,13 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
     symbols.extend(extract_modules(source, &table)?);
     symbols.extend(extract_classes(source, &table)?);
     symbols.extend(extract_methods(source, &table)?);
+    symbols.extend(extract_symbols(
+        source,
+        &table,
+        9,
+        SymbolKind::Function,
+        None,
+    )?);
     symbols.extend(extract_singleton_methods(source, &table)?);
     symbols.extend(extract_constants(source, &table)?);
     symbols.extend(extract_instance_variables(source, &table)?);
@@ -1086,6 +1098,26 @@ fn classify_ruby_import(path: &str, method: &str) -> ImportType {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn top_level_methods_are_symbols() {
+        let source = "def probe\nend\n\nclass K\n  def member\n  end\nend\n";
+
+        let symbols = parse("test.rb", source).unwrap();
+
+        let functions: Vec<(&str, usize)> = symbols
+            .iter()
+            .filter(|s| matches!(s.kind, SymbolKind::Function))
+            .map(|s| (s.symbol.as_deref().unwrap(), s.span.start_line))
+            .collect();
+        assert_eq!(functions, [("probe", 1)]);
+        assert!(
+            symbols
+                .iter()
+                .any(|s| s.symbol.as_deref() == Some("member")
+                    && matches!(s.kind, SymbolKind::Method))
+        );
+    }
 
     #[test]
     fn test_parse_class() {

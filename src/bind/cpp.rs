@@ -3159,14 +3159,6 @@ impl Spec for CppSpec {
         table::CPP.bodies_name_groups(root, lines, groups)
     }
 
-    fn binds(&self) -> bool {
-        true
-    }
-
-    fn walks(&self) -> bool {
-        true
-    }
-
     /// A class definition: `class|struct|union [EXPORT_MACRO] [Outer::]T [final]` and a
     /// base clause, a body or the end of the line (not `class T;`).
     fn type_def_pattern(&self, t: &str) -> Option<String> {

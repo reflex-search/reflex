@@ -1514,14 +1514,6 @@ impl Spec for TsSpec {
         self.table.bodies_name(root, lines, words)
     }
 
-    fn binds(&self) -> bool {
-        true
-    }
-
-    fn walks(&self) -> bool {
-        true
-    }
-
     fn guard_parts_outer(
         &self,
         root: &Path,

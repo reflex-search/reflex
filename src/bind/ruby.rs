@@ -22,7 +22,7 @@
 //!
 //! The tests walk: tests are `def test_*` in minitest files; `setup` and a use in the
 //! class body run for each test of the class. A string in a test file that names the
-//! method is a use the walk follows (a filter named in a template, `Spec::string_uses`);
+//! method is a use the walk follows (a filter named in a template, `parity::Walk::string_uses`);
 //! `--at` leaves strings out. `X.instance_methods(false).each { |m| send(m) }` calls each
 //! public method of `X`; `X.new` calls `initialize`. A call that is the target's only
 //! through a base class, or an untyped call of a name no core class has, runs it only for
@@ -2439,7 +2439,7 @@ impl Bound<'_> {
                 (self.call(f, n, Recv::Implicit), false)
             }
             // A template or a name in a test's string (`"{{ x | rstrip }}"`): the tests
-            // walk follows it (`Spec::string_uses`); `--at` reads no string lines.
+            // walk follows it (`parity::Walk::string_uses`); `--at` reads no string lines.
             "string_content" | "heredoc_content" => {
                 if is_test_file(&f.path) {
                     (self.duck(&[]), false)
@@ -2732,20 +2732,8 @@ impl Spec for RubySpec {
         table::RUBY.bodies_name(root, lines, words)
     }
 
-    fn binds(&self) -> bool {
-        true
-    }
-
-    fn walks(&self) -> bool {
-        true
-    }
-
     fn walk_depth(&self) -> usize {
         WALK_DEPTH
-    }
-
-    fn string_uses(&self) -> bool {
-        true
     }
 
     fn implicit_words(&self, name: &str) -> &'static [&'static str] {

@@ -3395,14 +3395,6 @@ impl Spec for KotlinSpec {
         table::KOTLIN.bodies_name(root, lines, words)
     }
 
-    fn binds(&self) -> bool {
-        true
-    }
-
-    fn walks(&self) -> bool {
-        true
-    }
-
     fn walk_depth(&self) -> usize {
         WALK_DEPTH
     }

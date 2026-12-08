@@ -3067,7 +3067,9 @@ fn dispatch_tool(
                     if matches!(m.kind, SymbolKind::Function | SymbolKind::Method)
                         && m.symbol.as_deref() == Some(pattern.as_str())
                     {
-                        if crate::bind::spec_for(root, &fg.path).is_some_and(|s| s.binds()) {
+                        if crate::bind::spec_for(root, &fg.path)
+                            .is_some_and(|s| crate::parity::walk(s.language()).is_some())
+                        {
                             bindable_definitions += 1;
                         }
                         definitions.push(json!({

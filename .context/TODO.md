@@ -1,6 +1,6 @@
 # Reflex TODO
 
-**Last Updated:** 2026-12-03 (Reflex 2.4.0)
+**Last Updated:** 2026-12-08 (Reflex 2.4.0; language parity table)
 
 > **⚠️ AI Assistants:** Read the "Context Management & AI Workflow" section in `CLAUDE.md`.
 > Update this file as you work. Keep it to LIVE work: open tasks, current policy, open
@@ -45,7 +45,7 @@ Sonnet and Opus; impact met on Haiku and Opus, parity on Sonnet.
   0.25× cost, not met. Open: walk precision on tokio (`async_trace_leaf` 9 in 28,
   `set_thread_id` 18 in 48, `spawn_named` 2 in 15); tests in `cfg(loom)` files.
 - [ ] **Per-language follow-ups** (details per step in MULTI_LANGUAGE_PLAN.md). The
-  setting check (`unset`) is Rust only (`Spec::settings()`). Go: name `FuzzX` in the
+  setting check (`unset`) is Rust only (every gap: `docs/language-support.md`). Go: name `FuzzX` in the
   tests prompt. TypeScript: value-guarded hubs list every JSX test (`styleObjectForEach`
   461 for 41); `createApp` / `createHandlers` hit a tree-sitter-typescript 0.23.2 fault.
   Python: a setting check for value-guarded hubs (`indentation`, `split_arg_string`,
@@ -162,6 +162,13 @@ failed Zola build still exits 0.
 
 ## 📐 Current policy (decisions still in force)
 
+**Language parity (2026-12-08).** `src/parity.rs` is the one table of what each
+language supports (`docs/language-support.md` is generated from it). A feature lands in
+every language that has the construct. A language that must wait is a `Gap` cell with
+its reason, and `GAPS` in the table's tests counts them: it only goes down, and raising
+it is a decision the commit explains. Code builds language lists with `parity::names`;
+a list in the docs must match a column. Tests fail on any disagreement.
+
 From the agent edge plan (2026-11-10): **the `reflex` plugin (CLI + skill + SessionStart
 hook) is the primary route for Claude Code** (D2); `reflex-mcp` is for clients without a
 shell. Docs recommend the plugin first. The skill alone does not fire: keep the hook.
@@ -206,6 +213,15 @@ From the grep-parity work (user decisions, 2026-10-27):
 ---
 
 ## 🔭 Open follow-ups
+
+Language parity (2026-12-08, `src/parity.rs`):
+- The walk cells are checked by which `Spec` methods a binder overrides, not by answers.
+  Next: one probe per walk column per language (a guard, a hook, a dispatch), the same
+  scenario in every language.
+- 40 gaps (`docs/language-support.md`). Biggest groups: the setting check (12
+  languages), dispatch through an interface or base type (8), implicit calls (6).
+- Ruby `def self.x` is stored as the symbol `self.x`, so `--symbols x` may miss it
+  (seen 2026-12-08, not checked further).
 
 Issue #39 (Qt Linguist `.ts` parsed as TypeScript; fixed in #55): leave it open until
 the reporter sends Unreal numbers.

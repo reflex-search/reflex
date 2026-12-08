@@ -2789,14 +2789,6 @@ impl Spec for PySpec {
         table::PYTHON.bodies_name(root, lines, words)
     }
 
-    fn binds(&self) -> bool {
-        true
-    }
-
-    fn walks(&self) -> bool {
-        true
-    }
-
     fn implicit_words(&self, name: &str) -> &'static [&'static str] {
         implicit_words(name)
     }
