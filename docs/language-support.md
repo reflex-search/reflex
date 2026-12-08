@@ -1,0 +1,129 @@
+# Language support
+
+Generated from `src/parity.rs` by
+`cargo test --lib parity::tests::write_language_support_doc -- --ignored`.
+Do not edit: change the table, then run that command.
+
+- **yes**: built, and a test in `src/parity.rs` holds it to the code.
+- **gap**: the language has the construct, and Reflex does not read it yet.
+- **n/a**: the language has no such construct, or another column covers it.
+
+## Features
+
+| Language | Symbols | Imports | `find_references` (caller, `at`, tests walk) |
+| --- | --- | --- | --- |
+| Rust | yes | yes | yes |
+| Go | yes | yes | yes |
+| TypeScript | yes | yes | yes |
+| JavaScript | yes | yes | yes |
+| Python | yes | yes | yes |
+| Java | yes | yes | yes |
+| Kotlin | yes | yes | yes |
+| C# | yes | yes | yes |
+| PHP | yes | yes | yes |
+| Ruby | yes | yes | yes |
+| C | yes | yes | yes |
+| C++ | yes | yes | yes |
+| Zig | yes | yes | yes |
+| Vue | yes | yes | **gap** |
+| Svelte | yes | yes | **gap** |
+| Swift | **gap** | yes | **gap** |
+
+## What the tests walk reads
+
+| Language | guards | bound names | settings | hooks | setup blocks | setup code | dispatch | implicit calls | string uses |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Rust | yes | yes | yes | n/a | n/a | n/a | **gap** | **gap** | n/a |
+| Go | yes | yes | **gap** | **gap** | n/a | n/a | **gap** | n/a | n/a |
+| TypeScript | yes | yes | **gap** | n/a | yes | n/a | **gap** | **gap** | **gap** |
+| JavaScript | yes | yes | **gap** | n/a | yes | n/a | **gap** | **gap** | **gap** |
+| Python | yes | yes | **gap** | **gap** | n/a | n/a | **gap** | yes | **gap** |
+| Java | yes | yes | **gap** | yes | n/a | **gap** | **gap** | **gap** | n/a |
+| Kotlin | yes | yes | **gap** | yes | n/a | **gap** | **gap** | **gap** | n/a |
+| C# | yes | yes | **gap** | yes | n/a | yes | yes | yes | n/a |
+| PHP | yes | yes | **gap** | yes | n/a | yes | yes | yes | yes |
+| Ruby | **gap** | **gap** | **gap** | yes | yes | yes | yes | yes | yes |
+| C | yes | yes | **gap** | **gap** | n/a | n/a | n/a | n/a | n/a |
+| C++ | yes | yes | **gap** | yes | n/a | n/a | **gap** | **gap** | n/a |
+| Zig | yes | yes | **gap** | n/a | n/a | n/a | n/a | n/a | n/a |
+
+## Gaps
+
+- **Rust, dispatch:** a call through `dyn Trait` or a generic bound
+- **Rust, implicit calls:** `for` runs `into_iter` and `next`, `?` runs `from`; operators, `Drop`, `Deref`
+- **Go, settings:** the setting check reads Rust source only
+- **Go, hooks:** `TestMain` runs around every test of its package
+- **Go, dispatch:** a call through an interface
+- **TypeScript, settings:** the setting check reads Rust source only
+- **TypeScript, dispatch:** a call through an interface or base class
+- **TypeScript, implicit calls:** `for…of` runs `[Symbol.iterator]`; getters and setters run on property access
+- **TypeScript, string uses:** `obj["name"]()`
+- **JavaScript, settings:** the setting check reads Rust source only
+- **JavaScript, dispatch:** a call through an interface or base class
+- **JavaScript, implicit calls:** `for…of` runs `[Symbol.iterator]`; getters and setters run on property access
+- **JavaScript, string uses:** `obj["name"]()`
+- **Python, settings:** the setting check reads Rust source only
+- **Python, hooks:** unittest `setUp` and pytest `autouse` fixtures
+- **Python, dispatch:** a call through a base class
+- **Python, string uses:** `getattr(obj, "name")`
+- **Java, settings:** the setting check reads Rust source only
+- **Java, setup code:** JUnit makes an instance per test: field initializers and constructors run before each
+- **Java, dispatch:** a call through an interface or base class
+- **Java, implicit calls:** for-each runs `iterator()`; string concatenation runs `toString()`
+- **Kotlin, settings:** the setting check reads Rust source only
+- **Kotlin, setup code:** property initializers and `init` blocks run before each JUnit test
+- **Kotlin, dispatch:** a call through an interface or open class
+- **Kotlin, implicit calls:** operator functions; `for` runs `iterator()`; property getters
+- **C#, settings:** the setting check reads Rust source only
+- **PHP, settings:** the setting check reads Rust source only
+- **Ruby, guards:** tried and reverted on 2026-12-01: no gain on liquid (MULTI_LANGUAGE_PLAN.md)
+- **Ruby, bound names:** comes with the guards
+- **Ruby, settings:** the setting check reads Rust source only
+- **C, settings:** the setting check reads Rust source only
+- **C, hooks:** Unity `setUp` and CMocka setup functions
+- **C++, settings:** the setting check reads Rust source only
+- **C++, dispatch:** a virtual call
+- **C++, implicit calls:** operators, constructors and destructors; range-for runs `begin` and `end`
+- **Zig, settings:** the setting check reads Rust source only
+- **Vue, refs:** no spec reads its `<script>` blocks
+- **Svelte, refs:** no spec reads its `<script>` blocks
+- **Swift, symbols:** the symbol queries are out of date with tree-sitter-swift 0.7.x
+- **Swift, refs:** no Swift grammar in this build
+
+## Not applicable
+
+- **Rust, hooks:** cargo test has no setup hooks
+- **Rust, setup blocks:** setup is code a test runs or calls
+- **Rust, setup code:** no test classes
+- **Rust, string uses:** no lookup of a function by its name at run time
+- **Go, setup blocks:** setup is code a test runs or calls
+- **Go, setup code:** no test classes
+- **Go, implicit calls:** no syntax runs a method without naming it
+- **Go, string uses:** only through reflection
+- **TypeScript, hooks:** hooks are closures given to `beforeEach`: setup blocks
+- **TypeScript, setup code:** tests set up in hooks, not in class fields
+- **JavaScript, hooks:** hooks are closures given to `beforeEach`: setup blocks
+- **JavaScript, setup code:** tests set up in hooks, not in class fields
+- **Python, setup blocks:** setup is named functions: hooks
+- **Python, setup code:** a class body runs once, at import
+- **Java, setup blocks:** setup is named methods: hooks
+- **Java, string uses:** only through reflection
+- **Kotlin, setup blocks:** setup is named methods: hooks
+- **Kotlin, string uses:** only through reflection
+- **C#, setup blocks:** setup is named methods: hooks
+- **C#, string uses:** only through reflection
+- **PHP, setup blocks:** setup is named methods: hooks
+- **C, setup blocks:** setup is code a test runs or calls
+- **C, setup code:** no test classes
+- **C, dispatch:** no interfaces or base types
+- **C, implicit calls:** no methods
+- **C, string uses:** no lookup of a function by its name at run time
+- **C++, setup blocks:** setup is fixture methods: hooks
+- **C++, setup code:** a gtest fixture's constructor and fields are hooks
+- **C++, string uses:** no lookup of a function by its name at run time
+- **Zig, hooks:** zig test has no setup hooks
+- **Zig, setup blocks:** setup is code a test runs or calls
+- **Zig, setup code:** no test classes
+- **Zig, dispatch:** no interfaces or base types
+- **Zig, implicit calls:** no operator overloading
+- **Zig, string uses:** no lookup of a function by its name at run time

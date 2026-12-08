@@ -2271,14 +2271,6 @@ impl Spec for JavaSpec {
         table::JAVA.bodies_name(root, lines, words)
     }
 
-    fn binds(&self) -> bool {
-        true
-    }
-
-    fn walks(&self) -> bool {
-        true
-    }
-
     /// jsoup's tests reach the tree builder's states through about 10 calls
     /// (`Jsoup.parse` → `Parser` → `TreeBuilder.parse` → `runParser` → `stepParser` →
     /// `process` → a state's `process` → …): 8 levels cut them (2026-11-26).

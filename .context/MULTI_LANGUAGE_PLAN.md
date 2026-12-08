@@ -1,5 +1,9 @@
 # Multi-language binder and tests walk — plan (2026-11-21, approved 2026-11-23)
 
+> **2026-12-08:** `Spec::binds`, `Spec::walks`, `Spec::settings` and `Spec::string_uses`
+> are gone. What each language supports is now one table, `src/parity.rs`
+> (`docs/language-support.md`); read those names below as its cells.
+
 Status: **steps 0–7 done; the step 6 near-miss loop stopped (2026-12-01).** D5 is met
 for Rust, Go, TypeScript, Java and Zig; not for the other 7 languages. See "Standing".
 

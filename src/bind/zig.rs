@@ -2004,14 +2004,6 @@ impl Spec for ZigSpec {
         table::ZIG.bodies_name_groups(root, lines, groups)
     }
 
-    fn binds(&self) -> bool {
-        true
-    }
-
-    fn walks(&self) -> bool {
-        true
-    }
-
     fn walk_depth(&self) -> usize {
         WALK_DEPTH
     }

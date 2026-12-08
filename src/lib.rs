@@ -46,6 +46,7 @@ pub mod mcp;
 pub mod meta_update;
 pub mod models;
 pub mod output;
+pub mod parity;
 pub mod parsers;
 pub mod pulse;
 pub mod query;

@@ -378,9 +378,9 @@ pub enum Command {
         #[arg(short, long)]
         offset: Option<usize>,
 
-        /// Only the uses of the Rust, Go, TypeScript, JavaScript, Python or Java function
-        /// defined at PATH:LINE, each with the function it is in. Lines that name other items with
-        /// the same name are left out; lines it cannot place are listed apart.
+        /// Only the uses of the function defined at PATH:LINE, each with the function it is
+        /// in. Lines that name other items with the same name are left out; lines it cannot
+        /// place are listed apart. Languages: docs/language-support.md.
         #[arg(long, value_name = "PATH:LINE")]
         at: Option<String>,
 

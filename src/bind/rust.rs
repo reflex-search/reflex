@@ -68,14 +68,6 @@ impl super::Spec for RustSpec {
         ))
     }
 
-    fn walks(&self) -> bool {
-        true
-    }
-
-    fn binds(&self) -> bool {
-        true
-    }
-
     fn guard_parts_outer(
         &self,
         root: &Path,
@@ -87,10 +79,6 @@ impl super::Spec for RustSpec {
 
     fn bound_names(&self, root: &Path, path: &str, line: usize) -> HashSet<String> {
         bound_names(root, path, line)
-    }
-
-    fn settings(&self) -> bool {
-        true
     }
 }
 

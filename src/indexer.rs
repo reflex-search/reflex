@@ -395,7 +395,7 @@ type Extracted = (Vec<ImportInfo>, Vec<ExportInfo>, Vec<(String, String)>);
 
 /// Imports, re-exports and declared package memberships of one file, by
 /// language. `path_str` is the path as walked (for the nearest tsconfig).
-fn extract_imports(
+pub(crate) fn extract_imports(
     language: Language,
     content: &str,
     path_str: &str,
@@ -539,8 +539,7 @@ fn extract_imports(
                 Vec::new()
             }
         },
-        // Other languages not yet implemented
-        _ => Vec::new(),
+        Language::Text | Language::Lock | Language::Generated | Language::Unknown => Vec::new(),
     };
 
     // Exports (barrel re-export tracking) came out of the same parse as the

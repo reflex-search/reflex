@@ -28,6 +28,7 @@ Reflex uses **trigram-based indexing** to enable instant full-text search across
 | **Runtime Symbol Parser** | Uses Tree-sitter to parse candidate files that miss the symbol cache, at query time |
 | **Background Symbol Indexer** | `rfx index-symbols-internal`, spawned by `rfx index`; parses every file with a grammar and fills the symbol cache |
 | **Symbol Cache** | zstd-compressed symbol blobs in `meta.db` (`src/symbol_cache.rs`); symbol queries read it first |
+| **Language parity table** | `src/parity.rs`: what each language supports (symbols, imports, `find_references`, each construct the tests walk reads); tests hold it to the code and the docs |
 | **CLI / API Layer** | Single binary for human and programmatic use (CLI and optional HTTP/MCP) |
 | **Incremental updates** | `rfx index` and `Indexer::update_paths` publish a delta over the base instead of rebuilding (`src/snapshot.rs`, `src/indexer.rs`) |
 | **Auto-update** | Every command that reads the index updates a stale one first (`src/auto_update.rs`); `--no-update` opts out |
@@ -522,6 +523,14 @@ rfx query "(function_item) @fn" --ast --lang rust --glob "src/**/*.rs"
 - **Swift**: Symbols temporarily disabled (tree-sitter-swift 0.7.x grammar incompatibility). `--lang swift` / `lang: "swift"` selects Swift files for full-text search; a symbol search on Swift (`--symbols`, `--kind`, the `find_references` definition) returns nothing and says why in `warnings`. Imports are read from the text (`src/parsers/swift_imports.rs`) and resolve to SwiftPM targets.
 
 **Symbol extraction**: Functions, classes, methods, variables (global + local), interfaces, traits, enums, attributes/annotations, and more.
+
+**Per-language support, gaps included:** `docs/language-support.md`, generated from
+`src/parity.rs`. A new language feature is a new column there, decided for every
+language (`Yes`, `Gap(why)` or `NotApplicable(why)`); the compiler refuses a row that
+leaves a cell out. Tests fail when a cell disagrees with the code, when a language list
+in the docs matches no column, when code spells a language list instead of calling
+`parity::names`, or when the gap count (`GAPS`) changes. Regenerate the page with
+`cargo test --lib parity::tests::write_language_support_doc -- --ignored`.
 
 **Special features**:
 - **React/JSX**: Components, hooks, TypeScript support

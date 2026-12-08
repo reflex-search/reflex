@@ -230,14 +230,7 @@ impl ParserFactory {
     /// `false` for the text tiers, unknown files and Swift (disabled): the
     /// background pass skips those instead of storing an empty entry per file.
     pub fn has_symbol_parser(language: Language) -> bool {
-        !matches!(
-            language,
-            Language::Swift
-                | Language::Text
-                | Language::Lock
-                | Language::Generated
-                | Language::Unknown
-        )
+        crate::parity::row(language).is_some_and(|r| r.symbols.is_yes())
     }
 
     pub fn parse(path: &str, source: &str, language: Language) -> Result<Vec<SearchResult>> {

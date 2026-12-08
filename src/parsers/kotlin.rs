@@ -69,6 +69,13 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
     symbols.extend(extract_interfaces(source, &table)?);
     symbols.extend(extract_annotations(source, &table)?);
     symbols.extend(extract_functions(source, &table)?);
+    symbols.extend(extract_symbols(
+        source,
+        &table,
+        8,
+        SymbolKind::Function,
+        None,
+    )?);
     symbols.extend(extract_properties(source, &table)?);
     symbols.extend(extract_local_variables(source, &table)?);
 
@@ -596,11 +603,16 @@ const SYMQ_7: &str = r#"
             (variable_declaration
                 (identifier) @name)) @var
     "#;
+const SYMQ_8: &str = r#"
+        (source_file
+            (function_declaration
+                (identifier) @name) @function)
+    "#;
 
 /// Every symbol query of this module, run as ONE query per file (see
 /// `crate::parsers::LanguageQueries`).
 static SYMBOL_QUERIES: crate::parsers::LanguageQueries = crate::parsers::LanguageQueries::new(&[
-    SYMQ_0, SYMQ_1, SYMQ_2, SYMQ_3, SYMQ_4, SYMQ_5, SYMQ_6, SYMQ_7,
+    SYMQ_0, SYMQ_1, SYMQ_2, SYMQ_3, SYMQ_4, SYMQ_5, SYMQ_6, SYMQ_7, SYMQ_8,
 ]);
 
 /// Kotlin dependency extractor
@@ -775,6 +787,26 @@ fn classify_kotlin_import_impl(import_path: &str, package_prefix: Option<&str>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn top_level_and_extension_functions_are_symbols() {
+        let source = "package p\n\nfun probe() {}\n\nfun String.shout(): String = uppercase()\n\nclass K {\n    fun member() {}\n}\n";
+
+        let symbols = parse("test.kt", source).unwrap();
+
+        let functions: Vec<(&str, usize)> = symbols
+            .iter()
+            .filter(|s| matches!(s.kind, SymbolKind::Function))
+            .map(|s| (s.symbol.as_deref().unwrap(), s.span.start_line))
+            .collect();
+        assert_eq!(functions, [("probe", 3), ("shout", 5)]);
+        assert!(
+            symbols
+                .iter()
+                .any(|s| s.symbol.as_deref() == Some("member")
+                    && matches!(s.kind, SymbolKind::Method))
+        );
+    }
 
     #[test]
     fn test_parse_class() {

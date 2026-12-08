@@ -48,7 +48,7 @@ use crate::models::Language;
 
 pub use model::*;
 // The setting check of the walk (`unset`): it reads Rust source and Rust guard text,
-// and runs only for a spec with `settings()` (Rust). The guards and the bound names
+// and runs only where `parity` says yes to settings (Rust). The guards and the bound names
 // are behind the spec (`Spec::guard_parts_outer`, `Spec::bound_names`).
 pub use rust::{
     bodies_set, bound_names, call_args, calls_fn, declares, fn_expr, fn_params, fn_tail,
@@ -57,7 +57,8 @@ pub use rust::{
 };
 
 /// What one language gives the binder and the walk. A language implements the levels
-/// it has; the defaults say "not for this language".
+/// it has; the defaults say "not for this language". [`crate::parity`] says which
+/// language has what, and its tests hold each override to that table.
 pub trait Spec: Sync {
     /// The language of the files this spec reads.
     fn language(&self) -> Language;
@@ -104,15 +105,7 @@ pub trait Spec: Sync {
         _type_defs: &dyn Fn(&str) -> Vec<(String, usize)>,
     ) -> Result<Binding> {
         let (at_path, _) = parse_at(at)?;
-        bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C, C++ and Zig definitions can be bound for now ({at_path})"
-        )
-    }
-
-    /// L2 is built for this language: `bind` works, and several same-name definitions
-    /// earn the hint that names `at`.
-    fn binds(&self) -> bool {
-        false
+        bail!(cannot_bind(&at_path))
     }
 
     /// Parsed files are kept per thread across calls (a tests walk asks about the same
@@ -126,11 +119,6 @@ pub trait Spec: Sync {
     /// [`Spec::bind`]); None when the language has no such lines.
     fn type_def_pattern(&self, _t: &str) -> Option<String> {
         None
-    }
-
-    /// L3: the `tests` walk runs on this language.
-    fn walks(&self) -> bool {
-        false
     }
 
     /// L3: for each line, the condition around its first `name` and the early exits
@@ -162,12 +150,6 @@ pub trait Spec: Sync {
     /// guard word that is one of them is not a setting a test makes.
     fn bound_names(&self, _root: &Path, _path: &str, _line: usize) -> HashSet<String> {
         HashSet::new()
-    }
-
-    /// L3: the setting check (`unset`: tests that never set what a guard needs) reads
-    /// this language's settings.
-    fn settings(&self) -> bool {
-        false
     }
 
     /// L3: the words of the definition's type `impl_type` (defined in `def_path`) that
@@ -228,12 +210,6 @@ pub trait Spec: Sync {
     /// as its callers. None: not a hook.
     fn hook_tests(&self, _root: &Path, _path: &str, _line: usize) -> Option<Vec<(String, usize)>> {
         None
-    }
-
-    /// L3: a string that spells the name is a use the walk follows (PHP's
-    /// `[$this, 'onEvent']` callable); `--at` still leaves strings out.
-    fn string_uses(&self) -> bool {
-        false
     }
 
     /// L3: the deepest caller level the tests walk goes to.
@@ -307,8 +283,22 @@ pub fn spec_for(root: &Path, path: &str) -> Option<&'static dyn Spec> {
         Language::C => Some(&c::C),
         Language::Cpp => Some(&cpp::CPP),
         Language::Zig => Some(&zig::ZIG),
-        _ => None,
+        Language::Vue
+        | Language::Svelte
+        | Language::Swift
+        | Language::Text
+        | Language::Lock
+        | Language::Generated
+        | Language::Unknown => None,
     }
+}
+
+/// The `at` error for a definition in a language no spec binds.
+fn cannot_bind(at_path: &str) -> String {
+    format!(
+        "at: only {} definitions can be bound for now ({at_path})",
+        crate::parity::names(|r| r.walk().is_some())
+    )
 }
 
 /// Run `f` once per spec on that spec's lines, and put each answer back in input
@@ -420,9 +410,7 @@ pub fn bind(
     let (at_path, _) = parse_at(at)?;
     match spec_for(root, &at_path) {
         Some(s) => s.bind(root, at, name, lines, type_defs),
-        None => bail!(
-            "at: only Rust, Go, TypeScript, JavaScript, Python, Java, Kotlin, C#, PHP, Ruby, C, C++ and Zig definitions can be bound for now ({at_path})"
-        ),
+        None => bail!(cannot_bind(&at_path)),
     }
 }
 
