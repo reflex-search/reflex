@@ -29,6 +29,7 @@ Reflex uses **trigram-based indexing** to enable instant full-text search across
 | **Background Symbol Indexer** | `rfx index-symbols-internal`, spawned by `rfx index`; parses every file with a grammar and fills the symbol cache |
 | **Symbol Cache** | zstd-compressed symbol blobs in `meta.db` (`src/symbol_cache.rs`); symbol queries read it first |
 | **Language parity table** | `src/parity.rs`: what each language supports (symbols, imports, `find_references`, each construct the tests walk reads); tests hold it to the code and the docs |
+| **Routing rules** | `src/routing.rs`: the text that sends an agent to Reflex, one row per rule with its MCP, `routing.md` and `SKILL.md` wording; the MCP instructions are built from it, tests hold the two files to it |
 | **Stored paths** | `src/index_path.rs`: the only place a path becomes text. `IndexPath` (relative to the root, `/` on every OS) for stores and lookups; `rel_slash` / `slash` / `slash_text` for other path text |
 | **CLI / API Layer** | Single binary for human and programmatic use (CLI and optional HTTP/MCP) |
 | **Incremental updates** | `rfx index` and `Indexer::update_paths` publish a delta over the base instead of rebuilding (`src/snapshot.rs`, `src/indexer.rs`) |
@@ -192,8 +193,12 @@ on code-only questions, MCP 0.95×).
 Versions live only in each `plugin.json`; `release.toml` bumps them and
 `tests/plugin_manifest.rs` checks them. `rfx refs` / `rfx locations` run the MCP tools
 (`mcp::call_tool_data`), so their `--json` is the MCP answer (`tests/cli_tools.rs`).
-When the routing sentences of `MCP_INSTRUCTIONS`
-change, change `plugins/reflex/skills/reflex/SKILL.md` and `hooks/routing.md` too.
+The routing sentences live in one table, `src/routing.rs` (`RULES`): one row per
+rule, one cell each for the MCP instructions, `hooks/routing.md` and
+`skills/reflex/SKILL.md`, plus `why` (what the wording was measured to change). The
+MCP instructions are built from it; tests fail when `routing.md` says what no row
+says, or when either file loses a row's text. Change a routing sentence in the table
+first.
 
 The required argument is always `pattern` (never `query`, `symbol`, `text`); the result cap is `limit`
 (never `max_results`); the path filter is `file` (substring) or `glob` (array), never `path`. The
@@ -277,9 +282,9 @@ every listed schema on every turn, so `tools/list` is kept small (~6.2 KB, guard
 `tests/mcp_tool_surface.rs`, cap 7,000 bytes). The search schemas leave out `HIDDEN_PARAMS` (`exclude`,
 `force`, `dependencies`, `preview_length`, `expand`, `exact`: no agent passed them in
 5,914 calls); the server still accepts them; the shared matching / coverage / freshness rules live in
-`MCP_INSTRUCTIONS`, said once. `find_references` lists `at` and `tests` (since
+the instructions (`src/routing.rs`), said once. `find_references` lists `at` and `tests` (since
 2026-12-06), and the instructions carry routing.md's two `--at` / `--tests` lines in MCP
-words (`WALK_TEXT`); `REFLEX_MCP_AT_TESTS=0` hides both (benchmark arm `Beager_noat`). Four more tools (`HIDDEN_TOOLS`) are callable by name but
+words (`routing::WALK_RULES`); `REFLEX_MCP_AT_TESTS=0` hides both (benchmark arm `Beager_noat`). Four more tools (`HIDDEN_TOOLS`) are callable by name but
 listed only on request: `[mcp] extra_tools = ["search_ast", ...]` in
 `~/.reflex/config.toml`. `rfx mcp --no-update` lists `index_project` and
 `check_index_status` (the only way to refresh the index then). The freshness paragraph of

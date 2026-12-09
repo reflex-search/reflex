@@ -526,7 +526,7 @@ Text, lock and generated files never enter the graph.
   transitive lookups are options of `get_dependencies` (`handler_for` routes them).
   `search_regex` is `search_code` with `regex: true` (`LEGACY_TOOLS`, since 2026-10-30). The
   eight names merged on 2026-09-30 stay callable, unlisted, with a deprecation warning
-  (`LEGACY_TOOLS`). Shared rules live in `MCP_INSTRUCTIONS`, so descriptions stay short:
+  (`LEGACY_TOOLS`). Shared rules live in the server instructions (`src/routing.rs`), so descriptions stay short:
   every listed schema is carried on every agent turn. See
   [`mcp-tool-cheatsheet.md`](./mcp-tool-cheatsheet.md).
 - **HTTP** (`src/cli/serve.rs`, axum): `GET /query`, `GET /stats`, `POST /index`,
