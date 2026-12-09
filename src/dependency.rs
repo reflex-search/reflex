@@ -127,23 +127,23 @@ impl PathResolver {
         }
     }
 
-    /// The id of exactly `path` (after `normalize_path_for_lookup`), no suffix match.
+    /// The id of exactly `path` (an index path), no suffix match.
     pub fn get_exact(&self, path: &str) -> Option<i64> {
-        self.exact.get(&normalize_path_for_lookup(path)).copied()
+        self.exact.get(path).copied()
     }
 
-    /// Same contract as [`DependencyIndex::get_file_id_by_path`]: `Ok(Some)` on an
-    /// exact or unique-suffix match, `Ok(None)` on no match, `Err` when the suffix
-    /// is ambiguous.
+    /// Same contract as [`DependencyIndex::get_file_id_by_path`] for an index path
+    /// (the resolver's `IndexPath::named` answer): `Ok(Some)` on an exact or
+    /// unique-suffix match, `Ok(None)` on no match, `Err` when the suffix is
+    /// ambiguous.
     pub fn get_file_id_by_path(&self, path: &str) -> Result<Option<i64>> {
-        let normalized = normalize_path_for_lookup(path);
-        if let Some(&id) = self.exact.get(&normalized) {
+        if let Some(&id) = self.exact.get(path) {
             return Ok(Some(id));
         }
 
         // The whole path or a suffix of whole segments, ASCII case-insensitive:
         // `a.h` matches `include/a.h`, not `lib/xa.h`
-        let probe = Self::suffix_key(&normalized);
+        let probe = Self::suffix_key(path);
         let start = self
             .suffix
             .partition_point(|(key, _)| key.as_slice() < probe.as_slice());
@@ -1244,61 +1244,88 @@ impl DependencyIndex {
         Ok(None)
     }
 
-    /// Get file ID by path with fuzzy matching support
+    /// The id of the file at `path`, a path relative to the root (`./a/../b.rs` and
+    /// `src\util.rs` on Windows fold): the exact path, else the one indexed path that
+    /// ends with its whole segments (`Controllers/Foo.php`), ASCII case-insensitive.
     ///
-    /// Supports various path formats:
-    /// - Exact paths: `services/php/app/Http/Controllers/FooController.php`
-    /// - Relative paths: `./services/php/app/Http/Controllers/FooController.php`
-    /// - Path fragments: `Controllers/FooController.php` or `FooController.php`
-    /// - Absolute paths: `/home/user/project/services/php/.../FooController.php`
-    ///
-    /// Returns None if no matches found.
-    /// Returns error if multiple matches found (ambiguous path fragment).
+    /// `Ok(None)` when nothing matches or the path is not relative to the root;
+    /// an error when several paths end with it. For a path a user or an agent
+    /// typed, use [`Self::find_named_file`]: it refuses a path outside the root and
+    /// says which file a suffix match took.
     pub fn get_file_id_by_path(&self, path: &str) -> Result<Option<i64>> {
+        let Some(rel) = crate::index_path::IndexPath::parse(path) else {
+            return Ok(None);
+        };
+        Ok(self.lookup(rel.as_str(), path)?.map(|file| file.id))
+    }
+
+    /// The file a user or an agent names (`rfx deps`, `get_dependencies`, `rfx ask`).
+    ///
+    /// The old lookup guessed: `../other/src/x.rs` lost its `../`, and an absolute
+    /// path was cut at its first `src`, `app` or `lib`, so a path outside the root
+    /// answered for a file inside it. Now an absolute path must be under `root`, a
+    /// relative one must not climb above it, and a suffix match is named
+    /// ([`NamedFile::note`]).
+    pub fn find_named_file(
+        &self,
+        root: &std::path::Path,
+        given: &str,
+    ) -> Result<Option<NamedFile>> {
+        let Some(rel) = named_index_path(root, given) else {
+            return Err(crate::errors::ReflexError::InvalidParams(format!(
+                "'{given}' is outside the indexed root ({}); the index covers only files under it",
+                crate::index_path::slash(
+                    &root.canonicalize().unwrap_or_else(|_| root.to_path_buf())
+                )
+            ))
+            .into());
+        };
+        self.lookup(rel.as_str(), given)
+    }
+
+    /// The exact path, else the one path that ends with its whole segments.
+    fn lookup(&self, rel: &str, given: &str) -> Result<Option<NamedFile>> {
         let conn = self.open_conn()?;
-
-        // Text from a user or an agent: `src\util.rs` on Windows, `./a/../b.rs`. A path
-        // that is not relative to the root (absolute, or above it) gets the fuzzy
-        // normalization: `./` and `../` stripped, an absolute path cut at a marker.
-        let normalized_path = crate::index_path::IndexPath::parse(path).map_or_else(
-            || normalize_path_for_lookup(path),
-            crate::index_path::IndexPath::into_string,
-        );
-
-        // Try exact match first (fast path)
-        match conn.query_row(
-            "SELECT id FROM files WHERE path = ?",
-            [&normalized_path],
-            |row| row.get::<_, i64>(0),
-        ) {
-            Ok(id) => return Ok(Some(id)),
-            Err(rusqlite::Error::QueryReturnedNoRows) => {
-                // No exact match, try suffix match
+        match conn.query_row("SELECT id FROM files WHERE path = ?", [rel], |row| {
+            row.get::<_, i64>(0)
+        }) {
+            Ok(id) => {
+                return Ok(Some(NamedFile {
+                    id,
+                    path: rel.to_string(),
+                    by_suffix: false,
+                }));
             }
+            Err(rusqlite::Error::QueryReturnedNoRows) => {}
             Err(e) => return Err(e.into()),
         }
+        if rel.is_empty() {
+            return Ok(None);
+        }
 
-        // Try suffix match: files whose path ends with `/` + the normalized path
-        // (whole segments; ASCII case-insensitive, as `PathResolver` matches)
+        // Files whose path ends with `/` + the path (whole segments; ASCII
+        // case-insensitive, as `PathResolver` matches)
         let mut stmt = conn.prepare(
             "SELECT id, path FROM files
              WHERE lower(path) = lower(?1)
                 OR lower(substr(path, -(length(?1) + 1))) = lower('/' || ?1)",
         )?;
-
         let matches: Vec<(i64, String)> = stmt
-            .query_map([&normalized_path], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .query_map([rel], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect::<Result<Vec<_>, _>>()?;
 
-        match matches.len() {
-            0 => Ok(None),
-            1 => Ok(Some(matches[0].0)),
+        match matches.as_slice() {
+            [] => Ok(None),
+            [(id, path)] => Ok(Some(NamedFile {
+                id: *id,
+                path: path.clone(),
+                by_suffix: true,
+            })),
             _ => {
-                // Multiple matches - return error with suggestions
-                let paths: Vec<String> = matches.iter().map(|(_, p)| p.clone()).collect();
+                let paths: Vec<&str> = matches.iter().map(|(_, p)| p.as_str()).collect();
                 anyhow::bail!(
                     "Ambiguous path '{}' matches multiple files:\n  {}\n\nPlease be more specific.",
-                    path,
+                    given,
                     paths.join("\n  ")
                 );
             }
@@ -1674,50 +1701,46 @@ fn generate_path_variants(import_path: &str) -> Vec<String> {
     variants
 }
 
-/// Normalize a path for fuzzy lookup
-///
-/// Strips common prefixes that might differ between query and database:
-/// - `./` and `../` prefixes
-/// - Absolute paths (converts to relative by taking only the path component)
-///
-/// Examples:
-/// - `./services/foo.php` → `services/foo.php`
-/// - `/home/user/project/services/foo.php` → `services/foo.php` (just filename portion)
-/// - `GetCaseByBatchNumberController.php` → `GetCaseByBatchNumberController.php`
-fn normalize_path_for_lookup(path: &str) -> String {
-    // Strip ./ and ../ prefixes
-    let mut normalized = path.trim_start_matches("./").to_string();
-    if normalized.starts_with("../") {
-        normalized = normalized.trim_start_matches("../").to_string();
+/// A file a user or an agent names, found in the index.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedFile {
+    pub id: i64,
+    /// Its path in the index.
+    pub path: String,
+    /// No indexed path was the text given; the one path that ends with it was
+    /// taken (`mcp.rs` → `src/mcp.rs`), or one that differs only in case.
+    pub by_suffix: bool,
+}
+
+impl NamedFile {
+    /// The sentence that names the file a suffix match took, if one did.
+    pub fn note(&self, given: &str) -> Option<String> {
+        self.by_suffix.then(|| {
+            format!(
+                "'{given}' is {}: the only indexed path that ends with it",
+                self.path
+            )
+        })
     }
+}
 
-    // If it's an absolute path, extract the relevant portion
-    // This handles cases like `/home/user/Code/project/services/php/...`
-    // We want to extract just `services/php/...` part
-    if normalized.starts_with('/') || normalized.starts_with('\\') {
-        // Common project markers (ordered by priority)
-        let markers = ["services", "src", "app", "lib", "packages", "modules"];
-
-        let mut found_marker = false;
-        for marker in &markers {
-            if let Some(idx) = normalized.find(marker) {
-                normalized = normalized[idx..].to_string();
-                found_marker = true;
-                break;
-            }
-        }
-
-        // If no marker found, just use the filename
-        if !found_marker {
-            use std::path::Path;
-            let path_obj = Path::new(&normalized);
-            if let Some(filename) = path_obj.file_name() {
-                normalized = filename.to_string_lossy().to_string();
-            }
-        }
+/// `given` as a path relative to `root`: a relative path that does not climb above
+/// it, or a path that resolves under it (absolute, or `../root/x.rs`; spelled as
+/// given or with links resolved). `None` otherwise.
+fn named_index_path(root: &std::path::Path, given: &str) -> Option<crate::index_path::IndexPath> {
+    use crate::index_path::IndexPath;
+    if let Some(rel) = IndexPath::parse(given) {
+        return Some(rel);
     }
-
-    normalized
+    let path = root.join(given);
+    let real_root = root.canonicalize().ok();
+    let real_path = path.canonicalize().ok();
+    let roots = [Some(root.to_path_buf()), real_root];
+    let paths = [Some(path.to_path_buf()), real_path];
+    roots
+        .iter()
+        .flatten()
+        .find_map(|r| paths.iter().flatten().find_map(|p| IndexPath::under(r, p)))
 }
 
 /// Resolve a Rust import path to an absolute file path

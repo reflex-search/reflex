@@ -315,11 +315,17 @@ fn the_classifier_rules_are_what_they_claim() {
 /// uses `.ignore`, which both respect everywhere.
 #[test]
 fn substring_counts_match_ripgrep() {
-    let Ok(out) = Command::new("rg").arg("--version").output() else {
+    // CI sets REFLEX_REQUIRE_RG=1 on Linux, so this gate cannot skip there.
+    let found = Command::new("rg")
+        .arg("--version")
+        .output()
+        .is_ok_and(|out| out.status.success());
+    if !found {
+        assert!(
+            std::env::var("REFLEX_REQUIRE_RG").as_deref() != Ok("1"),
+            "REFLEX_REQUIRE_RG=1 but ripgrep (rg) is not on PATH"
+        );
         eprintln!("ripgrep not installed; skipping parity gate");
-        return;
-    };
-    if !out.status.success() {
         return;
     }
     let temp = fixture();

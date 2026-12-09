@@ -1,5 +1,44 @@
 ## [Unreleased]
 
+### Changed
+
+- **A mistake in `.reflex/config.toml` is an error.** An unknown section or key, a
+  value of the wrong type, an unknown language or `mode`, and an invalid
+  include/exclude/vendored pattern each loaded before, as a wider index:
+  `languages = ["rsut"]` indexed every language, `mode = "allowlst"` used `tracked`,
+  an invalid exclude pattern excluded nothing. `rfx index` now stops and names the key,
+  the value and the likely fix (`unknown key [index] exlude (did you mean "exclude"?)`).
+  A search over an index built before the mistake answers from it, `stale`, with the
+  same text in `warnings`. Sections older templates wrote (`[search]`, `[semantic]`,
+  `[performance] compression_level`) are still accepted. A syntax error names its line.
+- **A mistake in the `[mcp]` section of `~/.reflex/config.toml` stops `rfx mcp`.** An
+  unknown key, a value of the wrong type, an `extra_tools` name that is no tool, or a
+  file that does not parse fell back to the defaults; a wrong type reset the whole
+  section. The only word was a stderr line no MCP client shows. `rfx mcp` now exits
+  with the reason before the handshake.
+
+### Fixed
+
+- **An unknown symbol `kind` is refused everywhere.** MCP (`search_code`,
+  `find_references`) and `rfx serve` searched for a kind that matches nothing and
+  answered a confident zero for `kind: "functoin"`. They now refuse it with the list
+  of kinds, as `rfx query --kind` did. The TUI uses the same names.
+- **An MCP argument outside its listed values is refused.** `mode: "cnt"` ran list
+  mode without a word. Every string argument whose schema lists its values (`mode`,
+  `analyze` `kind`) is now checked: `mode must be one of list, count (got "cnt")
+  (did you mean "count"?)`. A value that differs only in case is taken.
+- **An invalid `glob` or `exclude` pattern is an error.** It was logged and skipped: an
+  invalid exclude left out nothing, and an invalid glob beside a valid one was ignored.
+- **A glob that matches no indexed path says so.** A zero result whose `glob` patterns
+  match no indexed path (or whose `exclude` patterns leave out every one) carries a
+  `hint` and `excluded_reason: "no_path_matches"`, with the anchoring rule
+  (`src/**/*.rs` is anchored at the root; `**/src/**/*.rs` is not).
+- **`rfx deps` and `get_dependencies` refuse a path outside the root, and name a
+  suffix match.** A leading `../` was dropped and an absolute path was cut at its first
+  `src`, `app` or `lib`, so a file outside the root answered as one inside it. A path
+  that is not a file under the root is now an error. When only the end of a path
+  matches (`mcp.rs` → `src/mcp.rs`), the CLI prints a note and MCP adds a warning.
+
 ## [2.5.0] - 2026-12-08
 
 ### Added

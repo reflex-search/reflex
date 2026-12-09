@@ -619,11 +619,12 @@ fn execute_get_dependencies(
     // Create dependency index
     let deps_index = DependencyIndex::new(CacheManager::new(cache.workspace_root()));
 
-    // Get file ID by path (supports fuzzy matching)
+    // Under the root only; a suffix match (`mcp.rs` → `src/mcp.rs`) is taken.
     let file_id = deps_index
-        .get_file_id_by_path(file_path)
+        .find_named_file(&cache.workspace_root(), file_path)
         .context(format!("Failed to find file: {}", file_path))?
-        .ok_or_else(|| anyhow::anyhow!("File not found: {}", file_path))?;
+        .ok_or_else(|| anyhow::anyhow!("File not found: {}", file_path))?
+        .id;
 
     let output = if reverse {
         // Get files that depend on this file (reverse dependencies)

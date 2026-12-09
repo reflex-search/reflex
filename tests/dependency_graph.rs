@@ -193,6 +193,57 @@ fn a_typed_path_finds_the_indexed_file() {
     assert_eq!(d.get_file_id_by_path(&os_spelled).unwrap(), Some(util));
 }
 
+/// The old lookup dropped a leading `../` and cut an absolute path at its first
+/// `src`, so a file outside the root answered as one inside it; a suffix match
+/// picked a file without naming it. Now the first is refused, the second named.
+#[test]
+fn a_path_outside_the_root_is_refused_and_a_suffix_match_is_named() {
+    let t = TempDir::new().unwrap();
+    let r = t.path().join("proj");
+    write(&r, "src/lib.rs", "mod util;\n");
+    write(&r, "src/util.rs", "pub fn a() {}\n");
+    write(t.path(), "other/src/util.rs", "pub fn b() {}\n");
+    index(&r);
+    let d = deps(&r);
+    let util = d.get_file_id_by_path("src/util.rs").unwrap().unwrap();
+
+    let outside = [
+        "../other/src/util.rs".to_string(),
+        t.path().join("other/src/util.rs").display().to_string(),
+    ];
+    for given in &outside {
+        let err = d.find_named_file(&r, given).unwrap_err().to_string();
+        assert!(
+            err.contains("is outside the indexed root"),
+            "{given}: {err}"
+        );
+    }
+
+    let inside = [
+        "src/util.rs".to_string(),
+        "../proj/src/util.rs".to_string(),
+        r.join("src/util.rs").display().to_string(),
+    ];
+    for given in &inside {
+        let file = d.find_named_file(&r, given).unwrap().unwrap();
+        assert_eq!((file.id, file.note(given)), (util, None), "{given}");
+    }
+
+    let file = d.find_named_file(&r, "util.rs").unwrap().unwrap();
+    assert_eq!(file.id, util);
+    assert_eq!(
+        file.note("util.rs").as_deref(),
+        Some("'util.rs' is src/util.rs: the only indexed path that ends with it")
+    );
+
+    let (stdout, stderr) = rfx(&r, &["deps", "util.rs", "--no-update"]);
+    assert!(stdout.contains("Dependencies of src/util.rs"), "{stdout}");
+    assert!(
+        stderr.contains("Note: 'util.rs' is src/util.rs"),
+        "{stderr}"
+    );
+}
+
 /// A 2.1.0 cache has `file_dependencies` without the package columns, and
 /// `CREATE TABLE IF NOT EXISTS` does not add them: the next index must.
 #[test]

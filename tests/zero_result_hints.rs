@@ -205,3 +205,63 @@ fn with_hidden_indexed_the_dot_directory_query_hits() {
     assert_eq!(r["total"], 1, "{r}");
     assert!(r.get("excluded_reason").is_none(), "{r}");
 }
+
+/// A glob that matches no indexed path, or an exclude that leaves out every one,
+/// answered a plain zero. The hint names the cause and the anchoring rule.
+#[test]
+fn a_glob_that_matches_no_path_says_so() {
+    let temp = fixture();
+    index(temp.path(), IndexConfig::default());
+    // `lib/` is not at the root; the code is under `src/`.
+    let r = count(
+        temp.path(),
+        json!({ "pattern": "verify_csrf_form_field", "glob": ["lib/**/*.rs"] }),
+    );
+    assert_eq!(r["total"], 0, "{r}");
+    assert_eq!(r["excluded_reason"], "no_path_matches", "{r}");
+    let hint = r["hint"].as_str().unwrap();
+    assert!(hint.contains("lib/**/*.rs"), "{hint}");
+    assert!(hint.contains("anchored at the index root"), "{hint}");
+
+    let r = count(
+        temp.path(),
+        json!({ "pattern": "verify_csrf_form_field", "glob": ["src/**"], "exclude": ["*.rs"] }),
+    );
+    assert_eq!(r["excluded_reason"], "no_path_matches", "{r}");
+    assert!(r["hint"].as_str().unwrap().contains("exclude"), "{r}");
+
+    // A glob that matches a path, with no match in it, is a plain miss.
+    let r = count(
+        temp.path(),
+        json!({ "pattern": "zz_nothing_here", "glob": ["src/**/*.rs"] }),
+    );
+    assert!(r.get("excluded_reason").is_none(), "{r}");
+}
+
+/// An invalid pattern was logged and skipped: an invalid exclude left out nothing.
+#[test]
+fn an_invalid_glob_is_an_error() {
+    let temp = fixture();
+    index(temp.path(), IndexConfig::default());
+    for args in [
+        json!({ "pattern": "verify_csrf_form_field", "glob": ["src/[a-"] }),
+        json!({ "pattern": "verify_csrf_form_field", "exclude": ["src/[a-"] }),
+    ] {
+        let req = json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": "search_code", "arguments": args }
+        });
+        let mut out: Vec<u8> = Vec::new();
+        run_mcp_server_io_in(
+            temp.path(),
+            Cursor::new(format!("{req}\n").into_bytes()),
+            &mut out,
+            false,
+        )
+        .unwrap();
+        let v: Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(v["error"]["code"], -32602, "{v}");
+        let msg = v["error"]["message"].as_str().unwrap();
+        assert!(msg.contains("pattern \"src/[a-\""), "{msg}");
+    }
+}

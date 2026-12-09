@@ -186,6 +186,17 @@ rows. Tests fail when `routing.md` holds text no row has, when either file loses
 row's text, or when the `--at` and `--tests` routes share a line. A wording change
 starts in the table, and `why` gets the new measurement.
 
+**No silent widening (2026-12-08).** An input Reflex does not know is an error that
+names the valid values (and the nearest one, `src/suggest.rs`), never "no filter", a
+default or a log line. This holds for MCP arguments (`normalize_arguments`: unknown
+key, `lang`, schema `enum` values, symbol `kind`), the CLI, `rfx serve`, `glob` /
+`exclude` patterns (`check_glob_patterns`), `.reflex/config.toml`
+(`src/project_config.rs`; retired template keys stay accepted) and the `[mcp]` user
+settings (`rfx mcp` does not start). A path a user types is under the root or refused
+(`DependencyIndex::find_named_file`), and a suffix match is named. A zero that a filter
+caused carries a `hint`. The matching modes are held to ripgrep line by line
+(`tests/ripgrep_parity.rs`; CI installs `rg` on Linux and sets `REFLEX_REQUIRE_RG=1`).
+
 From the agent edge plan (2026-11-10): **the `reflex` plugin (CLI + skill + SessionStart
 hook) is the primary route for Claude Code** (D2); `reflex-mcp` is for clients without a
 shell. Docs recommend the plugin first. The skill alone does not fire: keep the hook.
@@ -243,11 +254,20 @@ Language parity (2026-12-08, `src/parity.rs`):
 Stored paths (2026-12-08, `src/index_path.rs`):
 - The indexer's `rels` (69 uses) and `OpenIndex::file_id_for` still carry `String` /
   `&str`; every value comes from `IndexPath`. Typing them is the next step.
-- `PathResolver` / `DependencyIndex` lookups still take text, and
-  `normalize_path_for_lookup` still guesses (drops a leading `../`, cuts an absolute
-  path at the first `src`/`app`/`lib`). Belongs with backlog item "no silent widening".
+- `PathResolver` / `DependencyIndex` lookups still take text (an index path); typed
+  input goes through `find_named_file`.
 - Seven binders and Pulse extractors keep their own `parent_dir` / `join` on
   `/`-spelled text (`bind/{go,py,ts,java,kotlin}.rs`, `pulse/extract/surface/*`).
+
+No silent widening (2026-12-08):
+- `[pulse]` in `.reflex/config.toml` is read with serde, which ignores unknown keys
+  (`src/pulse/config.rs`, no `deny_unknown_fields`).
+- `~/.reflex/config.toml`: only `[mcp]` is strict. Other unknown sections get a stderr
+  warning from the `rfx ask` loader; an `[index]` there does nothing (seen on a real
+  user file, 2026-12-08).
+- Whole-identifier mode and `rg -w` differ by design at a pattern edge that is not a
+  word character (`blank?`); the parity test leaves such patterns out.
+- The ripgrep parity tests run on Windows and macOS only when `rg` is installed there.
 
 Routing rules (2026-12-08, `src/routing.rs`):
 - `SKILL.md` is checked one way only: it must hold each `skill` cell, but a sentence
