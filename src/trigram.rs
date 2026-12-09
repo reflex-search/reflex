@@ -17,7 +17,9 @@ use anyhow::{Context, Result};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+use crate::index_path::IndexPath;
 
 /// A trigram is 3 consecutive bytes, packed into a u32 for efficient hashing
 pub type Trigram = u32;
@@ -823,13 +825,13 @@ pub struct TrigramIndex {
     /// File ID to file path mapping (in-memory mode). Empty in lazy mode: the
     /// paths section stays in the mmap undecoded and `num_files` carries the
     /// count, because content.bin already answers `file_id → path` in O(1).
-    files: Vec<PathBuf>,
+    files: Vec<IndexPath>,
     /// File count in lazy mode.
     num_files: usize,
     /// Start of the paths section in the mmap (lazy mode).
     paths_offset: usize,
     /// Paths decoded from the mmap on first request (lazy mode).
-    lazy_paths: std::sync::OnceLock<Vec<PathBuf>>,
+    lazy_paths: std::sync::OnceLock<Vec<IndexPath>>,
     /// Temporary HashMap used during batch indexing (None when finalized)
     temp_index: Option<HashMap<Trigram, Vec<FileLocation>>>,
     /// Memory-mapped index file (for lazy loading)
@@ -868,14 +870,14 @@ impl TrigramIndex {
     }
 
     /// Add a file to the index and return its file_id
-    pub fn add_file(&mut self, path: PathBuf) -> u32 {
+    pub fn add_file(&mut self, path: IndexPath) -> u32 {
         let file_id = self.files.len() as u32;
         self.files.push(path);
         file_id
     }
 
     /// Get file path for a file_id
-    pub fn get_file(&self, file_id: u32) -> Option<&PathBuf> {
+    pub fn get_file(&self, file_id: u32) -> Option<&IndexPath> {
         match &self.mmap {
             None => self.files.get(file_id as usize),
             Some(mmap) => self
@@ -892,7 +894,9 @@ impl TrigramIndex {
                         let Some(bytes) = mmap.get(pos..end) else {
                             break;
                         };
-                        out.push(PathBuf::from(String::from_utf8_lossy(bytes).into_owned()));
+                        out.push(IndexPath::stored(
+                            String::from_utf8_lossy(bytes).into_owned(),
+                        ));
                         pos = end;
                     }
                     out
@@ -1363,8 +1367,7 @@ impl TrigramIndex {
 
         // Step 5: Write file paths
         for file_path in &self.files {
-            let path_str = file_path.to_string_lossy();
-            let path_bytes = path_str.as_bytes();
+            let path_bytes = file_path.as_str().as_bytes();
             write_varint(&mut writer, path_bytes.len() as u32)?;
             writer.write_all(path_bytes)?;
         }
@@ -1768,7 +1771,7 @@ mod tests {
         let mut index = TrigramIndex::new();
         // Many lines share the common trigrams of "ident_"; only a few carry "t_7".
         for f in 0..20u32 {
-            let id = index.add_file(PathBuf::from(format!("f{f}.rs")));
+            let id = index.add_file(IndexPath::stored(format!("f{f}.rs")));
             let mut text = String::new();
             for i in 0..200 {
                 text.push_str(&format!("let ident_{} = ident_{}; // filler\n", i, i + 1));
@@ -1808,7 +1811,7 @@ mod tests {
         let mut index = TrigramIndex::new();
         let mut texts: Vec<String> = Vec::new();
         for f in 0..10u32 {
-            let id = index.add_file(PathBuf::from(format!("f{f}.rs")));
+            let id = index.add_file(IndexPath::stored(format!("f{f}.rs")));
             let mut text = String::new();
             for i in 0..100 {
                 text.push_str(&format!("let ident_{} = other_{}; // filler\n", i, i + 1));
@@ -1998,7 +2001,7 @@ mod tests {
     fn test_trigram_index_basic() {
         let mut index = TrigramIndex::new();
 
-        let file_id = index.add_file(PathBuf::from("test.txt"));
+        let file_id = index.add_file(IndexPath::stored("test.txt"));
         index.index_file(file_id, "hello world");
         index.finalize();
 
@@ -2019,8 +2022,8 @@ mod tests {
     fn test_search_multifile() {
         let mut index = TrigramIndex::new();
 
-        let file1 = index.add_file(PathBuf::from("file1.txt"));
-        let file2 = index.add_file(PathBuf::from("file2.txt"));
+        let file1 = index.add_file(IndexPath::stored("file1.txt"));
+        let file2 = index.add_file(IndexPath::stored("file2.txt"));
 
         index.index_file(file1, "extract_symbols is here");
         index.index_file(file2, "extract_symbols is also here");
@@ -2042,8 +2045,8 @@ mod tests {
 
         // Build and write index
         let mut index = TrigramIndex::new();
-        let file1 = index.add_file(PathBuf::from("src/main.rs"));
-        let file2 = index.add_file(PathBuf::from("src/lib.rs"));
+        let file1 = index.add_file(IndexPath::stored("src/main.rs"));
+        let file2 = index.add_file(IndexPath::stored("src/lib.rs"));
 
         index.index_file(file1, "fn main() { println!(\"hello\"); }");
         index.index_file(
@@ -2197,7 +2200,7 @@ mod tests {
         let mut rng = Lcg(seed);
         let mut index = TrigramIndex::new();
         for i in 0..40 {
-            index.add_file(PathBuf::from(format!("f{i}.txt")));
+            index.add_file(IndexPath::stored(format!("f{i}.txt")));
         }
         let words = ["realm", "real", "alma", "lmn", "rea", "xyz", "ealm"];
         for file_id in 0..40u32 {
@@ -2226,7 +2229,7 @@ mod tests {
 
         assert_eq!(lazy.trigram_count(), index.trigram_count());
         assert_eq!(lazy.file_count(), 40);
-        assert_eq!(lazy.get_file(39), Some(&PathBuf::from("f39.txt")));
+        assert_eq!(lazy.get_file(39), Some(&IndexPath::stored("f39.txt")));
         assert_eq!(lazy.get_file(40), None);
 
         for pattern in ["realm", "alma", "xyz", "lmn r", "ealm x", "nothing", "ab"] {
@@ -2275,7 +2278,7 @@ mod tests {
     #[test]
     fn test_search_repeated_trigram_returns_line_once() {
         let mut index = TrigramIndex::new();
-        let file_id = index.add_file(PathBuf::from("a.txt"));
+        let file_id = index.add_file(IndexPath::stored("a.txt"));
         index.index_file(file_id, "x\naaaa\ny");
         index.finalize();
 
@@ -2373,7 +2376,7 @@ mod tests {
         // consecutive files, gaps, single-line block.
         let mut index = TrigramIndex::new();
         for i in 0..6 {
-            index.add_file(PathBuf::from(format!("dir/file{i}.rs")));
+            index.add_file(IndexPath::stored(format!("dir/file{i}.rs")));
         }
         let with = "needle here\nnothing\nneedle again\n\nneedle\n";
         let without = "haystack\nonly\n";
@@ -2416,7 +2419,7 @@ mod tests {
         );
         assert!(lazy.search("needle haystack").is_empty());
         assert_eq!(lazy.file_count(), 6);
-        assert_eq!(lazy.get_file(5), Some(&PathBuf::from("dir/file5.rs")));
+        assert_eq!(lazy.get_file(5), Some(&IndexPath::stored("dir/file5.rs")));
     }
 
     #[test]
@@ -2435,7 +2438,7 @@ mod tests {
 
         // Files but no indexable content (every file shorter than a trigram)
         let mut index = TrigramIndex::new();
-        let f = index.add_file(PathBuf::from("tiny.txt"));
+        let f = index.add_file(IndexPath::stored("tiny.txt"));
         index.index_file(f, "ab");
         index.finalize();
         index.write(&path).unwrap();
@@ -2510,7 +2513,7 @@ mod tests {
         let content = "aaa \n".repeat(200);
         let mut index = TrigramIndex::new();
         index.set_max_posting_list_entries(cap);
-        let file_id = index.add_file(PathBuf::from("dense.txt"));
+        let file_id = index.add_file(IndexPath::stored("dense.txt"));
         index.index_file(file_id, &content);
         index.finalize();
         let aaa = bytes_to_trigram(b"aaa");
@@ -2527,7 +2530,7 @@ mod tests {
         let content = "aaa \n".repeat(repetitions);
         let mut index = TrigramIndex::new();
         index.set_max_posting_list_entries(0);
-        let file_id = index.add_file(PathBuf::from("dense.txt"));
+        let file_id = index.add_file(IndexPath::stored("dense.txt"));
         index.index_file(file_id, &content);
         index.finalize();
         let aaa = bytes_to_trigram(b"aaa");

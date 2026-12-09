@@ -1488,10 +1488,9 @@ fn classify_java_import_impl(import_path: &str, package_prefix: Option<&str>) ->
 pub struct JavaProject {
     /// Package name (groupId from Maven or group from Gradle)
     pub package_name: String,
-    /// Relative path to project root (where pom.xml or build.gradle is)
+    /// Path to the project root (where pom.xml or build.gradle is), relative to the
+    /// index root, with `/`
     pub project_root: String,
-    /// Absolute path to project root
-    pub abs_project_root: String,
 }
 
 /// Find all Maven/Gradle projects in the repository recursively
@@ -1557,16 +1556,9 @@ pub fn parse_java_projects_from(
                     )
                 })?;
 
-                let project_rel = project_abs
-                    .strip_prefix(&root_abs)
-                    .unwrap_or(project_dir)
-                    .to_string_lossy()
-                    .to_string();
-
                 projects.push(JavaProject {
                     package_name: package_name.clone(),
-                    project_root: project_rel,
-                    abs_project_root: project_abs.to_string_lossy().to_string(),
+                    project_root: crate::index_path::rel_slash(&root_abs, &project_abs),
                 });
 
                 log::trace!(
@@ -1894,5 +1886,27 @@ version = "2.0.0"
             paths,
             ["org.acme.util.*", "org.acme.Numbers.*", "org.acme.Strings"]
         );
+    }
+}
+
+#[cfg(test)]
+mod project_root_tests {
+    use super::*;
+
+    /// A nested project's root is relative to the index root, with `/`: the walk
+    /// spells it `services\api` on Windows.
+    #[test]
+    fn a_nested_project_root_uses_slashes() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path().join("services").join("api");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("pom.xml"),
+            "<project>\n  <groupId>com.acme.api</groupId>\n</project>\n",
+        )
+        .unwrap();
+        let projects = parse_all_java_projects(tmp.path()).unwrap();
+        let roots: Vec<&str> = projects.iter().map(|p| p.project_root.as_str()).collect();
+        assert_eq!(roots, ["services/api"]);
     }
 }

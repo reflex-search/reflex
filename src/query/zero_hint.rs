@@ -120,7 +120,6 @@ fn unindexed_target(
     let any_indexed = open.snapshot.live_ids().any(|id| {
         open.snapshot
             .get_file_path(id)
-            .and_then(|p| p.to_str())
             .is_some_and(|p| p.contains(needle))
     });
     if any_indexed {

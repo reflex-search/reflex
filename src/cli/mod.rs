@@ -1169,19 +1169,12 @@ fn searches_enclosing_index(command: &Command) -> bool {
 /// `rel/p` with `/` between parts, the separator of every path in the index (on Windows
 /// `Path::join` writes `\`, and `src\util.rs` is not found).
 fn join_index_path(rel: &std::path::Path, p: &str) -> String {
-    let p = if cfg!(windows) {
-        p.replace('\\', "/")
-    } else {
-        p.to_string()
-    };
-    let rel: Vec<_> = rel
-        .components()
-        .map(|c| c.as_os_str().to_string_lossy())
-        .collect();
+    let p = crate::index_path::slash_text(p);
+    let rel = crate::index_path::slash(rel);
     if rel.is_empty() {
         p
     } else {
-        format!("{}/{p}", rel.join("/"))
+        format!("{rel}/{p}")
     }
 }
 
@@ -1361,7 +1354,7 @@ impl Cli {
                     && file.is_relative()
                     && let Ok(rel) = cwd.strip_prefix(&root)
                 {
-                    *file = std::path::PathBuf::from(join_index_path(rel, &file.to_string_lossy()));
+                    *file = rel.join(&*file);
                 }
                 // PATH arguments are relative to where the command ran.
                 if let Ok(rel) = cwd.strip_prefix(&root) {

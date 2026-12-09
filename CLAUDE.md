@@ -29,6 +29,7 @@ Reflex uses **trigram-based indexing** to enable instant full-text search across
 | **Background Symbol Indexer** | `rfx index-symbols-internal`, spawned by `rfx index`; parses every file with a grammar and fills the symbol cache |
 | **Symbol Cache** | zstd-compressed symbol blobs in `meta.db` (`src/symbol_cache.rs`); symbol queries read it first |
 | **Language parity table** | `src/parity.rs`: what each language supports (symbols, imports, `find_references`, each construct the tests walk reads); tests hold it to the code and the docs |
+| **Stored paths** | `src/index_path.rs`: the only place a path becomes text. `IndexPath` (relative to the root, `/` on every OS) for stores and lookups; `rel_slash` / `slash` / `slash_text` for other path text |
 | **CLI / API Layer** | Single binary for human and programmatic use (CLI and optional HTTP/MCP) |
 | **Incremental updates** | `rfx index` and `Indexer::update_paths` publish a delta over the base instead of rebuilding (`src/snapshot.rs`, `src/indexer.rs`) |
 | **Auto-update** | Every command that reads the index updates a stale one first (`src/auto_update.rs`); `--no-update` opts out |
@@ -735,6 +736,7 @@ Full-text queries never touch tree-sitter. New symbol kinds go into the language
 ## Design Notes
 - **Trigram Algorithm**: Extracts 3-character substrings; builds inverted index for O(1) lookups
 - **Symbol detection**: symbol cache first, tree-sitter on cache misses among trigram candidates (see above)
+- **Paths as text**: only through `src/index_path.rs`. `clippy.toml` refuses `Path::to_string_lossy` / `Path::to_str` elsewhere (escape: `#[expect(clippy::disallowed_methods, reason = "...")]`), and a test refuses `replace('\\', "/")` and `MAIN_SEPARATOR` outside the module. A path spelled the OS's way (`src\util.rs`) misses every index lookup without an error
 - **Change detection by stat, then content**: files whose (size, mtime) match their row are not read; the rest are hashed (`blake3`). A change publishes a delta (see Incremental updates); a schema or extraction-code change forces one full rebuild
 - **Memory-mapped I/O**: Zero-copy access to the stores the manifest names
 - **Regex support**: Extracts guaranteed trigrams from patterns; falls back to full scan if needed

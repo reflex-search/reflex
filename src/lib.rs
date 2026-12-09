@@ -39,6 +39,7 @@ pub mod dependency_resolve;
 pub mod errors;
 pub mod formatter;
 pub mod git;
+pub mod index_path;
 pub mod indexer;
 pub mod interactive;
 pub mod line_filter;
@@ -62,6 +63,7 @@ pub mod watcher;
 
 // Re-export commonly used types
 pub use cache::CacheManager;
+pub use index_path::IndexPath;
 pub use indexer::Indexer;
 pub use models::{
     Dependency, DependencyInfo, FileGroupedResult, ImportType, IndexConfig, IndexStats,

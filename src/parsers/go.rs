@@ -1193,6 +1193,11 @@ pub struct GoModule {
     pub abs_project_root: std::path::PathBuf,
 }
 
+/// Whether `path` is in a `vendor/` directory below `index_root`.
+pub(crate) fn in_vendor_dir(index_root: &std::path::Path, path: &std::path::Path) -> bool {
+    crate::index_path::dirs_under(index_root, path).any(|d| d == "vendor")
+}
+
 /// Recursively find all go.mod files in the repository, respecting .gitignore
 pub fn find_all_go_mods(index_root: &std::path::Path) -> Result<Vec<std::path::PathBuf>> {
     use ignore::WalkBuilder;
@@ -1216,10 +1221,7 @@ pub fn find_all_go_mods(index_root: &std::path::Path) -> Result<Vec<std::path::P
 
         // Look for go.mod files
         if filename == "go.mod" {
-            // Skip vendor directories. Normalize separators so the check
-            // works on Windows (`\vendor\`) as well as Unix (`/vendor/`).
-            let path_str = path.to_string_lossy().replace('\\', "/");
-            if path_str.contains("/vendor/") {
+            if in_vendor_dir(index_root, path) {
                 log::trace!("Skipping go.mod in vendor directory: {:?}", path);
                 continue;
             }
@@ -1267,13 +1269,8 @@ pub fn parse_go_modules_from(
                         .trim()
                         .to_string();
 
-                    // Normalize to forward slashes so import resolution and
-                    // assertions on project_root behave the same on every OS.
-                    let relative_project_root = project_root
-                        .strip_prefix(index_root)
-                        .unwrap_or(project_root)
-                        .to_string_lossy()
-                        .replace('\\', "/");
+                    let relative_project_root =
+                        crate::index_path::rel_slash(index_root, project_root);
 
                     log::debug!(
                         "Found Go module '{}' at {:?}",

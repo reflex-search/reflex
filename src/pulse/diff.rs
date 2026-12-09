@@ -121,6 +121,10 @@ pub struct DiffSummary {
 }
 
 /// Compute the diff between two snapshot databases
+#[expect(
+    clippy::disallowed_methods,
+    reason = "SQLite's ATTACH takes the database file name as text"
+)]
 pub fn compute_diff(
     baseline_path: &Path,
     current_path: &Path,

@@ -231,12 +231,10 @@ fn should_watch_file(path: &Path) -> bool {
 /// Whether `changed` (absolute, under `root`) is a file that decides WHICH files
 /// are indexed: an ignore file or `.reflex/config.toml`.
 fn is_rule_file_path(root: &Path, changed: &Path) -> bool {
-    let rel = changed
-        .strip_prefix(root)
-        .unwrap_or(changed)
-        .to_string_lossy()
-        .replace('\\', "/");
-    crate::indexer::is_rule_file(rel.trim_start_matches("./"))
+    let rel = crate::index_path::IndexPath::under(root, changed)
+        .or_else(|| crate::index_path::IndexPath::relative(changed))
+        .map_or_else(|| crate::index_path::slash(changed), String::from);
+    crate::indexer::is_rule_file(&rel)
 }
 
 fn should_watch_file_with(path: &Path, policy: Option<&crate::indexer::PathPolicy>) -> bool {

@@ -40,6 +40,8 @@ use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use crate::index_path::IndexPath;
+
 const MAGIC: &[u8; 4] = b"RFCT";
 const VERSION: u32 = 2;
 /// Bytes per file-index entry: offset u64 + length u64 + path_pos u64 + path_len u32.
@@ -50,7 +52,7 @@ const HEADER_SIZE: usize = 32; // 4 (magic) + 4 (version) + 8 (num_files) + 8 (i
 #[derive(Debug, Clone)]
 pub struct FileEntry {
     /// File path
-    pub path: PathBuf,
+    pub path: IndexPath,
     /// Byte offset in content.bin where this file's content starts
     pub offset: u64,
     /// Length of this file's content in bytes
@@ -126,7 +128,7 @@ impl ContentWriter {
     /// **In-memory mode** (default): Accumulates content in RAM.
     ///
     /// Returns the file_id (index into files array)
-    pub fn add_file(&mut self, path: PathBuf, content: &str) -> u32 {
+    pub fn add_file(&mut self, path: IndexPath, content: &str) -> u32 {
         let file_id = self.files.len() as u32;
         let content_bytes = content.as_bytes();
         let length = content_bytes.len() as u64;
@@ -325,7 +327,7 @@ fn write_file_index<W: Write>(
     let blob_start = index_offset + (files.len() * ENTRY_SIZE) as u64;
     let mut path_pos = blob_start;
     for entry in files {
-        let path_len = entry.path.to_string_lossy().len() as u64;
+        let path_len = entry.path.as_str().len() as u64;
         writer.write_all(&entry.offset.to_le_bytes())?;
         writer.write_all(&entry.length.to_le_bytes())?;
         writer.write_all(&path_pos.to_le_bytes())?;
@@ -333,7 +335,7 @@ fn write_file_index<W: Write>(
         path_pos += path_len;
     }
     for entry in files {
-        writer.write_all(entry.path.to_string_lossy().as_bytes())?;
+        writer.write_all(entry.path.as_str().as_bytes())?;
     }
     Ok(())
 }
@@ -482,32 +484,14 @@ impl ContentReader {
         std::str::from_utf8(bytes).context("Invalid UTF-8 in file content")
     }
 
-    /// Get file path by file_id
-    pub fn get_file_path(&self, file_id: u32) -> Option<&Path> {
-        self.entry(file_id).map(|e| Path::new(e.path))
+    /// The stored path of `file_id` ([`IndexPath`] text)
+    pub fn get_file_path(&self, file_id: u32) -> Option<&str> {
+        self.entry(file_id).map(|e| e.path)
     }
 
     /// Get number of files
     pub fn file_count(&self) -> usize {
         self.num_files
-    }
-
-    /// Get file_id (array index) by path
-    ///
-    /// This looks up a file by its path and returns the array index, which is the
-    /// correct file_id to use with get_file_content() and other methods.
-    ///
-    /// Note: This is different from database file_ids, which are AUTO INCREMENT values.
-    pub fn get_file_id_by_path(&self, path: &str) -> Option<u32> {
-        // Normalize the input path (strip ./ prefix if present)
-        let normalized_input = path.strip_prefix("./").unwrap_or(path);
-
-        (0..self.num_files as u32).find(|&id| {
-            self.entry(id).is_some_and(|entry| {
-                // Normalize the stored path (strip ./ prefix if present)
-                entry.path.strip_prefix("./").unwrap_or(entry.path) == normalized_input
-            })
-        })
     }
 
     /// Get content at a specific byte offset
@@ -621,8 +605,8 @@ mod tests {
     fn test_content_writer_basic() {
         let mut writer = ContentWriter::new();
 
-        let file1_id = writer.add_file(PathBuf::from("test1.txt"), "Hello, world!");
-        let file2_id = writer.add_file(PathBuf::from("test2.txt"), "Goodbye, world!");
+        let file1_id = writer.add_file(IndexPath::stored("test1.txt"), "Hello, world!");
+        let file2_id = writer.add_file(IndexPath::stored("test2.txt"), "Goodbye, world!");
 
         assert_eq!(file1_id, 0);
         assert_eq!(file2_id, 1);
@@ -636,8 +620,8 @@ mod tests {
 
         // Write
         let mut writer = ContentWriter::new();
-        writer.add_file(PathBuf::from("file1.txt"), "First file content");
-        writer.add_file(PathBuf::from("file2.txt"), "Second file content");
+        writer.add_file(IndexPath::stored("file1.txt"), "First file content");
+        writer.add_file(IndexPath::stored("file2.txt"), "Second file content");
         writer.write(&content_path).unwrap();
 
         // Read
@@ -646,8 +630,8 @@ mod tests {
         assert_eq!(reader.file_count(), 2);
         assert_eq!(reader.get_file_content(0).unwrap(), "First file content");
         assert_eq!(reader.get_file_content(1).unwrap(), "Second file content");
-        assert_eq!(reader.get_file_path(0).unwrap(), Path::new("file1.txt"));
-        assert_eq!(reader.get_file_path(1).unwrap(), Path::new("file2.txt"));
+        assert_eq!(reader.get_file_path(0).unwrap(), "file1.txt");
+        assert_eq!(reader.get_file_path(1).unwrap(), "file2.txt");
     }
 
     #[test]
@@ -657,7 +641,7 @@ mod tests {
 
         let mut writer = ContentWriter::new();
         writer.add_file(
-            PathBuf::from("test.txt"),
+            IndexPath::stored("test.txt"),
             "Line 1\nLine 2\nLine 3 with match\nLine 4\nLine 5",
         );
         writer.write(&content_path).unwrap();
@@ -682,9 +666,9 @@ mod tests {
         // Use the streaming path: init() -> add_file() -> finalize_if_needed()
         let mut writer = ContentWriter::new();
         writer.init(content_path.clone()).unwrap();
-        writer.add_file(PathBuf::from("src/main.rs"), "fn main() {}\n");
+        writer.add_file(IndexPath::stored("src/main.rs"), "fn main() {}\n");
         writer.add_file(
-            PathBuf::from("src/lib.rs"),
+            IndexPath::stored("src/lib.rs"),
             "pub fn hello() -> &'static str { \"hi\" }\n",
         );
         writer.finalize_if_needed().unwrap();
@@ -697,8 +681,8 @@ mod tests {
             reader.get_file_content(1).unwrap(),
             "pub fn hello() -> &'static str { \"hi\" }\n"
         );
-        assert_eq!(reader.get_file_path(0).unwrap(), Path::new("src/main.rs"));
-        assert_eq!(reader.get_file_path(1).unwrap(), Path::new("src/lib.rs"));
+        assert_eq!(reader.get_file_path(0).unwrap(), "src/main.rs");
+        assert_eq!(reader.get_file_path(1).unwrap(), "src/lib.rs");
     }
 
     #[test]
@@ -709,7 +693,7 @@ mod tests {
         let content = "fn main() {\n    println!(\"Hello\");\n}\n";
 
         let mut writer = ContentWriter::new();
-        writer.add_file(PathBuf::from("main.rs"), content);
+        writer.add_file(IndexPath::stored("main.rs"), content);
         writer.write(&content_path).unwrap();
 
         let reader = ContentReader::open(&content_path).unwrap();

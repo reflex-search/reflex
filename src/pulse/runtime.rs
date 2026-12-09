@@ -96,7 +96,7 @@ impl Runtime {
     /// Staging directory for one workspace.
     pub fn site_dir(&self, workspace: &Path) -> PathBuf {
         let canon = std::fs::canonicalize(workspace).unwrap_or_else(|_| workspace.to_path_buf());
-        let key = blake3::hash(canon.to_string_lossy().as_bytes()).to_hex()[..12].to_string();
+        let key = blake3::hash(canon.as_os_str().as_encoded_bytes()).to_hex()[..12].to_string();
         let name = canon
             .file_name()
             .map(|n| crate::pulse::model::ids::slugify(&n.to_string_lossy()))

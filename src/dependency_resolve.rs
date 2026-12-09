@@ -17,6 +17,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::dependency::PathResolver;
+use crate::index_path::{IndexPath, fold_path, parent_dir, rel_slash};
 use crate::models::{Dependency, ImportType};
 use crate::parsers::go::GoModule;
 use crate::parsers::java::JavaProject;
@@ -92,51 +93,6 @@ pub fn is_resolver_config_name(name: &str) -> bool {
             | "build.zig"
             | "Package.swift"
     ) || name.ends_with(".gemspec")
-}
-
-/// `dir/rel` with `.` and `..` folded without touching the disk, `/`-separated.
-/// An absolute `dir` (or `rel`) stays absolute. `None` when `..` climbs above the
-/// start or nothing is left.
-///
-/// Resolvers used `canonicalize()`, which reads the disk relative to the process's
-/// working directory: a root-relative path resolved only when the process ran in
-/// the root.
-pub fn fold_path(dir: &str, rel: &str) -> Option<String> {
-    let rel = rel.replace('\\', "/");
-    let dir = dir.replace('\\', "/");
-    let (absolute, joined) = if rel.starts_with('/') {
-        (true, rel)
-    } else {
-        (dir.starts_with('/'), format!("{dir}/{rel}"))
-    };
-    let mut parts: Vec<&str> = Vec::new();
-    for seg in joined.split('/') {
-        match seg {
-            "" | "." => {}
-            ".." => {
-                parts.pop()?;
-            }
-            s => parts.push(s),
-        }
-    }
-    if parts.is_empty() {
-        return None;
-    }
-    let body = parts.join("/");
-    Some(if absolute { format!("/{body}") } else { body })
-}
-
-/// The directory part of a `/`-separated file path (`""` for a bare name).
-pub fn parent_dir(file: &str) -> &str {
-    file.rsplit_once('/').map_or("", |(dir, _)| dir)
-}
-
-/// `path` relative to `root`, `/`-separated.
-fn rel_slash(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/")
 }
 
 /// [`ConfigFiles`] on disk: paths relative to the root, `/`-separated.
@@ -247,11 +203,9 @@ impl ConfigFiles {
             if !path.is_file() {
                 continue;
             }
-            // Normalize separators so the directory filters work on Windows too.
-            let path_str = path.to_string_lossy().replace('\\', "/");
             match filename {
                 "go.mod" => {
-                    if !path_str.contains("/vendor/") {
+                    if !crate::parsers::go::in_vendor_dir(root, path) {
                         out.go_mods.push(path.to_path_buf());
                     }
                 }
@@ -259,13 +213,7 @@ impl ConfigFiles {
                     out.java.push(path.to_path_buf())
                 }
                 "pyproject.toml" | "setup.py" | "setup.cfg" => {
-                    let skipped = path_str.contains("/venv/")
-                        || path_str.contains("/.venv/")
-                        || path_str.contains("/site-packages/")
-                        || path_str.contains("/dist/")
-                        || path_str.contains("/build/")
-                        || path_str.contains("/__pycache__/");
-                    if !skipped {
+                    if !crate::parsers::python::in_skipped_dir(root, path) {
                         out.python.push(path.to_path_buf());
                     }
                 }
@@ -400,15 +348,7 @@ impl ConfigFiles {
 
     fn to_list(&self, root: &Path) -> ConfigList {
         let rel = |paths: &Vec<PathBuf>| -> Vec<String> {
-            paths
-                .iter()
-                .map(|p| {
-                    p.strip_prefix(root)
-                        .unwrap_or(p)
-                        .to_string_lossy()
-                        .replace('\\', "/")
-                })
-                .collect()
+            paths.iter().map(|p| rel_slash(root, p)).collect()
         };
         ConfigList {
             go_mods: rel(&self.go_mods),
@@ -1189,7 +1129,7 @@ impl<'a> ResolverContext<'a> {
             "rs" => crate::parsers::rust::resolve_rust_use_to_path(
                 import,
                 Some(file_path),
-                Some(self.root.to_str().unwrap_or("")),
+                Some(&crate::index_path::slash(self.root)),
             )
             .into_iter()
             .chain(crate::parsers::rust::resolve_rust_workspace_path(
@@ -1229,19 +1169,15 @@ impl<'a> ResolverContext<'a> {
     /// `.` and `..` folded. A path outside the root is not indexed. With `suffix`,
     /// a unique file ending in the path's whole segments also counts.
     fn lookup(&self, resolver: &PathResolver, path: &str, suffix: bool) -> Option<i64> {
-        let path = path.replace('\\', "/");
-        // `/x` on Unix, `C:/x` on Windows
-        let rel = if Path::new(&path).is_absolute() {
-            let rel = Path::new(&path).strip_prefix(self.root).ok()?;
-            rel.to_string_lossy().replace('\\', "/")
-        } else {
-            path
-        };
-        let rel = fold_path("", &rel)?;
-        if !suffix {
-            return resolver.get_exact(&rel);
+        let rel = IndexPath::named(self.root, path)?;
+        if rel.is_root() {
+            return None;
         }
-        match resolver.get_file_id_by_path(&rel) {
+        let rel = rel.as_str();
+        if !suffix {
+            return resolver.get_exact(rel);
+        }
+        match resolver.get_file_id_by_path(rel) {
             Ok(id) => id,
             Err(e) => {
                 log::debug!("Skipping dependency resolution for '{}': {}", rel, e);
@@ -1283,16 +1219,11 @@ impl<'a> ResolverContext<'a> {
                 // Try each candidate in order until we find one in the database
                 let mut resolved_id = None;
                 for candidate_path in candidates {
-                    // Normalize path to be relative to project root
-                    let normalized_candidate = if let Ok(rel_path) =
-                        std::path::Path::new(candidate_path).strip_prefix(root)
-                    {
-                        rel_path.to_string_lossy().to_string()
-                    } else {
-                        candidate_path.to_string()
+                    let Some(normalized_candidate) = IndexPath::named(root, candidate_path) else {
+                        continue;
                     };
 
-                    match resolver.get_file_id_by_path(&normalized_candidate) {
+                    match resolver.get_file_id_by_path(normalized_candidate.as_str()) {
                         Ok(Some(id)) => {
                             log::trace!(
                                 "Resolved export source: {} -> {} (file_id={})",

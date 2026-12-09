@@ -102,13 +102,7 @@ mod tests {
             .build()
             .filter_map(|e| e.ok())
             .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
-            .map(|e| {
-                e.path()
-                    .strip_prefix(root)
-                    .unwrap()
-                    .to_string_lossy()
-                    .replace('\\', "/")
-            })
+            .map(|e| crate::index_path::rel_slash(root, e.path()))
             .collect()
     }
 

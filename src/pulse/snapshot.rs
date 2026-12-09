@@ -128,6 +128,10 @@ pub fn ensure_snapshot(
 ///
 /// Copies structural data from meta.db into a standalone snapshot database.
 /// Returns info about the created snapshot.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "SQLite's ATTACH takes the database file name as text"
+)]
 pub fn create_snapshot(cache: &CacheManager) -> Result<SnapshotInfo> {
     let snapshots_dir = get_snapshots_dir(cache);
     std::fs::create_dir_all(&snapshots_dir).context("Failed to create snapshots directory")?;
