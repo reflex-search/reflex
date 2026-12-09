@@ -499,7 +499,7 @@ mod tests {
 
     fn empty_cache() -> (TempDir, CacheManager) {
         let tmp = TempDir::new().unwrap();
-        let cache = CacheManager::new(tmp.path().to_str().unwrap());
+        let cache = CacheManager::new(tmp.path());
         cache.init().unwrap();
         (tmp, cache)
     }

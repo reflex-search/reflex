@@ -4427,10 +4427,8 @@ impl Cx<'_> {
             };
             for c in cands {
                 if c.is_file() {
-                    return c
-                        .strip_prefix(self.root)
-                        .ok()
-                        .map(|r| r.to_string_lossy().replace('\\', "/"));
+                    return crate::index_path::IndexPath::under(self.root, &c)
+                        .map(crate::index_path::IndexPath::into_string);
                 }
             }
         }

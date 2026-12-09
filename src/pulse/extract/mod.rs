@@ -62,7 +62,7 @@ impl ContentAccess {
         let mut ids = std::collections::HashMap::new();
         if let Some(r) = &reader {
             for id in r.live_ids() {
-                if let Some(p) = r.get_file_path(id).and_then(|p| p.to_str()) {
+                if let Some(p) = r.get_file_path(id) {
                     ids.insert(p.strip_prefix("./").unwrap_or(p).to_string(), id);
                 }
             }
@@ -202,7 +202,7 @@ impl Corpus {
                 .map(|f| f.path.clone())
         })?;
         let reader = crate::snapshot::IndexSnapshot::open(cache.path()).ok()?;
-        let id = reader.get_file_id_by_path(&path)?;
+        let id = reader.get_file_id_by_path(&crate::index_path::IndexPath::parse(&path)?)?;
         let content = reader.get_file_content(id).ok()?.to_string();
         Some(DocFile { path, content })
     }

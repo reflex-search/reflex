@@ -119,7 +119,7 @@ pub fn zig_path_dependencies(rel: &str, source: &str) -> Vec<String> {
             continue;
         };
         let Some(end) = value.find('"') else { break };
-        if let Some(root) = crate::dependency_resolve::fold_path(dir, &value[..end]) {
+        if let Some(root) = crate::index_path::fold_path(dir, &value[..end]) {
             roots.push(format!("{root}/"));
         }
     }

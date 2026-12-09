@@ -1257,8 +1257,13 @@ impl DependencyIndex {
     pub fn get_file_id_by_path(&self, path: &str) -> Result<Option<i64>> {
         let conn = self.open_conn()?;
 
-        // Normalize path: strip ./ prefix, ../ prefix, and convert absolute to relative
-        let normalized_path = normalize_path_for_lookup(path);
+        // Text from a user or an agent: `src\util.rs` on Windows, `./a/../b.rs`. A path
+        // that is not relative to the root (absolute, or above it) gets the fuzzy
+        // normalization: `./` and `../` stripped, an absolute path cut at a marker.
+        let normalized_path = crate::index_path::IndexPath::parse(path).map_or_else(
+            || normalize_path_for_lookup(path),
+            crate::index_path::IndexPath::into_string,
+        );
 
         // Try exact match first (fast path)
         match conn.query_row(
@@ -1551,10 +1556,7 @@ const CODE_FILES: &str =
 ///
 /// Entry points are always reachable by definition and should never appear in the
 /// "unused files" list even when nothing else imports them (REF-89).
-fn is_entry_point(path: &str) -> bool {
-    let p = path.replace('\\', "/");
-    let p = p.as_str();
-
+fn is_entry_point(p: &str) -> bool {
     // Exact well-known Rust/generic entry points
     if matches!(
         p,
@@ -1627,14 +1629,15 @@ fn is_entry_point(path: &str) -> bool {
 ///   - `Controllers/Controller.php`
 ///   - `Controller.php`
 fn generate_path_variants(import_path: &str) -> Vec<String> {
-    // Convert namespace separators to path separators
-    let path = import_path.replace('\\', "/").replace("::", "/");
-
     // Remove quotes if present (some languages quote import paths)
-    let path = path.trim_matches('"').trim_matches('\'');
+    let path = import_path.trim_matches('"').trim_matches('\'');
 
-    // Split into components
-    let components: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+    // Each namespace part (`\` in PHP, `::` in Rust) or path part is a directory
+    let components: Vec<&str> = path
+        .split("::")
+        .flat_map(|s| s.split(['\\', '/']))
+        .filter(|s| !s.is_empty())
+        .collect();
 
     if components.is_empty() {
         return vec![];
@@ -1797,13 +1800,9 @@ pub fn resolve_rust_import(
         }
     }
 
-    // Convert to string and make relative to project root.
-    // Normalize to forward slashes so paths are deterministic across platforms.
-    resolved_path.and_then(|p| {
-        p.strip_prefix(project_root)
-            .ok()
-            .map(|rel| rel.to_string_lossy().replace('\\', "/"))
-    })
+    resolved_path
+        .and_then(|p| crate::index_path::IndexPath::under(project_root, &p))
+        .map(crate::index_path::IndexPath::into_string)
 }
 
 /// Resolve a module path given a starting directory and path components
@@ -1872,13 +1871,13 @@ pub fn resolve_rust_mod_declaration(
     // Try sibling file
     let sibling = current_dir.join(format!("{}.rs", mod_name));
     if sibling.exists() {
-        return Some(sibling.to_string_lossy().replace('\\', "/"));
+        return Some(crate::index_path::slash(&sibling));
     }
 
     // Try directory module
     let dir_mod = current_dir.join(mod_name).join("mod.rs");
     if dir_mod.exists() {
-        return Some(dir_mod.to_string_lossy().replace('\\', "/"));
+        return Some(crate::index_path::slash(&dir_mod));
     }
 
     None
@@ -1937,7 +1936,7 @@ pub fn resolve_php_import(
     // Convert namespace to file path
     // PHP namespaces use backslashes: App\Http\Controllers\FooController
     // Files use forward slashes: app/Http/Controllers/FooController.php
-    let file_path = import_path.replace('\\', "/");
+    let file_path = import_path.split('\\').collect::<Vec<_>>().join("/");
 
     // Try common PSR-4 mappings (lowercase first component)
     // App\... → app/...
@@ -2335,7 +2334,7 @@ mod tests {
         let current_file = project_root.join("src/parsers/rust.rs");
         let resolved = resolve_rust_import(
             "super::models",
-            &current_file.to_string_lossy(),
+            &crate::index_path::slash(&current_file),
             project_root,
         );
 
@@ -2377,7 +2376,7 @@ mod tests {
         // Test mod declaration resolution
         let resolved = resolve_rust_mod_declaration(
             "parser",
-            &project_root.join("src/lib.rs").to_string_lossy(),
+            &crate::index_path::slash(&project_root.join("src/lib.rs")),
             project_root,
         );
 

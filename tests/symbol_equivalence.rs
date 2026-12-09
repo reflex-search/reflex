@@ -46,11 +46,7 @@ fn corpus_symbols_are_stable() {
     files.sort();
     let mut out = String::new();
     for path in files {
-        let rel = path
-            .strip_prefix(corpus)
-            .unwrap()
-            .to_string_lossy()
-            .replace('\\', "/");
+        let rel = reflex::index_path::rel_slash(corpus, &path);
         let Ok(source) = fs::read_to_string(&path) else {
             continue; // binary / non-UTF-8 fixtures are not symbol inputs
         };

@@ -976,6 +976,23 @@ pub struct PythonPackage {
     pub abs_project_root: std::path::PathBuf,
 }
 
+/// Whether `path` is in a virtual environment, an installed package or a build
+/// directory below `index_root`: a config file there is not the project's.
+pub(crate) fn in_skipped_dir(index_root: &std::path::Path, path: &std::path::Path) -> bool {
+    crate::index_path::dirs_under(index_root, path).any(|d| {
+        [
+            "venv",
+            ".venv",
+            "site-packages",
+            "dist",
+            "build",
+            "__pycache__",
+        ]
+        .iter()
+        .any(|skip| d == *skip)
+    })
+}
+
 /// Recursively find all Python configuration files (pyproject.toml, setup.py, setup.cfg)
 /// in the repository, respecting .gitignore
 pub fn find_all_python_configs(index_root: &std::path::Path) -> Result<Vec<std::path::PathBuf>> {
@@ -1000,16 +1017,7 @@ pub fn find_all_python_configs(index_root: &std::path::Path) -> Result<Vec<std::
 
         // Look for Python config files
         if filename == "pyproject.toml" || filename == "setup.py" || filename == "setup.cfg" {
-            // Skip virtual environments and build directories. Normalize
-            // separators so these filters fire on Windows (`\venv\`) too.
-            let path_str = path.to_string_lossy().replace('\\', "/");
-            if path_str.contains("/venv/")
-                || path_str.contains("/.venv/")
-                || path_str.contains("/site-packages/")
-                || path_str.contains("/dist/")
-                || path_str.contains("/build/")
-                || path_str.contains("/__pycache__/")
-            {
+            if in_skipped_dir(index_root, path) {
                 log::trace!(
                     "Skipping Python config in vendor/build directory: {:?}",
                     path
@@ -1051,14 +1059,7 @@ pub fn parse_python_packages_from(
 
         // Try to extract package name from this config
         if let Some(package_name) = find_python_package_name(project_root) {
-            // Normalize to forward slashes so `starts_with("services/")`
-            // style assertions and downstream import resolution behave the
-            // same on every OS.
-            let relative_project_root = project_root
-                .strip_prefix(index_root)
-                .unwrap_or(project_root)
-                .to_string_lossy()
-                .replace('\\', "/");
+            let relative_project_root = crate::index_path::rel_slash(index_root, project_root);
 
             log::debug!(
                 "Found Python package '{}' at {:?}",
@@ -1132,7 +1133,7 @@ fn relative_python_base(import_path: &str, current_file_path: Option<&str>) -> O
     for _ in 1..dots {
         dir = dir.parent()?;
     }
-    Some(dir.to_string_lossy().replace('\\', "/"))
+    Some(crate::index_path::slash(dir))
 }
 
 #[cfg(test)]

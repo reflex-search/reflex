@@ -100,7 +100,7 @@ pub fn load(cache: &CacheManager, corpus: &Corpus) -> Result<ApiIndex> {
         let ids: HashMap<&str, u32> = reader
             .live_ids()
             .filter_map(|id| {
-                let p = reader.get_file_path(id)?.to_str()?;
+                let p = reader.get_file_path(id)?;
                 Some((p.strip_prefix("./").unwrap_or(p), id))
             })
             .collect();

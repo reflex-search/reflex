@@ -189,13 +189,7 @@ fn shape(root: &Path) -> (BTreeSet<String>, usize, usize) {
     let snapshot = IndexSnapshot::open(&root.join(".reflex")).expect("open snapshot");
     let paths = snapshot
         .live_ids()
-        .map(|id| {
-            snapshot
-                .get_file_path(id)
-                .unwrap()
-                .to_string_lossy()
-                .into_owned()
-        })
+        .map(|id| snapshot.get_file_path(id).unwrap().to_string())
         .collect();
     (paths, snapshot.live_file_count(), snapshot.trigram_count())
 }

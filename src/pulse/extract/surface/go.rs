@@ -885,7 +885,7 @@ mod tests {
                         stack.push(p);
                     }
                 } else if ft.is_file() && (name.ends_with(".go") || name == "go.mod") {
-                    let rel = p.strip_prefix(&root).unwrap().to_string_lossy().to_string();
+                    let rel = crate::index_path::rel_slash(&root, &p);
                     paths.push(rel);
                 }
             }

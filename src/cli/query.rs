@@ -597,12 +597,9 @@ pub(super) fn handle_query(
                         // Get file_id for context extraction
                         // Note: get_file_id_by_path() returns store file ids, not
                         // database file_ids
-                        let normalized_path = path.strip_prefix("./").unwrap_or(&path);
-                        let file_id_for_context = if let Some(reader) = &content_reader_opt {
-                            reader.get_file_id_by_path(normalized_path)
-                        } else {
-                            None
-                        };
+                        let file_id_for_context = content_reader_opt.as_ref().and_then(|reader| {
+                            reader.get_file_id_by_path(&crate::index_path::IndexPath::parse(&path)?)
+                        });
 
                         let language = file_matches.first().map(|r| r.lang).unwrap_or_default();
                         let matches: Vec<MatchResult> = file_matches

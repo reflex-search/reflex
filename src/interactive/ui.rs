@@ -642,12 +642,10 @@ fn render_results_area(f: &mut Frame, area: Rect, app: &InteractiveApp) {
             let is_selected = global_idx == results.selected_index();
 
             // Make path relative to project root
-            let relative_path = std::path::Path::new(&result.path)
-                .strip_prefix(app.cwd())
-                .ok()
-                .and_then(|p| p.to_str())
-                .map(|p| format!("./{}", p))
-                .unwrap_or_else(|| result.path.clone());
+            let relative_path =
+                crate::index_path::IndexPath::under(app.cwd(), std::path::Path::new(&result.path))
+                    .map(|p| format!("./{p}"))
+                    .unwrap_or_else(|| result.path.clone());
 
             let mut lines = Vec::new();
 
@@ -876,9 +874,10 @@ fn render_file_preview(f: &mut Frame, area: Rect, app: &InteractiveApp) {
             .collect();
 
         // Make path relative to project root
+        let cwd = crate::index_path::slash(app.cwd());
         let relative_path = preview
             .path()
-            .strip_prefix(app.cwd().to_str().unwrap_or(""))
+            .strip_prefix(cwd.as_str())
             .unwrap_or(preview.path())
             .trim_start_matches('/');
         let relative_display = if relative_path.is_empty() {

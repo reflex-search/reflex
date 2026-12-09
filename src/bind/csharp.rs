@@ -949,9 +949,9 @@ impl Cx {
                 continue;
             }
             if p.extension().is_some_and(|x| x == "cs")
-                && let Ok(r) = p.strip_prefix(&self.root)
+                && let Some(r) = crate::index_path::IndexPath::under(&self.root, p)
             {
-                files.push(r.to_string_lossy().replace('\\', "/"));
+                files.push(r.into_string());
             }
         }
         files.sort();
@@ -4172,7 +4172,7 @@ fn creators(cx: &Cx, r: &Cls) -> Option<Vec<String>> {
                 .any(|e| e.path().extension().is_some_and(|x| x == "csproj"))
         });
         if csproj {
-            break d.to_string_lossy().replace('\\', "/");
+            break crate::index_path::slash(d);
         }
         dir = d.parent();
     };

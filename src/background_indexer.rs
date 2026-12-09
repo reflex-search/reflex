@@ -674,9 +674,8 @@ impl BackgroundIndexer {
                 no_hash += 1;
                 continue;
             };
-            let path_str = path.to_string_lossy();
             // content.bin may store "./src/main.rs"; the database stores "src/main.rs".
-            let path_str = path_str.strip_prefix("./").unwrap_or(&path_str).to_string();
+            let path_str = path.strip_prefix("./").unwrap_or(path).to_string();
             let Some((db_id, hash)) = file_rows.get(&path_str) else {
                 no_hash += 1;
                 continue;

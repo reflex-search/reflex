@@ -25,7 +25,7 @@ fn meta_db_connections_all_use_the_helper() {
         if count == 0 {
             continue;
         }
-        let rel = entry.to_string_lossy().replace('\\', "/");
+        let rel = reflex::index_path::slash(&entry);
         let budget = allowed
             .iter()
             .find(|(p, _)| rel.ends_with(p))

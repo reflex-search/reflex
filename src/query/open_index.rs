@@ -230,7 +230,7 @@ impl OpenIndex {
         let map = self.path_to_id.get_or_init(|| {
             let mut map = HashMap::with_capacity(self.snapshot.live_file_count());
             for id in self.snapshot.live_ids() {
-                if let Some(p) = self.snapshot.get_file_path(id).and_then(|p| p.to_str()) {
+                if let Some(p) = self.snapshot.get_file_path(id) {
                     map.entry(p.strip_prefix("./").unwrap_or(p).to_string())
                         .or_insert(id);
                 }
@@ -274,7 +274,6 @@ impl OpenIndex {
     pub fn path_of(&self, file_id: u32) -> Option<&str> {
         self.snapshot
             .get_file_path(file_id)
-            .and_then(|p| p.to_str())
             .map(|p| p.strip_prefix("./").unwrap_or(p))
     }
 

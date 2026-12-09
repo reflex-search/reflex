@@ -16,6 +16,18 @@
 - **`rfx refs --help` and the tests-walk error named 6 languages.** Both `--at` and the
   walk work in 13 since 2.4.0. The error now takes its list from the language table,
   and the help points at `docs/language-support.md`.
+- **`rfx deps` and `get_dependencies` find a path as it is typed.** `src\util.rs` on
+  Windows, and `./src/x/../util.rs` anywhere, now find `src/util.rs`. Before, the lookup
+  compared the text as given and answered "not found in index".
+- **A project under a directory named `build`, `dist`, `venv` or `vendor` keeps its
+  Python packages and Go modules.** The config walk skipped every `pyproject.toml`,
+  `setup.py` or `go.mod` whose absolute path contained such a directory, including the
+  directories above the index root. It now reads only the directories below the root.
+- **One spelling for a path in the index.** Every path becomes text in
+  `src/index_path.rs`: relative to the index root, `/` between parts, on every OS.
+  Clippy refuses `Path::to_string_lossy` and `Path::to_str` elsewhere (`clippy.toml`),
+  and a test refuses hand-written `\` → `/` rewrites. Each earlier Windows path fix
+  added such a rewrite in the one place that missed it.
 - **The index no longer shows up in `git status`.** Every index run (`rfx index`, a
   first build, a full automatic update) writes `.reflex/.gitignore` (`*`) if it is
   missing. A repository that does not ignore `.reflex/` itself then never lists the

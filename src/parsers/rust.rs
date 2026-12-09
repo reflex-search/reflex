@@ -1334,7 +1334,7 @@ fn find_crate_root(start_path: &str) -> Option<String> {
     loop {
         let cargo_toml = current.join("Cargo.toml");
         if cargo_toml.exists() {
-            return Some(current.to_string_lossy().to_string());
+            return Some(crate::index_path::slash(current));
         }
 
         // For test paths that don't exist, assume standard Rust structure:
@@ -1342,7 +1342,7 @@ fn find_crate_root(start_path: &str) -> Option<String> {
         if current.ends_with("src")
             && let Some(parent) = current.parent()
         {
-            return Some(parent.to_string_lossy().to_string());
+            return Some(crate::index_path::slash(parent));
         }
 
         // Move up to parent directory
@@ -1395,7 +1395,7 @@ pub fn resolve_rust_use_to_path(
         }
         _ => std::path::PathBuf::from(current_file),
     };
-    let current_file = abs_current.to_string_lossy().to_string();
+    let current_file = crate::index_path::slash(&abs_current);
     let current_path = abs_current.as_path();
 
     // Find the crate root
@@ -1454,13 +1454,13 @@ pub fn resolve_rust_use_to_path(
         let module_dir = current_dir.join(import_path).join("mod.rs");
 
         if module_file.exists() {
-            Some(module_file.to_string_lossy().to_string())
+            Some(crate::index_path::slash(&module_file))
         } else if module_dir.exists() {
-            Some(module_dir.to_string_lossy().to_string())
+            Some(crate::index_path::slash(&module_dir))
         } else {
             // Return the most likely candidate even if it doesn't exist
             // The indexer will check if the file is actually in the index
-            Some(module_file.to_string_lossy().to_string())
+            Some(crate::index_path::slash(&module_file))
         }
     };
 
@@ -1489,24 +1489,15 @@ fn resolve_longest_module_prefix(base_dir: &std::path::Path, parts: &[&str]) -> 
     None
 }
 
-/// Strip `project_root` from an absolute resolved path to yield a workspace-relative path.
-///
-/// Returns the path (still normalized to forward slashes) unchanged when `project_root` is
-/// absent/empty or is not a prefix of `path` (e.g. the input was already relative).
-///
-/// The result always uses forward slashes so resolved import paths are deterministic and
-/// match the forward-slash paths stored in the dependency index on every platform. Without
-/// this, `PathBuf::join` yields backslash-separated paths on Windows, which would neither
-/// match the index nor equal the expected output (see the other parsers, which normalize
-/// the same way).
+/// `path` relative to `project_root` as the index spells it, `/` on every OS
+/// ([`crate::index_path::rel_slash`]); with no root, or outside it, the path itself
+/// with `/`.
 fn relativize_to_project_root(path: &str, project_root: Option<&str>) -> String {
-    if let Some(root) = project_root
-        && !root.is_empty()
-        && let Ok(rel) = std::path::Path::new(path).strip_prefix(root)
-    {
-        return rel.to_string_lossy().replace('\\', "/");
+    let path = std::path::Path::new(path);
+    match project_root.filter(|r| !r.is_empty()) {
+        Some(root) => crate::index_path::rel_slash(std::path::Path::new(root), path),
+        None => crate::index_path::slash(path),
     }
-    path.replace('\\', "/")
 }
 
 /// Resolve a Rust module path (list of components) to a file path
@@ -1533,12 +1524,12 @@ fn resolve_rust_module_path(base_dir: &std::path::Path, parts: &[&str]) -> Optio
 
             // Return the first candidate (indexer will validate it exists)
             if file_path.exists() {
-                return Some(file_path.to_string_lossy().to_string());
+                return Some(crate::index_path::slash(&file_path));
             } else if mod_path.exists() {
-                return Some(mod_path.to_string_lossy().to_string());
+                return Some(crate::index_path::slash(&mod_path));
             } else {
                 // Return most likely candidate even if it doesn't exist
-                return Some(file_path.to_string_lossy().to_string());
+                return Some(crate::index_path::slash(&file_path));
             }
         } else {
             // Intermediate component - must be a directory
@@ -1702,7 +1693,8 @@ mod path_resolution_tests {
     fn test_trailing_item_single_module() {
         // crate::thing::Thing  ->  crates/a/src/thing.rs  (Thing is an item, not a module)
         let tmp = make_workspace();
-        let root = tmp.path().to_str().unwrap();
+        let root_text = crate::index_path::slash(tmp.path());
+        let root = root_text.as_str();
         let result = resolve_rust_use_to_path(
             "crate::thing::Thing",
             Some("crates/a/src/user.rs"), // workspace-RELATIVE, as the indexer passes it
@@ -1715,7 +1707,8 @@ mod path_resolution_tests {
     fn test_trailing_item_nested_module() {
         // crate::thing::inner::Deep  ->  crates/a/src/thing/inner.rs
         let tmp = make_workspace();
-        let root = tmp.path().to_str().unwrap();
+        let root_text = crate::index_path::slash(tmp.path());
+        let root = root_text.as_str();
         let result = resolve_rust_use_to_path(
             "crate::thing::inner::Deep",
             Some("crates/a/src/user.rs"),
@@ -1728,7 +1721,8 @@ mod path_resolution_tests {
     fn test_module_only_import_still_resolves() {
         // Regression guard: crate::thing (no trailing item) -> crates/a/src/thing.rs
         let tmp = make_workspace();
-        let root = tmp.path().to_str().unwrap();
+        let root_text = crate::index_path::slash(tmp.path());
+        let root = root_text.as_str();
         let result =
             resolve_rust_use_to_path("crate::thing", Some("crates/a/src/user.rs"), Some(root));
         assert_eq!(result.as_deref(), Some("crates/a/src/thing.rs"));
@@ -1743,7 +1737,8 @@ mod path_resolution_tests {
             "crates/a/src/sub/mod.rs",
             "use super::thing::Thing;\n",
         );
-        let root = tmp.path().to_str().unwrap();
+        let root_text = crate::index_path::slash(tmp.path());
+        let root = root_text.as_str();
         let result = resolve_rust_use_to_path(
             "super::thing::Thing",
             Some("crates/a/src/sub/mod.rs"),
@@ -1758,7 +1753,8 @@ mod path_resolution_tests {
         // not depend on the process CWD. The test process CWD is the repo root, never the
         // temp dir, so a correct result here proves CWD-independence.
         let tmp = make_workspace();
-        let root = tmp.path().to_str().unwrap();
+        let root_text = crate::index_path::slash(tmp.path());
+        let root = root_text.as_str();
         let result = resolve_rust_use_to_path(
             "crate::thing::Thing",
             Some("crates/a/src/user.rs"),
@@ -1878,7 +1874,7 @@ pub fn resolve_rust_workspace_path(import_path: &str, crates: &[RustCrate]) -> O
             for root_file in ["lib.rs", "main.rs"] {
                 let path = src_root.join(root_file);
                 if path.exists() {
-                    return Some(path.to_string_lossy().to_string());
+                    return Some(crate::index_path::slash(&path));
                 }
             }
         }

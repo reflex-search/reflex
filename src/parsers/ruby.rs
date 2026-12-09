@@ -758,9 +758,10 @@ impl DependencyExtractor for RubyDependencyExtractor {
 /// Ruby project metadata for monorepo support
 #[derive(Debug, Clone)]
 pub struct RubyProject {
-    pub gem_name: String,         // Gem name from gemspec
-    pub project_root: String,     // Relative path to project root (gemspec directory)
-    pub abs_project_root: String, // Absolute path to project root
+    pub gem_name: String, // Gem name from gemspec
+    /// Path to the project root (the gemspec's directory), relative to the index
+    /// root, with `/`
+    pub project_root: String,
     /// The top-level names the gem's `lib/` provides (`lib/active_support.rb`,
     /// `lib/active_support/`), sorted: what `require "<name>/..."` reaches. The
     /// gem `activesupport` provides `active_support`.
@@ -840,16 +841,9 @@ pub fn parse_ruby_projects_from(
             && let Some(gem_name) = parse_gemspec_name(gemspec_path)
         {
             let project_abs = project_dir.canonicalize()?;
-            let project_rel = project_abs
-                .strip_prefix(&root_abs)
-                .unwrap_or(project_dir)
-                .to_string_lossy()
-                .to_string();
-
             projects.push(RubyProject {
                 gem_name: gem_name.clone(),
-                project_root: project_rel,
-                abs_project_root: project_abs.to_string_lossy().to_string(),
+                project_root: crate::index_path::rel_slash(&root_abs, &project_abs),
                 provides: lib_provides(&project_abs),
             });
         }
@@ -953,10 +947,7 @@ pub fn ruby_require_candidates(
         // Relative to the requiring file, folded without reading the disk
         return current_file_path
             .and_then(|f| {
-                crate::dependency_resolve::fold_path(
-                    crate::dependency_resolve::parent_dir(f),
-                    require_path,
-                )
+                crate::index_path::fold_path(crate::index_path::parent_dir(f), require_path)
             })
             .map(with_rb)
             .into_iter()
@@ -968,7 +959,7 @@ pub fn ruby_require_candidates(
     let names_gem = |project: &RubyProject| project.serves(first_component);
     let in_lib = |project: &RubyProject| {
         // `project_root` is "" for a gemspec at the index root
-        crate::dependency_resolve::fold_path(
+        crate::index_path::fold_path(
             &project.project_root,
             &with_rb(format!("lib/{}", require_path.replace("::", "/"))),
         )
@@ -1633,7 +1624,6 @@ mod monorepo_tests {
         let projects = vec![RubyProject {
             gem_name: "activerecord".to_string(),
             project_root: "gems/activerecord".to_string(),
-            abs_project_root: "/path/to/gems/activerecord".to_string(),
             provides: vec![],
         }];
 
@@ -1651,7 +1641,6 @@ mod monorepo_tests {
         let projects = vec![RubyProject {
             gem_name: "my-gem".to_string(),
             project_root: "gems/my-gem".to_string(),
-            abs_project_root: "/path/to/gems/my-gem".to_string(),
             provides: vec![],
         }];
 
@@ -1668,7 +1657,6 @@ mod monorepo_tests {
         let projects = vec![RubyProject {
             gem_name: "activerecord".to_string(),
             project_root: "gems/activerecord".to_string(),
-            abs_project_root: "/path/to/gems/activerecord".to_string(),
             provides: vec![],
         }];
 
@@ -1683,7 +1671,6 @@ mod monorepo_tests {
         let projects = vec![RubyProject {
             gem_name: "active-record".to_string(),
             project_root: "gems/active-record".to_string(),
-            abs_project_root: "/path/to/gems/active-record".to_string(),
             provides: vec![],
         }];
 
@@ -1702,19 +1689,16 @@ mod monorepo_tests {
             RubyProject {
                 gem_name: "activerecord".to_string(),
                 project_root: "gems/activerecord".to_string(),
-                abs_project_root: "/path/to/gems/activerecord".to_string(),
                 provides: vec![],
             },
             RubyProject {
                 gem_name: "activesupport".to_string(),
                 project_root: "gems/activesupport".to_string(),
-                abs_project_root: "/path/to/gems/activesupport".to_string(),
                 provides: vec![],
             },
             RubyProject {
                 gem_name: "actionpack".to_string(),
                 project_root: "gems/actionpack".to_string(),
-                abs_project_root: "/path/to/gems/actionpack".to_string(),
                 provides: vec![],
             },
         ];
@@ -1737,5 +1721,27 @@ mod monorepo_tests {
             ap_result,
             Some("gems/actionpack/lib/actionpack/controller.rb".to_string())
         );
+    }
+}
+
+#[cfg(test)]
+mod project_root_tests {
+    use super::*;
+
+    /// A nested gem's root is relative to the index root, with `/`: the walk spells
+    /// it `gems\acme` on Windows.
+    #[test]
+    fn a_nested_gem_root_uses_slashes() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let dir = tmp.path().join("gems").join("acme");
+        std::fs::create_dir_all(dir.join("lib")).unwrap();
+        std::fs::write(
+            dir.join("acme.gemspec"),
+            "Gem::Specification.new do |s|\n  s.name = \"acme\"\nend\n",
+        )
+        .unwrap();
+        let projects = parse_all_ruby_projects(tmp.path()).unwrap();
+        let roots: Vec<&str> = projects.iter().map(|p| p.project_root.as_str()).collect();
+        assert_eq!(roots, ["gems/acme"]);
     }
 }

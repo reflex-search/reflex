@@ -274,9 +274,9 @@ pub(super) fn handle_deps(
     // Convert file path to string, normalizing absolute paths against the project root (REF-95).
     let file_str = if file.is_absolute() {
         let current_dir = std::env::current_dir()?;
-        match file.strip_prefix(&current_dir) {
-            Ok(relative) => relative.to_string_lossy().to_string(),
-            Err(_) => {
+        match crate::index_path::IndexPath::under(&current_dir, &file) {
+            Some(relative) => relative.into_string(),
+            None => {
                 anyhow::bail!(
                     "File '{}' is not within the indexed project root ({}).\n\
                      The index only covers files under the current directory.\n\
@@ -288,7 +288,11 @@ pub(super) fn handle_deps(
             }
         }
     } else {
-        file.to_string_lossy().to_string()
+        // `.` and `..` fold; a path above the root keeps its text for the suffix match
+        crate::index_path::IndexPath::relative(&file).map_or_else(
+            || crate::index_path::slash(&file),
+            crate::index_path::IndexPath::into_string,
+        )
     };
 
     // Get file ID

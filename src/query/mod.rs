@@ -365,11 +365,11 @@ fn verify_files_streaming(
             // `--lang c` / `--lang cpp` read a `.h` file's bytes; otherwise a
             // header is read only when it has a match (below).
             let lang = if matches!(file_filter.language, Some(Language::C | Language::Cpp)) {
-                open.file_language(file_id, path)
+                open.file_language(file_id, std::path::Path::new(path))
             } else {
-                Language::from_path(path)
+                Language::from_path(std::path::Path::new(path))
             };
-            let path_str = path.to_string_lossy().into_owned();
+            let path_str = path.to_string();
             if file_filter.accept(&path_str, lang) {
                 Some((file_id, path_str, lang, lines))
             } else {
@@ -1806,12 +1806,12 @@ impl QueryEngine {
 
             // Language from the path; a `.h` file (C by its path) may be C++, and is
             // read only after the glob filters accept it.
-            let detected_lang = Language::from_path(file_path);
+            let detected_lang = Language::from_path(std::path::Path::new(file_path));
             if detected_lang != lang && !(detected_lang == Language::C && lang == Language::Cpp) {
                 continue;
             }
 
-            let file_path_str = file_path.to_string_lossy().to_string();
+            let file_path_str = file_path.to_string();
 
             // Apply glob/exclude filters BEFORE loading content (performance optimization)
             let included = include_matcher
@@ -1824,7 +1824,9 @@ impl QueryEngine {
             if !included || excluded {
                 continue;
             }
-            if detected_lang == Language::C && open.file_language(file_id, file_path) != lang {
+            if detected_lang == Language::C
+                && open.file_language(file_id, std::path::Path::new(file_path)) != lang
+            {
                 continue;
             }
 
@@ -2634,7 +2636,7 @@ impl QueryEngine {
 
             // Language from the path; a `.h` file (C by its path) may be C++, and is
             // read only after the glob filters accept it.
-            let mut detected_lang = Language::from_path(file_path);
+            let mut detected_lang = Language::from_path(std::path::Path::new(file_path));
             if let Some(lang) = filter.language
                 && detected_lang != lang
                 && !(detected_lang == Language::C && lang == Language::Cpp)
@@ -2642,7 +2644,7 @@ impl QueryEngine {
                 continue;
             }
 
-            let file_path_str = file_path.to_string_lossy().to_string();
+            let file_path_str = file_path.to_string();
 
             // Apply glob/exclude filters
             let included = include_matcher
@@ -2656,7 +2658,7 @@ impl QueryEngine {
                 continue;
             }
             if detected_lang == Language::C {
-                detected_lang = open.file_language(file_id, file_path);
+                detected_lang = open.file_language(file_id, std::path::Path::new(file_path));
                 if filter.language.is_some_and(|l| l != detected_lang) {
                     continue;
                 }
@@ -2805,7 +2807,7 @@ impl QueryEngine {
                 .par_iter()
                 .flat_map(|&file_id| {
                     let file_path = match content_reader.get_file_path(file_id) {
-                        Some(p) => p.to_path_buf(),
+                        Some(p) => p,
                         None => return Vec::new(),
                     };
                     let content = match content_reader.get_file_content(file_id) {
@@ -2813,8 +2815,8 @@ impl QueryEngine {
                         Err(_) => return Vec::new(),
                     };
 
-                    let file_path_str = file_path.to_string_lossy().to_string();
-                    let lang = Language::from_path(&file_path);
+                    let file_path_str = file_path.to_string();
+                    let lang = Language::from_path(std::path::Path::new(file_path));
 
                     let mut seen_lines = std::collections::HashSet::new();
                     let mut file_results = Vec::new();
@@ -2850,7 +2852,7 @@ impl QueryEngine {
                         });
                     }
                     if lang == Language::C && !file_results.is_empty() {
-                        let l = open.file_language(file_id, &file_path);
+                        let l = open.file_language(file_id, std::path::Path::new(file_path));
                         file_results.iter_mut().for_each(|r| r.lang = l);
                     }
 
@@ -4523,11 +4525,7 @@ mod status_cache {
                 if md.len() > max_size {
                     return ignore::WalkState::Continue;
                 }
-                let rel = path
-                    .strip_prefix(root)
-                    .unwrap_or(path)
-                    .to_string_lossy()
-                    .replace('\\', "/");
+                let rel = crate::index_path::rel_slash(root, path);
                 if let Ok(mut v) = seen.lock() {
                     v.push((rel, md));
                 }
@@ -4633,7 +4631,7 @@ mod status_cache {
         let policy = PathPolicy::from_config(&root, &config);
         let rels: Vec<String> = paths
             .iter()
-            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .map(|p| crate::index_path::rel_slash(&root, p))
             .collect();
         let keys: Vec<&str> = rels.iter().map(String::as_str).collect();
         let Ok(fingerprints) = cache.fingerprints_for(&keys) else {

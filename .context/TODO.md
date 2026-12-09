@@ -1,6 +1,6 @@
 # Reflex TODO
 
-**Last Updated:** 2026-12-08 (Reflex 2.4.0; language parity table)
+**Last Updated:** 2026-12-08 (Reflex 2.4.0; language parity table; stored-path type)
 
 > **⚠️ AI Assistants:** Read the "Context Management & AI Workflow" section in `CLAUDE.md`.
 > Update this file as you work. Keep it to LIVE work: open tasks, current policy, open
@@ -169,6 +169,15 @@ its reason, and `GAPS` in the table's tests counts them: it only goes down, and 
 it is a decision the commit explains. Code builds language lists with `parity::names`;
 a list in the docs must match a column. Tests fail on any disagreement.
 
+**Stored paths (2026-12-08).** A path becomes text only in `src/index_path.rs`:
+`IndexPath` (relative to the index root, `/` between parts) for anything stored or
+looked up, `rel_slash` / `slash` / `slash_text` for other path text. `clippy.toml`
+refuses `Path::to_string_lossy` and `Path::to_str` elsewhere (an `#[expect]` with a
+reason is the escape, used twice: SQLite `ATTACH` file names in Pulse), and
+`index_path::tests::separators_are_rewritten_only_here` refuses `replace('\\', "/")`
+and `MAIN_SEPARATOR`. The writers of the content store and trigram index take
+`IndexPath`; readers return the stored `&str`.
+
 From the agent edge plan (2026-11-10): **the `reflex` plugin (CLI + skill + SessionStart
 hook) is the primary route for Claude Code** (D2); `reflex-mcp` is for clients without a
 shell. Docs recommend the plugin first. The skill alone does not fire: keep the hook.
@@ -222,6 +231,15 @@ Language parity (2026-12-08, `src/parity.rs`):
   languages), dispatch through an interface or base type (8), implicit calls (6).
 - Ruby `def self.x` is stored as the symbol `self.x`, so `--symbols x` may miss it
   (seen 2026-12-08, not checked further).
+
+Stored paths (2026-12-08, `src/index_path.rs`):
+- The indexer's `rels` (69 uses) and `OpenIndex::file_id_for` still carry `String` /
+  `&str`; every value comes from `IndexPath`. Typing them is the next step.
+- `PathResolver` / `DependencyIndex` lookups still take text, and
+  `normalize_path_for_lookup` still guesses (drops a leading `../`, cuts an absolute
+  path at the first `src`/`app`/`lib`). Belongs with backlog item "no silent widening".
+- Seven binders and Pulse extractors keep their own `parent_dir` / `join` on
+  `/`-spelled text (`bind/{go,py,ts,java,kotlin}.rs`, `pulse/extract/surface/*`).
 
 Issue #39 (Qt Linguist `.ts` parsed as TypeScript; fixed in #55): leave it open until
 the reporter sends Unreal numbers.
