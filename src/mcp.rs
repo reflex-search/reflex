@@ -216,25 +216,10 @@ fn exact_total_or_count(response: &crate::models::QueryResponse) -> usize {
         .unwrap_or_else(|| response.results.iter().map(|fg| fg.matches.len()).sum())
 }
 
-/// Parse symbol kind string to SymbolKind enum
+/// The symbol kind a tool call names; `normalize_arguments` has refused a name
+/// [`SymbolKind::from_name`] does not know.
 fn parse_symbol_kind(kind: Option<String>) -> Option<SymbolKind> {
-    kind.as_deref().and_then(|s| {
-        let capitalized = {
-            let mut chars = s.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(first) => first
-                    .to_uppercase()
-                    .chain(chars.flat_map(|c| c.to_lowercase()))
-                    .collect(),
-            }
-        };
-
-        capitalized
-            .parse::<SymbolKind>()
-            .ok()
-            .or_else(|| Some(SymbolKind::Unknown(s.to_string())))
-    })
+    kind.as_deref().and_then(SymbolKind::from_name)
 }
 
 /// Server instructions sent in the `initialize` response, built from the routing
@@ -391,24 +376,27 @@ struct ToolListing {
 
 impl ToolListing {
     /// The listing for `[mcp]` settings. An `extra_tools` name that is no tool is
-    /// reported on stderr and ignored.
-    fn from_config(config: &crate::semantic::config::McpConfig, auto_update: bool) -> Self {
+    /// an error: ignored, the tool the user asked for was not listed, and the only
+    /// word was a stderr line no MCP client shows.
+    fn from_config(config: &crate::semantic::config::McpConfig, auto_update: bool) -> Result<Self> {
         let tools = tool_list();
         for name in &config.extra_tools {
             if !tools.iter().any(|t| t["name"] == name.as_str()) {
-                eprintln!(
-                    "[warn] ~/.reflex/config.toml: '[mcp].extra_tools' names no tool '{}' — ignored",
-                    name
+                anyhow::bail!(
+                    "~/.reflex/config.toml is not valid: [mcp] extra_tools names no tool \
+                     \"{name}\"{}; the tools it can list are {}",
+                    crate::suggest::did_you_mean(name, HIDDEN_TOOLS),
+                    HIDDEN_TOOLS.join(", ")
                 );
             }
         }
-        Self {
+        Ok(Self {
             structural: config.enable_structural_tools,
             extra: config.extra_tools.clone(),
             auto_update,
             hidden_params: hidden_params_enabled(),
             at_tests: at_tests_enabled(),
-        }
+        })
     }
 
     /// Whether `tools/list` shows the tool `name`.
@@ -831,6 +819,8 @@ struct ToolSpec {
     valid: Vec<String>,
     /// Keys the schema lists under `required`.
     required: Vec<String>,
+    /// String keys whose schema lists the allowed values (`enum`), with them.
+    enums: Vec<(String, Vec<String>)>,
 }
 
 /// All tool specs, built once from every tool (listed or not) and the removed
@@ -870,7 +860,30 @@ fn tool_specs() -> &'static std::collections::HashMap<String, ToolSpec> {
                     valid.push(key);
                 }
             }
-            map.insert(name.to_string(), ToolSpec { valid, required });
+            let enums = tool["inputSchema"]["properties"]
+                .as_object()
+                .map(|props| {
+                    props
+                        .iter()
+                        .filter_map(|(key, prop)| {
+                            let allowed = prop["enum"].as_array()?;
+                            let allowed = allowed
+                                .iter()
+                                .filter_map(|v| v.as_str().map(str::to_string))
+                                .collect();
+                            Some((key.clone(), allowed))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            map.insert(
+                name.to_string(),
+                ToolSpec {
+                    valid,
+                    required,
+                    enums,
+                },
+            );
         }
         map
     })
@@ -881,29 +894,14 @@ fn tool_spec(name: &str) -> Option<&'static ToolSpec> {
     tool_specs().get(name)
 }
 
-/// Classic two-row Levenshtein edit distance (ASCII keys, so bytes suffice).
-fn levenshtein(a: &str, b: &str) -> usize {
-    let a = a.as_bytes();
-    let b = b.as_bytes();
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    let mut cur = vec![0usize; b.len() + 1];
-    for (i, &ca) in a.iter().enumerate() {
-        cur[0] = i + 1;
-        for (j, &cb) in b.iter().enumerate() {
-            let cost = usize::from(ca != cb);
-            cur[j + 1] = (prev[j + 1] + 1).min(cur[j] + 1).min(prev[j] + cost);
-        }
-        std::mem::swap(&mut prev, &mut cur);
-    }
-    prev[b.len()]
-}
+use crate::suggest::levenshtein;
 
 /// Closest valid key to `key`, if any is close enough to be a likely typo.
 ///
 /// Known aliases count too: `max_resultz` is near the alias `max_results`,
 /// so the suggestion is that alias's canonical key, `limit`.
 fn nearest_key<'a>(key: &str, valid: &'a [String]) -> Option<&'a str> {
-    let threshold = 2.max(key.len() / 3);
+    let threshold = crate::suggest::threshold(key);
     let direct = valid.iter().map(|v| (levenshtein(key, v), v.as_str()));
     let via_alias = ARG_ALIASES.iter().filter_map(|(alias, canonical)| {
         valid
@@ -1097,6 +1095,46 @@ fn normalize_arguments(tool: &str, spec: &ToolSpec, args: Value) -> Result<(Valu
             .find(|name| Language::from_name(name).is_none())
     {
         return Err(unknown_language(name));
+    }
+
+    // Pass 6: values the schema lists. `mode: "cnt"` ran the default list mode
+    // with no word; a value that differs only in case is taken.
+    for (key, allowed) in &spec.enums {
+        let Some(value) = obj.get_mut(key) else {
+            continue;
+        };
+        let Some(given) = value.as_str() else {
+            continue;
+        };
+        if allowed.iter().any(|a| a == given) {
+            continue;
+        }
+        let lower = given.to_ascii_lowercase();
+        if allowed.contains(&lower) {
+            *value = Value::String(lower);
+            continue;
+        }
+        let hint = crate::suggest::did_you_mean(&lower, allowed.iter().map(String::as_str));
+        return Err(invalid_params(format!(
+            "{tool}: {key} must be one of {} (got \"{given}\"){hint}",
+            allowed.join(", ")
+        )));
+    }
+
+    // Pass 7: a symbol `kind` (a `kind` with no listed values). Any text parsed
+    // as a kind that matches nothing, so `kind: "functoin"` answered a confident
+    // zero; the CLI already refused it. An empty `kind` is no filter.
+    let symbol_kind =
+        spec.valid.iter().any(|k| k == "kind") && !spec.enums.iter().any(|(k, _)| k == "kind");
+    if symbol_kind && let Some(name) = obj.get("kind").and_then(Value::as_str) {
+        if name.trim().is_empty() {
+            obj.remove("kind");
+        } else if SymbolKind::from_name(name).is_none() {
+            return Err(invalid_params(format!(
+                "Unknown symbol kind \"{name}\" for {tool}. Supported: {}",
+                SymbolKind::supported_names_help()
+            )));
+        }
     }
 
     Ok((Value::Object(obj), warnings))
@@ -1761,10 +1799,18 @@ fn graph_warnings(handler: &str, arguments: &Value, root: &Path) -> Vec<String> 
         "find_hotspots" | "find_circular" | "find_unused" | "find_islands" | "analyze_summary" => {
             deps.low_resolution_warnings().unwrap_or_default()
         }
-        "get_dependencies" | "get_dependents" | "get_transitive_deps" => arguments["path"]
-            .as_str()
-            .and_then(|path| deps.graph_warnings_for(path).ok())
-            .unwrap_or_default(),
+        "get_dependencies" | "get_dependents" | "get_transitive_deps" => {
+            let Some(given) = arguments["path"].as_str() else {
+                return Vec::new();
+            };
+            let Ok(Some(file)) = deps.find_named_file(root, given) else {
+                return Vec::new();
+            };
+            file.note(given)
+                .into_iter()
+                .chain(deps.graph_warnings_for(&file.path).unwrap_or_default())
+                .collect()
+        }
         _ => Vec::new(),
     }
 }
@@ -2360,10 +2406,11 @@ fn dispatch_tool(
             let cache = CacheManager::new(root);
             let deps_index = DependencyIndex::new(cache);
 
-            // Fuzzy path matching
+            // A suffix match is named in `graph_warnings`.
             let file_id = deps_index
-                .get_file_id_by_path(&path)?
-                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?;
+                .find_named_file(root, &path)?
+                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?
+                .id;
 
             let dependencies = deps_index.get_dependencies_info(file_id)?;
 
@@ -2378,10 +2425,11 @@ fn dispatch_tool(
             let cache = CacheManager::new(root);
             let deps_index = DependencyIndex::new(cache);
 
-            // Fuzzy path matching
+            // A suffix match is named in `graph_warnings`.
             let file_id = deps_index
-                .get_file_id_by_path(&path)?
-                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?;
+                .find_named_file(root, &path)?
+                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?
+                .id;
 
             let dependents = deps_index.get_dependents(file_id)?;
             let paths = deps_index.get_file_paths(&dependents)?;
@@ -2405,10 +2453,11 @@ fn dispatch_tool(
             let cache = CacheManager::new(root);
             let deps_index = DependencyIndex::new(cache);
 
-            // Fuzzy path matching
+            // A suffix match is named in `graph_warnings`.
             let file_id = deps_index
-                .get_file_id_by_path(&path)?
-                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?;
+                .find_named_file(root, &path)?
+                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?
+                .id;
 
             let transitive = deps_index.get_transitive_deps_ordered(file_id, depth)?;
 
@@ -3558,7 +3607,9 @@ fn handle_notification(method: &str, _params: Option<Value>) {
 pub fn run_mcp_server(no_update: bool) -> Result<()> {
     let stdin = io::stdin();
     let stdout = io::stdout();
-    let listing = ToolListing::from_config(&load_mcp_config(), !no_update);
+    // A bad `[mcp]` setting stops the server before the handshake, with the
+    // reason on stderr (the MCP client's log).
+    let listing = ToolListing::from_config(&load_mcp_config()?, !no_update)?;
     run_mcp_server_io_impl(
         stdin.lock(),
         stdout.lock(),
@@ -3571,7 +3622,7 @@ pub fn run_mcp_server(no_update: bool) -> Result<()> {
 /// Run the MCP server reading JSON-RPC messages from `reader` and writing
 /// responses to `writer`. Exposed at crate-level for integration tests.
 pub fn run_mcp_server_io<R: BufRead, W: Write>(reader: R, writer: W) -> Result<()> {
-    let listing = ToolListing::from_config(&load_mcp_config(), false);
+    let listing = ToolListing::from_config(&load_mcp_config()?, false)?;
     run_mcp_server_io_impl(reader, writer, listing, Path::new("."), None)
 }
 
@@ -4228,12 +4279,27 @@ mod tests {
 
         let config = crate::semantic::config::McpConfig {
             enable_structural_tools: false,
-            extra_tools: vec!["gather_context".into(), "no_such_tool".into()],
+            extra_tools: vec!["gather_context".into()],
         };
-        let names = listed_names(&ToolListing::from_config(&config, true));
+        let names = listed_names(&ToolListing::from_config(&config, true).unwrap());
         assert!(names.contains(&"gather_context".to_string()), "{names:?}");
         assert!(!names.contains(&"analyze".to_string()), "{names:?}");
         assert_eq!(names.len(), 5, "{names:?}");
+
+        // A name that is no tool was skipped with a stderr line; the server now
+        // does not start, and says which names it takes.
+        let config = crate::semantic::config::McpConfig {
+            enable_structural_tools: true,
+            extra_tools: vec!["gather_contxt".into()],
+        };
+        let err = ToolListing::from_config(&config, true)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("names no tool \"gather_contxt\" (did you mean \"gather_context\"?)"),
+            "{err}"
+        );
+        assert!(err.contains("search_ast, gather_context"), "{err}");
     }
 
     /// 2026-10-28: the listed search schemas drop `HIDDEN_PARAMS`, the server still

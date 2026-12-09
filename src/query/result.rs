@@ -103,7 +103,8 @@ pub fn normalize_glob_pattern(pattern: &str) -> String {
 ///
 /// `literal_separator(true)` makes `*` stop at `/`, as in gitignore and ripgrep, so
 /// `src/*.rs` means "directly in `src/`" (which the `--glob` help always claimed).
-/// An invalid pattern is logged and skipped rather than failing the query.
+/// A search refuses an invalid pattern first ([`check_glob_patterns`]); here one is
+/// logged and skipped.
 pub fn build_glob_set(patterns: &[String], what: &str) -> Option<globset::GlobSet> {
     use globset::{GlobBuilder, GlobSetBuilder};
 
@@ -130,6 +131,28 @@ pub fn build_glob_set(patterns: &[String], what: &str) -> Option<globset::GlobSe
             None
         }
     }
+}
+
+/// Refuse a `glob` or `exclude` pattern that does not compile. Skipped, an invalid
+/// exclude left out nothing (every file was searched), and an invalid glob beside a
+/// valid one was ignored; the only word was a log line.
+pub fn check_glob_patterns(globs: &[String], excludes: &[String]) -> Result<()> {
+    for (what, patterns) in [("glob", globs), ("exclude", excludes)] {
+        for pattern in patterns {
+            let normalized = normalize_glob_pattern(pattern);
+            if let Err(e) = globset::GlobBuilder::new(&normalized)
+                .literal_separator(true)
+                .build()
+            {
+                return Err(crate::errors::ReflexError::InvalidParams(format!(
+                    "Invalid {what} pattern {pattern:?}: {}",
+                    e.kind()
+                ))
+                .into());
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

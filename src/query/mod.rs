@@ -943,6 +943,7 @@ impl QueryEngine {
         pattern: &str,
         filter: QueryFilter,
     ) -> Result<QueryResponse> {
+        result::check_glob_patterns(&filter.glob_patterns, &filter.exclude_patterns)?;
         if self.update.is_none() {
             return self.search_with_metadata_once(pattern, filter);
         }
@@ -1164,6 +1165,7 @@ impl QueryEngine {
             filter
         );
 
+        result::check_glob_patterns(&filter.glob_patterns, &filter.exclude_patterns)?;
         // Update a stale index first (or, without an update, warn the old way).
         self.update_first(&filter)?;
 
@@ -1783,6 +1785,7 @@ impl QueryEngine {
              Example: rfx query \"(function_definition) @fn\" --ast --lang python"
         ))?;
 
+        result::check_glob_patterns(&filter.glob_patterns, &filter.exclude_patterns)?;
         // Update a stale index first (or, without an update, warn the old way).
         self.update_first(&filter)?;
 
@@ -2007,6 +2010,7 @@ impl QueryEngine {
             filter
         );
 
+        result::check_glob_patterns(&filter.glob_patterns, &filter.exclude_patterns)?;
         // Update a stale index first (or, without an update, warn the old way).
         self.update_first(&filter)?;
 

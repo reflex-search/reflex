@@ -51,45 +51,65 @@ impl Default for McpConfig {
 }
 
 /// Load MCP config from `~/.reflex/config.toml` (`[mcp]` section).
-/// Falls back to defaults if the file or section is absent.
-pub fn load_mcp_config() -> McpConfig {
-    let home = match user_home_dir() {
-        Some(h) => h,
-        None => return McpConfig::default(),
+/// Defaults when the file or the section is absent.
+///
+/// A file that does not parse, or an `[mcp]` key or value Reflex does not know, is
+/// an error, and `rfx mcp` does not start. These fell back to the defaults with at
+/// most a stderr line no MCP client shows: a wrong type reset the whole section.
+pub fn load_mcp_config() -> Result<McpConfig> {
+    let Some(home) = user_home_dir() else {
+        return Ok(McpConfig::default());
     };
-
     let config_path = home.join(".reflex").join("config.toml");
     if !config_path.exists() {
-        return McpConfig::default();
+        return Ok(McpConfig::default());
     }
+    let raw = std::fs::read_to_string(&config_path)
+        .map_err(|e| anyhow::anyhow!("Failed to read {}: {e}", config_path.display()))?;
+    parse_mcp_config(&raw)
+}
 
-    let config_str = match std::fs::read_to_string(&config_path) {
-        Ok(s) => s,
-        Err(_) => return McpConfig::default(),
+/// The `[mcp]` section of the text of `~/.reflex/config.toml`.
+pub fn parse_mcp_config(raw: &str) -> Result<McpConfig> {
+    const FILE: &str = "~/.reflex/config.toml";
+    const KEYS: [&str; 2] = ["enable_structural_tools", "extra_tools"];
+    let doc: toml::Table =
+        toml::from_str(raw).map_err(|e| crate::project_config::syntax_error(FILE, raw, &e))?;
+    let Some(section) = doc.get("mcp") else {
+        return Ok(McpConfig::default());
     };
-
-    let toml_value: toml::Value = match toml::from_str(&config_str) {
-        Ok(v) => v,
-        Err(_) => return McpConfig::default(),
+    let Some(table) = section.as_table() else {
+        anyhow::bail!("{FILE} is not valid: [mcp] must be a section, not a value");
     };
-
-    // Warn about unknown keys within the [mcp] section
-    let known_mcp_keys = ["enable_structural_tools", "extra_tools"];
-    if let Some(toml::Value::Table(mcp_table)) = toml_value.get("mcp") {
-        for key in mcp_table.keys() {
-            if !known_mcp_keys.contains(&key.as_str()) {
-                eprintln!(
-                    "[warn] ~/.reflex/config.toml: unknown key '[mcp].{}' — ignored",
-                    key
-                );
-            }
+    let mut config = McpConfig::default();
+    let mut problems = Vec::new();
+    for (key, value) in table {
+        match key.as_str() {
+            "enable_structural_tools" => match value.as_bool() {
+                Some(on) => config.enable_structural_tools = on,
+                None => problems.push(format!(
+                    "[mcp] enable_structural_tools must be true or false, not {value}"
+                )),
+            },
+            "extra_tools" => match value.as_array().and_then(|items| {
+                items
+                    .iter()
+                    .map(|v| v.as_str().map(str::to_string))
+                    .collect::<Option<Vec<_>>>()
+            }) {
+                Some(names) => config.extra_tools = names,
+                None => problems.push("[mcp] extra_tools must be a list of tool names".into()),
+            },
+            k => problems.push(format!(
+                "unknown key [mcp] {k}{}",
+                crate::suggest::did_you_mean(k, KEYS)
+            )),
         }
     }
-
-    if let Some(mcp_table) = toml_value.get("mcp") {
-        mcp_table.clone().try_into().unwrap_or_default()
+    if problems.is_empty() {
+        Ok(config)
     } else {
-        McpConfig::default()
+        anyhow::bail!("{FILE} is not valid: {}", problems.join("; "))
     }
 }
 
@@ -991,6 +1011,43 @@ openai_compatible_model = "qwen2.5-coder"
             opts.get("base_url").map(|s| s.as_str()),
             Some("http://localhost:11434/v1")
         );
+    }
+
+    #[test]
+    fn mcp_settings_parse_strictly() {
+        let config = parse_mcp_config(
+            "[credentials]\nopenai_api_key = \"k\"\n[mcp]\nenable_structural_tools = false\nextra_tools = [\"search_ast\"]\n",
+        )
+        .unwrap();
+        assert!(!config.enable_structural_tools);
+        assert_eq!(config.extra_tools, vec!["search_ast"]);
+        // No [mcp] section, or no file content: the defaults.
+        assert!(
+            parse_mcp_config("[semantic]\nprovider = \"openai\"\n")
+                .unwrap()
+                .enable_structural_tools
+        );
+
+        // Each of these fell back to the defaults.
+        for (raw, says) in [
+            (
+                "[mcp]\nextra_tool = [\"search_ast\"]",
+                "unknown key [mcp] extra_tool (did you mean \"extra_tools\"?)",
+            ),
+            (
+                "[mcp]\nenable_structural_tools = \"no\"",
+                "[mcp] enable_structural_tools must be true or false, not \"no\"",
+            ),
+            (
+                "[mcp]\nextra_tools = \"search_ast\"",
+                "[mcp] extra_tools must be a list",
+            ),
+            ("mcp = 1", "[mcp] must be a section"),
+            ("[mcp\n", "Failed to parse ~/.reflex/config.toml at line 1"),
+        ] {
+            let err = parse_mcp_config(raw).unwrap_err().to_string();
+            assert!(err.contains(says), "{raw:?}: {err}");
+        }
     }
 
     fn config_with(provider: &str, project_model: Option<&str>) -> SemanticConfig {

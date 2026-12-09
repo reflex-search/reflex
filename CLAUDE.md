@@ -204,7 +204,10 @@ The required argument is always `pattern` (never `query`, `symbol`, `text`); the
 (never `max_results`); the path filter is `file` (substring) or `glob` (array), never `path`. The
 server accepts those wrong names as aliases and returns a `warnings` field; unknown keys are rejected with a
 did-you-mean error, an unknown `lang` is rejected (it used to search every language), and numeric strings
-like `"40"` are coerced.
+like `"40"` are coerced. A value outside a schema's `enum` (`mode: "cnt"`) and an unknown symbol
+`kind` are rejected with the valid values (they ran list mode, and answered a confident zero); case is
+ignored. An invalid `glob` / `exclude` pattern is an error (it was skipped: an invalid exclude excluded
+nothing). Policy: "No silent widening" in `.context/TODO.md`.
 
 ### Matching semantics
 
@@ -286,7 +289,8 @@ the instructions (`src/routing.rs`), said once. `find_references` lists `at` and
 2026-12-06), and the instructions carry routing.md's two `--at` / `--tests` lines in MCP
 words (`routing::WALK_RULES`); `REFLEX_MCP_AT_TESTS=0` hides both (benchmark arm `Beager_noat`). Four more tools (`HIDDEN_TOOLS`) are callable by name but
 listed only on request: `[mcp] extra_tools = ["search_ast", ...]` in
-`~/.reflex/config.toml`. `rfx mcp --no-update` lists `index_project` and
+`~/.reflex/config.toml` (a name that is no tool, an unknown `[mcp]` key or a wrong type stops
+`rfx mcp` with the reason). `rfx mcp --no-update` lists `index_project` and
 `check_index_status` (the only way to refresh the index then). The freshness paragraph of
 the instructions follows the listing (`instructions()`).
 
@@ -374,7 +378,9 @@ Library readers: `PaginationInfo::exact_total()` (the total or `None`) and
 | `target/` | any `target/` directory and everything under it |
 | `src/*.rs` | directly in `src/`; `*` never crosses `/` |
 
-`./` and a leading `/` are dropped.
+`./` and a leading `/` are dropped. An invalid pattern is an error. A zero result whose globs match no
+indexed path (or whose excludes leave out every one) carries a `hint` with the anchoring rule
+(`excluded_reason: "no_path_matches"`).
 
 ### Latency diagnostics
 
@@ -672,6 +678,11 @@ rfx analyze --hotspots          # Find most-imported files
 rfx analyze --unused            # Find orphaned files
 ```
 
+A path for `rfx deps` / `get_dependencies` is relative to the root or absolute under it
+(`DependencyIndex::find_named_file`); a path outside the root is an error. The end of a
+path is enough when one file ends with it (`mcp.rs` → `src/mcp.rs`); the CLI prints a
+note and MCP adds a warning naming the file.
+
 ### Use Cases
 
 Designed for **codebase structure analysis**:
@@ -811,6 +822,13 @@ Located in the workspace's `.reflex/` directory.
 **Sections**:
 - `[index]`: Languages, the plain-text tier, coverage mode, hidden files, file size limits, symlink handling, include/exclude patterns
 - `[performance]`: Thread counts for querying, indexing and the background symbol pass
+- `[pulse]`: Pulse docs-site settings (`src/pulse/config.rs`)
+
+**Read strictly** (`src/project_config.rs`): an unknown section or key, a wrong type, an
+unknown language or `mode`, or an invalid pattern stops `rfx index` with the key, the
+value and a did-you-mean; a search over an older index answers `stale` with the reason
+in `warnings`. `[search]`, `[semantic]` and `[performance] compression_level`, which
+templates before 2.0 wrote, are accepted and do nothing.
 
 **Example**:
 ```toml

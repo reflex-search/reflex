@@ -271,34 +271,17 @@ pub(super) fn handle_deps(
     // JSON mode overrides format
     let format = if as_json { "json" } else { &format };
 
-    // Convert file path to string, normalizing absolute paths against the project root (REF-95).
-    let file_str = if file.is_absolute() {
-        let current_dir = std::env::current_dir()?;
-        match crate::index_path::IndexPath::under(&current_dir, &file) {
-            Some(relative) => relative.into_string(),
-            None => {
-                anyhow::bail!(
-                    "File '{}' is not within the indexed project root ({}).\n\
-                     The index only covers files under the current directory.\n\
-                     \n\
-                     Tip: Change to the project root that contains this file and re-run 'rfx index'.",
-                    file.display(),
-                    current_dir.display()
-                );
-            }
-        }
-    } else {
-        // `.` and `..` fold; a path above the root keeps its text for the suffix match
-        crate::index_path::IndexPath::relative(&file).map_or_else(
-            || crate::index_path::slash(&file),
-            crate::index_path::IndexPath::into_string,
-        )
-    };
-
-    // Get file ID
-    let file_id = deps_index
-        .get_file_id_by_path(&file_str)?
-        .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", file_str))?;
+    // A path outside the root (absolute, or climbing above it with `..`) is refused;
+    // a suffix match (`mcp.rs` → `src/mcp.rs`) is named. Output uses the indexed path.
+    let given = crate::index_path::slash(&file);
+    let named = deps_index
+        .find_named_file(&std::env::current_dir()?, &given)?
+        .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", given))?;
+    if let Some(note) = named.note(&given) {
+        eprintln!("Note: {note}");
+    }
+    let file_id = named.id;
+    let file_str = named.path;
     for warning in deps_index.graph_warnings_for(&file_str).unwrap_or_default() {
         eprintln!("Warning: {warning}");
     }

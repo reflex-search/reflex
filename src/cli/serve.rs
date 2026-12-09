@@ -158,26 +158,21 @@ async fn run_server(
         };
 
         // Parse symbol kind
-        let kind = params.kind.as_deref().and_then(|s| {
-            let capitalized = {
-                let mut chars = s.chars();
-                match chars.next() {
-                    None => String::new(),
-                    Some(first) => first
-                        .to_uppercase()
-                        .chain(chars.flat_map(|c| c.to_lowercase()))
-                        .collect(),
+        // A kind Reflex does not know is refused: as a filter it matched nothing.
+        let kind = match params.kind.as_deref() {
+            Some(s) => match crate::models::SymbolKind::from_name(s) {
+                Some(kind) => Some(kind),
+                None => {
+                    return Err((
+                        StatusCode::BAD_REQUEST,
+                        Json(
+                            json!({ "error": { "kind": "QuerySyntaxError", "message": format!("Unknown symbol kind '{}'. Supported: {}", s, crate::models::SymbolKind::supported_names_help()) } }),
+                        ),
+                    ));
                 }
-            };
-
-            capitalized
-                .parse::<crate::models::SymbolKind>()
-                .ok()
-                .or_else(|| {
-                    log::debug!("Treating '{}' as unknown symbol kind for filtering", s);
-                    Some(crate::models::SymbolKind::Unknown(s.to_string()))
-                })
-        });
+            },
+            None => None,
+        };
 
         // Smart behavior: --kind implies --symbols
         let symbols_mode = params.symbols || kind.is_some();

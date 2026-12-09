@@ -10,6 +10,8 @@
 //!
 //! 1. the filter names a hidden path (`.github/`, `.gitignore`) — not indexed;
 //! 2. the `file` filter names a path that is not in the index — say why, from disk;
+//!    the `glob` filters match no indexed path, or `exclude` leaves out every one —
+//!    say so, with the anchoring rule;
 //! 3. every candidate under the filter was a lock/generated file — say how to widen;
 //! 4. a whole-identifier search has substring hits — say how to see them;
 //! 5. nothing applies — no hint. The generic "check spelling / broaden" text is
@@ -33,6 +35,8 @@ pub enum ExcludedReason {
     /// The `file` filter names a path that is not in the index: deleted, binary,
     /// ignored, over `max_file_size`, or added since the last index.
     NotIndexed,
+    /// The `glob` filters match no indexed path, or `exclude` leaves out every one.
+    NoPathMatches,
     /// Every candidate under the filter was a lock or generated file.
     LockOrGenerated,
     /// Whole-identifier search: substring matches exist.
@@ -76,6 +80,12 @@ pub fn explain_zero(
             text,
         });
     }
+    if let Some(text) = globs_match_nothing(open, filter) {
+        return Some(ZeroHint {
+            reason: ExcludedReason::NoPathMatches,
+            text,
+        });
+    }
     if excluded_scoped > 0 {
         return Some(ZeroHint {
             reason: ExcludedReason::LockOrGenerated,
@@ -103,6 +113,42 @@ pub fn hidden_target(filter: &QueryFilter) -> Option<String> {
         .flat_map(|p| p.split('/'))
         .find(|seg| crate::indexer::is_hidden_segment(seg))
         .map(str::to_string)
+}
+
+/// Rule 2, globs: no indexed path passes the `glob` and `exclude` filters. A glob
+/// with `/` is anchored at the index root, so `src/**/*.rs` in a tree whose code
+/// sits under `crates/x/src/` matches nothing; the zero said nothing about it.
+fn globs_match_nothing(open: &OpenIndex, filter: &QueryFilter) -> Option<String> {
+    if filter.glob_patterns.is_empty() && filter.exclude_patterns.is_empty() {
+        return None;
+    }
+    let include = super::result::build_glob_set(&filter.glob_patterns, "glob");
+    let exclude = super::result::build_glob_set(&filter.exclude_patterns, "exclude");
+    let mut included = false;
+    for id in open.snapshot.live_ids() {
+        let Some(path) = open.snapshot.get_file_path(id) else {
+            continue;
+        };
+        if include.as_ref().is_some_and(|set| !set.is_match(path)) {
+            continue;
+        }
+        included = true;
+        if !exclude.as_ref().is_some_and(|set| set.is_match(path)) {
+            return None;
+        }
+    }
+    const ANCHOR: &str = "a pattern with \"/\" is anchored at the index root (\"src/**/*.rs\"); \"**/src/**/*.rs\" matches under any src/ directory.";
+    Some(if included || filter.glob_patterns.is_empty() {
+        format!(
+            "The exclude patterns {:?} leave out every indexed path the search covers.",
+            filter.exclude_patterns
+        )
+    } else {
+        format!(
+            "No indexed path matches the glob patterns {:?}: {ANCHOR}",
+            filter.glob_patterns
+        )
+    })
 }
 
 /// Rule 2: the `file` filter matches no indexed path. Says why, from the disk.

@@ -55,6 +55,58 @@ pub enum SymbolKind {
     Unknown(String),
 }
 
+impl SymbolKind {
+    /// The kinds a user can name (`--kind`, MCP and HTTP `kind`), lowercase, in
+    /// enum order: every variant but [`SymbolKind::Unknown`].
+    pub const NAMES: [&'static str; 18] = [
+        "function",
+        "class",
+        "struct",
+        "enum",
+        "interface",
+        "trait",
+        "constant",
+        "variable",
+        "method",
+        "module",
+        "namespace",
+        "type",
+        "macro",
+        "property",
+        "event",
+        "import",
+        "export",
+        "attribute",
+    ];
+
+    /// A kind a user names, in any case (`function`, `Function`, `FUNCTION`).
+    /// `None` for a name Reflex does not know: `FromStr` turns any text into
+    /// [`SymbolKind::Unknown`], a filter that matches nothing, so a typo
+    /// (`functoin`) answered a confident zero.
+    pub fn from_name(name: &str) -> Option<Self> {
+        let lower = name.trim().to_ascii_lowercase();
+        if !Self::NAMES.contains(&lower.as_str()) {
+            return None;
+        }
+        let mut chars = lower.chars();
+        let pascal: String = chars
+            .next()
+            .map(|first| first.to_ascii_uppercase())
+            .into_iter()
+            .chain(chars)
+            .collect();
+        match pascal.parse::<SymbolKind>() {
+            Ok(SymbolKind::Unknown(_)) | Err(_) => None,
+            Ok(kind) => Some(kind),
+        }
+    }
+
+    /// The kinds a user can name, for error messages.
+    pub fn supported_names_help() -> String {
+        Self::NAMES.join(", ")
+    }
+}
+
 /// Programming language identifier
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, strum::EnumIter)]
 #[serde(rename_all = "lowercase")]
@@ -1122,6 +1174,24 @@ pub struct CompactionReport {
 
 #[cfg(test)]
 mod tests {
+    /// Every named kind parses to its own variant, in any case; a typo parses to
+    /// nothing, never to `Unknown`.
+    #[test]
+    fn a_kind_name_parses_or_is_refused() {
+        use super::SymbolKind;
+        for name in SymbolKind::NAMES {
+            let kind = SymbolKind::from_name(name).unwrap_or_else(|| panic!("{name}"));
+            assert_eq!(kind.to_string().to_ascii_lowercase(), name);
+            assert_eq!(
+                SymbolKind::from_name(&name.to_ascii_uppercase()),
+                Some(kind)
+            );
+        }
+        for typo in ["functoin", "type_alias", "", "unknown", "Unknown(x)"] {
+            assert_eq!(SymbolKind::from_name(typo), None, "{typo}");
+        }
+    }
+
     #[test]
     fn a_header_is_cpp_by_a_code_line_only_cpp_reads() {
         use super::header_is_cpp as cpp;

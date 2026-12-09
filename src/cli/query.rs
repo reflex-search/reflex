@@ -94,31 +94,16 @@ pub(super) fn handle_query(
     };
 
     // Parse and validate symbol kind — error on unrecognised values (REF-60)
-    let kind = if let Some(s) = kind_str.as_deref() {
-        let capitalized = {
-            let mut chars = s.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(first) => first
-                    .to_uppercase()
-                    .chain(chars.flat_map(|c| c.to_lowercase()))
-                    .collect(),
-            }
-        };
-        let parsed = capitalized
-            .parse::<crate::models::SymbolKind>()
-            .unwrap_or(crate::models::SymbolKind::Unknown(s.to_string()));
-        if let crate::models::SymbolKind::Unknown(_) = &parsed {
-            anyhow::bail!(
-                "Unknown symbol kind: '{}'\n\nSupported kinds:\n  function, class, struct, enum, interface, trait, \
-                constant, variable, method, module, namespace, type, macro, property, event, import, export, attribute\n\n\
-                Example: rfx query \"parse\" --kind function",
-                s
-            );
-        }
-        Some(parsed)
-    } else {
-        None
+    let kind = match kind_str.as_deref() {
+        Some(s) => Some(crate::models::SymbolKind::from_name(s).ok_or_else(|| {
+            anyhow::anyhow!(
+                "Unknown symbol kind: '{}'\n\nSupported kinds:\n  {}\n\n\
+                 Example: rfx query \"parse\" --kind function",
+                s,
+                crate::models::SymbolKind::supported_names_help()
+            )
+        })?),
+        None => None,
     };
 
     // Smart behavior: --kind implies --symbols
