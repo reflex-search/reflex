@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "reflex",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Search code with the Reflex rfx CLI instead of grep: whole-identifier matches, symbol definitions, import graph. Needs rfx on PATH (npm install -g reflex-search).",
   "author": {
     "name": "Reflex Contributors",

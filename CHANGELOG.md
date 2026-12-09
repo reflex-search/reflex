@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-08
+
 ### Added
 
 - **`docs/language-support.md`: what Reflex supports in each language.** One table
@@ -57,6 +59,11 @@
   `walk`), beside `status`, `can_trust_results`, `has_more` and `test_count`. The JSON
   walk was 2–4× larger, and Claude Code refused answers over about 50,000 characters
   (saved to a file instead). `rfx refs --json` still prints the JSON.
+
+### Security
+
+- **serde_json 1.0.154 → 1.0.157** (RUSTSEC-2026-0649, RUSTSEC-2026-0650,
+  RUSTSEC-2026-0659). The release binaries are built with the fixed version.
 
 ## [2.4.0] - 2026-12-02
 
