@@ -52,6 +52,7 @@ pub mod parsers;
 pub mod pulse;
 pub mod query;
 pub mod regex_trigrams;
+pub mod routing;
 pub mod semantic;
 pub mod snapshot;
 pub mod symbol_cache;

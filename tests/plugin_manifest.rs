@@ -69,27 +69,15 @@ fn mcp_plugin_passes_its_tool_prefix() {
     );
 }
 
-/// The skill carries the routing sentences the MCP instructions carry
-/// (`test_instructions_keep_the_routing_rules` in `src/mcp.rs`).
+/// The skill is a Claude Code skill that tells how to install `rfx`. Its routing
+/// sentences are the `skill` cells of `src/routing.rs`, whose tests hold the file to
+/// them.
 #[test]
-fn skill_keeps_the_routing_rules() {
+fn skill_is_a_skill_with_install_steps() {
     let skill = std::fs::read_to_string(root().join("plugins/reflex/skills/reflex/SKILL.md"))
         .expect("SKILL.md");
     assert!(skill.starts_with("---\nname: reflex\ndescription: "));
-    // A sentence may wrap: compare with the whitespace collapsed.
-    let skill = skill.split_whitespace().collect::<Vec<_>>().join(" ");
-    for needle in [
-        "prefer `rfx` over Grep, Glob, ripgrep, or shell grep",
-        "not natural language",
-        "If `rfx` fails, retry it once; only fall back to Grep/Glob after the retry also fails.",
-        "npm install -g reflex-search",
-        // The MCP routing sentences, with the CLI commands (`list_locations`,
-        // `find_references`): measured to matter for adoption and cost.
-        "To list where something occurs, use `rfx locations X`",
-        "use `rfx refs X`; it drops those lines exactly, so do not re-check",
-    ] {
-        assert!(skill.contains(needle), "lost: {needle}");
-    }
+    assert!(skill.contains("npm install -g reflex-search"));
 }
 
 /// The skill alone did not fire (0 of 12 searches used it, 2026-11-10), so a
@@ -180,20 +168,7 @@ fn session_start_hook_routes_to_rfx() {
     // Keep "only if": "when" (round 4) dropped the filter, Sonnet `globals` 1.0 → 0.27.
     // 1450 → 1500 (2026-11-28): "Past 50 tests, check each test's input"; Sonnet 5.5
     // copied 104–135-test walk lists in 7 of 96 CommonMark answers (PHP round 1).
+    // The sentences are the `hook` cells of `src/routing.rs`; its tests hold the file
+    // to them, and keep the `--at` and `--tests` routes on lines of their own.
     assert!(text.len() < 1500, "routing.md is {} bytes", text.len());
-    for needle in [
-        "Callers of a function, or what breaks if it changes: `rfx refs X --at FILE:LINE` (its definition) lists only its uses.",
-        "Tests that run it: `rfx refs X --at FILE:LINE --tests` walks its callers up to the tests in one call. A test runs X only if it makes each guard on the way true; X runs even if it returns at once. List the tests that set what a guard reads (`rfx refs SETTER --tests`).",
-    ] {
-        assert!(text.contains(needle), "lost: {needle}");
-    }
-    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    for needle in [
-        "prefer `rfx` over Grep, Glob, ripgrep, or shell grep",
-        "To list where something occurs, use `rfx locations X`",
-        "use `rfx refs X`; it drops those lines exactly, so do not re-check",
-        "If `rfx` fails, retry it once; only fall back to Grep/Glob after the retry also fails.",
-    ] {
-        assert!(text.contains(needle), "lost: {needle}");
-    }
 }

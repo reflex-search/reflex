@@ -1,6 +1,6 @@
 # Reflex TODO
 
-**Last Updated:** 2026-12-08 (Reflex 2.4.0; language parity table; stored-path type)
+**Last Updated:** 2026-12-08 (Reflex 2.4.0; language parity table; stored-path type; routing table)
 
 > **⚠️ AI Assistants:** Read the "Context Management & AI Workflow" section in `CLAUDE.md`.
 > Update this file as you work. Keep it to LIVE work: open tasks, current policy, open
@@ -178,6 +178,14 @@ reason is the escape, used twice: SQLite `ATTACH` file names in Pulse), and
 and `MAIN_SEPARATOR`. The writers of the content store and trigram index take
 `IndexPath`; readers return the stored `&str`.
 
+**Routing rules (2026-12-08).** `src/routing.rs` (`RULES`) holds every sentence that
+routes an agent to Reflex: one row per rule, one cell each for the MCP instructions,
+`hooks/routing.md` and `SKILL.md` (the exact text, or `Omit` with the reason), and
+`why`, the measurement behind the wording. The MCP instructions are built from the
+rows. Tests fail when `routing.md` holds text no row has, when either file loses a
+row's text, or when the `--at` and `--tests` routes share a line. A wording change
+starts in the table, and `why` gets the new measurement.
+
 From the agent edge plan (2026-11-10): **the `reflex` plugin (CLI + skill + SessionStart
 hook) is the primary route for Claude Code** (D2); `reflex-mcp` is for clients without a
 shell. Docs recommend the plugin first. The skill alone does not fire: keep the hook.
@@ -240,6 +248,16 @@ Stored paths (2026-12-08, `src/index_path.rs`):
   path at the first `src`/`app`/`lib`). Belongs with backlog item "no silent widening".
 - Seven binders and Pulse extractors keep their own `parent_dir` / `join` on
   `/`-spelled text (`bind/{go,py,ts,java,kotlin}.rs`, `pulse/extract/surface/*`).
+
+Routing rules (2026-12-08, `src/routing.rs`):
+- `SKILL.md` is checked one way only: it must hold each `skill` cell, but a sentence
+  added to the skill alone is not caught (the skill also holds the full command
+  reference).
+- The skill's guard sentence says "each guard true"; the MCP text and `routing.md`
+  say "each guard on the way true". Not measured apart; align it with the next
+  skill benchmark.
+- Not in the table: the tool descriptions in `tools/list`, `rfx --help`, and the docs
+  that quote the rules (`docs/mcp-tool-cheatsheet.md`, `docs/ai-agent-integration.md`).
 
 Issue #39 (Qt Linguist `.ts` parsed as TypeScript; fixed in #55): leave it open until
 the reporter sends Unreal numbers.
