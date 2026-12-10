@@ -12,7 +12,8 @@ HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 import ml_keys as mk
 
-keys = json.load(open(HERE / "tasks" / "ml_tests_keys.json"))
+# RFX_TESTS_KEYS: another keys file (a corpus keyed on its own, as rich).
+keys = json.load(open(os.environ.get("RFX_TESTS_KEYS") or HERE / "tasks" / "ml_tests_keys.json"))
 random.seed(11)
 
 

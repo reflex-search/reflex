@@ -53,6 +53,8 @@ CORPUS_REPOS: dict[str, Path] = {
     "hono": CORPUS_DIR / "hono",
     # Python (step 5).
     "click": CORPUS_DIR / "click",
+    # Python, second corpus (2026-12-08).
+    "rich": CORPUS_DIR / "rich",
     # Java (step 6).
     "jsoup": CORPUS_DIR / "jsoup",
     # Kotlin (step 6b).

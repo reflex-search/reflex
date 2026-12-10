@@ -31,21 +31,21 @@ Do not edit: change the table, then run that command.
 
 ## What the tests walk reads
 
-| Language | guards | bound names | settings | hooks | setup blocks | setup code | dispatch | implicit calls | string uses |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Rust | yes | yes | yes | n/a | n/a | n/a | **gap** | **gap** | n/a |
-| Go | yes | yes | **gap** | **gap** | n/a | n/a | **gap** | n/a | n/a |
-| TypeScript | yes | yes | **gap** | n/a | yes | n/a | **gap** | **gap** | **gap** |
-| JavaScript | yes | yes | **gap** | n/a | yes | n/a | **gap** | **gap** | **gap** |
-| Python | yes | yes | **gap** | **gap** | n/a | n/a | **gap** | yes | **gap** |
-| Java | yes | yes | **gap** | yes | n/a | **gap** | **gap** | **gap** | n/a |
-| Kotlin | yes | yes | **gap** | yes | n/a | **gap** | **gap** | **gap** | n/a |
-| C# | yes | yes | **gap** | yes | n/a | yes | yes | yes | n/a |
-| PHP | yes | yes | **gap** | yes | n/a | yes | yes | yes | yes |
-| Ruby | **gap** | **gap** | **gap** | yes | yes | yes | yes | yes | yes |
-| C | yes | yes | **gap** | **gap** | n/a | n/a | n/a | n/a | n/a |
-| C++ | yes | yes | **gap** | yes | n/a | n/a | **gap** | **gap** | n/a |
-| Zig | yes | yes | **gap** | n/a | n/a | n/a | n/a | n/a | n/a |
+| Language | guards | bound names | settings | hooks | setup blocks | setup code | dispatch | implicit calls | string uses | class hops |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Rust | yes | yes | yes | n/a | n/a | n/a | **gap** | **gap** | n/a | n/a |
+| Go | yes | yes | **gap** | **gap** | n/a | n/a | **gap** | n/a | n/a | **gap** |
+| TypeScript | yes | yes | **gap** | n/a | yes | n/a | **gap** | **gap** | **gap** | **gap** |
+| JavaScript | yes | yes | **gap** | n/a | yes | n/a | **gap** | **gap** | **gap** | **gap** |
+| Python | yes | yes | **gap** | **gap** | n/a | n/a | **gap** | yes | **gap** | yes |
+| Java | yes | yes | **gap** | yes | n/a | **gap** | **gap** | **gap** | n/a | **gap** |
+| Kotlin | yes | yes | **gap** | yes | n/a | **gap** | **gap** | **gap** | n/a | **gap** |
+| C# | yes | yes | **gap** | yes | n/a | yes | yes | yes | n/a | **gap** |
+| PHP | yes | yes | **gap** | yes | n/a | yes | yes | yes | yes | **gap** |
+| Ruby | **gap** | **gap** | **gap** | yes | yes | yes | yes | yes | yes | **gap** |
+| C | yes | yes | **gap** | **gap** | n/a | n/a | n/a | n/a | n/a | n/a |
+| C++ | yes | yes | **gap** | yes | n/a | n/a | **gap** | **gap** | n/a | **gap** |
+| Zig | yes | yes | **gap** | n/a | n/a | n/a | n/a | n/a | n/a | **gap** |
 
 ## Gaps
 
@@ -54,14 +54,17 @@ Do not edit: change the table, then run that command.
 - **Go, settings:** the setting check reads Rust source only
 - **Go, hooks:** `TestMain` runs around every test of its package
 - **Go, dispatch:** a call through an interface
+- **Go, class hops:** a method the standard library calls through an interface: `String`, `ServeHTTP`
 - **TypeScript, settings:** the setting check reads Rust source only
 - **TypeScript, dispatch:** a call through an interface or base class
 - **TypeScript, implicit calls:** `for…of` runs `[Symbol.iterator]`; getters and setters run on property access
 - **TypeScript, string uses:** `obj["name"]()`
+- **TypeScript, class hops:** a method called on an untyped value or by a library
 - **JavaScript, settings:** the setting check reads Rust source only
 - **JavaScript, dispatch:** a call through an interface or base class
 - **JavaScript, implicit calls:** `for…of` runs `[Symbol.iterator]`; getters and setters run on property access
 - **JavaScript, string uses:** `obj["name"]()`
+- **JavaScript, class hops:** a method called on an untyped value or by a library
 - **Python, settings:** the setting check reads Rust source only
 - **Python, hooks:** unittest `setUp` and pytest `autouse` fixtures
 - **Python, dispatch:** a call through a base class
@@ -70,21 +73,28 @@ Do not edit: change the table, then run that command.
 - **Java, setup code:** JUnit makes an instance per test: field initializers and constructors run before each
 - **Java, dispatch:** a call through an interface or base class
 - **Java, implicit calls:** for-each runs `iterator()`; string concatenation runs `toString()`
+- **Java, class hops:** a method the JDK or a framework calls: `toString`, `compareTo`, `run`
 - **Kotlin, settings:** the setting check reads Rust source only
 - **Kotlin, setup code:** property initializers and `init` blocks run before each JUnit test
 - **Kotlin, dispatch:** a call through an interface or open class
 - **Kotlin, implicit calls:** operator functions; `for` runs `iterator()`; property getters
+- **Kotlin, class hops:** a method the JDK or a framework calls: `toString`, `compareTo`, `run`
 - **C#, settings:** the setting check reads Rust source only
+- **C#, class hops:** a method the runtime or a framework calls: `ToString`, `CompareTo`, `Dispose`
 - **PHP, settings:** the setting check reads Rust source only
+- **PHP, class hops:** a method called on an untyped value or by a framework
 - **Ruby, guards:** tried and reverted on 2026-12-01: no gain on liquid (MULTI_LANGUAGE_PLAN.md)
 - **Ruby, bound names:** comes with the guards
 - **Ruby, settings:** the setting check reads Rust source only
+- **Ruby, class hops:** a method called on an untyped value or by a library
 - **C, settings:** the setting check reads Rust source only
 - **C, hooks:** Unity `setUp` and CMocka setup functions
 - **C++, settings:** the setting check reads Rust source only
 - **C++, dispatch:** a virtual call
 - **C++, implicit calls:** operators, constructors and destructors; range-for runs `begin` and `end`
+- **C++, class hops:** a virtual method a library calls
 - **Zig, settings:** the setting check reads Rust source only
+- **Zig, class hops:** `std.fmt` calls a type's `format`
 - **Vue, refs:** no spec reads its `<script>` blocks
 - **Svelte, refs:** no spec reads its `<script>` blocks
 - **Swift, symbols:** the symbol queries are out of date with tree-sitter-swift 0.7.x
@@ -96,6 +106,7 @@ Do not edit: change the table, then run that command.
 - **Rust, setup blocks:** setup is code a test runs or calls
 - **Rust, setup code:** no test classes
 - **Rust, string uses:** no lookup of a function by its name at run time
+- **Rust, class hops:** calls are typed; a method of `impl Trait for Type` hops by its trait
 - **Go, setup blocks:** setup is code a test runs or calls
 - **Go, setup code:** no test classes
 - **Go, implicit calls:** no syntax runs a method without naming it
@@ -118,6 +129,7 @@ Do not edit: change the table, then run that command.
 - **C, dispatch:** no interfaces or base types
 - **C, implicit calls:** no methods
 - **C, string uses:** no lookup of a function by its name at run time
+- **C, class hops:** no methods
 - **C++, setup blocks:** setup is fixture methods: hooks
 - **C++, setup code:** a gtest fixture's constructor and fields are hooks
 - **C++, string uses:** no lookup of a function by its name at run time

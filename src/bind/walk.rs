@@ -596,7 +596,8 @@ pub(crate) fn walk_tests(
             // again (`seen`), but the calls record this method's path (`calls_of`).
             let mut hopped_again = false;
             if edges.is_empty()
-                && let (Some(tr), Some(ty)) = (&t.trait_impl, &t.impl_type)
+                && let Some(ty) = &t.impl_type
+                && (t.trait_impl.is_some() || spec.hops_by_class())
             {
                 if let Some(known) = hopped.get(ty) {
                     edges = known.clone();
@@ -617,7 +618,10 @@ pub(crate) fn walk_tests(
                     }
                     hopped.insert(ty.clone(), edges.clone());
                 }
-                via = Some(format!("{name} is in impl {tr} for {ty}"));
+                via = Some(match &t.trait_impl {
+                    Some(tr) => format!("{name} is in impl {tr} for {ty}"),
+                    None => format!("{name} has no typed caller: it runs on a {ty}"),
+                });
                 named = ty.clone();
             }
             // No sure use: go on from the lines the binder could not place (a receiver

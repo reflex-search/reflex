@@ -1531,16 +1531,54 @@ impl Cx {
         let Some(mut el) = elem_text(&t) else {
             return Ty::Unknown;
         };
-        if let Some(i) = item {
-            match tuple_item(&el, i) {
-                Some(x) => el = x,
-                None => return Ty::Unknown,
-            }
-        }
         let Some(at) = ff.tree.root_node().descendant_for_byte_range(b, b) else {
             return Ty::Unknown;
         };
+        if let Some(i) = item {
+            match tuple_item(&el, i) {
+                Some(x) => el = x,
+                // `for text, style, control in segments`: field `i` of a NamedTuple.
+                None => {
+                    return match self.type_text_ty(&ff, at, &el, slf.as_ref(), depth + 1) {
+                        Ty::Class(c) => self.namedtuple_item(&c, i),
+                        _ => Ty::Unknown,
+                    };
+                }
+            }
+        }
         self.type_text_ty(&ff, at, &el, slf.as_ref(), depth + 1)
+    }
+
+    /// Field `i` of NamedTuple class `c`, by its annotation: what item `i` of an unpacked
+    /// `c` is. rich's `Segment(NamedTuple)` has `text: str`, `style: Optional[Style]`,
+    /// `control: …`; `Console._render_buffer` calls `style.render(…)` on item 1
+    /// (2026-12-08).
+    fn namedtuple_item(&self, c: &Sym, i: usize) -> Ty {
+        let Some((f, byte)) = self.class_def(c) else {
+            return Ty::Unknown;
+        };
+        let named = node_at(&f, byte, "class_definition")
+            .and_then(|cd| cd.child_by_field_name("superclasses"))
+            .is_some_and(|s| text(s, &f.src).contains("NamedTuple"));
+        if !named {
+            return Ty::Unknown;
+        }
+        let mut fields = Vec::new();
+        for st in Self::class_body(&f, byte) {
+            if st.kind() != "expression_statement" {
+                continue;
+            }
+            let Some(a) = st.named_child(0).filter(|a| a.kind() == "assignment") else {
+                continue;
+            };
+            if let Some(ty) = a.child_by_field_name("type") {
+                fields.push(ty);
+            }
+        }
+        match fields.get(i) {
+            Some(ty) => self.type_ty(&f, *ty, Some(c)),
+            None => Ty::Unknown,
+        }
     }
 
     /// The class of method `m` of class `c` (through its bases): its return type.
@@ -1965,13 +2003,17 @@ impl Cx {
                     let Some((ff, b, t, slf)) = self.ann_text(f, r, depth + 1) else {
                         return Ty::Unknown;
                     };
-                    let Some(el) = tuple_item(&t, i) else {
-                        return Ty::Unknown;
-                    };
                     let Some(at) = ff.tree.root_node().descendant_for_byte_range(b, b) else {
                         return Ty::Unknown;
                     };
-                    return self.type_text_ty(&ff, at, &el, slf.as_ref(), depth + 1);
+                    return match tuple_item(&t, i) {
+                        Some(el) => self.type_text_ty(&ff, at, &el, slf.as_ref(), depth + 1),
+                        // `text, style, control = segment`: field `i` of a NamedTuple.
+                        None => match self.type_text_ty(&ff, at, &t, slf.as_ref(), depth + 1) {
+                            Ty::Class(c) => self.namedtuple_item(&c, i),
+                            _ => Ty::Unknown,
+                        },
+                    };
                 }
                 self.loop_ty(f, r, Some(i), depth + 1)
             }
@@ -2797,6 +2839,60 @@ impl Spec for PySpec {
     /// → `main` → `make_context` → … → a parameter callback): about twice Rust's depth.
     fn walk_depth(&self) -> usize {
         WALK_DEPTH
+    }
+
+    /// Python's keywords and common builtins: `and`, `not` made a likely word of every
+    /// rich guard (`if a and not b`), marking tests that name neither (2026-12-08).
+    fn guard_stop_words(&self) -> &'static [&'static str] {
+        &[
+            "and",
+            "or",
+            "not",
+            "is",
+            "in",
+            "if",
+            "elif",
+            "else",
+            "None",
+            "True",
+            "False",
+            "self",
+            "cls",
+            "lambda",
+            "for",
+            "with",
+            "as",
+            "await",
+            "async",
+            "return",
+            "unless",
+            "isinstance",
+            "hasattr",
+            "getattr",
+            "callable",
+            "len",
+            "type",
+            "super",
+            "str",
+            "int",
+            "float",
+            "bool",
+            "bytes",
+            "list",
+            "dict",
+            "tuple",
+            "set",
+            "object",
+            "any",
+            "all",
+        ]
+    }
+
+    /// rich (2026-12-08): `Progress()` runs `Progress.__init__`, `rich_cast` fetches
+    /// `__rich__` by `getattr`, and Console calls `renderable.__rich_console__(…)` on
+    /// any object: the class's makers say which tests run the method.
+    fn hops_by_class(&self) -> bool {
+        true
     }
 
     fn guard_parts_outer(

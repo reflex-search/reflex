@@ -1,5 +1,24 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Python: the tests walk goes on past methods no typed call reaches.** `rfx refs X
+  --at FILE:LINE --tests` stopped at a method that only runs through its class:
+  `Progress()` runs `__init__`, `rich_cast` fetches `__rich__` with `getattr`, `logging`
+  calls a handler's `emit`. The walk now goes on from the code that makes the class, as
+  it does for a Rust trait impl; `via` says so. On rich, the walk finds 0.94 of the
+  tests that run a function (was 0.69); on click, 0.98 (was 0.83). Walks list more
+  tests (median 18, was 9 on click) and take longer (slowest 4.6 s, was 2.3 s).
+- **Python: an unpacked `NamedTuple` is typed.** `for text, style, control in segments`
+  gives `style` the type of the tuple's second field, so `style.render(…)` binds.
+- **Python: guard words leave out keywords and builtins** (`and`, `not`, `len`,
+  `isinstance`). They no longer pick tests as likely.
+
+### Changed
+
+- **`docs/language-support.md` has a class hops column.** Python is the first language
+  with it; the 10 other languages with methods are gaps (50 in all, was 40).
+
 ## [2.5.0] - 2026-12-08
 
 ### Added

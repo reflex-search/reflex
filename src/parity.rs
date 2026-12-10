@@ -40,6 +40,8 @@ pub struct Row {
 }
 
 /// How far `find_references` goes in one language.
+// 16 constants, read by reference: the size of a variant costs nothing.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Copy, Debug)]
 pub enum Refs {
     /// No spec reads the language: no caller (`in`), no `in_test`, no `at`, no walk.
@@ -76,6 +78,9 @@ pub struct Walk {
     /// A string that spells the name is a use the walk follows: PHP's
     /// `[$this, 'onEvent']`. `at` still leaves strings out.
     pub string_uses: Cell,
+    /// A method that no typed call reaches (a library calls it, or it runs on an untyped
+    /// value) goes on from the code that makes its class (`Spec::hops_by_class`).
+    pub class_hops: Cell,
 }
 
 impl Row {
@@ -176,6 +181,9 @@ const RUST: Row = Row {
             "`for` runs `into_iter` and `next`, `?` runs `from`; operators, `Drop`, `Deref`",
         ),
         string_uses: NO_LOOKUP_BY_NAME,
+        class_hops: Cell::NotApplicable(
+            "calls are typed; a method of `impl Trait for Type` hops by its trait",
+        ),
     }),
 };
 
@@ -193,6 +201,9 @@ const GO: Row = Row {
         dispatch: Cell::Gap("a call through an interface"),
         implicit_calls: Cell::NotApplicable("no syntax runs a method without naming it"),
         string_uses: REFLECTION_ONLY,
+        class_hops: Cell::Gap(
+            "a method the standard library calls through an interface: `String`, `ServeHTTP`",
+        ),
     }),
 };
 
@@ -212,6 +223,7 @@ const TYPESCRIPT: Row = Row {
             "`for…of` runs `[Symbol.iterator]`; getters and setters run on property access",
         ),
         string_uses: Cell::Gap("`obj[\"name\"]()`"),
+        class_hops: Cell::Gap("a method called on an untyped value or by a library"),
     }),
 };
 
@@ -234,6 +246,7 @@ const PYTHON: Row = Row {
         dispatch: Cell::Gap("a call through a base class"),
         implicit_calls: Cell::Yes,
         string_uses: Cell::Gap("`getattr(obj, \"name\")`"),
+        class_hops: Cell::Yes,
     }),
 };
 
@@ -255,6 +268,9 @@ const JAVA: Row = Row {
             "for-each runs `iterator()`; string concatenation runs `toString()`",
         ),
         string_uses: REFLECTION_ONLY,
+        class_hops: Cell::Gap(
+            "a method the JDK or a framework calls: `toString`, `compareTo`, `run`",
+        ),
     }),
 };
 
@@ -272,6 +288,9 @@ const KOTLIN: Row = Row {
         dispatch: Cell::Gap("a call through an interface or open class"),
         implicit_calls: Cell::Gap("operator functions; `for` runs `iterator()`; property getters"),
         string_uses: REFLECTION_ONLY,
+        class_hops: Cell::Gap(
+            "a method the JDK or a framework calls: `toString`, `compareTo`, `run`",
+        ),
     }),
 };
 
@@ -289,6 +308,9 @@ const CSHARP: Row = Row {
         dispatch: Cell::Yes,
         implicit_calls: Cell::Yes,
         string_uses: REFLECTION_ONLY,
+        class_hops: Cell::Gap(
+            "a method the runtime or a framework calls: `ToString`, `CompareTo`, `Dispose`",
+        ),
     }),
 };
 
@@ -306,6 +328,7 @@ const PHP: Row = Row {
         dispatch: Cell::Yes,
         implicit_calls: Cell::Yes,
         string_uses: Cell::Yes,
+        class_hops: Cell::Gap("a method called on an untyped value or by a framework"),
     }),
 };
 
@@ -325,6 +348,7 @@ const RUBY: Row = Row {
         dispatch: Cell::Yes,
         implicit_calls: Cell::Yes,
         string_uses: Cell::Yes,
+        class_hops: Cell::Gap("a method called on an untyped value or by a library"),
     }),
 };
 
@@ -342,6 +366,7 @@ const C: Row = Row {
         dispatch: NO_INTERFACES,
         implicit_calls: Cell::NotApplicable("no methods"),
         string_uses: NO_LOOKUP_BY_NAME,
+        class_hops: Cell::NotApplicable("no methods"),
     }),
 };
 
@@ -361,6 +386,7 @@ const CPP: Row = Row {
             "operators, constructors and destructors; range-for runs `begin` and `end`",
         ),
         string_uses: NO_LOOKUP_BY_NAME,
+        class_hops: Cell::Gap("a virtual method a library calls"),
     }),
 };
 
@@ -378,6 +404,7 @@ const ZIG: Row = Row {
         dispatch: NO_INTERFACES,
         implicit_calls: Cell::NotApplicable("no operator overloading"),
         string_uses: NO_LOOKUP_BY_NAME,
+        class_hops: Cell::Gap("`std.fmt` calls a type's `format`"),
     }),
 };
 
@@ -411,7 +438,7 @@ mod tests {
 
     /// The gaps the table holds. A new gap is a decision: raise this and say why in the
     /// commit. A closed gap lowers it, so it stays closed.
-    const GAPS: usize = 40;
+    const GAPS: usize = 50;
 
     /// `Spec` methods every spec overrides.
     const REQUIRED: &[&str] = &[
@@ -432,6 +459,7 @@ mod tests {
         "guard_stop_words",
         "walk_depth",
         "hub_by_callers",
+        "hops_by_class",
         "walk_functions",
     ];
 
@@ -448,7 +476,7 @@ mod tests {
     /// Each walk column: its name, the `Spec` method that reads the construct (None: the
     /// walk reads the table), and the cell. The pattern names every field, so a new
     /// column does not compile until it is listed here.
-    fn walk_columns(w: &Walk) -> [(&'static str, Option<&'static str>, Cell); 9] {
+    fn walk_columns(w: &Walk) -> [(&'static str, Option<&'static str>, Cell); 10] {
         let Walk {
             guards,
             bound_names,
@@ -459,6 +487,7 @@ mod tests {
             dispatch,
             implicit_calls,
             string_uses,
+            class_hops,
         } = *w;
         [
             ("guards", Some("guard_parts_outer"), guards),
@@ -470,6 +499,7 @@ mod tests {
             ("dispatch", Some("dispatch_needs"), dispatch),
             ("implicit calls", Some("implicit_words"), implicit_calls),
             ("string uses", None, string_uses),
+            ("class hops", Some("hops_by_class"), class_hops),
         ]
     }
 

@@ -43,7 +43,7 @@ import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
+SCOPES = {"fzf": "src", "gin": ".", "hono": "src", "click": ".", "rich": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
           "yamldotnet": ".", "commonmark": ".", "liquid": ".", "nghttp2": ".", "leveldb": ".",
           "zigimg": "."}
 JAVA_CARE = ("src/main/java/", "src/test/java/")
@@ -51,8 +51,9 @@ JAVA_CARE = ("src/main/java/", "src/test/java/")
 # Wasm sources, the Java tests and the interop modules are don't-care.
 KT_CARE = ("kotlinpoet/src/commonMain/", "kotlinpoet/src/jvmMain/", "kotlinpoet/src/jvmTest/kotlin/")
 # click: 179 of the 305 key sites are in tests/, so the scope is the whole tree; no test
-# runs docs/ or examples/, so the runtime key is silent there (don't-care).
-PY_CARE = ("src/", "tests/")
+# runs docs/ or examples/, so the runtime key is silent there (don't-care). rich keeps
+# its code in rich/.
+PY_CARE = ("src/", "rich/", "tests/")
 # yamldotnet: the library and its xUnit tests (the key's `count`); the samples,
 # benchmarks, analyzers and the F# and AoT test projects are don't-care.
 CS_CARE = ("YamlDotNet/", "YamlDotNet.Test/")
