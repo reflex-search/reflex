@@ -197,6 +197,15 @@ settings (`rfx mcp` does not start). A path a user types is under the root or re
 caused carries a `hint`. The matching modes are held to ripgrep line by line
 (`tests/ripgrep_parity.rs`; CI installs `rg` on Linux and sets `REFLEX_REQUIRE_RG=1`).
 
+**Checks inside the agent's loop (2026-12-09).** An agent's changes meet the CI clippy
+step and the lib tests before the agent ends its turn, not at CI: `scripts/agent-check.sh`
+is a `Stop` / `SubagentStop` hook (`.claude/settings.json`), and lefthook's pre-push runs
+clippy for other pushes. Measured on 2.5.0 (warm `/scratch/cache/target`): clippy 5.1 s
+after a lib edit, 0.3 s after a test-file edit; `cargo test --lib` 35 s to rebuild and
+5.9 s to run (1,217 tests); `cargo test --no-run` 70.5 s and the full suite 187.5 s, so
+the full suite stays in CI. A test that depends on the machine (`/tmp/.git`) is a bug:
+the hook needs a green local suite.
+
 From the agent edge plan (2026-11-10): **the `reflex` plugin (CLI + skill + SessionStart
 hook) is the primary route for Claude Code** (D2); `reflex-mcp` is for clients without a
 shell. Docs recommend the plugin first. The skill alone does not fire: keep the hook.
@@ -268,6 +277,15 @@ No silent widening (2026-12-08):
 - Whole-identifier mode and `rg -w` differ by design at a pattern edge that is not a
   word character (`blank?`); the parity test leaves such patterns out.
 - The ripgrep parity tests run on Windows and macOS only when `rg` is installed there.
+
+Checks inside the agent's loop (2026-12-09, `scripts/agent-check.sh`):
+- Only changed `tests/X.rs` files run; an integration test that a `src/` change breaks
+  is found by CI. Next step if that recurs: map `src/` modules to the test files that
+  use them.
+- Not run on Windows without Git Bash (the hook is a bash script; a hook that cannot
+  start is reported and the agent stops).
+- The hook reaches sessions that start after it is merged; a running session needs
+  `/hooks` or a restart.
 
 Routing rules (2026-12-08, `src/routing.rs`):
 - `SKILL.md` is checked one way only: it must hold each `skill` cell, but a sentence
