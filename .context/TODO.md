@@ -206,6 +206,16 @@ after a lib edit, 0.3 s after a test-file edit; `cargo test --lib` 35 s to rebui
 the full suite stays in CI. A test that depends on the machine (`/tmp/.git`) is a bug:
 the hook needs a green local suite.
 
+**Every wait has a deadline (2026-12-09).** `scripts/wait-guard.py` (`PreToolUse` on
+`Bash` and `Monitor`) refuses a background poll loop with no deadline and a `pgrep -f` /
+`pkill -f` / `ps | grep` pattern that matches its own command; `scripts/wait-for.sh`
+is the wait to use. Evidence, this repo's transcripts 2026-10-25 to 2026-12-09 (8,114
+Bash calls): 44 background wait loops, 3 with a deadline; 2026-11-27, 9 of them hung
+about 16 hours; `pgrep -f` loops that matched their own shell never ended (2026-10-28,
+2026-11-30). Replayed through the guard, it refuses 97 calls: the 41 loops and 56 more
+with a self-matching pattern (pkill among them: it killed its own shell). Read one by
+one, none of the 97 was a correct command.
+
 From the agent edge plan (2026-11-10): **the `reflex` plugin (CLI + skill + SessionStart
 hook) is the primary route for Claude Code** (D2); `reflex-mcp` is for clients without a
 shell. Docs recommend the plugin first. The skill alone does not fire: keep the hook.
@@ -286,6 +296,16 @@ Checks inside the agent's loop (2026-12-09, `scripts/agent-check.sh`):
   start is reported and the agent stops).
 - The hook reaches sessions that start after it is merged; a running session needs
   `/hooks` or a restart.
+
+Waits with a deadline (2026-12-09, `scripts/wait-guard.py`, `scripts/wait-for.sh`):
+- The guard reads shell text with regexes and a small word splitter, not a shell
+  parser: a loop hidden in a script file, `eval` or `$(…)` text is not seen, and a
+  `timeout … sh -c` earlier in the same command counts as the loop's deadline.
+- It needs `python3` (a hook that cannot start is reported; the call goes ahead).
+- `tail -f` / `inotifywait -m` in a background Bash command also never end (Monitor is
+  the tool for those); no session did it, so the guard does not check it.
+- Any deadline passes, however long. A cap (say 2 h) waits for evidence that agents
+  pick deadlines that are too long.
 
 Routing rules (2026-12-08, `src/routing.rs`):
 - `SKILL.md` is checked one way only: it must hold each `skill` cell, but a sentence

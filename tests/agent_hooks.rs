@@ -1,0 +1,361 @@
+//! The Claude Code hooks this repository runs on its own agents (`.claude/settings.json`):
+//! `scripts/agent-check.sh` (clippy and tests before an agent ends its turn),
+//! `scripts/wait-guard.py` (refuses waits that can hang) and the helper it points
+//! to, `scripts/wait-for.sh`. The commands below are from real sessions.
+#![cfg(unix)]
+
+use serde_json::{Value, json};
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+#[test]
+fn settings_run_the_scripts() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let text = std::fs::read_to_string(root().join(".claude/settings.json")).unwrap();
+    let settings: Value = serde_json::from_str(&text).unwrap();
+    let hooks = &settings["hooks"];
+    let command = |event: &str| -> (String, String) {
+        let entry = &hooks[event][0];
+        let matcher = entry["matcher"].as_str().unwrap_or("").to_string();
+        let command = entry["hooks"][0]["command"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{event}"));
+        (matcher, command.to_string())
+    };
+    assert_eq!(
+        command("PreToolUse"),
+        (
+            "Bash|Monitor".into(),
+            "\"$CLAUDE_PROJECT_DIR\"/scripts/wait-guard.py".into()
+        )
+    );
+    for event in ["Stop", "SubagentStop"] {
+        assert_eq!(
+            command(event).1,
+            "\"$CLAUDE_PROJECT_DIR\"/scripts/agent-check.sh",
+            "{event}"
+        );
+    }
+    for script in ["wait-guard.py", "agent-check.sh", "wait-for.sh"] {
+        let mode = std::fs::metadata(root().join("scripts").join(script))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert!(mode & 0o111 != 0, "scripts/{script} must be executable");
+    }
+}
+
+/// Runs the guard on one tool call: (exit code, stderr).
+fn guard(tool: &str, background: bool, command: &str, env: &[(&str, &str)]) -> (i32, String) {
+    let input = json!({
+        "hook_event_name": "PreToolUse",
+        "tool_name": tool,
+        "tool_input": { "command": command, "run_in_background": background },
+    });
+    raw_guard(&input.to_string(), env)
+}
+
+fn raw_guard(input: &str, env: &[(&str, &str)]) -> (i32, String) {
+    let mut child = Command::new(root().join("scripts/wait-guard.py"))
+        .envs(env.iter().copied())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("run scripts/wait-guard.py (needs python3)");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    (
+        out.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+/// (tool, run_in_background, command, a phrase of the refusal).
+const REFUSED: &[(&str, bool, &str, &str)] = &[
+    // 2026-11-27: one of 9 loops that hung about 16 hours.
+    (
+        "Bash",
+        true,
+        "until command grep -q ALLDONE gates.log; do sleep 20; done",
+        "no deadline",
+    ),
+    // 2026-10-28: never ended; pgrep -f matched the loop's own shell.
+    (
+        "Bash",
+        true,
+        r#"while pgrep -f "session_bench.py run" >/dev/null; do sleep 10; done; tail -12 bench.log"#,
+        "matches this",
+    ),
+    (
+        "Bash",
+        false,
+        r#"pgrep -f "session_bench.py run" >/dev/null && echo RUNNING || echo DONE"#,
+        "matches this",
+    ),
+    // pkill kills its own shell: the commands after it never ran.
+    (
+        "Bash",
+        false,
+        r#"pkill -f "impact_keys.py tokio 24" ; sleep 1; python3 impact_keys.py"#,
+        "matches this",
+    ),
+    (
+        "Bash",
+        false,
+        r#"pkill -INT -f "release/rfx refs ensureAttributes""#,
+        "matches this",
+    ),
+    // Bounded, but never ends early: pgrep always finds the shell.
+    (
+        "Bash",
+        false,
+        r#"for i in $(seq 1 118); do pgrep -f "session_bench.py run" >/dev/null || break; sleep 5; done"#,
+        "matches this",
+    ),
+    (
+        "Bash",
+        false,
+        r#"ps aux | grep -c "cargo check""#,
+        "matches this",
+    ),
+    (
+        "Bash",
+        false,
+        r#"ps -eo pid,args | grep -E 'cargo|rustc'"#,
+        "matches this",
+    ),
+    (
+        "Monitor",
+        false,
+        r#"until [ "$(pgrep -f 'session_bench.py run' | wc -l)" -eq 0 ]; do sleep 30; done; echo done"#,
+        "matches this",
+    ),
+    // Detached from a foreground command: no tool timeout ends it.
+    (
+        "Bash",
+        false,
+        "( until [ -f done.flag ]; do sleep 10; done; echo ok ) &",
+        "no deadline",
+    ),
+    (
+        "Bash",
+        true,
+        "until command grep -q 'exited with code' /scratch/x/tasks/b1uufsqy8.output; do sleep 15; done",
+        "tells you when it exits",
+    ),
+];
+
+/// (tool, run_in_background, command).
+const ALLOWED: &[(&str, bool, &str)] = &[
+    (
+        "Bash",
+        true,
+        "timeout 120 bash -c 'until grep -q PROBE run.log; do sleep 1; done'; head -5 run.log",
+    ),
+    (
+        "Bash",
+        true,
+        "scripts/wait-for.sh 30m -- grep -qE '^done|Traceback' run.log",
+    ),
+    (
+        "Bash",
+        true,
+        "scripts/wait-for.sh 1h --gone 'session_bench.py run'",
+    ),
+    (
+        "Bash",
+        true,
+        "end=$((SECONDS + 600)); until grep -q done run.log || [ $SECONDS -ge $end ]; do sleep 5; done",
+    ),
+    // In the foreground, the Bash tool's timeout is the deadline.
+    (
+        "Bash",
+        false,
+        "until grep -q done run.log; do sleep 1; done",
+    ),
+    (
+        "Bash",
+        false,
+        r#"pgrep -f "[s]ession_bench.py run" >/dev/null && echo RUNNING"#,
+    ),
+    (
+        "Bash",
+        false,
+        r#"pgrep -af "session_bench.py run" | grep -v pgrep | wc -l"#,
+    ),
+    ("Bash", false, r#"ps aux | grep "[s]ession_bench.py run""#),
+    ("Bash", false, "ps aux | grep session_bench | grep -v grep"),
+    // A regex is tested as a regex: `cargo (check|build)` does not match its own text.
+    (
+        "Bash",
+        false,
+        r#"ps -eo pid,args | grep -E 'cargo (check|build)'"#,
+    ),
+    ("Bash", false, "pgrep -x cargo; pgrep -x rustc"),
+    (
+        "Bash",
+        true,
+        "sleep 30; timeout 3600 gh pr checks 80 --watch --interval 60",
+    ),
+    ("Bash", true, "cargo test 2>&1 | tail -5"),
+    (
+        "Monitor",
+        false,
+        "tail -f run.log | grep --line-buffered -E 'done|FAILED|Traceback'",
+    ),
+    ("Read", false, r#"pgrep -f "session_bench.py run""#),
+];
+
+#[test]
+fn wait_guard_refuses_waits_that_can_hang() {
+    for (tool, background, command, phrase) in REFUSED {
+        let (code, stderr) = guard(tool, *background, command, &[]);
+        assert_eq!(
+            code, 2,
+            "should refuse ({tool}, background {background}): {command}\n{stderr}"
+        );
+        assert!(stderr.contains(phrase), "{command}\n{stderr}");
+    }
+}
+
+#[test]
+fn wait_guard_allows_waits_with_a_deadline() {
+    for (tool, background, command) in ALLOWED {
+        let (code, stderr) = guard(tool, *background, command, &[]);
+        assert_eq!(
+            code, 0,
+            "should allow ({tool}, background {background}): {command}\n{stderr}"
+        );
+    }
+}
+
+#[test]
+fn wait_guard_fix_is_accepted() {
+    // The refusal names a bracketed pattern; the same command with it passes.
+    let command = r#"pgrep -f "session_bench.py run" >/dev/null && echo RUNNING"#;
+    let (_, stderr) = guard("Bash", false, command, &[]);
+    let fix = stderr
+        .split("Bracket one character: '")
+        .nth(1)
+        .and_then(|s| s.split('\'').next())
+        .unwrap_or_else(|| panic!("no bracketed pattern in:\n{stderr}"));
+    assert_eq!(fix, "[s]ession_bench.py run");
+    let fixed = command.replace("session_bench.py run", fix);
+    assert_eq!(guard("Bash", false, &fixed, &[]).0, 0, "{fixed}");
+}
+
+#[test]
+fn wait_guard_stays_out_of_the_way() {
+    let hang = "until grep -q ALLDONE gates.log; do sleep 20; done";
+    assert_eq!(
+        guard("Bash", true, hang, &[("REFLEX_WAIT_GUARD", "0")]).0,
+        0
+    );
+    assert_eq!(raw_guard("not json", &[]).0, 0);
+    assert_eq!(
+        raw_guard(r#"{"tool_name":"Bash","tool_input":{}}"#, &[]).0,
+        0
+    );
+}
+
+/// Runs `sh -c SCRIPT` (from the repository root): (exit code, stdout, seconds).
+/// The shell's command line holds the script, as the Bash tool's shell does.
+fn sh(script: &str) -> (i32, String, f64) {
+    let start = Instant::now();
+    let out = Command::new("sh")
+        .arg("-c")
+        .arg(script)
+        .current_dir(root())
+        .output()
+        .unwrap();
+    (
+        out.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr),
+        start.elapsed().as_secs_f64(),
+    )
+}
+
+#[test]
+fn wait_for_gives_up_at_the_deadline() {
+    let (code, out, secs) = sh("scripts/wait-for.sh 2 --every 1 -- false");
+    assert_eq!(code, 124, "{out}");
+    assert!(out.contains("gave up at the deadline (2): false"), "{out}");
+    assert!((1.5..10.0).contains(&secs), "{secs} s");
+}
+
+#[test]
+fn wait_for_ends_when_the_condition_holds() {
+    let (code, out, _) = sh("scripts/wait-for.sh 5 --every 1 -- sh -c 'test -d scripts'");
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("wait-for: done after 0 s"), "{out}");
+}
+
+#[test]
+fn wait_for_pid_ends_with_the_process() {
+    let mut child = Command::new("sleep").arg("1").spawn().unwrap();
+    let pid = child.id();
+    let reaper = std::thread::spawn(move || child.wait());
+    let (code, out, secs) = sh(&format!("scripts/wait-for.sh 20 --every 1 --pid {pid}"));
+    assert_eq!(code, 0, "{out}");
+    assert!(secs < 10.0, "{secs} s: {out}");
+    reaper.join().unwrap().unwrap();
+}
+
+#[test]
+fn wait_for_gone_leaves_out_its_own_shell() {
+    // The shell running the wait holds the pattern (`; true` keeps that shell alive):
+    // a plain `pgrep -f` loop would never end here.
+    let (code, out, secs) =
+        sh("scripts/wait-for.sh 20 --every 1 --gone 'zzqq_own_shell_marker'; true");
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("wait-for: done after"), "{out}");
+    assert!(secs < 10.0, "{secs} s: {out}");
+}
+
+#[test]
+fn wait_for_gone_waits_for_other_processes() {
+    let mut other = Command::new("sh")
+        .arg("-c")
+        .arg("sleep 2; : zzqq_other_marker")
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    let reaper = std::thread::spawn(move || other.wait());
+    let (code, out, secs) = sh("scripts/wait-for.sh 20 --every 1 --gone 'zzqq_other_marker'");
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        secs >= 1.0,
+        "returned while the other process ran: {secs} s: {out}"
+    );
+    assert!(secs < 10.0, "{secs} s: {out}");
+    reaper.join().unwrap().unwrap();
+}
+
+#[test]
+fn wait_for_refuses_a_bad_call() {
+    for args in [
+        "5",
+        "1x -- true",
+        "1m5s -- true",
+        "5 --pid abc",
+        "5 --every 0 -- true",
+        "5 --what x",
+    ] {
+        let (code, out, _) = sh(&format!("scripts/wait-for.sh {args}"));
+        assert_eq!(code, 2, "{args}: {out}");
+        assert!(out.contains("DEADLINE"), "{args}: {out}");
+    }
+}
