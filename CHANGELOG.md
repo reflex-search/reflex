@@ -19,6 +19,18 @@
 
 ### Fixed
 
+- **A tsconfig path alias resolves the way TypeScript resolves it.** When two aliases
+  matched one import (`@/*` and `@/components/*` for `@/components/Button`), the first
+  one in HashMap order won: the dependency graph changed from one index build to the
+  next (one project gave 5 different graphs in 12 builds). The alias with the longest
+  prefix now wins, and an exact alias wins over a `*` one. The prefix keeps its `/`:
+  `@/*` no longer claims scoped packages such as `@tanstack/query`, which were
+  classified as internal imports.
+- **The same command prints the same bytes.** These printed in an order that changed
+  with each run: `rfx context` (config file groups), `rfx pulse map` (hotspot lines),
+  and the `rfx refs --tests` walk, which read callers in HashMap order.
+  `rfx query --count --json` no longer prints `timing_ms`; with `--timing` it carries
+  the `timings` object, as the other JSON answers do.
 - **`rfx context --path` run in a subdirectory reads the path from there.** In
   `src/`, `rfx context --path cli` failed with "Path 'cli' does not exist in
   workspace": it was read from the index root, as `rfx refs --at` was before. A path

@@ -2321,6 +2321,7 @@ impl QueryEngine {
             .collect();
 
         let mut cached_symbols: HashMap<String, Vec<SearchResult>> = HashMap::new();
+        #[expect(clippy::iter_over_hash_type, reason = "fills a map: no order is kept")]
         for (file_id, symbols) in batch_results {
             if let Some(file_path) = id_to_path.get(&file_id) {
                 cached_symbols.insert(file_path.to_string(), symbols);
@@ -2409,6 +2410,10 @@ impl QueryEngine {
 
         // Add all cached symbols. The cache labels them by path: a C++ `.h` file's
         // symbols are relabelled by its bytes (`OpenIndex::file_language`).
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "`search_internal` sorts the results by path, then line (a stable sort; one file's symbols keep their order)"
+        )]
         for (path, symbols) in &cached_symbols {
             let start = all_symbols.len();
             all_symbols.extend_from_slice(symbols);
@@ -2469,6 +2474,7 @@ impl QueryEngine {
             // Build a map of (file_path, line_no) from candidates
             use std::collections::{HashMap, HashSet};
             let mut candidate_lines: HashMap<String, HashSet<usize>> = HashMap::new();
+            #[expect(clippy::iter_over_hash_type, reason = "fills a map: no order is kept")]
             for candidate in &files_by_path {
                 for cand in candidate.1 {
                     candidate_lines
@@ -4321,6 +4327,10 @@ mod status_cache {
                 let fingerprints = cache.fingerprints_for(&keys)?;
                 let mut out = WorktreeChanges::default();
                 let mut added = Vec::new();
+                #[expect(
+                    clippy::iter_over_hash_type,
+                    reason = "`compute` sorts the changes (`changes.sort()`)"
+                )]
                 for path in &candidates {
                     if let Some(record) = &rule_record
                         && crate::indexer::is_rule_file(path)
@@ -4557,6 +4567,10 @@ mod status_cache {
                 }
             }
         }
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "`compute` sorts the changes (`changes.sort()`)"
+        )]
         for path in fingerprints.keys() {
             if !present.contains(path.as_str()) {
                 out.push_deleted(path);

@@ -526,6 +526,10 @@ impl ResolverConfigs {
             });
         if !tsconfigs.is_empty() {
             log::info!("Found {} tsconfig.json files", tsconfigs.len());
+            #[expect(
+                clippy::iter_over_hash_type,
+                reason = "a debug log: its order reaches no answer"
+            )]
             for (config_dir, alias_map) in &tsconfigs {
                 log::debug!(
                     "  {} (base_url: {:?}, {} aliases)",

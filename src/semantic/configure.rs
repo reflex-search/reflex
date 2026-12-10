@@ -1450,8 +1450,9 @@ fn save_user_config(
     struct UserConfig {
         #[serde(default)]
         semantic: SemanticSection,
+        // By key: the file is written in the same order each time.
         #[serde(default)]
-        credentials: HashMap<String, String>,
+        credentials: std::collections::BTreeMap<String, String>,
     }
 
     #[derive(Debug, Serialize, Deserialize)]
@@ -1481,12 +1482,12 @@ fn save_user_config(
             fs::read_to_string(&config_path).context("Failed to read existing config file")?;
         toml::from_str::<UserConfig>(&config_str).unwrap_or_else(|_| UserConfig {
             semantic: SemanticSection::default(),
-            credentials: HashMap::new(),
+            credentials: std::collections::BTreeMap::new(),
         })
     } else {
         UserConfig {
             semantic: SemanticSection::default(),
-            credentials: HashMap::new(),
+            credentials: std::collections::BTreeMap::new(),
         }
     };
 

@@ -2,7 +2,6 @@
 
 use anyhow::Result;
 use serde_json::{Value, json};
-use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
@@ -989,10 +988,13 @@ pub fn find_config_files(root: &Path) -> Result<String> {
         return Ok("No configuration files found".to_string());
     }
 
-    // Group by category
-    let mut grouped: HashMap<String, Vec<String>> = HashMap::new();
+    // Group by category, in the order of the list (manifests first).
+    let mut grouped: Vec<(String, Vec<String>)> = Vec::new();
     for (path, category) in configs {
-        grouped.entry(category).or_default().push(path);
+        match grouped.iter_mut().find(|(c, _)| *c == category) {
+            Some((_, files)) => files.push(path),
+            None => grouped.push((category, vec![path])),
+        }
     }
 
     let mut output = Vec::new();

@@ -140,6 +140,14 @@ path = "src/main.rs"
 name = "reflex"
 path = "src/lib.rs"
 
+# A `for` loop over a HashMap / HashSet visits it in an order that changes in each
+# process: output built from it differs between two runs of one command (826ccde,
+# and a tsconfig alias that resolved differently from one build to the next).
+# Use a BTreeMap or sort, or say why the order reaches no answer with
+# `#[expect(clippy::iter_over_hash_type, reason = "...")]`.
+[lints.clippy]
+iter_over_hash_type = "warn"
+
 # Optimized release profile for cargo install users
 [profile.release]
 lto = "thin"           # Enable link-time optimization for cross-file inlining

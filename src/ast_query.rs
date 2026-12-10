@@ -92,7 +92,9 @@ pub fn execute_ast_query(
         .map_err(|e| anyhow!("Invalid AST query pattern: {}", e))?;
 
     // Group candidates by file for efficient parsing
-    let mut files_to_parse: HashMap<String, Vec<SearchResult>> = HashMap::new();
+    // By path, so the matches come out in path order.
+    let mut files_to_parse: std::collections::BTreeMap<String, Vec<SearchResult>> =
+        std::collections::BTreeMap::new();
     for candidate in candidates {
         files_to_parse
             .entry(candidate.path.clone())

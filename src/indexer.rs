@@ -3786,6 +3786,10 @@ impl Indexer {
         if dropped.is_empty() {
             return out;
         }
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "a debug log: its order reaches no answer"
+        )]
         for &i in &dropped {
             log::debug!("Skipping {} (binary)", out.rels[i]);
         }

@@ -507,7 +507,8 @@ CLI results are grouped by file. This is a real response to
   `excluded_reason`, `excluded_by_default`, `substring_hint_count`, `timings`.
 - With no index, stdout is `{"error": "Index not found. Run 'rfx index' to build the search index.", "query_too_broad": false}`
   and the exit code is 1.
-- `--count --json` returns only `{"count": N, "timing_ms": N}`, with no freshness fields.
+- `--count --json` returns `{"count": N, "status": …, "can_trust_results": …}`, plus
+  `warnings` / `hint` when they apply and `timings` with `--timing`.
 - A one-line summary such as `Found 2 results in 17ms` goes to stderr. Stdout holds
   only the JSON.
 
