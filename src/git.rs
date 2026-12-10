@@ -479,11 +479,14 @@ mod tests {
 
     #[test]
     fn test_is_git_repo() {
-        // This test project should be a git repo
-        assert!(is_git_repo("."));
+        // Its own directories: `/tmp` is a git repository on some machines, and
+        // then a local test run could never pass.
+        let repo = tempfile::TempDir::new().unwrap();
+        std::fs::create_dir(repo.path().join(".git")).unwrap();
+        assert!(is_git_repo(repo.path()));
 
-        // /tmp should not be a git repo
-        assert!(!is_git_repo("/tmp"));
+        let plain = tempfile::TempDir::new().unwrap();
+        assert!(!is_git_repo(plain.path()));
     }
 
     #[test]

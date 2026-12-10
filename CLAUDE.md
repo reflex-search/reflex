@@ -716,6 +716,18 @@ Designed for **codebase structure analysis**:
 ### Test
     cargo test
     scripts/windows-check.sh   # Windows clippy from Linux/macOS (lefthook pre-push; skips without mingw)
+    scripts/agent-check.sh     # what the agent hook runs (reads hook JSON on stdin; `echo '{}' |`)
+
+**Checks inside the agent's loop.** `.claude/settings.json` runs `scripts/agent-check.sh`
+as a `Stop` and `SubagentStop` hook. When an agent ends its turn with uncommitted
+changes (outside `.context/`, `.claude/`, `benches/efficacy/`) not yet checked, it runs
+`cargo clippy --all-targets -- -D warnings`, `cargo test --lib`, and `cargo test --test X`
+for each changed `tests/X.rs`; a failure is sent back to the agent (exit 2), which keeps
+working. Each set of changes is checked once (fingerprint in the worktree's git
+directory), so after a reported failure the agent may stop if it changes nothing more.
+About 5 s for clippy and 35 s to rebuild the lib tests after a lib edit; the full
+suite (~4 min) stays in CI. `REFLEX_AGENT_CHECK=0` turns it off for a session.
+lefthook's pre-push also runs the clippy step.
 
 ### Refresh Index
     rfx index
