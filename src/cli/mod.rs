@@ -1178,6 +1178,105 @@ fn join_index_path(rel: &std::path::Path, p: &str) -> String {
     }
 }
 
+/// How a path argument of a command that answers from the enclosing index
+/// ([`searches_enclosing_index`]) is read when the command runs in a subdirectory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PathArg {
+    /// Relative to where the command ran: [`rebase_user_paths`] rewrites it before
+    /// `execute` moves to the index root.
+    Here,
+    /// Relative to the index root, as the help says (globs follow gitignore rules).
+    Root,
+    /// Not a path: a substring of one.
+    NotAPath,
+}
+
+/// Every path-like argument of the commands that answer from the enclosing index:
+/// (subcommand, clap argument id, how it is read). `--at` broke (9239357) and
+/// `context --path` broke the same way: each was read from the root after `execute`
+/// moved there. A test holds this table to clap's arguments, and
+/// `tests/cli_tools.rs` runs every `Here` row from a subdirectory.
+pub const PATH_ARGS: &[(&str, &str, PathArg)] = &[
+    ("query", "scope", PathArg::Here),
+    ("query", "glob", PathArg::Root),
+    ("query", "exclude", PathArg::Root),
+    ("query", "file", PathArg::NotAPath),
+    ("refs", "scope", PathArg::Here),
+    ("refs", "at", PathArg::Here),
+    ("refs", "glob", PathArg::Root),
+    ("refs", "exclude", PathArg::Root),
+    ("refs", "file", PathArg::NotAPath),
+    ("locations", "scope", PathArg::Here),
+    ("locations", "glob", PathArg::Root),
+    ("locations", "exclude", PathArg::Root),
+    ("locations", "file", PathArg::NotAPath),
+    ("list-files", "glob", PathArg::Root),
+    ("analyze", "glob", PathArg::Root),
+    ("analyze", "exclude", PathArg::Root),
+    ("deps", "file", PathArg::Here),
+    ("context", "path", PathArg::Here),
+];
+
+/// Rewrites the [`PathArg::Here`] arguments of `command`, run in `cwd`, which is
+/// `rel` below the index root, as index paths (relative to the root).
+///
+/// A PATH scope is relative to `cwd`, as grep's path arguments are. `--at` and
+/// `context --path` are relative to `cwd` when the path exists from there, and else
+/// left as they are (relative to the root, which worked before). A relative `deps`
+/// file is rebased; the lookup then also takes the end of a path.
+fn rebase_user_paths(command: &mut Command, cwd: &std::path::Path, rel: &std::path::Path) {
+    // The index path of `p` when it names something from `cwd`.
+    let from_here = |p: &str| {
+        (std::path::Path::new(p).is_relative() && cwd.join(p).exists())
+            .then(|| join_index_path(rel, p))
+    };
+    match command {
+        Command::Query { scope, .. } => rebase_scope(scope, rel),
+        Command::Locations { filters, .. } => rebase_scope(&mut filters.scope, rel),
+        Command::Refs { filters, at, .. } => {
+            rebase_scope(&mut filters.scope, rel);
+            if let Some(at) = at
+                && let Some((path, line)) = at.rsplit_once(':')
+                && let Some(path) = from_here(path)
+            {
+                *at = format!("{path}:{line}");
+            }
+        }
+        Command::Deps { file, .. } => {
+            if file.is_relative() {
+                *file = rel.join(&*file);
+            }
+        }
+        Command::Context {
+            path: Some(path), ..
+        } => {
+            if let Some(rebased) = from_here(path) {
+                *path = rebased;
+            }
+        }
+        _ => {}
+    }
+}
+
+fn rebase_scope(scope: &mut [String], rel: &std::path::Path) {
+    for p in scope {
+        if std::path::Path::new(p.as_str()).is_relative() {
+            *p = join_index_path(rel, p);
+        }
+    }
+}
+
+/// The directory a command works on: where `rfx` ran, or the enclosing index root that
+/// `execute` moved to. The one reader of the working directory (clippy.toml): library
+/// code takes this root as a parameter.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the CLI's one reader of the working directory"
+)]
+pub(crate) fn command_root() -> std::io::Result<std::path::PathBuf> {
+    std::env::current_dir()
+}
+
 /// The nearest parent of `dir` whose `.reflex/` holds an index (`meta.db`), when `dir`
 /// has no `.reflex/` of its own. The walk stops at the first directory with a `.git`
 /// (the repository root), so it never leaves the repository; `dir` itself being a
@@ -1348,41 +1447,19 @@ impl Cli {
         if let Some(command) = self.command.as_mut()
             && searches_enclosing_index(command)
         {
-            let cwd = std::env::current_dir()?;
+            let cwd = command_root()?;
             if let Some(root) = enclosing_index_root(&cwd) {
-                if let Command::Deps { file, .. } = command
-                    && file.is_relative()
-                    && let Ok(rel) = cwd.strip_prefix(&root)
-                {
-                    *file = rel.join(&*file);
-                }
-                // PATH arguments are relative to where the command ran.
+                // Path arguments are relative to where the command ran ([`PATH_ARGS`]).
                 if let Ok(rel) = cwd.strip_prefix(&root) {
-                    let scope = match command {
-                        Command::Query { scope, .. } => Some(scope),
-                        Command::Refs { filters, .. } | Command::Locations { filters, .. } => {
-                            Some(&mut filters.scope)
-                        }
-                        _ => None,
-                    };
-                    for p in scope.into_iter().flatten() {
-                        if std::path::Path::new(p.as_str()).is_relative() {
-                            *p = join_index_path(rel, p);
-                        }
-                    }
-                    // `--at runtime/x.rs:12` run in `tokio/src`: a path that exists from
-                    // here is relative to here; anything else is relative to the root.
-                    if let Command::Refs { at: Some(at), .. } = command
-                        && let Some((path, line)) = at.rsplit_once(':')
-                        && std::path::Path::new(path).is_relative()
-                        && cwd.join(path).is_file()
-                    {
-                        *at = format!("{}:{line}", join_index_path(rel, path));
-                    }
+                    rebase_user_paths(command, &cwd, rel);
                 }
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "the CLI entry point moves to the index root once, before any command runs"
+                )]
                 std::env::set_current_dir(&root)?;
                 eprintln!(
-                    "rfx: using the index at {} (paths and globs are relative to it)",
+                    "rfx: using the index at {} (results and globs are relative to it)",
                     root.display()
                 );
             }
@@ -1779,5 +1856,107 @@ mod enclosing_index_tests {
         std::fs::create_dir_all(nested.join(".git")).unwrap();
         std::fs::create_dir_all(nested.join("lib")).unwrap();
         assert_eq!(enclosing_index_root(&nested.join("lib")), None);
+    }
+}
+
+#[cfg(test)]
+mod path_args_tests {
+    use super::{Cli, PATH_ARGS, searches_enclosing_index};
+    use clap::{CommandFactory, Parser};
+
+    /// `sub` with a value for every required argument, and its first subcommand when
+    /// it needs one (`rfx pulse serve`).
+    fn sample_argv(sub: &clap::Command) -> Vec<String> {
+        let mut argv = vec![sub.get_name().to_string()];
+        for arg in sub.get_arguments().filter(|a| a.is_required_set()) {
+            let value = arg
+                .get_possible_values()
+                .first()
+                .map(|v| v.get_name().to_string())
+                .unwrap_or_else(|| "x".into());
+            if !arg.is_positional() {
+                argv.push(format!("--{}", arg.get_long().expect("a long name")));
+            }
+            argv.push(value);
+        }
+        if sub.is_subcommand_required_set()
+            && let Some(first) = sub.get_subcommands().next()
+        {
+            argv.extend(sample_argv(first));
+        }
+        argv
+    }
+
+    /// The subcommands that answer from the enclosing index, found from clap: each is
+    /// parsed with a value for every required argument and asked.
+    fn enclosing_subcommands() -> Vec<clap::Command> {
+        Cli::command()
+            .get_subcommands()
+            .filter(|sub| {
+                let argv: Vec<String> = std::iter::once("rfx".to_string())
+                    .chain(sample_argv(sub))
+                    .collect();
+                let cli = Cli::try_parse_from(&argv)
+                    .unwrap_or_else(|e| panic!("{argv:?} does not parse: {e}"));
+                cli.command.as_ref().is_some_and(searches_enclosing_index)
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// An argument that takes a file, a directory or a pattern over paths.
+    fn looks_like_a_path(arg: &clap::Arg) -> bool {
+        if !arg.get_action().takes_values() {
+            return false;
+        }
+        let names = arg
+            .get_value_names()
+            .map(|v| {
+                v.iter()
+                    .map(|s| s.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .unwrap_or_default();
+        let text = format!("{} {names}", arg.get_id()).to_lowercase();
+        let parser = format!("{:?}", arg.get_value_parser().type_id());
+        ["path", "file", "dir", "glob", "exclude", "scope", "root"]
+            .iter()
+            .any(|w| text.contains(w))
+            || parser.contains("PathBuf")
+    }
+
+    /// A new path argument on a command that moves to the enclosing index root is
+    /// read from the root unless `rebase_user_paths` rewrites it: `--at` (9239357)
+    /// and `context --path`. Each one must be in `PATH_ARGS`, and each row must name
+    /// a real argument.
+    #[test]
+    fn path_args_name_every_path_argument() {
+        let subs = enclosing_subcommands();
+        let names: Vec<&str> = subs.iter().map(|s| s.get_name()).collect();
+        for want in ["query", "refs", "locations", "deps", "context"] {
+            assert!(names.contains(&want), "{want} is not found: {names:?}");
+        }
+        let mut seen = Vec::new();
+        for sub in &subs {
+            for arg in sub.get_arguments().filter(|a| looks_like_a_path(a)) {
+                let key = (sub.get_name(), arg.get_id().as_str());
+                assert!(
+                    PATH_ARGS.iter().any(|(s, a, _)| (*s, *a) == key),
+                    "`rfx {} --{}` looks like a path: add it to cli::PATH_ARGS (Here, \
+                     and rewrite it in rebase_user_paths; or Root / NotAPath)",
+                    key.0,
+                    key.1
+                );
+                seen.push(key);
+            }
+        }
+        for (sub, arg, _) in PATH_ARGS {
+            assert!(
+                seen.contains(&(sub, arg)),
+                "cli::PATH_ARGS names `{sub} {arg}`, which is no path argument of a command \
+                 that answers from the enclosing index"
+            );
+        }
     }
 }

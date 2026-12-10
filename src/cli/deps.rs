@@ -275,7 +275,7 @@ pub(super) fn handle_deps(
     // a suffix match (`mcp.rs` → `src/mcp.rs`) is named. Output uses the indexed path.
     let given = crate::index_path::slash(&file);
     let named = deps_index
-        .find_named_file(&std::env::current_dir()?, &given)?
+        .find_named_file(&super::command_root()?, &given)?
         .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", given))?;
     if let Some(note) = named.note(&given) {
         eprintln!("Note: {note}");

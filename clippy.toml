@@ -6,7 +6,15 @@
 #   - `index_path::slash` for other text that must read the same on every OS;
 #   - `path.display()` for a message;
 #   - otherwise `#[expect(clippy::disallowed_methods, reason = "...")]` on the item.
+#
+# The working directory is the CLI's input: only src/cli/ and src/interactive/ read
+# it, each call marked with #[expect]. Library code takes the index root as a
+# parameter. A path a user types is read from where the command ran: list it in
+# `cli::PATH_ARGS` (`rfx refs --at` and `rfx context --path` were read from the
+# root after `execute` moved there; 9239357).
 disallowed-methods = [
   { path = "std::path::Path::to_string_lossy", reason = "a path as text: see clippy.toml (IndexPath, index_path::slash, display)" },
   { path = "std::path::Path::to_str", reason = "a path as text: see clippy.toml (IndexPath, index_path::slash, display)" },
+  { path = "std::env::current_dir", reason = "the working directory: only the CLI reads it; library code takes the root (clippy.toml)" },
+  { path = "std::env::set_current_dir", reason = "process-global: only the CLI entry point moves to the index root (clippy.toml)" },
 ]
