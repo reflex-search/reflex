@@ -1141,36 +1141,12 @@ fn classify_js_import(
         return ImportType::Internal;
     }
 
-    // Check if import matches a configured path alias (e.g., @packages/*, ~/*)
+    // Check if import matches a configured path alias (e.g., @packages/*, ~/*): the
+    // rule `resolve_alias` uses, so `@/*` does not claim `@tanstack/query`.
     if let Some(map) = alias_map {
-        log::trace!(
-            "classify_js_import: checking '{}' against {} aliases",
-            import_path,
-            map.aliases.len()
-        );
-        for alias_pattern in map.aliases.keys() {
-            // Check for wildcard patterns like "@packages/*"
-            if alias_pattern.ends_with("/*") {
-                let alias_prefix = alias_pattern.trim_end_matches("/*");
-                if import_path.starts_with(alias_prefix) {
-                    log::info!(
-                        "classify_js_import: '{}' => Internal (matches alias pattern '{}')",
-                        import_path,
-                        alias_pattern
-                    );
-                    return ImportType::Internal;
-                }
-            } else {
-                // Exact match
-                if import_path == alias_pattern {
-                    log::info!(
-                        "classify_js_import: '{}' => Internal (exact match alias '{}')",
-                        import_path,
-                        alias_pattern
-                    );
-                    return ImportType::Internal;
-                }
-            }
+        if map.matching_alias(import_path).is_some() {
+            log::trace!("classify_js_import: '{import_path}' => Internal (path alias)");
+            return ImportType::Internal;
         }
         log::trace!(
             "classify_js_import: '{}' did not match any of {} alias patterns",

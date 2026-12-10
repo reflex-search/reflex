@@ -435,6 +435,7 @@ fn compute_hotspot_changes(
         .collect();
 
     // Find changes
+    #[expect(clippy::iter_over_hash_type, reason = "`changes` is sorted below")]
     for (path, &new_count) in &current_map {
         let old_count = baseline_map.get(path).copied().unwrap_or(0);
         if old_count != new_count {

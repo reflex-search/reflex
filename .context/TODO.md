@@ -225,6 +225,17 @@ held to clap's arguments by a unit test and run from a subdirectory by
 (found 2026-12-09) were read from the root after `execute` moved there; the two other
 fix commits of the mining row (4b73e65, 6c0b17d) were shell scripts.
 
+**The same query prints the same bytes (2026-12-09).** `tests/stable_output.rs` runs
+every read command (51 cases) and MCP tool (23 calls) in three processes, then over a
+second build of the same tree, and compares the bytes; a JSON answer may carry no run
+time. `every_command_is_run_or_named` fails on a command or listed MCP tool with no case
+and no reason in `NOT_RUN`. `clippy::iter_over_hash_type` refuses a `for` loop over a
+HashMap / HashSet (19 sites: 9 fixed, 2 walk loops sorted, 8 marked `#[expect]` with the
+reason). Evidence: 826ccde (six outputs in HashMap order), 7a5dbf5; found by the test
+2026-12-09: `rfx context` config groups, a tsconfig alias that resolved to either of two
+files (5 graphs in 12 builds), `pulse map` hotspot lines, `query --count --json`
+`timing_ms`. Each fix was put back and the test failed (3 of 3 runs).
+
 From the agent edge plan (2026-11-10): **the `reflex` plugin (CLI + skill + SessionStart
 hook) is the primary route for Claude Code** (D2); `reflex-mcp` is for clients without a
 shell. Docs recommend the plugin first. The skill alone does not fire: keep the hook.
@@ -319,11 +330,29 @@ Waits with a deadline (2026-12-09, `scripts/wait-guard.py`, `scripts/wait-for.sh
 Working directory (2026-12-09, `cli::PATH_ARGS`):
 - `rfx index` run in a subdirectory of an indexed project builds a second index there,
   and later commands in that subdirectory answer from it: results from that
-  subdirectory only, with no note. Open: should `rfx index` there update the
-  enclosing index (with a note), as the read commands do? Not seen in a session yet.
+  subdirectory only, with no note. Decided 2026-12-09 (user): keep it. `rfx index`
+  indexes the directory it is given; it does not update an enclosing index.
 - A path-like argument is found by its name and value name (path, file, dir, glob,
   exclude, scope, root) or a `PathBuf` parser; a path argument named otherwise
   (`--target`) is not caught.
+
+Stable output (2026-12-09, `tests/stable_output.rs`):
+- **Walk order differs between machines.** File ids, `walk_seq` and every id-ordered
+  output follow the directory walk, which lists entries in the file system's order. The
+  same tree written in another order (2026-12-09, xfs) printed 5 outputs differently:
+  `deps --reverse`, `deps --depth` tree, `analyze --unused`, ties in
+  `analyze --hotspots`, `list-files`; 7a5dbf5 was this on CI (ext4). Search results
+  are sorted by path and did not change. Proposed fix: sort the walk by name
+  (`WalkBuilder::sort_by_file_name`; the index walk is sequential), make
+  `walk_order::WalkOrder` a comparison of names (no listing), force one full rebuild,
+  and refuse `ignore::WalkBuilder::new` / `std::fs::read_dir` outside one sorted helper
+  (14 walk sites, ~40 `read_dir` sites). Resolver configs found in walk order may also
+  choose between two configs (src/parsers/go.rs:874). Not started: needs a decision.
+- The lint sees `for` loops only: `.iter().map(…).collect()` over a HashMap, and a
+  `HashMap` field that serde writes, are caught only by the end-to-end test (two such
+  fields today, `IndexStats` sorts both with `serialize_with`).
+- `rfx stats` reports `total_files: 0` in a repository with no commit, or an empty
+  `.git` folder: files are counted per branch, and there is no branch.
 
 Routing rules (2026-12-08, `src/routing.rs`):
 - `SKILL.md` is checked one way only: it must hold each `skill` cell, but a sentence

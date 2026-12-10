@@ -467,10 +467,13 @@ pub(super) fn handle_query(
             // Count-only JSON mode: output simple count object
             // `--count` runs without a limit, so the total is exact; the fallback
             // only guards the type.
+            // No time unless asked (`--timing`): the same query prints the same bytes.
             let mut count_response = serde_json::json!({
                 "count": total_results.unwrap_or(flat_results.len()),
-                "timing_ms": elapsed.as_millis()
             });
+            if let Some(t) = query_response.as_ref().and_then(|r| r.timings.as_ref()) {
+                count_response["timings"] = serde_json::json!(t);
+            }
             // The freshness contract: every JSON-object answer says whether to trust it.
             if let Some(r) = query_response.as_ref() {
                 count_response["status"] = serde_json::json!(r.status);
