@@ -1486,10 +1486,7 @@ pub fn resolve_cpp_include_to_path(
 
     // Beside the including file, folded without reading the disk
     let current_file = current_file_path?;
-    crate::dependency_resolve::fold_path(
-        crate::dependency_resolve::parent_dir(current_file),
-        include_path,
-    )
+    crate::index_path::fold_path(crate::index_path::parent_dir(current_file), include_path)
 }
 
 // ============================================================================

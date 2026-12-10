@@ -59,26 +59,11 @@ impl FilterSelector {
 
     /// Create a new kind selector
     pub fn new_kind() -> Self {
-        let options = vec![
-            "Function".to_string(),
-            "Class".to_string(),
-            "Struct".to_string(),
-            "Enum".to_string(),
-            "Interface".to_string(),
-            "Trait".to_string(),
-            "Constant".to_string(),
-            "Variable".to_string(),
-            "Method".to_string(),
-            "Module".to_string(),
-            "Namespace".to_string(),
-            "Type".to_string(),
-            "Macro".to_string(),
-            "Property".to_string(),
-            "Event".to_string(),
-            "Import".to_string(),
-            "Export".to_string(),
-            "Attribute".to_string(),
-        ];
+        let options = crate::models::SymbolKind::NAMES
+            .iter()
+            .filter_map(|name| crate::models::SymbolKind::from_name(name))
+            .map(|kind| kind.to_string())
+            .collect();
 
         Self {
             selector_type: FilterSelectorType::Kind,

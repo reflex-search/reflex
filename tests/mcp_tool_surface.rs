@@ -483,6 +483,64 @@ fn unknown_lang_is_an_error_not_a_search_of_everything() {
     }
 }
 
+/// An unknown symbol `kind` parsed as a kind that matches nothing, so a typo
+/// answered a confident zero; an unknown `mode` ran list mode. Both are now
+/// invalid-params errors that name the valid values.
+#[test]
+fn unknown_kind_and_mode_are_errors_not_a_zero_or_a_default() {
+    let temp = indexed();
+    for (tool, args, says) in [
+        (
+            "search_code",
+            json!({"pattern": "surface_token", "kind": "functoin"}),
+            "Unknown symbol kind \"functoin\"",
+        ),
+        (
+            "find_references",
+            json!({"pattern": "surface_token", "kind": "strcut"}),
+            "Unknown symbol kind \"strcut\"",
+        ),
+        (
+            "search_code",
+            json!({"pattern": "surface_token", "mode": "cnt"}),
+            "mode must be one of list, count (got \"cnt\") (did you mean \"count\"?)",
+        ),
+        (
+            "find_references",
+            json!({"pattern": "surface_token", "mode": "total"}),
+            "mode must be one of list, count",
+        ),
+    ] {
+        let v = rpc(
+            temp.path(),
+            "tools/call",
+            json!({"name": tool, "arguments": args}),
+        );
+        assert_eq!(v["error"]["code"], -32602, "{tool}: {v}");
+        let msg = v["error"]["message"].as_str().unwrap();
+        assert!(msg.contains(says), "{tool}: {msg}");
+    }
+    // Any case is taken; an empty `kind` is no filter.
+    let count = |args| call(temp.path(), "search_code", args)["count"].clone();
+    let plain = count(json!({"pattern": "surface_token", "mode": "count"}));
+    assert_eq!(
+        count(json!({"pattern": "surface_token", "mode": "COUNT"})),
+        plain
+    );
+    assert_eq!(
+        count(json!({"pattern": "surface_token", "kind": "", "mode": "count"})),
+        plain
+    );
+    assert!(
+        call(
+            temp.path(),
+            "search_code",
+            json!({"pattern": "surface_token", "kind": "FUNCTION", "mode": "count"}),
+        )["count"]
+            .is_u64()
+    );
+}
+
 /// `swift` was not a language name, so `lang: "swift"` was an error (and the CLI's
 /// Swift warning never ran). Swift files are indexed as text with no symbol parser:
 /// a full-text search finds them, and a symbol search says why it finds nothing.

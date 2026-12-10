@@ -1,7 +1,64 @@
 ## [Unreleased]
 
+### Changed
+
+- **A mistake in `.reflex/config.toml` is an error.** An unknown section or key, a
+  value of the wrong type, an unknown language or `mode`, and an invalid
+  include/exclude/vendored pattern each loaded before, as a wider index:
+  `languages = ["rsut"]` indexed every language, `mode = "allowlst"` used `tracked`,
+  an invalid exclude pattern excluded nothing. `rfx index` now stops and names the key,
+  the value and the likely fix (`unknown key [index] exlude (did you mean "exclude"?)`).
+  A search over an index built before the mistake answers from it, `stale`, with the
+  same text in `warnings`. Sections older templates wrote (`[search]`, `[semantic]`,
+  `[performance] compression_level`) are still accepted. A syntax error names its line.
+- **A mistake in the `[mcp]` section of `~/.reflex/config.toml` stops `rfx mcp`.** An
+  unknown key, a value of the wrong type, an `extra_tools` name that is no tool, or a
+  file that does not parse fell back to the defaults; a wrong type reset the whole
+  section. The only word was a stderr line no MCP client shows. `rfx mcp` now exits
+  with the reason before the handshake.
+- **`docs/language-support.md` has a class hops column.** Python is the first language
+  with it; the 10 other languages with methods are gaps (50 in all, was 40).
+
 ### Fixed
 
+- **A tsconfig path alias resolves the way TypeScript resolves it.** When two aliases
+  matched one import (`@/*` and `@/components/*` for `@/components/Button`), the first
+  one in HashMap order won: the dependency graph changed from one index build to the
+  next (one project gave 5 different graphs in 12 builds). The alias with the longest
+  prefix now wins, and an exact alias wins over a `*` one. The prefix keeps its `/`:
+  `@/*` no longer claims scoped packages such as `@tanstack/query`, which were
+  classified as internal imports.
+- **The same command prints the same bytes.** These printed in an order that changed
+  with each run: `rfx context` (config file groups), `rfx pulse map` (hotspot lines),
+  and the `rfx refs --tests` walk, which read callers in HashMap order.
+  `rfx query --count --json` no longer prints `timing_ms`; with `--timing` it carries
+  the `timings` object, as the other JSON answers do.
+- **`rfx context --path` run in a subdirectory reads the path from there.** In
+  `src/`, `rfx context --path cli` failed with "Path 'cli' does not exist in
+  workspace": it was read from the index root, as `rfx refs --at` was before. A path
+  that names nothing from the subdirectory is still read from the root. Every path
+  argument of the commands that answer from the enclosing index is now listed in one
+  table, and tests run each one from a subdirectory. The note those commands print
+  reads "results and globs are relative to it".
+- **An unknown symbol `kind` is refused everywhere.** MCP (`search_code`,
+  `find_references`) and `rfx serve` searched for a kind that matches nothing and
+  answered a confident zero for `kind: "functoin"`. They now refuse it with the list
+  of kinds, as `rfx query --kind` did. The TUI uses the same names.
+- **An MCP argument outside its listed values is refused.** `mode: "cnt"` ran list
+  mode without a word. Every string argument whose schema lists its values (`mode`,
+  `analyze` `kind`) is now checked: `mode must be one of list, count (got "cnt")
+  (did you mean "count"?)`. A value that differs only in case is taken.
+- **An invalid `glob` or `exclude` pattern is an error.** It was logged and skipped: an
+  invalid exclude left out nothing, and an invalid glob beside a valid one was ignored.
+- **A glob that matches no indexed path says so.** A zero result whose `glob` patterns
+  match no indexed path (or whose `exclude` patterns leave out every one) carries a
+  `hint` and `excluded_reason: "no_path_matches"`, with the anchoring rule
+  (`src/**/*.rs` is anchored at the root; `**/src/**/*.rs` is not).
+- **`rfx deps` and `get_dependencies` refuse a path outside the root, and name a
+  suffix match.** A leading `../` was dropped and an absolute path was cut at its first
+  `src`, `app` or `lib`, so a file outside the root answered as one inside it. A path
+  that is not a file under the root is now an error. When only the end of a path
+  matches (`mcp.rs` → `src/mcp.rs`), the CLI prints a note and MCP adds a warning.
 - **Python: the tests walk goes on past methods no typed call reaches.** `rfx refs X
   --at FILE:LINE --tests` stopped at a method that only runs through its class:
   `Progress()` runs `__init__`, `rich_cast` fetches `__rich__` with `getattr`, `logging`
@@ -13,11 +70,6 @@
   gives `style` the type of the tuple's second field, so `style.render(…)` binds.
 - **Python: guard words leave out keywords and builtins** (`and`, `not`, `len`,
   `isinstance`). They no longer pick tests as likely.
-
-### Changed
-
-- **`docs/language-support.md` has a class hops column.** Python is the first language
-  with it; the 10 other languages with methods are gaps (50 in all, was 40).
 
 ## [2.5.0] - 2026-12-08
 
@@ -37,6 +89,18 @@
 - **`rfx refs --help` and the tests-walk error named 6 languages.** Both `--at` and the
   walk work in 13 since 2.4.0. The error now takes its list from the language table,
   and the help points at `docs/language-support.md`.
+- **`rfx deps` and `get_dependencies` find a path as it is typed.** `src\util.rs` on
+  Windows, and `./src/x/../util.rs` anywhere, now find `src/util.rs`. Before, the lookup
+  compared the text as given and answered "not found in index".
+- **A project under a directory named `build`, `dist`, `venv` or `vendor` keeps its
+  Python packages and Go modules.** The config walk skipped every `pyproject.toml`,
+  `setup.py` or `go.mod` whose absolute path contained such a directory, including the
+  directories above the index root. It now reads only the directories below the root.
+- **One spelling for a path in the index.** Every path becomes text in
+  `src/index_path.rs`: relative to the index root, `/` between parts, on every OS.
+  Clippy refuses `Path::to_string_lossy` and `Path::to_str` elsewhere (`clippy.toml`),
+  and a test refuses hand-written `\` → `/` rewrites. Each earlier Windows path fix
+  added such a rewrite in the one place that missed it.
 - **The index no longer shows up in `git status`.** Every index run (`rfx index`, a
   first build, a full automatic update) writes `.reflex/.gitignore` (`*`) if it is
   missing. A repository that does not ignore `.reflex/` itself then never lists the

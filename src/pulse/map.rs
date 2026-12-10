@@ -5,7 +5,7 @@
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::cache::CacheManager;
 use crate::dependency::DependencyIndex;
@@ -119,7 +119,7 @@ fn generate_repo_map(cache: &CacheManager, format: MapFormat) -> Result<String> 
     // Get hotspots for highlighting
     let deps_index = DependencyIndex::new(cache.clone());
     let hotspots = deps_index.find_hotspots(Some(10), 5).unwrap_or_default();
-    let hotspot_modules: HashSet<String> = hotspots
+    let hotspot_modules: BTreeSet<String> = hotspots
         .iter()
         .filter_map(|(id, _)| {
             deps_index
@@ -198,7 +198,7 @@ fn sanitize_id(s: &str) -> String {
 fn render_mermaid_repo(
     modules: &[(String, usize)],
     edges: &[(String, String, usize)],
-    hotspot_modules: &HashSet<String>,
+    hotspot_modules: &BTreeSet<String>,
 ) -> Result<String> {
     let mut out = String::from("graph LR\n");
 
@@ -293,7 +293,7 @@ pub fn generate_layered_map(cache: &CacheManager, format: MapFormat) -> Result<S
 
     let deps_index = DependencyIndex::new(cache.clone());
     let hotspots = deps_index.find_hotspots(Some(10), 5).unwrap_or_default();
-    let hotspot_modules: HashSet<String> = hotspots
+    let hotspot_modules: BTreeSet<String> = hotspots
         .iter()
         .filter_map(|(id, _)| {
             deps_index
@@ -320,7 +320,7 @@ pub fn generate_layered_map(cache: &CacheManager, format: MapFormat) -> Result<S
 fn render_mermaid_layered(
     modules: &[(String, usize, u8)],
     edges: &[(String, String, usize)],
-    hotspot_modules: &HashSet<String>,
+    hotspot_modules: &BTreeSet<String>,
 ) -> Result<String> {
     let mut out = String::from("flowchart TB\n");
 
@@ -441,7 +441,7 @@ fn render_mermaid_layered(
 fn render_d2_repo(
     modules: &[(String, usize)],
     edges: &[(String, String, usize)],
-    hotspot_modules: &HashSet<String>,
+    hotspot_modules: &BTreeSet<String>,
 ) -> Result<String> {
     let mut out = String::new();
 
@@ -526,7 +526,7 @@ mod tests {
     fn test_mermaid_repo_output() {
         let modules = vec![("src".to_string(), 50), ("tests".to_string(), 10)];
         let edges = vec![("src".to_string(), "tests".to_string(), 3)];
-        let hotspots = HashSet::new();
+        let hotspots = BTreeSet::new();
 
         let result = render_mermaid_repo(&modules, &edges, &hotspots).unwrap();
         assert!(result.contains("graph LR"));
@@ -539,7 +539,7 @@ mod tests {
     fn test_d2_repo_output() {
         let modules = vec![("src".to_string(), 50)];
         let edges = vec![];
-        let hotspots = HashSet::from(["src".to_string()]);
+        let hotspots = BTreeSet::from(["src".to_string()]);
 
         let result = render_d2_repo(&modules, &edges, &hotspots).unwrap();
         assert!(result.contains("src:"));
@@ -555,7 +555,7 @@ mod tests {
             ("scripts".to_string(), 2), // orphan — no edges
         ];
         let edges = vec![("src".to_string(), "tests".to_string(), 3)];
-        let hotspots = HashSet::from(["docs".to_string()]);
+        let hotspots = BTreeSet::from(["docs".to_string()]);
 
         let result = render_mermaid_repo(&modules, &edges, &hotspots).unwrap();
 
@@ -597,7 +597,7 @@ mod tests {
             ("src/parsers".to_string(), "src".to_string(), 16),
             ("src".to_string(), "tests".to_string(), 3),
         ];
-        let hotspots = HashSet::from(["src".to_string()]);
+        let hotspots = BTreeSet::from(["src".to_string()]);
 
         let result = render_mermaid_layered(&modules, &edges, &hotspots).unwrap();
 

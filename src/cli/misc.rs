@@ -69,7 +69,7 @@ pub(super) fn handle_stats(as_json: bool, pretty_json: bool) -> Result<()> {
         println!("=======================");
 
         // Show git branch info if in git repo, or (None) if not
-        let root = std::env::current_dir()?;
+        let root = super::command_root()?;
         if crate::git::is_git_repo(&root) {
             match crate::git::get_git_state(&root) {
                 Ok(git_state) => {

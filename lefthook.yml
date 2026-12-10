@@ -8,5 +8,9 @@ pre-commit:
 
 pre-push:
   commands:
+    # The CI clippy step (~5 s warm), for pushes made outside a Claude Code session
+    # (inside one, scripts/agent-check.sh already ran it: .claude/settings.json).
+    clippy:
+      run: cargo clippy --all-targets --quiet -- -D warnings
     windows-clippy:
       run: scripts/windows-check.sh

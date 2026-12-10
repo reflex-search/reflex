@@ -8,9 +8,7 @@ use crate::trigram::TrigramIndex;
 /// Find a file_id by its path string in the content store.
 pub fn find_file_id(content_reader: &ContentReader, target_path: &str) -> Option<u32> {
     for file_id in 0..content_reader.file_count() {
-        if let Some(path) = content_reader.get_file_path(file_id as u32)
-            && path.to_string_lossy() == target_path
-        {
+        if content_reader.get_file_path(file_id as u32) == Some(target_path) {
             return Some(file_id as u32);
         }
     }
@@ -28,11 +26,10 @@ pub fn rebuild_trigram_index(content_reader: &ContentReader) -> Result<TrigramIn
     for file_id in 0..content_reader.file_count() {
         let file_path = content_reader
             .get_file_path(file_id as u32)
-            .context("Invalid file_id")?
-            .to_path_buf();
+            .context("Invalid file_id")?;
         let content = content_reader.get_file_content(file_id as u32)?;
 
-        let idx = trigram_index.add_file(file_path);
+        let idx = trigram_index.add_file(crate::index_path::IndexPath::stored(file_path));
         trigram_index.index_file(idx, content);
     }
 
@@ -106,7 +103,8 @@ pub fn normalize_glob_pattern(pattern: &str) -> String {
 ///
 /// `literal_separator(true)` makes `*` stop at `/`, as in gitignore and ripgrep, so
 /// `src/*.rs` means "directly in `src/`" (which the `--glob` help always claimed).
-/// An invalid pattern is logged and skipped rather than failing the query.
+/// A search refuses an invalid pattern first ([`check_glob_patterns`]); here one is
+/// logged and skipped.
 pub fn build_glob_set(patterns: &[String], what: &str) -> Option<globset::GlobSet> {
     use globset::{GlobBuilder, GlobSetBuilder};
 
@@ -133,6 +131,28 @@ pub fn build_glob_set(patterns: &[String], what: &str) -> Option<globset::GlobSe
             None
         }
     }
+}
+
+/// Refuse a `glob` or `exclude` pattern that does not compile. Skipped, an invalid
+/// exclude left out nothing (every file was searched), and an invalid glob beside a
+/// valid one was ignored; the only word was a log line.
+pub fn check_glob_patterns(globs: &[String], excludes: &[String]) -> Result<()> {
+    for (what, patterns) in [("glob", globs), ("exclude", excludes)] {
+        for pattern in patterns {
+            let normalized = normalize_glob_pattern(pattern);
+            if let Err(e) = globset::GlobBuilder::new(&normalized)
+                .literal_separator(true)
+                .build()
+            {
+                return Err(crate::errors::ReflexError::InvalidParams(format!(
+                    "Invalid {what} pattern {pattern:?}: {}",
+                    e.kind()
+                ))
+                .into());
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

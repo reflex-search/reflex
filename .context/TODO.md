@@ -1,6 +1,6 @@
 # Reflex TODO
 
-**Last Updated:** 2026-12-08 (Reflex 2.4.0; language parity table)
+**Last Updated:** 2026-12-08 (Reflex 2.4.0; language parity table; stored-path type; routing table)
 
 > **⚠️ AI Assistants:** Read the "Context Management & AI Workflow" section in `CLAUDE.md`.
 > Update this file as you work. Keep it to LIVE work: open tasks, current policy, open
@@ -177,6 +177,73 @@ its reason, and `GAPS` in the table's tests counts them: it only goes down, and 
 it is a decision the commit explains. Code builds language lists with `parity::names`;
 a list in the docs must match a column. Tests fail on any disagreement.
 
+**Stored paths (2026-12-08).** A path becomes text only in `src/index_path.rs`:
+`IndexPath` (relative to the index root, `/` between parts) for anything stored or
+looked up, `rel_slash` / `slash` / `slash_text` for other path text. `clippy.toml`
+refuses `Path::to_string_lossy` and `Path::to_str` elsewhere (an `#[expect]` with a
+reason is the escape, used twice: SQLite `ATTACH` file names in Pulse), and
+`index_path::tests::separators_are_rewritten_only_here` refuses `replace('\\', "/")`
+and `MAIN_SEPARATOR`. The writers of the content store and trigram index take
+`IndexPath`; readers return the stored `&str`.
+
+**Routing rules (2026-12-08).** `src/routing.rs` (`RULES`) holds every sentence that
+routes an agent to Reflex: one row per rule, one cell each for the MCP instructions,
+`hooks/routing.md` and `SKILL.md` (the exact text, or `Omit` with the reason), and
+`why`, the measurement behind the wording. The MCP instructions are built from the
+rows. Tests fail when `routing.md` holds text no row has, when either file loses a
+row's text, or when the `--at` and `--tests` routes share a line. A wording change
+starts in the table, and `why` gets the new measurement.
+
+**No silent widening (2026-12-08).** An input Reflex does not know is an error that
+names the valid values (and the nearest one, `src/suggest.rs`), never "no filter", a
+default or a log line. This holds for MCP arguments (`normalize_arguments`: unknown
+key, `lang`, schema `enum` values, symbol `kind`), the CLI, `rfx serve`, `glob` /
+`exclude` patterns (`check_glob_patterns`), `.reflex/config.toml`
+(`src/project_config.rs`; retired template keys stay accepted) and the `[mcp]` user
+settings (`rfx mcp` does not start). A path a user types is under the root or refused
+(`DependencyIndex::find_named_file`), and a suffix match is named. A zero that a filter
+caused carries a `hint`. The matching modes are held to ripgrep line by line
+(`tests/ripgrep_parity.rs`; CI installs `rg` on Linux and sets `REFLEX_REQUIRE_RG=1`).
+
+**Checks inside the agent's loop (2026-12-09).** An agent's changes meet the CI clippy
+step and the lib tests before the agent ends its turn, not at CI: `scripts/agent-check.sh`
+is a `Stop` / `SubagentStop` hook (`.claude/settings.json`), and lefthook's pre-push runs
+clippy for other pushes. Measured on 2.5.0 (warm `/scratch/cache/target`): clippy 5.1 s
+after a lib edit, 0.3 s after a test-file edit; `cargo test --lib` 35 s to rebuild and
+5.9 s to run (1,217 tests); `cargo test --no-run` 70.5 s and the full suite 187.5 s, so
+the full suite stays in CI. A test that depends on the machine (`/tmp/.git`) is a bug:
+the hook needs a green local suite.
+
+**Every wait has a deadline (2026-12-09).** `scripts/wait-guard.py` (`PreToolUse` on
+`Bash` and `Monitor`) refuses a background poll loop with no deadline and a `pgrep -f` /
+`pkill -f` / `ps | grep` pattern that matches its own command; `scripts/wait-for.sh`
+is the wait to use. Evidence, this repo's transcripts 2026-10-25 to 2026-12-09 (8,114
+Bash calls): 44 background wait loops, 3 with a deadline; 2026-11-27, 9 of them hung
+about 16 hours; `pgrep -f` loops that matched their own shell never ended (2026-10-28,
+2026-11-30). Replayed through the guard, it refuses 97 calls: the 41 loops and 56 more
+with a self-matching pattern (pkill among them: it killed its own shell). Read one by
+one, none of the 97 was a correct command.
+
+**The working directory is the CLI's input (2026-12-09).** Library code takes the index
+root as a parameter; `clippy.toml` refuses `std::env::current_dir` / `set_current_dir`
+outside `cli::command_root()` and the one move to the root in `execute`. Every path
+argument of a command that answers from the enclosing index is in `cli::PATH_ARGS`,
+held to clap's arguments by a unit test and run from a subdirectory by
+`tests/cli_tools.rs`. Evidence: `rfx refs --at` (9239357) and `rfx context --path`
+(found 2026-12-09) were read from the root after `execute` moved there; the two other
+fix commits of the mining row (4b73e65, 6c0b17d) were shell scripts.
+
+**The same query prints the same bytes (2026-12-09).** `tests/stable_output.rs` runs
+every read command (51 cases) and MCP tool (23 calls) in three processes, then over a
+second build of the same tree, and compares the bytes; a JSON answer may carry no run
+time. `every_command_is_run_or_named` fails on a command or listed MCP tool with no case
+and no reason in `NOT_RUN`. `clippy::iter_over_hash_type` refuses a `for` loop over a
+HashMap / HashSet (19 sites: 9 fixed, 2 walk loops sorted, 8 marked `#[expect]` with the
+reason). Evidence: 826ccde (six outputs in HashMap order), 7a5dbf5; found by the test
+2026-12-09: `rfx context` config groups, a tsconfig alias that resolved to either of two
+files (5 graphs in 12 builds), `pulse map` hotspot lines, `query --count --json`
+`timing_ms`. Each fix was put back and the test failed (3 of 3 runs).
+
 From the agent edge plan (2026-11-10): **the `reflex` plugin (CLI + skill + SessionStart
 hook) is the primary route for Claude Code** (D2); `reflex-mcp` is for clients without a
 shell. Docs recommend the plugin first. The skill alone does not fire: keep the hook.
@@ -230,6 +297,80 @@ Language parity (2026-12-08, `src/parity.rs`):
   languages), dispatch through an interface or base type (8), implicit calls (6).
 - Ruby `def self.x` is stored as the symbol `self.x`, so `--symbols x` may miss it
   (seen 2026-12-08, not checked further).
+
+Stored paths (2026-12-08, `src/index_path.rs`):
+- The indexer's `rels` (69 uses) and `OpenIndex::file_id_for` still carry `String` /
+  `&str`; every value comes from `IndexPath`. Typing them is the next step.
+- `PathResolver` / `DependencyIndex` lookups still take text (an index path); typed
+  input goes through `find_named_file`.
+- Seven binders and Pulse extractors keep their own `parent_dir` / `join` on
+  `/`-spelled text (`bind/{go,py,ts,java,kotlin}.rs`, `pulse/extract/surface/*`).
+
+No silent widening (2026-12-08):
+- `[pulse]` in `.reflex/config.toml` is read with serde, which ignores unknown keys
+  (`src/pulse/config.rs`, no `deny_unknown_fields`).
+- `~/.reflex/config.toml`: only `[mcp]` is strict. Other unknown sections get a stderr
+  warning from the `rfx ask` loader; an `[index]` there does nothing (seen on a real
+  user file, 2026-12-08).
+- Whole-identifier mode and `rg -w` differ by design at a pattern edge that is not a
+  word character (`blank?`); the parity test leaves such patterns out.
+- The ripgrep parity tests run on Windows and macOS only when `rg` is installed there.
+
+Checks inside the agent's loop (2026-12-09, `scripts/agent-check.sh`):
+- Only changed `tests/X.rs` files run; an integration test that a `src/` change breaks
+  is found by CI. Next step if that recurs: map `src/` modules to the test files that
+  use them.
+- Not run on Windows without Git Bash (the hook is a bash script; a hook that cannot
+  start is reported and the agent stops).
+- The hook reaches sessions that start after it is merged; a running session needs
+  `/hooks` or a restart.
+
+Waits with a deadline (2026-12-09, `scripts/wait-guard.py`, `scripts/wait-for.sh`):
+- The guard reads shell text with regexes and a small word splitter, not a shell
+  parser: a loop hidden in a script file, `eval` or `$(…)` text is not seen, and a
+  `timeout … sh -c` earlier in the same command counts as the loop's deadline.
+- It needs `python3` (a hook that cannot start is reported; the call goes ahead).
+- `tail -f` / `inotifywait -m` in a background Bash command also never end (Monitor is
+  the tool for those); no session did it, so the guard does not check it.
+- Any deadline passes, however long. A cap (say 2 h) waits for evidence that agents
+  pick deadlines that are too long.
+
+Working directory (2026-12-09, `cli::PATH_ARGS`):
+- `rfx index` run in a subdirectory of an indexed project builds a second index there,
+  and later commands in that subdirectory answer from it: results from that
+  subdirectory only, with no note. Decided 2026-12-09 (user): keep it. `rfx index`
+  indexes the directory it is given; it does not update an enclosing index.
+- A path-like argument is found by its name and value name (path, file, dir, glob,
+  exclude, scope, root) or a `PathBuf` parser; a path argument named otherwise
+  (`--target`) is not caught.
+
+Stable output (2026-12-09, `tests/stable_output.rs`):
+- **Walk order differs between machines.** File ids, `walk_seq` and every id-ordered
+  output follow the directory walk, which lists entries in the file system's order. The
+  same tree written in another order (2026-12-09, xfs) printed 5 outputs differently:
+  `deps --reverse`, `deps --depth` tree, `analyze --unused`, ties in
+  `analyze --hotspots`, `list-files`; 7a5dbf5 was this on CI (ext4). Search results
+  are sorted by path and did not change. Proposed fix: sort the walk by name
+  (`WalkBuilder::sort_by_file_name`; the index walk is sequential), make
+  `walk_order::WalkOrder` a comparison of names (no listing), force one full rebuild,
+  and refuse `ignore::WalkBuilder::new` / `std::fs::read_dir` outside one sorted helper
+  (14 walk sites, ~40 `read_dir` sites). Resolver configs found in walk order may also
+  choose between two configs (src/parsers/go.rs:874). Not started: needs a decision.
+- The lint sees `for` loops only: `.iter().map(…).collect()` over a HashMap, and a
+  `HashMap` field that serde writes, are caught only by the end-to-end test (two such
+  fields today, `IndexStats` sorts both with `serialize_with`).
+- `rfx stats` reports `total_files: 0` in a repository with no commit, or an empty
+  `.git` folder: files are counted per branch, and there is no branch.
+
+Routing rules (2026-12-08, `src/routing.rs`):
+- `SKILL.md` is checked one way only: it must hold each `skill` cell, but a sentence
+  added to the skill alone is not caught (the skill also holds the full command
+  reference).
+- The skill's guard sentence says "each guard true"; the MCP text and `routing.md`
+  say "each guard on the way true". Not measured apart; align it with the next
+  skill benchmark.
+- Not in the table: the tool descriptions in `tools/list`, `rfx --help`, and the docs
+  that quote the rules (`docs/mcp-tool-cheatsheet.md`, `docs/ai-agent-integration.md`).
 
 Issue #39 (Qt Linguist `.ts` parsed as TypeScript; fixed in #55): leave it open until
 the reporter sends Unreal numbers.

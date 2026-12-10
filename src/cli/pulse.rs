@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 /// "<Directory> Documentation", from the working directory name.
 fn default_title() -> String {
-    let name = std::env::current_dir()
+    let name = super::command_root()
         .ok()
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .unwrap_or_else(|| "Pulse".to_string());
@@ -172,7 +172,7 @@ pub(super) fn handle_pulse_glossary(no_llm: bool, json: bool) -> Result<()> {
     // Generate concepts via the LLM when enabled; fall back to structural-only output.
     let data: glossary::GlossaryData = match evidence.as_ref() {
         Some(ev) if !no_llm => {
-            let project_name = std::env::current_dir()
+            let project_name = super::command_root()
                 .ok()
                 .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
                 .unwrap_or_else(|| "project".to_string());

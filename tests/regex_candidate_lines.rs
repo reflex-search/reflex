@@ -53,11 +53,7 @@ fn brute_force(root: &Path, pattern: &str) -> BTreeSet<(String, usize)> {
         let Ok(text) = std::fs::read_to_string(path) else {
             continue;
         };
-        let rel = path
-            .strip_prefix(root)
-            .unwrap()
-            .to_string_lossy()
-            .replace('\\', "/");
+        let rel = reflex::index_path::rel_slash(root, path);
         for (i, line) in text.lines().enumerate() {
             if re.is_match(line) {
                 hits.insert((rel.clone(), i + 1));

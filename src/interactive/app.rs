@@ -162,7 +162,7 @@ pub enum IndexStatusState {
 impl InteractiveApp {
     /// Create a new interactive application
     pub fn new(no_update: bool) -> Result<Self> {
-        let cwd = std::env::current_dir()?;
+        let cwd = crate::cli::command_root()?;
         let cache = CacheManager::new(&cwd);
         let cache2 = CacheManager::new(&cwd); // Create second instance for engine
         let engine = QueryEngine::new(cache2);
@@ -566,25 +566,7 @@ impl InteractiveApp {
             if let Some(selection) = selector.handle_key(key.code) {
                 // We need to know which type of selector this is
                 // Let's check by seeing if selection is a valid language or kind
-                let selection_lower = selection.to_lowercase();
-                let is_language = matches!(
-                    selection_lower.as_str(),
-                    "rust"
-                        | "python"
-                        | "javascript"
-                        | "typescript"
-                        | "vue"
-                        | "svelte"
-                        | "go"
-                        | "java"
-                        | "php"
-                        | "c"
-                        | "cpp"
-                        | "csharp"
-                        | "ruby"
-                        | "kotlin"
-                        | "zig"
-                );
+                let is_language = crate::models::Language::from_name(&selection).is_some();
 
                 if is_language {
                     self.filters.language = Some(selection);
@@ -896,25 +878,7 @@ impl InteractiveApp {
                 && let Some(selection) = selector.handle_mouse(mouse)
             {
                 // Selection was made
-                let selection_lower = selection.to_lowercase();
-                let is_language = matches!(
-                    selection_lower.as_str(),
-                    "rust"
-                        | "python"
-                        | "javascript"
-                        | "typescript"
-                        | "vue"
-                        | "svelte"
-                        | "go"
-                        | "java"
-                        | "php"
-                        | "c"
-                        | "cpp"
-                        | "csharp"
-                        | "ruby"
-                        | "kotlin"
-                        | "zig"
-                );
+                let is_language = crate::models::Language::from_name(&selection).is_some();
 
                 if is_language {
                     self.filters.language = Some(selection);
@@ -1097,33 +1061,17 @@ impl InteractiveApp {
         }
 
         // Parse language filter
-        let language = self.filters.language.as_ref().and_then(|lang_str| {
-            match lang_str.to_lowercase().as_str() {
-                "rust" | "rs" => Some(crate::models::Language::Rust),
-                "python" | "py" => Some(crate::models::Language::Python),
-                "javascript" | "js" => Some(crate::models::Language::JavaScript),
-                "typescript" | "ts" => Some(crate::models::Language::TypeScript),
-                "vue" => Some(crate::models::Language::Vue),
-                "svelte" => Some(crate::models::Language::Svelte),
-                "go" => Some(crate::models::Language::Go),
-                "java" => Some(crate::models::Language::Java),
-                "php" => Some(crate::models::Language::PHP),
-                "c" => Some(crate::models::Language::C),
-                "cpp" | "c++" => Some(crate::models::Language::Cpp),
-                "csharp" | "cs" | "c#" => Some(crate::models::Language::CSharp),
-                "ruby" | "rb" => Some(crate::models::Language::Ruby),
-                "kotlin" | "kt" => Some(crate::models::Language::Kotlin),
-                "zig" => Some(crate::models::Language::Zig),
-                _ => None,
-            }
-        });
-
-        // Parse symbol kind filter
+        // The selectors offer only names these parse (`filter_selector.rs`).
+        let language = self
+            .filters
+            .language
+            .as_deref()
+            .and_then(crate::models::Language::from_name);
         let kind = self
             .filters
             .kind
-            .as_ref()
-            .and_then(|kind_str| kind_str.parse::<crate::models::SymbolKind>().ok());
+            .as_deref()
+            .and_then(crate::models::SymbolKind::from_name);
 
         // Build query filter
         let filter = QueryFilter {

@@ -3877,8 +3877,12 @@ type FileReturns = (Returns, RetDecls);
 fn method_returns(files: &HashMap<String, File>) -> (Returns, RetDecls) {
     let mut out = Returns::new();
     let mut decls = RetDecls::new();
-    for f in files.values() {
-        file_returns(f, &mut out, &mut decls);
+    // By path: of two impls that write one method (cfg twins), the later file's
+    // declaration is kept, so the order must not follow the HashMap.
+    let mut paths: Vec<&String> = files.keys().collect();
+    paths.sort();
+    for path in paths {
+        file_returns(&files[path], &mut out, &mut decls);
     }
     (out, decls)
 }
@@ -4427,10 +4431,8 @@ impl Cx<'_> {
             };
             for c in cands {
                 if c.is_file() {
-                    return c
-                        .strip_prefix(self.root)
-                        .ok()
-                        .map(|r| r.to_string_lossy().replace('\\', "/"));
+                    return crate::index_path::IndexPath::under(self.root, &c)
+                        .map(crate::index_path::IndexPath::into_string);
                 }
             }
         }

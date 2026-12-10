@@ -2966,7 +2966,8 @@ impl Spec for PySpec {
             lines.iter().filter(|(p, _)| is_py(p)).cloned().collect();
         let fns = super::enclosing_fns(root, name, &scripts);
         let fn_of: HashMap<&(String, usize), &LineFn> = scripts.iter().zip(fns.iter()).collect();
-        let mut implicit_word: HashMap<(String, usize), &'static str> = HashMap::new();
+        let mut implicit_word: std::collections::BTreeMap<(String, usize), &'static str> =
+            std::collections::BTreeMap::new();
         let mut out = Vec::new();
         for l in lines {
             let (p, line) = l;
@@ -3026,7 +3027,8 @@ impl Spec for PySpec {
         }
         // A line that runs the target only through `for` / `with` does not name it: its
         // function is the one around that word.
-        let mut by_word: HashMap<&str, Vec<(String, usize)>> = HashMap::new();
+        let mut by_word: std::collections::BTreeMap<&str, Vec<(String, usize)>> =
+            std::collections::BTreeMap::new();
         for (l, w) in &implicit_word {
             by_word.entry(w).or_default().push(l.clone());
         }

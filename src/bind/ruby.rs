@@ -611,8 +611,8 @@ impl Cx {
                 self.stamps.borrow_mut().push((p.to_path_buf(), stamp(p)));
                 continue;
             }
-            if let Ok(r) = p.strip_prefix(&self.root) {
-                let r = r.to_string_lossy().replace('\\', "/");
+            if let Some(r) = crate::index_path::IndexPath::under(&self.root, p) {
+                let r = r.into_string();
                 if is_rb(&r) {
                     files.push(r);
                 }

@@ -1711,11 +1711,7 @@ pub fn parse_composer_psr4_from(
             .ok_or_else(|| anyhow::anyhow!("composer.json has no parent directory"))?;
 
         // Get project root relative to index root
-        let relative_project_root = project_root
-            .strip_prefix(index_root)
-            .unwrap_or(project_root)
-            .to_string_lossy()
-            .to_string();
+        let relative_project_root = crate::index_path::rel_slash(index_root, project_root);
 
         log::debug!("Parsing composer.json at {:?}", composer_path);
 
@@ -1792,8 +1788,10 @@ pub fn php_namespace_candidates(namespace: &str, mappings: &[Psr4Mapping]) -> Ve
             if rest.is_empty() {
                 return None;
             }
-            let file = format!("{}/{}.php", m.directory, rest.replace('\\', "/"));
-            crate::dependency_resolve::fold_path(&m.project_root, &file)
+            // Each namespace part is a directory (PSR-4)
+            let dirs: Vec<&str> = rest.split('\\').collect();
+            let file = format!("{}/{}.php", m.directory, dirs.join("/"));
+            crate::index_path::fold_path(&m.project_root, &file)
         })
         .collect()
 }

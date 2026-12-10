@@ -94,31 +94,16 @@ pub(super) fn handle_query(
     };
 
     // Parse and validate symbol kind — error on unrecognised values (REF-60)
-    let kind = if let Some(s) = kind_str.as_deref() {
-        let capitalized = {
-            let mut chars = s.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(first) => first
-                    .to_uppercase()
-                    .chain(chars.flat_map(|c| c.to_lowercase()))
-                    .collect(),
-            }
-        };
-        let parsed = capitalized
-            .parse::<crate::models::SymbolKind>()
-            .unwrap_or(crate::models::SymbolKind::Unknown(s.to_string()));
-        if let crate::models::SymbolKind::Unknown(_) = &parsed {
-            anyhow::bail!(
-                "Unknown symbol kind: '{}'\n\nSupported kinds:\n  function, class, struct, enum, interface, trait, \
-                constant, variable, method, module, namespace, type, macro, property, event, import, export, attribute\n\n\
-                Example: rfx query \"parse\" --kind function",
-                s
-            );
-        }
-        Some(parsed)
-    } else {
-        None
+    let kind = match kind_str.as_deref() {
+        Some(s) => Some(crate::models::SymbolKind::from_name(s).ok_or_else(|| {
+            anyhow::anyhow!(
+                "Unknown symbol kind: '{}'\n\nSupported kinds:\n  {}\n\n\
+                 Example: rfx query \"parse\" --kind function",
+                s,
+                crate::models::SymbolKind::supported_names_help()
+            )
+        })?),
+        None => None,
     };
 
     // Smart behavior: --kind implies --symbols
@@ -482,10 +467,13 @@ pub(super) fn handle_query(
             // Count-only JSON mode: output simple count object
             // `--count` runs without a limit, so the total is exact; the fallback
             // only guards the type.
+            // No time unless asked (`--timing`): the same query prints the same bytes.
             let mut count_response = serde_json::json!({
                 "count": total_results.unwrap_or(flat_results.len()),
-                "timing_ms": elapsed.as_millis()
             });
+            if let Some(t) = query_response.as_ref().and_then(|r| r.timings.as_ref()) {
+                count_response["timings"] = serde_json::json!(t);
+            }
             // The freshness contract: every JSON-object answer says whether to trust it.
             if let Some(r) = query_response.as_ref() {
                 count_response["status"] = serde_json::json!(r.status);
@@ -597,12 +585,9 @@ pub(super) fn handle_query(
                         // Get file_id for context extraction
                         // Note: get_file_id_by_path() returns store file ids, not
                         // database file_ids
-                        let normalized_path = path.strip_prefix("./").unwrap_or(&path);
-                        let file_id_for_context = if let Some(reader) = &content_reader_opt {
-                            reader.get_file_id_by_path(normalized_path)
-                        } else {
-                            None
-                        };
+                        let file_id_for_context = content_reader_opt.as_ref().and_then(|reader| {
+                            reader.get_file_id_by_path(&crate::index_path::IndexPath::parse(&path)?)
+                        });
 
                         let language = file_matches.first().map(|r| r.lang).unwrap_or_default();
                         let matches: Vec<MatchResult> = file_matches

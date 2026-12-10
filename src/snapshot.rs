@@ -916,8 +916,9 @@ impl IndexSnapshot {
         segment.content.file_len(local)
     }
 
-    /// Path of a live file (`None` for an id that is out of range or dead).
-    pub fn get_file_path(&self, file_id: u32) -> Option<&Path> {
+    /// Stored path of a live file ([`IndexPath`](crate::index_path::IndexPath) text;
+    /// `None` for an id that is out of range or dead).
+    pub fn get_file_path(&self, file_id: u32) -> Option<&str> {
         if !self.is_live(file_id) {
             return None;
         }
@@ -938,15 +939,11 @@ impl IndexSnapshot {
             .get_context_by_line(local, line_number, context_lines)
     }
 
-    /// Live id of `path` (a leading `./` is ignored), by linear scan. Callers on a
-    /// hot path use `OpenIndex::file_id_for`, which caches the map.
-    pub fn get_file_id_by_path(&self, path: &str) -> Option<u32> {
-        let normalized = path.strip_prefix("./").unwrap_or(path);
-        self.live_ids().find(|&id| {
-            self.get_file_path(id)
-                .and_then(|p| p.to_str())
-                .is_some_and(|p| p.strip_prefix("./").unwrap_or(p) == normalized)
-        })
+    /// Live id of `path`, by linear scan. Callers on a hot path use
+    /// `OpenIndex::file_id_for`, which caches the map.
+    pub fn get_file_id_by_path(&self, path: &crate::index_path::IndexPath) -> Option<u32> {
+        self.live_ids()
+            .find(|&id| self.get_file_path(id) == Some(path.as_str()))
     }
 
     /// Whether candidate lookups can go straight to the base index.
@@ -1260,7 +1257,7 @@ mod tests {
             .into_iter()
             .map(|l| {
                 let path = snapshot.get_file_path(l.file_id).expect("a live candidate");
-                (path.to_path_buf(), l.line_no)
+                (PathBuf::from(path), l.line_no)
             })
             .collect();
         out.sort();
@@ -1353,7 +1350,12 @@ mod tests {
             let mut v: Vec<(PathBuf, u32)> = s
                 .search_candidates_fold(b"RARE_MARKER")
                 .into_iter()
-                .map(|l| (s.get_file_path(l.file_id).unwrap().to_path_buf(), l.line_no))
+                .map(|l| {
+                    (
+                        PathBuf::from(s.get_file_path(l.file_id).unwrap()),
+                        l.line_no,
+                    )
+                })
                 .collect();
             v.sort();
             v

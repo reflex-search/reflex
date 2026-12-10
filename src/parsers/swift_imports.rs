@@ -327,7 +327,7 @@ impl SwiftModule {
 /// a dependency (`dependencies: [.target(name: "Core")]`), not a target. A text
 /// scan.
 pub fn parse_package_swift(rel: &str, source: &str) -> Vec<SwiftModule> {
-    let package_dir = crate::dependency_resolve::parent_dir(rel);
+    let package_dir = crate::index_path::parent_dir(rel);
     let mask = lex(source.as_bytes());
     let text = blanked(source, &mask, true);
     let bytes = text.as_bytes();
@@ -376,7 +376,7 @@ pub fn parse_package_swift(rel: &str, source: &str) -> Vec<SwiftModule> {
             };
             format!("{parent}/{name}")
         });
-        if let Some(dir) = crate::dependency_resolve::fold_path(package_dir, &path) {
+        if let Some(dir) = crate::index_path::fold_path(package_dir, &path) {
             modules.push(SwiftModule {
                 package_dir: package_dir.to_string(),
                 name: name.to_string(),

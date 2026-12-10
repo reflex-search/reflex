@@ -277,11 +277,7 @@ fn query_engines_are_built_by_the_known_front_ends_only() {
             if path.is_dir() {
                 stack.push(path);
             } else if path.extension().is_some_and(|e| e == "rs") {
-                let rel = path
-                    .strip_prefix(root)
-                    .unwrap()
-                    .to_string_lossy()
-                    .replace('\\', "/");
+                let rel = reflex::index_path::rel_slash(root, &path);
                 let body = fs::read_to_string(&path).unwrap();
                 if body.contains("QueryEngine::new(") && !allowed.contains(&rel.as_str()) {
                     offenders.push(rel);

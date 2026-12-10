@@ -365,11 +365,11 @@ fn verify_files_streaming(
             // `--lang c` / `--lang cpp` read a `.h` file's bytes; otherwise a
             // header is read only when it has a match (below).
             let lang = if matches!(file_filter.language, Some(Language::C | Language::Cpp)) {
-                open.file_language(file_id, path)
+                open.file_language(file_id, std::path::Path::new(path))
             } else {
-                Language::from_path(path)
+                Language::from_path(std::path::Path::new(path))
             };
-            let path_str = path.to_string_lossy().into_owned();
+            let path_str = path.to_string();
             if file_filter.accept(&path_str, lang) {
                 Some((file_id, path_str, lang, lines))
             } else {
@@ -943,6 +943,7 @@ impl QueryEngine {
         pattern: &str,
         filter: QueryFilter,
     ) -> Result<QueryResponse> {
+        result::check_glob_patterns(&filter.glob_patterns, &filter.exclude_patterns)?;
         if self.update.is_none() {
             return self.search_with_metadata_once(pattern, filter);
         }
@@ -1164,6 +1165,7 @@ impl QueryEngine {
             filter
         );
 
+        result::check_glob_patterns(&filter.glob_patterns, &filter.exclude_patterns)?;
         // Update a stale index first (or, without an update, warn the old way).
         self.update_first(&filter)?;
 
@@ -1783,6 +1785,7 @@ impl QueryEngine {
              Example: rfx query \"(function_definition) @fn\" --ast --lang python"
         ))?;
 
+        result::check_glob_patterns(&filter.glob_patterns, &filter.exclude_patterns)?;
         // Update a stale index first (or, without an update, warn the old way).
         self.update_first(&filter)?;
 
@@ -1806,12 +1809,12 @@ impl QueryEngine {
 
             // Language from the path; a `.h` file (C by its path) may be C++, and is
             // read only after the glob filters accept it.
-            let detected_lang = Language::from_path(file_path);
+            let detected_lang = Language::from_path(std::path::Path::new(file_path));
             if detected_lang != lang && !(detected_lang == Language::C && lang == Language::Cpp) {
                 continue;
             }
 
-            let file_path_str = file_path.to_string_lossy().to_string();
+            let file_path_str = file_path.to_string();
 
             // Apply glob/exclude filters BEFORE loading content (performance optimization)
             let included = include_matcher
@@ -1824,7 +1827,9 @@ impl QueryEngine {
             if !included || excluded {
                 continue;
             }
-            if detected_lang == Language::C && open.file_language(file_id, file_path) != lang {
+            if detected_lang == Language::C
+                && open.file_language(file_id, std::path::Path::new(file_path)) != lang
+            {
                 continue;
             }
 
@@ -2005,6 +2010,7 @@ impl QueryEngine {
             filter
         );
 
+        result::check_glob_patterns(&filter.glob_patterns, &filter.exclude_patterns)?;
         // Update a stale index first (or, without an update, warn the old way).
         self.update_first(&filter)?;
 
@@ -2315,6 +2321,7 @@ impl QueryEngine {
             .collect();
 
         let mut cached_symbols: HashMap<String, Vec<SearchResult>> = HashMap::new();
+        #[expect(clippy::iter_over_hash_type, reason = "fills a map: no order is kept")]
         for (file_id, symbols) in batch_results {
             if let Some(file_path) = id_to_path.get(&file_id) {
                 cached_symbols.insert(file_path.to_string(), symbols);
@@ -2403,6 +2410,10 @@ impl QueryEngine {
 
         // Add all cached symbols. The cache labels them by path: a C++ `.h` file's
         // symbols are relabelled by its bytes (`OpenIndex::file_language`).
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "`search_internal` sorts the results by path, then line (a stable sort; one file's symbols keep their order)"
+        )]
         for (path, symbols) in &cached_symbols {
             let start = all_symbols.len();
             all_symbols.extend_from_slice(symbols);
@@ -2463,6 +2474,7 @@ impl QueryEngine {
             // Build a map of (file_path, line_no) from candidates
             use std::collections::{HashMap, HashSet};
             let mut candidate_lines: HashMap<String, HashSet<usize>> = HashMap::new();
+            #[expect(clippy::iter_over_hash_type, reason = "fills a map: no order is kept")]
             for candidate in &files_by_path {
                 for cand in candidate.1 {
                     candidate_lines
@@ -2634,7 +2646,7 @@ impl QueryEngine {
 
             // Language from the path; a `.h` file (C by its path) may be C++, and is
             // read only after the glob filters accept it.
-            let mut detected_lang = Language::from_path(file_path);
+            let mut detected_lang = Language::from_path(std::path::Path::new(file_path));
             if let Some(lang) = filter.language
                 && detected_lang != lang
                 && !(detected_lang == Language::C && lang == Language::Cpp)
@@ -2642,7 +2654,7 @@ impl QueryEngine {
                 continue;
             }
 
-            let file_path_str = file_path.to_string_lossy().to_string();
+            let file_path_str = file_path.to_string();
 
             // Apply glob/exclude filters
             let included = include_matcher
@@ -2656,7 +2668,7 @@ impl QueryEngine {
                 continue;
             }
             if detected_lang == Language::C {
-                detected_lang = open.file_language(file_id, file_path);
+                detected_lang = open.file_language(file_id, std::path::Path::new(file_path));
                 if filter.language.is_some_and(|l| l != detected_lang) {
                     continue;
                 }
@@ -2805,7 +2817,7 @@ impl QueryEngine {
                 .par_iter()
                 .flat_map(|&file_id| {
                     let file_path = match content_reader.get_file_path(file_id) {
-                        Some(p) => p.to_path_buf(),
+                        Some(p) => p,
                         None => return Vec::new(),
                     };
                     let content = match content_reader.get_file_content(file_id) {
@@ -2813,8 +2825,8 @@ impl QueryEngine {
                         Err(_) => return Vec::new(),
                     };
 
-                    let file_path_str = file_path.to_string_lossy().to_string();
-                    let lang = Language::from_path(&file_path);
+                    let file_path_str = file_path.to_string();
+                    let lang = Language::from_path(std::path::Path::new(file_path));
 
                     let mut seen_lines = std::collections::HashSet::new();
                     let mut file_results = Vec::new();
@@ -2850,7 +2862,7 @@ impl QueryEngine {
                         });
                     }
                     if lang == Language::C && !file_results.is_empty() {
-                        let l = open.file_language(file_id, &file_path);
+                        let l = open.file_language(file_id, std::path::Path::new(file_path));
                         file_results.iter_mut().for_each(|r| r.lang = l);
                     }
 
@@ -4315,6 +4327,10 @@ mod status_cache {
                 let fingerprints = cache.fingerprints_for(&keys)?;
                 let mut out = WorktreeChanges::default();
                 let mut added = Vec::new();
+                #[expect(
+                    clippy::iter_over_hash_type,
+                    reason = "`compute` sorts the changes (`changes.sort()`)"
+                )]
                 for path in &candidates {
                     if let Some(record) = &rule_record
                         && crate::indexer::is_rule_file(path)
@@ -4523,11 +4539,7 @@ mod status_cache {
                 if md.len() > max_size {
                     return ignore::WalkState::Continue;
                 }
-                let rel = path
-                    .strip_prefix(root)
-                    .unwrap_or(path)
-                    .to_string_lossy()
-                    .replace('\\', "/");
+                let rel = crate::index_path::rel_slash(root, path);
                 if let Ok(mut v) = seen.lock() {
                     v.push((rel, md));
                 }
@@ -4555,6 +4567,10 @@ mod status_cache {
                 }
             }
         }
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "`compute` sorts the changes (`changes.sort()`)"
+        )]
         for path in fingerprints.keys() {
             if !present.contains(path.as_str()) {
                 out.push_deleted(path);
@@ -4633,7 +4649,7 @@ mod status_cache {
         let policy = PathPolicy::from_config(&root, &config);
         let rels: Vec<String> = paths
             .iter()
-            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .map(|p| crate::index_path::rel_slash(&root, p))
             .collect();
         let keys: Vec<&str> = rels.iter().map(String::as_str).collect();
         let Ok(fingerprints) = cache.fingerprints_for(&keys) else {

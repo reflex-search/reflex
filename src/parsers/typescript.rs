@@ -1141,36 +1141,12 @@ fn classify_js_import(
         return ImportType::Internal;
     }
 
-    // Check if import matches a configured path alias (e.g., @packages/*, ~/*)
+    // Check if import matches a configured path alias (e.g., @packages/*, ~/*): the
+    // rule `resolve_alias` uses, so `@/*` does not claim `@tanstack/query`.
     if let Some(map) = alias_map {
-        log::trace!(
-            "classify_js_import: checking '{}' against {} aliases",
-            import_path,
-            map.aliases.len()
-        );
-        for alias_pattern in map.aliases.keys() {
-            // Check for wildcard patterns like "@packages/*"
-            if alias_pattern.ends_with("/*") {
-                let alias_prefix = alias_pattern.trim_end_matches("/*");
-                if import_path.starts_with(alias_prefix) {
-                    log::info!(
-                        "classify_js_import: '{}' => Internal (matches alias pattern '{}')",
-                        import_path,
-                        alias_pattern
-                    );
-                    return ImportType::Internal;
-                }
-            } else {
-                // Exact match
-                if import_path == alias_pattern {
-                    log::info!(
-                        "classify_js_import: '{}' => Internal (exact match alias '{}')",
-                        import_path,
-                        alias_pattern
-                    );
-                    return ImportType::Internal;
-                }
-            }
+        if map.matching_alias(import_path).is_some() {
+            log::trace!("classify_js_import: '{import_path}' => Internal (path alias)");
+            return ImportType::Internal;
         }
         log::trace!(
             "classify_js_import: '{}' did not match any of {} alias patterns",
@@ -1500,8 +1476,7 @@ pub fn resolve_ts_import_to_path(
             log::debug!("  Alias matched! {} => {}", import_path, resolved_alias);
             // Alias matched! Now resolve relative to the tsconfig directory
             let resolved_path = map.resolve_relative_to_config(&resolved_alias);
-            // Normalize to forward slashes for deterministic, cross-platform output.
-            let path_str = resolved_path.to_string_lossy().replace('\\', "/");
+            let path_str = crate::index_path::slash(&resolved_path);
             log::debug!("  After resolve_relative_to_config: {}", path_str);
 
             // Check if resolved path has an extension
@@ -1556,35 +1531,9 @@ pub fn resolve_ts_import_to_path(
 
     let current_file = current_file_path?;
 
-    // Get the directory of the current file
-    let current_dir = std::path::Path::new(current_file).parent()?;
-
-    // Resolve the import path relative to current directory
-    let resolved = current_dir.join(import_path);
-
-    // Normalize the path (resolve .. and . components)
-    // Use components() to properly handle . and .. without requiring filesystem access
-    let normalized_path = std::path::Path::new(&resolved).components().fold(
-        std::path::PathBuf::new(),
-        |mut acc, component| {
-            match component {
-                std::path::Component::CurDir => acc, // Skip .
-                std::path::Component::ParentDir => {
-                    acc.pop(); // Go up one level for ..
-                    acc
-                }
-                _ => {
-                    acc.push(component);
-                    acc
-                }
-            }
-        },
-    );
-
-    // Normalize to forward slashes so the resolved path is deterministic
-    // across platforms. `join`/`components` on Windows produces backslashes
-    // which would otherwise break downstream string lookups.
-    let normalized = normalized_path.to_string_lossy().replace('\\', "/");
+    // `.` and `..` folded without the disk; `/` on every OS
+    let current_dir = crate::index_path::slash(std::path::Path::new(current_file).parent()?);
+    let normalized = crate::index_path::fold_path(&current_dir, import_path)?;
 
     // Check if the import already has a known extension
     // Vue/Svelte files are imported with their extension: import Foo from './Foo.vue'

@@ -1224,8 +1224,12 @@ fn unset_tests(
     use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
     let usable = |x: &str| x.len() > 2 && !GUARD_STOP_WORDS.contains(&x);
     // Who calls each function on the walk: callee → [(caller, call)].
+    // Callers by name: the lists below, and the guards read from them, do not
+    // follow HashMap order.
+    let mut by_caller: Vec<(&String, &Vec<WalkCall>)> = calls_of.iter().collect();
+    by_caller.sort_by_key(|(caller, _)| *caller);
     let mut callers: HashMap<&str, Vec<(&str, &WalkCall)>> = HashMap::new();
-    for (caller, calls) in calls_of {
+    for &(caller, calls) in &by_caller {
         for call in calls {
             callers
                 .entry(call.callee.as_str())
@@ -1433,7 +1437,7 @@ fn unset_tests(
     let mut words: BTreeSet<String> = BTreeSet::new();
     type Want<'a> = (&'a str, &'a WalkCall, Vec<(Vec<String>, String)>);
     let mut wants: Vec<Want> = Vec::new();
-    for (caller, calls) in calls_of {
+    for &(caller, calls) in &by_caller {
         let Some((name, path, line)) = fn_at.get(caller) else {
             continue;
         };

@@ -15,6 +15,7 @@ use std::time::Instant;
 
 use crate::cache::{CacheManager, WALK_SEQ_GAP};
 use crate::content_store::ContentWriter;
+use crate::index_path::IndexPath;
 use crate::models::{IndexConfig, IndexMode, IndexStats, Language};
 #[cfg(unix)]
 use crate::output;
@@ -984,17 +985,15 @@ fn place_rewrites(
     Ok(Some(out))
 }
 
-/// `file_path` relative to `root` with forward slashes (a path that is not under
-/// `root` loses a leading `./`): the path the stores and meta.db use, the same
-/// on every OS.
+/// `file_path` as the stores and meta.db spell it ([`IndexPath`] text): relative to
+/// `root`, else as a relative path, else its absolute spelling with `/`.
 fn normalize_rel(root: &Path, file_path: &Path) -> String {
-    match file_path.strip_prefix(root) {
-        Ok(rel) => rel.to_string_lossy().replace('\\', "/"),
-        Err(_) => file_path
-            .to_string_lossy()
-            .trim_start_matches("./")
-            .replace('\\', "/"),
-    }
+    IndexPath::under(root, file_path)
+        .or_else(|| IndexPath::relative(file_path))
+        .map_or_else(
+            || crate::index_path::slash(file_path),
+            IndexPath::into_string,
+        )
 }
 
 /// A path segment the walker treats as hidden: a dot-name other than `.` / `..`.
@@ -2205,9 +2204,7 @@ impl Indexer {
                     .map(|snapshot| {
                         let ids = snapshot
                             .live_ids()
-                            .filter_map(|id| {
-                                Some((snapshot.get_file_path(id)?.to_str()?.to_string(), id))
-                            })
+                            .filter_map(|id| Some((snapshot.get_file_path(id)?.to_string(), id)))
                             .collect();
                         (snapshot, ids)
                     })
@@ -2330,10 +2327,9 @@ impl Indexer {
             for (offset, result) in results.into_iter().enumerate() {
                 let Some(result) = result else { continue };
                 let i = batch_start + offset;
-                // The normalized (forward-slash, relative) path everywhere, so the
-                // trigram index and content store agree with the database and the
-                // downstream filters, regardless of host separator.
-                let normalized_pathbuf = PathBuf::from(&rels[i]);
+                // `rels` holds `normalize_rel` text: the stores, the database and the
+                // downstream filters all spell the path this way, on every OS.
+                let normalized_pathbuf = IndexPath::stored(rels[i].clone());
 
                 // Register the file with the trigram builder (assigns file_id in
                 // discovery order) and hand it the postings extracted in the pool.
@@ -2573,7 +2569,7 @@ impl Indexer {
             .cloned()
             .chain(c.deleted.iter().map(|(p, _)| p.clone()))
             .collect();
-        let path_of = |id: u32| -> Option<&str> { snapshot.get_file_path(id)?.to_str() };
+        let path_of = |id: u32| -> Option<&str> { snapshot.get_file_path(id) };
         let (mut new_dead_base, mut new_dead_delta) = (Vec::new(), Vec::new());
         for id in 0..stable_end {
             if path_of(id).is_some_and(|p| gone.contains(p)) {
@@ -2806,7 +2802,7 @@ impl Indexer {
                 .init(content_path.clone())
                 .context("Failed to initialize the delta content store")?;
             for ((_, rel, src), run) in entries.iter().zip(runs) {
-                let path = PathBuf::from(rel);
+                let path = IndexPath::stored(rel.clone());
                 match src {
                     Source::Fresh(k) => {
                         let f = read[*k].as_mut().expect("read file");
@@ -3179,7 +3175,7 @@ impl Indexer {
         let line_count = content.lines().count();
         let trigram_run = crate::trigram_build::extract_trigram_run(&content, trigram_scratch);
         let imports = ctx.full_deps.then(|| {
-            let path_str = file_path.to_string_lossy().to_string();
+            let path_str = crate::index_path::slash(file_path);
             extract_imports(language, &content, &path_str, ctx.root, ctx.tsconfigs)
         });
         Some(FileProcessingResult {
@@ -3203,7 +3199,7 @@ impl Indexer {
         trigram_scratch: &mut Vec<u64>,
     ) -> Option<FileProcessingResult> {
         let file_path = &ctx.root.join(&ctx.rels[i]);
-        let path_str = file_path.to_string_lossy().to_string();
+        let path_str = crate::index_path::slash(file_path);
 
         // Stat BEFORE the read. If the file changes between the two, the recorded
         // (size, mtime) is older than the bytes, so the next check re-hashes it
@@ -3790,6 +3786,10 @@ impl Indexer {
         if dropped.is_empty() {
             return out;
         }
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "a debug log: its order reaches no answer"
+        )]
         for &i in &dropped {
             log::debug!("Skipping {} (binary)", out.rels[i]);
         }
@@ -4395,7 +4395,7 @@ mod tests {
         // This is the key test - gitignore should filter it out
         assert!(
             !files.iter().any(|f| {
-                let path_str = f.to_string_lossy();
+                let path_str = crate::index_path::slash(f);
                 path_str.contains("ignored") && f.ends_with("excluded.rs")
             }),
             "Should NOT find excluded.rs in ignored/ directory (gitignore pattern)"

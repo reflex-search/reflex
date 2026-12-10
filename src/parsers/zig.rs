@@ -293,7 +293,7 @@ pub struct ZigModule {
 /// by `b.createModule(…)` into a variable that `.addImport("name", var)` names
 /// (`options.var` counts as `var`). A text scan, statement by statement.
 pub fn parse_build_zig_modules(rel: &str, source: &str) -> Vec<ZigModule> {
-    let dir = crate::dependency_resolve::parent_dir(rel);
+    let dir = crate::index_path::parent_dir(rel);
     let quoted = |s: &str| -> Option<String> {
         let s = s.trim_start().strip_prefix('"')?;
         Some(s[..s.find('"')?].to_string())
@@ -353,7 +353,7 @@ pub fn parse_build_zig_modules(rel: &str, source: &str) -> Vec<ZigModule> {
         .filter_map(|(name, path)| {
             Some(ZigModule {
                 dir: dir.to_string(),
-                root: crate::dependency_resolve::fold_path(dir, &path)?,
+                root: crate::index_path::fold_path(dir, &path)?,
                 name,
             })
         })
@@ -396,10 +396,7 @@ pub fn resolve_zig_import_to_path(
 
     // Relative to the importing file, folded without reading the disk
     let current_file = current_file_path?;
-    crate::dependency_resolve::fold_path(
-        crate::dependency_resolve::parent_dir(current_file),
-        import_path,
-    )
+    crate::index_path::fold_path(crate::index_path::parent_dir(current_file), import_path)
 }
 
 #[cfg(test)]

@@ -1044,9 +1044,9 @@ impl Cx {
                 continue;
             }
             if p.extension().is_some_and(|x| x == "php")
-                && let Ok(r) = p.strip_prefix(&self.root)
+                && let Some(r) = crate::index_path::IndexPath::under(&self.root, p)
             {
-                files.push(r.to_string_lossy().replace('\\', "/"));
+                files.push(r.into_string());
             }
         }
         files.sort();

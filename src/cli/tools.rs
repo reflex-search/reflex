@@ -138,7 +138,7 @@ pub(crate) fn scope_globs(scope: &[String], globs: &[String]) -> Result<Vec<Stri
     if scope.is_empty() {
         return Ok(globs.to_vec());
     }
-    let root = std::env::current_dir()?;
+    let root = super::command_root()?;
     let mut dirs = Vec::new();
     let mut files = Vec::new();
     for raw in scope {
@@ -192,7 +192,7 @@ pub(crate) fn scope_globs(scope: &[String], globs: &[String]) -> Result<Vec<Stri
 
 /// Run one MCP tool for the CLI, with the CLI's automatic update.
 fn call(name: &str, args: Map<String, Value>, no_update: bool) -> Result<Value> {
-    let root = std::env::current_dir()?;
+    let root = super::command_root()?;
     let update = (!no_update).then(crate::auto_update::UpdateOptions::cli);
     crate::mcp::call_tool_data(name, Value::Object(args), &root, update)
 }
@@ -300,8 +300,9 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
         // The note goes to stderr: flush first, so a merged capture keeps the order.
         std::io::Write::flush(&mut std::io::stdout()).ok();
         eprintln!(
-            "{} tests reach it. A guard is the condition a call runs under: a test runs the function only if it makes every guard on its way true; the function runs even if it returns at once. To keep those, list the tests that set what a guard reads: rfx refs NAME --tests",
-            data["test_count"].as_u64().unwrap_or(0)
+            "{} tests reach it. {}rfx refs NAME --tests",
+            data["test_count"].as_u64().unwrap_or(0),
+            crate::routing::WALK_NOTE
         );
         return Ok(());
     }

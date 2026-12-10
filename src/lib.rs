@@ -39,6 +39,7 @@ pub mod dependency_resolve;
 pub mod errors;
 pub mod formatter;
 pub mod git;
+pub mod index_path;
 pub mod indexer;
 pub mod interactive;
 pub mod line_filter;
@@ -48,11 +49,14 @@ pub mod models;
 pub mod output;
 pub mod parity;
 pub mod parsers;
+pub mod project_config;
 pub mod pulse;
 pub mod query;
 pub mod regex_trigrams;
+pub mod routing;
 pub mod semantic;
 pub mod snapshot;
+pub mod suggest;
 pub mod symbol_cache;
 pub mod trigram;
 pub mod trigram_build;
@@ -62,6 +66,7 @@ pub mod watcher;
 
 // Re-export commonly used types
 pub use cache::CacheManager;
+pub use index_path::IndexPath;
 pub use indexer::Indexer;
 pub use models::{
     Dependency, DependencyInfo, FileGroupedResult, ImportType, IndexConfig, IndexStats,

@@ -41,6 +41,8 @@ use std::fs::{File, OpenOptions};
 use std::io::{BufReader, BufWriter, Cursor, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
+use crate::index_path::IndexPath;
+
 /// Number of shards: one per top byte of the 24-bit trigram.
 const SHARDS: usize = 256;
 /// Trigrams per shard (the low 16 bits).
@@ -350,7 +352,7 @@ impl PartialReader {
 
 /// Builds `trigrams.bin` from per-file runs, batch by batch.
 pub struct TrigramIndexBuilder {
-    files: Vec<PathBuf>,
+    files: Vec<IndexPath>,
     runs: Vec<(u32, TrigramRun)>,
     partials: Vec<PartialSource>,
     temp_dir: PathBuf,
@@ -379,7 +381,7 @@ impl TrigramIndexBuilder {
     }
 
     /// Register a file and its run; returns the file id (index in discovery order).
-    pub fn add_file(&mut self, path: PathBuf, run: TrigramRun) -> u32 {
+    pub fn add_file(&mut self, path: IndexPath, run: TrigramRun) -> u32 {
         let file_id = self.files.len() as u32;
         self.files.push(path);
         if !run.is_empty() {
@@ -649,8 +651,7 @@ impl TrigramIndexBuilder {
         // Paths.
         let paths_offset = offset;
         for file_path in &self.files {
-            let path_bytes = file_path.to_string_lossy();
-            let path_bytes = path_bytes.as_bytes();
+            let path_bytes = file_path.as_str().as_bytes();
             write_varint(&mut writer, path_bytes.len() as u32)?;
             writer.write_all(path_bytes)?;
         }
@@ -697,7 +698,7 @@ mod tests {
         }
     }
 
-    fn synthetic_files(seed: u64, n: usize) -> Vec<(PathBuf, String)> {
+    fn synthetic_files(seed: u64, n: usize) -> Vec<(IndexPath, String)> {
         let mut rng = Lcg(seed);
         let words = [
             "realm",
@@ -722,7 +723,7 @@ mod tests {
                 if i % 7 == 0 {
                     content.push_str("no trailing newline");
                 }
-                (PathBuf::from(format!("dir/f{i}.txt")), content)
+                (IndexPath::stored(format!("dir/f{i}.txt")), content)
             })
             .collect()
     }
@@ -734,7 +735,7 @@ mod tests {
             .unwrap()
     }
 
-    fn write_in_memory(files: &[(PathBuf, String)], path: &Path, cap: usize) {
+    fn write_in_memory(files: &[(IndexPath, String)], path: &Path, cap: usize) {
         let mut index = TrigramIndex::new();
         index.set_max_posting_list_entries(cap);
         for (p, content) in files {
@@ -746,7 +747,7 @@ mod tests {
     }
 
     fn write_with_builder(
-        files: &[(PathBuf, String)],
+        files: &[(IndexPath, String)],
         path: &Path,
         temp_dir: &Path,
         batch: usize,
@@ -769,7 +770,7 @@ mod tests {
     }
 
     /// Every trigram of `files`, sorted and deduplicated.
-    fn all_trigrams(files: &[(PathBuf, String)]) -> Vec<Trigram> {
+    fn all_trigrams(files: &[(IndexPath, String)]) -> Vec<Trigram> {
         let mut out: Vec<Trigram> = files
             .iter()
             .flat_map(|(_, c)| crate::trigram::extract_trigrams(c))
@@ -781,7 +782,7 @@ mod tests {
 
     /// Build with the builder in several batches, write the planning sizes, and
     /// load both.
-    fn build_with_plan(files: &[(PathBuf, String)], temp: &Path, batch: usize) -> TrigramIndex {
+    fn build_with_plan(files: &[(IndexPath, String)], temp: &Path, batch: usize) -> TrigramIndex {
         let pool = pool();
         let mut builder = TrigramIndexBuilder::new(temp.join("parts"));
         let mut scratch = Vec::new();
@@ -915,8 +916,8 @@ mod tests {
 
     #[test]
     fn builder_honours_posting_cap() {
-        let files: Vec<(PathBuf, String)> = (0..6)
-            .map(|i| (PathBuf::from(format!("d{i}.txt")), "aaa \n".repeat(50)))
+        let files: Vec<(IndexPath, String)> = (0..6)
+            .map(|i| (IndexPath::stored(format!("d{i}.txt")), "aaa \n".repeat(50)))
             .collect();
         let temp = TempDir::new().unwrap();
         let reference = temp.path().join("ref.bin");
@@ -942,9 +943,9 @@ mod tests {
         assert_eq!(lazy.file_count(), 0);
 
         let files = vec![
-            (PathBuf::from("a.txt"), "ab".to_string()),
-            (PathBuf::from("b.txt"), String::new()),
-            (PathBuf::from("c.txt"), "abc".to_string()),
+            (IndexPath::stored("a.txt"), "ab".to_string()),
+            (IndexPath::stored("b.txt"), String::new()),
+            (IndexPath::stored("c.txt"), "abc".to_string()),
         ];
         let reference = temp.path().join("ref.bin");
         write_in_memory(&files, &reference, 0);

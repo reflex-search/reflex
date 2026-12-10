@@ -151,11 +151,7 @@ fn tree_state(root: &Path) -> BTreeMap<String, Vec<u8>> {
             if entry.file_type().unwrap().is_dir() {
                 walk(root, &path, out);
             } else {
-                let rel = path
-                    .strip_prefix(root)
-                    .unwrap()
-                    .to_string_lossy()
-                    .replace('\\', "/");
+                let rel = reflex::index_path::rel_slash(root, &path);
                 out.insert(rel, fs::read(&path).unwrap());
             }
         }
@@ -594,13 +590,7 @@ fn shape(root: &Path) -> (Vec<String>, usize, usize) {
     let snapshot = IndexSnapshot::open(&root.join(".reflex")).expect("open snapshot");
     let mut paths: Vec<String> = snapshot
         .live_ids()
-        .map(|id| {
-            snapshot
-                .get_file_path(id)
-                .unwrap()
-                .to_string_lossy()
-                .into_owned()
-        })
+        .map(|id| snapshot.get_file_path(id).unwrap().to_string())
         .collect();
     paths.sort();
     (paths, snapshot.live_file_count(), snapshot.trigram_count())

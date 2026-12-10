@@ -147,11 +147,7 @@ fn embed_pulse_template() {
                 && !name.ends_with(".tar.zst")
                 && !name.ends_with(".tar")
             {
-                let rel = path
-                    .strip_prefix(root)
-                    .unwrap()
-                    .to_string_lossy()
-                    .replace('\\', "/");
+                let rel = slash(path.strip_prefix(root).unwrap());
                 println!("cargo:rerun-if-changed={}", path.display());
                 out.push((rel, path));
             }
@@ -201,6 +197,15 @@ fn embed_pulse_template() {
     fs::write(out, table).expect("write pulse_template.rs");
 }
 
+/// A relative path with `/` between parts on every OS (the crate's
+/// `index_path::slash`; a build script cannot use the crate).
+fn slash(path: &std::path::Path) -> String {
+    path.components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
 /// Every `.rs` file of [`EXTRACTION_FILES`] and under [`EXTRACTION_DIRS`], sorted.
 fn extraction_files() -> BTreeSet<String> {
     let mut files: BTreeSet<String> = EXTRACTION_FILES.iter().map(|s| s.to_string()).collect();
@@ -212,7 +217,7 @@ fn extraction_files() -> BTreeSet<String> {
             if path.is_dir() {
                 dirs.push(path);
             } else if path.extension().is_some_and(|e| e == "rs") {
-                files.insert(path.to_string_lossy().replace('\\', "/"));
+                files.insert(slash(&path));
             }
         }
     }

@@ -241,6 +241,92 @@ fn a_subdirectory_uses_the_enclosing_index() {
     );
 }
 
+/// Every `Here` row of `cli::PATH_ARGS`: the command run in `src/` with a path from
+/// there answers as it does at the root with the path from the root. `--at` (9239357)
+/// and `context --path` were read from the root instead.
+#[test]
+fn every_path_argument_is_read_from_where_rfx_ran() {
+    use reflex::cli::{PATH_ARGS, PathArg};
+    let temp = indexed_fixture();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join("src/inner")).unwrap();
+    std::fs::write(
+        root.join("src/inner/deep.rs"),
+        "pub fn delta() -> u32 {\n    crate::alpha()\n}\n",
+    )
+    .unwrap();
+    let src = root.join("src");
+    // (subcommand, argument, args run in src/, the same args run at the root)
+    type Case<'a> = (&'a str, &'a str, &'a [&'a str], &'a [&'a str]);
+    let cases: &[Case] = &[
+        (
+            "query",
+            "scope",
+            &["query", "alpha", "inner", "--paths"],
+            &["query", "alpha", "src/inner", "--paths"],
+        ),
+        (
+            "locations",
+            "scope",
+            &["locations", "alpha", "util.rs"],
+            &["locations", "alpha", "src/util.rs"],
+        ),
+        (
+            "refs",
+            "scope",
+            &["refs", "alpha", "inner"],
+            &["refs", "alpha", "src/inner"],
+        ),
+        (
+            "refs",
+            "at",
+            &["refs", "alpha", "--at", "lib.rs:3"],
+            &["refs", "alpha", "--at", "src/lib.rs:3"],
+        ),
+        (
+            "deps",
+            "file",
+            &["deps", "util.rs", "--reverse", "--json"],
+            &["deps", "src/util.rs", "--reverse", "--json"],
+        ),
+        (
+            "context",
+            "path",
+            &["context", "--path", "inner", "--structure"],
+            &["context", "--path", "src/inner", "--structure"],
+        ),
+    ];
+    let same = |here: &[&str], at_root: &[&str]| {
+        let (a, b) = (rfx(&src, here), rfx(root, at_root));
+        assert!(a.status.success(), "rfx {here:?} in src/: {}", stderr(&a));
+        assert!(b.status.success(), "rfx {at_root:?}: {}", stderr(&b));
+        assert!(!stdout(&a).trim().is_empty(), "rfx {here:?}: no output");
+        assert_eq!(
+            stdout(&a),
+            stdout(&b),
+            "rfx {here:?} in src/, {at_root:?} at the root"
+        );
+    };
+    for (sub, arg, kind) in PATH_ARGS {
+        if *kind != PathArg::Here {
+            continue;
+        }
+        let Some((_, _, here, at_root)) = cases.iter().find(|c| (c.0, c.1) == (*sub, *arg)) else {
+            panic!("no case for `rfx {sub} --{arg}` (a Here row of cli::PATH_ARGS): add one");
+        };
+        same(here, at_root);
+    }
+    // A path from the root still works there when it names nothing from src/.
+    same(
+        &["context", "--path", "src/inner", "--structure"],
+        &["context", "--path", "src/inner", "--structure"],
+    );
+    same(
+        &["refs", "alpha", "--at", "src/lib.rs:3"],
+        &["refs", "alpha", "--at", "src/lib.rs:3"],
+    );
+}
+
 /// `--reverse` lists direct importers only; a depth was ignored without a word.
 #[test]
 fn deps_refuses_reverse_with_depth() {

@@ -216,70 +216,34 @@ fn exact_total_or_count(response: &crate::models::QueryResponse) -> usize {
         .unwrap_or_else(|| response.results.iter().map(|fg| fg.matches.len()).sum())
 }
 
-/// Parse symbol kind string to SymbolKind enum
+/// The symbol kind a tool call names; `normalize_arguments` has refused a name
+/// [`SymbolKind::from_name`] does not know.
 fn parse_symbol_kind(kind: Option<String>) -> Option<SymbolKind> {
-    kind.as_deref().and_then(|s| {
-        let capitalized = {
-            let mut chars = s.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(first) => first
-                    .to_uppercase()
-                    .chain(chars.flat_map(|c| c.to_lowercase()))
-                    .collect(),
-            }
-        };
-
-        capitalized
-            .parse::<SymbolKind>()
-            .ok()
-            .or_else(|| Some(SymbolKind::Unknown(s.to_string())))
-    })
+    kind.as_deref().and_then(SymbolKind::from_name)
 }
 
-/// Server instructions sent in the `initialize` response.
+/// Server instructions sent in the `initialize` response, built from the routing
+/// table ([`crate::routing::RULES`], the `mcp` cells): every API call carries these
+/// tokens, so keep them compact.
 ///
 /// Claude Code defers MCP tool schemas until the model calls `ToolSearch`, so the
 /// text carries the ToolSearch hint. It once also carried exact call shapes and
 /// the canonical argument names (1.7.0: 14 of 16 sessions opened with `query`
 /// instead of `pattern`). Both left on 2026-10-31: a deferred schema is loaded
 /// before the first call, `ARG_ALIASES` rewrites the habitual wrong names, and
-/// 0 of 6,526 Reflex calls in the saved sessions used one. Keep it compact:
-/// every API call carries these tokens. Guarded by tests (`test_instructions_*`).
-const MCP_INSTRUCTIONS: &str = r#"Reflex is the full-text code search engine for this workspace. For any task that asks where code is, where a pattern occurs, where a symbol is defined or used, or who imports a file, prefer a Reflex tool over Grep, Glob, ripgrep, or shell grep: call Reflex first. It returns grep's data plus line context, symbol typing, and dependency links, instantly.
-
-Your harness may defer MCP tool schemas. If Reflex tools appear in a deferred-tools list, load them first: ToolSearch("select:mcp__reflex__search_code,mcp__reflex__find_references").
-
-Matching: search_code, list_locations and find_references match WHOLE identifiers, like grep -w: "verify_csrf" does not match "verify_csrf_form_field". contains:true matches substrings (grep -F); search_code regex:true runs a regex (grep -E); ignore_case:true is rg -i. A pattern with brackets runs as an escaped regex. Search for code, not natural language. A zero result carries a hint saying why.
-
-Coverage matches ripgrep's defaults: not gitignored, not binary, not under a dot-directory (.github/, .githooks/ …); use grep for hidden paths. Lock and generated files need include_locks / include_generated. glob follows gitignore rules: "src/**/*.rs" is anchored at the root, "*.rs" matches at any depth.
-
-The index updates itself before every call and is built on first use. can_trust_results: false means the update could not run; warnings say why.
-
-To list where something occurs, use list_locations: path and line only, the cheapest answer; preview:true adds each matching line. For uses in code only (no comments or strings), use find_references; it drops those lines exactly, so do not re-check. Callers of a function X, or what breaks if it changes: find_references with at:"FILE:LINE" (X's definition) lists only its uses. Tests that run X: add tests:true; it walks the callers up to the tests in one call. A test runs X only if it makes each guard on the way true; X runs even if it returns at once. List the tests that set what a guard reads (find_references SETTER, tests:true). Past 50 tests, check each test's input against the guards before you list it. Use search_code for context or symbols, get_dependencies with reverse:true for what imports a file. If a Reflex tool fails, retry it once; only fall back to Grep/Glob after the retry also fails."#;
-
-/// The `find_references` `at` / `tests` sentences of [`MCP_INSTRUCTIONS`] (with the
-/// space before them): the CLI route's `routing.md` lines for `--at` and `--tests`,
-/// which arm S measured (`.context/AGENT_EDGE_RESEARCH.md`). `REFLEX_MCP_AT_TESTS=0`
-/// drops them with the two parameters ([`ToolListing::at_tests`]).
-const WALK_TEXT: &str = " Callers of a function X, or what breaks if it changes: find_references with at:\"FILE:LINE\" (X's definition) lists only its uses. Tests that run X: add tests:true; it walks the callers up to the tests in one call. A test runs X only if it makes each guard on the way true; X runs even if it returns at once. List the tests that set what a guard reads (find_references SETTER, tests:true). Past 50 tests, check each test's input against the guards before you list it.";
-
-/// The freshness paragraph of [`MCP_INSTRUCTIONS`]: the index updates itself and
-/// the index tools are not listed.
-const FRESHNESS_TEXT: &str = "The index updates itself before every call and is built on first use. can_trust_results: false means the update could not run; warnings say why.";
-
-/// The instructions for this server. The freshness paragraph names the index tools
-/// only when `tools/list` shows them: listed beside the automatic update, agents
-/// must be told not to call them after edits (Sonnet 5 made 33 such calls before
-/// that sentence, 0 after); under `--no-update` they are how the index is refreshed.
+/// 0 of 6,526 Reflex calls in the saved sessions used one.
+///
+/// The freshness paragraph names the index tools only when `tools/list` shows them:
+/// listed beside the automatic update, agents must be told not to call them after
+/// edits; under `--no-update` they are how the index is refreshed.
 fn instructions(listing: &ToolListing) -> std::borrow::Cow<'static, str> {
     with_tool_prefix(
-        instructions_for(listing),
+        std::borrow::Cow::Owned(instructions_for(listing)),
         std::env::var("REFLEX_MCP_TOOL_PREFIX").ok().as_deref(),
     )
 }
 
-/// The prefix the ToolSearch line of [`MCP_INSTRUCTIONS`] gives the tool names: what
+/// The prefix the ToolSearch line of the instructions gives the tool names: what
 /// Claude Code calls the tools of a server registered as `reflex`.
 const DEFAULT_TOOL_PREFIX: &str = "mcp__reflex__";
 
@@ -299,25 +263,18 @@ fn with_tool_prefix(
     }
 }
 
-/// [`instructions`] before the tool prefix is applied.
-fn instructions_for(listing: &ToolListing) -> std::borrow::Cow<'static, str> {
-    let text = instructions_freshness(listing);
-    if listing.at_tests {
-        return text;
-    }
-    std::borrow::Cow::Owned(text.replace(WALK_TEXT, ""))
-}
-
-/// [`MCP_INSTRUCTIONS`] with the freshness paragraph the listing needs.
-fn instructions_freshness(listing: &ToolListing) -> std::borrow::Cow<'static, str> {
+/// [`instructions`] before the tool prefix is applied: the walk routes only when
+/// `find_references` lists `at` and `tests`.
+fn instructions_for(listing: &ToolListing) -> String {
+    use crate::routing::Freshness;
     let freshness = if !listing.auto_update {
-        "This server does not update the index (--no-update): after edits, call index_project before you search. can_trust_results: false means the index is stale."
+        Freshness::NoUpdate
     } else if listing.lists("index_project") || listing.lists("check_index_status") {
-        "The index updates itself before every call and is built on first use: never call index_project or check_index_status after edits. can_trust_results: false means the update could not run; warnings say why."
+        Freshness::AutoToolsListed
     } else {
-        return std::borrow::Cow::Borrowed(MCP_INSTRUCTIONS);
+        Freshness::Auto
     };
-    std::borrow::Cow::Owned(MCP_INSTRUCTIONS.replace(FRESHNESS_TEXT, freshness))
+    crate::routing::mcp_instructions(listing.at_tests, freshness)
 }
 
 /// Handle initialize request
@@ -337,7 +294,8 @@ fn handle_initialize(_params: Option<Value>, listing: &ToolListing) -> Result<Va
 
 /// Parameter schemas shared by the search tools. Short on purpose: Claude Code sends
 /// every listed schema on every turn, so each word here is paid per turn per session
-/// (the matching and coverage rules are said once, in `MCP_INSTRUCTIONS`).
+/// (the matching and coverage rules are said once, in the instructions:
+/// [`crate::routing::RULES`]).
 fn search_params(extra: Value) -> Value {
     let mut props = json!({
         "pattern": {"type": "string", "description": "Text to find"},
@@ -387,7 +345,8 @@ const HIDDEN_PARAMS: [&str; 6] = [
 
 /// `find_references` `at` (the uses of one definition, `src/bind/`) and `tests` (uses
 /// in tests; with `at`, the walk to the tests). Listed since 2026-12-06, with
-/// [`WALK_TEXT`] in the instructions; `REFLEX_MCP_AT_TESTS=0` hides both (the
+/// the walk routes in the instructions ([`crate::routing::WALK_RULES`]);
+/// `REFLEX_MCP_AT_TESTS=0` hides both (the
 /// benchmark's baseline arm, `Beager_noat`).
 const AT_TESTS: [&str; 2] = ["at", "tests"];
 
@@ -409,31 +368,35 @@ struct ToolListing {
     /// Leave [`HIDDEN_PARAMS`] out of the search schemas. Default on;
     /// `REFLEX_MCP_HIDDEN_PARAMS=0` lists them (the benchmark's A/B arm).
     hidden_params: bool,
-    /// List [`AT_TESTS`] on `find_references` and keep [`WALK_TEXT`] in the
-    /// instructions. Default on; `REFLEX_MCP_AT_TESTS=0` hides both.
+    /// List [`AT_TESTS`] on `find_references` and keep the walk routes
+    /// ([`crate::routing::WALK_RULES`]) in the instructions. Default on;
+    /// `REFLEX_MCP_AT_TESTS=0` hides both.
     at_tests: bool,
 }
 
 impl ToolListing {
     /// The listing for `[mcp]` settings. An `extra_tools` name that is no tool is
-    /// reported on stderr and ignored.
-    fn from_config(config: &crate::semantic::config::McpConfig, auto_update: bool) -> Self {
+    /// an error: ignored, the tool the user asked for was not listed, and the only
+    /// word was a stderr line no MCP client shows.
+    fn from_config(config: &crate::semantic::config::McpConfig, auto_update: bool) -> Result<Self> {
         let tools = tool_list();
         for name in &config.extra_tools {
             if !tools.iter().any(|t| t["name"] == name.as_str()) {
-                eprintln!(
-                    "[warn] ~/.reflex/config.toml: '[mcp].extra_tools' names no tool '{}' — ignored",
-                    name
+                anyhow::bail!(
+                    "~/.reflex/config.toml is not valid: [mcp] extra_tools names no tool \
+                     \"{name}\"{}; the tools it can list are {}",
+                    crate::suggest::did_you_mean(name, HIDDEN_TOOLS),
+                    HIDDEN_TOOLS.join(", ")
                 );
             }
         }
-        Self {
+        Ok(Self {
             structural: config.enable_structural_tools,
             extra: config.extra_tools.clone(),
             auto_update,
             hidden_params: hidden_params_enabled(),
             at_tests: at_tests_enabled(),
-        }
+        })
     }
 
     /// Whether `tools/list` shows the tool `name`.
@@ -856,6 +819,8 @@ struct ToolSpec {
     valid: Vec<String>,
     /// Keys the schema lists under `required`.
     required: Vec<String>,
+    /// String keys whose schema lists the allowed values (`enum`), with them.
+    enums: Vec<(String, Vec<String>)>,
 }
 
 /// All tool specs, built once from every tool (listed or not) and the removed
@@ -895,7 +860,30 @@ fn tool_specs() -> &'static std::collections::HashMap<String, ToolSpec> {
                     valid.push(key);
                 }
             }
-            map.insert(name.to_string(), ToolSpec { valid, required });
+            let enums = tool["inputSchema"]["properties"]
+                .as_object()
+                .map(|props| {
+                    props
+                        .iter()
+                        .filter_map(|(key, prop)| {
+                            let allowed = prop["enum"].as_array()?;
+                            let allowed = allowed
+                                .iter()
+                                .filter_map(|v| v.as_str().map(str::to_string))
+                                .collect();
+                            Some((key.clone(), allowed))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            map.insert(
+                name.to_string(),
+                ToolSpec {
+                    valid,
+                    required,
+                    enums,
+                },
+            );
         }
         map
     })
@@ -906,29 +894,14 @@ fn tool_spec(name: &str) -> Option<&'static ToolSpec> {
     tool_specs().get(name)
 }
 
-/// Classic two-row Levenshtein edit distance (ASCII keys, so bytes suffice).
-fn levenshtein(a: &str, b: &str) -> usize {
-    let a = a.as_bytes();
-    let b = b.as_bytes();
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    let mut cur = vec![0usize; b.len() + 1];
-    for (i, &ca) in a.iter().enumerate() {
-        cur[0] = i + 1;
-        for (j, &cb) in b.iter().enumerate() {
-            let cost = usize::from(ca != cb);
-            cur[j + 1] = (prev[j + 1] + 1).min(cur[j] + 1).min(prev[j] + cost);
-        }
-        std::mem::swap(&mut prev, &mut cur);
-    }
-    prev[b.len()]
-}
+use crate::suggest::levenshtein;
 
 /// Closest valid key to `key`, if any is close enough to be a likely typo.
 ///
 /// Known aliases count too: `max_resultz` is near the alias `max_results`,
 /// so the suggestion is that alias's canonical key, `limit`.
 fn nearest_key<'a>(key: &str, valid: &'a [String]) -> Option<&'a str> {
-    let threshold = 2.max(key.len() / 3);
+    let threshold = crate::suggest::threshold(key);
     let direct = valid.iter().map(|v| (levenshtein(key, v), v.as_str()));
     let via_alias = ARG_ALIASES.iter().filter_map(|(alias, canonical)| {
         valid
@@ -1124,6 +1097,46 @@ fn normalize_arguments(tool: &str, spec: &ToolSpec, args: Value) -> Result<(Valu
         return Err(unknown_language(name));
     }
 
+    // Pass 6: values the schema lists. `mode: "cnt"` ran the default list mode
+    // with no word; a value that differs only in case is taken.
+    for (key, allowed) in &spec.enums {
+        let Some(value) = obj.get_mut(key) else {
+            continue;
+        };
+        let Some(given) = value.as_str() else {
+            continue;
+        };
+        if allowed.iter().any(|a| a == given) {
+            continue;
+        }
+        let lower = given.to_ascii_lowercase();
+        if allowed.contains(&lower) {
+            *value = Value::String(lower);
+            continue;
+        }
+        let hint = crate::suggest::did_you_mean(&lower, allowed.iter().map(String::as_str));
+        return Err(invalid_params(format!(
+            "{tool}: {key} must be one of {} (got \"{given}\"){hint}",
+            allowed.join(", ")
+        )));
+    }
+
+    // Pass 7: a symbol `kind` (a `kind` with no listed values). Any text parsed
+    // as a kind that matches nothing, so `kind: "functoin"` answered a confident
+    // zero; the CLI already refused it. An empty `kind` is no filter.
+    let symbol_kind =
+        spec.valid.iter().any(|k| k == "kind") && !spec.enums.iter().any(|(k, _)| k == "kind");
+    if symbol_kind && let Some(name) = obj.get("kind").and_then(Value::as_str) {
+        if name.trim().is_empty() {
+            obj.remove("kind");
+        } else if SymbolKind::from_name(name).is_none() {
+            return Err(invalid_params(format!(
+                "Unknown symbol kind \"{name}\" for {tool}. Supported: {}",
+                SymbolKind::supported_names_help()
+            )));
+        }
+    }
+
     Ok((Value::Object(obj), warnings))
 }
 
@@ -1314,7 +1327,7 @@ fn hidden_params_enabled() -> bool {
     }
 }
 
-/// [`AT_TESTS`] and [`WALK_TEXT`] are listed. Default ON; `REFLEX_MCP_AT_TESTS=0`
+/// [`AT_TESTS`] and the walk routes are listed. Default ON; `REFLEX_MCP_AT_TESTS=0`
 /// (`false`/`off`/`no`) hides them, for the benchmark's baseline arm (`Beager_noat`).
 fn at_tests_enabled() -> bool {
     match std::env::var("REFLEX_MCP_AT_TESTS") {
@@ -1673,8 +1686,14 @@ const WALK_RENDERED: [&str; 16] = [
 ];
 
 /// The guard rule of the MCP walk reply: the line `rfx refs X --at … --tests` prints
-/// after the walk, with the MCP call in place of the CLI one.
-const MCP_WALK_NOTE: &str = "A guard is the condition a call runs under: a test runs the function only if it makes every guard on its way true; the function runs even if it returns at once. To keep those, list the tests that set what a guard reads: find_references NAME with tests:true";
+/// after the walk ([`crate::routing::WALK_NOTE`]), with the MCP call in place of the
+/// CLI one.
+fn mcp_walk_note() -> String {
+    format!(
+        "{}find_references NAME with tests:true",
+        crate::routing::WALK_NOTE
+    )
+}
 
 /// A `tests` walk (`find_references` with `at` and `tests`) goes to MCP clients as the
 /// CLI's walk text in `walk`, beside the freshness fields and `test_count`; the walk's
@@ -1694,7 +1713,7 @@ fn walk_reply(mut data: Value) -> Value {
             o.remove(key);
         }
         if tests {
-            o.insert("note".into(), json!(MCP_WALK_NOTE));
+            o.insert("note".into(), json!(mcp_walk_note()));
         }
         o.insert("walk".into(), json!(text));
     }
@@ -1780,10 +1799,18 @@ fn graph_warnings(handler: &str, arguments: &Value, root: &Path) -> Vec<String> 
         "find_hotspots" | "find_circular" | "find_unused" | "find_islands" | "analyze_summary" => {
             deps.low_resolution_warnings().unwrap_or_default()
         }
-        "get_dependencies" | "get_dependents" | "get_transitive_deps" => arguments["path"]
-            .as_str()
-            .and_then(|path| deps.graph_warnings_for(path).ok())
-            .unwrap_or_default(),
+        "get_dependencies" | "get_dependents" | "get_transitive_deps" => {
+            let Some(given) = arguments["path"].as_str() else {
+                return Vec::new();
+            };
+            let Ok(Some(file)) = deps.find_named_file(root, given) else {
+                return Vec::new();
+            };
+            file.note(given)
+                .into_iter()
+                .chain(deps.graph_warnings_for(&file.path).unwrap_or_default())
+                .collect()
+        }
         _ => Vec::new(),
     }
 }
@@ -2379,10 +2406,11 @@ fn dispatch_tool(
             let cache = CacheManager::new(root);
             let deps_index = DependencyIndex::new(cache);
 
-            // Fuzzy path matching
+            // A suffix match is named in `graph_warnings`.
             let file_id = deps_index
-                .get_file_id_by_path(&path)?
-                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?;
+                .find_named_file(root, &path)?
+                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?
+                .id;
 
             let dependencies = deps_index.get_dependencies_info(file_id)?;
 
@@ -2397,10 +2425,11 @@ fn dispatch_tool(
             let cache = CacheManager::new(root);
             let deps_index = DependencyIndex::new(cache);
 
-            // Fuzzy path matching
+            // A suffix match is named in `graph_warnings`.
             let file_id = deps_index
-                .get_file_id_by_path(&path)?
-                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?;
+                .find_named_file(root, &path)?
+                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?
+                .id;
 
             let dependents = deps_index.get_dependents(file_id)?;
             let paths = deps_index.get_file_paths(&dependents)?;
@@ -2424,10 +2453,11 @@ fn dispatch_tool(
             let cache = CacheManager::new(root);
             let deps_index = DependencyIndex::new(cache);
 
-            // Fuzzy path matching
+            // A suffix match is named in `graph_warnings`.
             let file_id = deps_index
-                .get_file_id_by_path(&path)?
-                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?;
+                .find_named_file(root, &path)?
+                .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", path))?
+                .id;
 
             let transitive = deps_index.get_transitive_deps_ordered(file_id, depth)?;
 
@@ -3577,7 +3607,9 @@ fn handle_notification(method: &str, _params: Option<Value>) {
 pub fn run_mcp_server(no_update: bool) -> Result<()> {
     let stdin = io::stdin();
     let stdout = io::stdout();
-    let listing = ToolListing::from_config(&load_mcp_config(), !no_update);
+    // A bad `[mcp]` setting stops the server before the handshake, with the
+    // reason on stderr (the MCP client's log).
+    let listing = ToolListing::from_config(&load_mcp_config()?, !no_update)?;
     run_mcp_server_io_impl(
         stdin.lock(),
         stdout.lock(),
@@ -3590,7 +3622,7 @@ pub fn run_mcp_server(no_update: bool) -> Result<()> {
 /// Run the MCP server reading JSON-RPC messages from `reader` and writing
 /// responses to `writer`. Exposed at crate-level for integration tests.
 pub fn run_mcp_server_io<R: BufRead, W: Write>(reader: R, writer: W) -> Result<()> {
-    let listing = ToolListing::from_config(&load_mcp_config(), false);
+    let listing = ToolListing::from_config(&load_mcp_config()?, false)?;
     run_mcp_server_io_impl(reader, writer, listing, Path::new("."), None)
 }
 
@@ -3779,7 +3811,7 @@ mod tests {
     // "no Claude-Code-isms" policy after field data showed 14 of 16 sessions
     // opened with a wrong argument name because deferred schemas were never
     // loaded. The text must now carry the ToolSearch hint (the call shapes left on
-    // 2026-10-31: see MCP_INSTRUCTIONS).
+    // 2026-10-31: see `instructions`).
     #[test]
     fn test_initialize_includes_instructions() {
         let req = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#;
@@ -3814,62 +3846,47 @@ mod tests {
         assert_eq!(resp["result"]["serverInfo"]["name"], "reflex");
     }
 
-    /// The sentences that measurements tied to adoption and cost (CLAUDE.md, "MCP
-    /// efficiency"): each one is here because removing it was tried or measured.
+    /// The listing of a server with no `[mcp]` settings and no knobs.
+    fn default_listing() -> ToolListing {
+        ToolListing {
+            structural: true,
+            extra: Vec::new(),
+            auto_update: true,
+            hidden_params: true,
+            at_tests: true,
+        }
+    }
+
+    /// The instructions of a default server, before the tool prefix.
+    fn default_instructions() -> String {
+        instructions_for(&default_listing())
+    }
+
+    /// Claims that were false or names that are gone. The routing sentences
+    /// themselves, with what each was measured to change, are the rows of
+    /// `crate::routing::RULES`; that module's tests hold the files to them.
     #[test]
     fn test_instructions_keep_the_routing_rules() {
+        let text = default_instructions();
         assert!(
-            !MCP_INSTRUCTIONS.contains("do NOT call ToolSearch"),
+            !text.contains("do NOT call ToolSearch"),
             "the false 'pre-loaded' claim must never come back"
         );
         assert!(
-            !MCP_INSTRUCTIONS.contains("pre-loaded"),
+            !text.contains("pre-loaded"),
             "the false 'pre-loaded' claim must never come back"
         );
-        assert!(MCP_INSTRUCTIONS.contains("search_code regex:true"));
-        assert!(
-            !MCP_INSTRUCTIONS.contains("search_regex"),
-            "search_regex is not listed"
-        );
-        assert!(MCP_INSTRUCTIONS.contains("not natural language"));
-        for needle in [
-            // Without it agents returned 1.3–1.9K-char previews per lookup.
-            "To list where something occurs, use list_locations",
-            // Code-only questions: Reflex wins only with this routing (0.64–0.69× cost).
-            "use find_references; it drops those lines exactly, so do not re-check",
-            // Adoption: other fallback wordings took it from 8/12 to 4/12 or 2/72.
-            "If a Reflex tool fails, retry it once; only fall back to Grep/Glob after the retry also fails.",
-        ] {
-            assert!(MCP_INSTRUCTIONS.contains(needle), "lost: {needle}");
-        }
-        // The CLI route's --at / --tests lines (routing.md), for MCP agents.
-        assert!(MCP_INSTRUCTIONS.contains(WALK_TEXT));
-        let routing = include_str!("../plugins/reflex/hooks/routing.md");
-        for needle in [
-            "Callers of a function",
-            "or what breaks if it changes:",
-            "(its definition) lists only its uses.",
-            "walks its callers up to the tests in one call.",
-            "A test runs X only if it makes each guard on the way true; X runs even if it returns at once.",
-            "List the tests that set what a guard reads",
-            "Past 50 tests, check each test's input against the guards before you list it.",
-        ] {
-            assert!(routing.contains(needle), "routing.md lost: {needle}");
-        }
-        for needle in [
-            "Callers of a function X, or what breaks if it changes:",
-            "lists only its uses.",
-            "up to the tests in one call.",
-            "A test runs X only if it makes each guard on the way true; X runs even if it returns at once.",
-            "List the tests that set what a guard reads",
-            "Past 50 tests, check each test's input against the guards before you list it.",
-        ] {
-            assert!(WALK_TEXT.contains(needle), "WALK_TEXT lost: {needle}");
+        assert!(text.contains("search_code regex:true"));
+        assert!(!text.contains("search_regex"), "search_regex is not listed");
+        for rule in crate::routing::RULES {
+            if let Some(said) = rule.mcp.text() {
+                assert!(text.contains(said), "{}: {said}", rule.name);
+            }
         }
     }
 
     /// The instructions no longer name the canonical arguments: the server rewrites
-    /// the habitual wrong ones instead (see `MCP_INSTRUCTIONS`).
+    /// the habitual wrong ones instead (see `instructions`).
     #[test]
     fn test_wrong_argument_names_are_aliases() {
         for (wrong, right) in [
@@ -3892,8 +3909,9 @@ mod tests {
     fn test_coverage_text_matches_ripgrep_defaults() {
         // The coverage rule is stated once, in the instructions (2026-09-30); no tool
         // description may contradict it.
-        assert!(MCP_INSTRUCTIONS.contains("dot-director"));
-        let mut texts: Vec<String> = vec![MCP_INSTRUCTIONS.to_string()];
+        let instructions = default_instructions();
+        assert!(instructions.contains("dot-director"));
+        let mut texts: Vec<String> = vec![instructions];
         for t in &tool_list() {
             texts.push(t["description"].as_str().unwrap().to_string());
         }
@@ -3914,17 +3932,18 @@ mod tests {
 
     #[test]
     fn test_instructions_size_budget() {
+        let text = default_instructions();
         assert!(
             // 1900 (was 2400): the call shapes and argument rules left on 2026-10-31;
-            // 2400 again for WALK_TEXT on 2026-12-06.
+            // 2400 again for the walk routes on 2026-12-06.
             // Claude Code puts the instructions in the prompt of every API call.
-            MCP_INSTRUCTIONS.len() <= INSTRUCTIONS_BUDGET,
+            text.len() <= INSTRUCTIONS_BUDGET,
             "every API call carries the instructions; keep them under {INSTRUCTIONS_BUDGET} bytes (got {})",
-            MCP_INSTRUCTIONS.len()
+            text.len()
         );
     }
 
-    // 2400 (was 1900): WALK_TEXT, 2026-12-06 (`find_references` `at` / `tests`).
+    // 2400 (was 1900): the walk routes, 2026-12-06 (`find_references` `at` / `tests`).
     const INSTRUCTIONS_BUDGET: usize = 2400;
 
     // ---- 1.7.0 argument validation -------------------------------------------
@@ -4260,12 +4279,27 @@ mod tests {
 
         let config = crate::semantic::config::McpConfig {
             enable_structural_tools: false,
-            extra_tools: vec!["gather_context".into(), "no_such_tool".into()],
+            extra_tools: vec!["gather_context".into()],
         };
-        let names = listed_names(&ToolListing::from_config(&config, true));
+        let names = listed_names(&ToolListing::from_config(&config, true).unwrap());
         assert!(names.contains(&"gather_context".to_string()), "{names:?}");
         assert!(!names.contains(&"analyze".to_string()), "{names:?}");
         assert_eq!(names.len(), 5, "{names:?}");
+
+        // A name that is no tool was skipped with a stderr line; the server now
+        // does not start, and says which names it takes.
+        let config = crate::semantic::config::McpConfig {
+            enable_structural_tools: true,
+            extra_tools: vec!["gather_contxt".into()],
+        };
+        let err = ToolListing::from_config(&config, true)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("names no tool \"gather_contxt\" (did you mean \"gather_context\"?)"),
+            "{err}"
+        );
+        assert!(err.contains("search_ast, gather_context"), "{err}");
     }
 
     /// 2026-10-28: the listed search schemas drop `HIDDEN_PARAMS`, the server still
@@ -4336,7 +4370,16 @@ mod tests {
             assert!(props.get(param).is_some(), "{param} not listed: {props}");
         }
         assert!(props.get("exclude").is_none(), "{props}");
-        assert!(instructions(&on).contains(WALK_TEXT.trim()));
+        let with_walk = instructions(&on).into_owned();
+        let walk_rows = || {
+            crate::routing::RULES
+                .iter()
+                .filter(|r| crate::routing::WALK_RULES.contains(&r.name))
+                .map(|r| r.mcp.text().unwrap())
+        };
+        for said in walk_rows() {
+            assert!(with_walk.contains(said), "{said}");
+        }
 
         let off = ToolListing {
             at_tests: false,
@@ -4353,8 +4396,13 @@ mod tests {
             text.contains("so do not re-check. Use search_code for context"),
             "{text}"
         );
-        // The baseline arm's text is today's text before 2026-12-06, byte for byte.
-        assert_eq!(text, MCP_INSTRUCTIONS.replace(WALK_TEXT, ""));
+        // The baseline arm's text is the default text without the walk sentences,
+        // byte for byte (the text before 2026-12-06).
+        let mut expected = with_walk.clone();
+        for said in walk_rows() {
+            expected = expected.replacen(&format!(" {said}"), "", 1);
+        }
+        assert_eq!(text, expected);
 
         // Both knobs off: every hidden parameter listed, at/tests still hidden.
         let both = ToolListing {
@@ -4372,13 +4420,11 @@ mod tests {
     /// A plugin's server has another tool prefix; the ToolSearch line follows it.
     #[test]
     fn test_tool_prefix_renames_the_tool_search_line() {
-        let base = || std::borrow::Cow::Borrowed(MCP_INSTRUCTIONS);
-        assert_eq!(with_tool_prefix(base(), None), MCP_INSTRUCTIONS);
-        assert_eq!(with_tool_prefix(base(), Some("  ")), MCP_INSTRUCTIONS);
-        assert_eq!(
-            with_tool_prefix(base(), Some(DEFAULT_TOOL_PREFIX)),
-            MCP_INSTRUCTIONS
-        );
+        let plain = default_instructions();
+        let base = || std::borrow::Cow::Owned(plain.clone());
+        assert_eq!(with_tool_prefix(base(), None), plain);
+        assert_eq!(with_tool_prefix(base(), Some("  ")), plain);
+        assert_eq!(with_tool_prefix(base(), Some(DEFAULT_TOOL_PREFIX)), plain);
         let text = with_tool_prefix(base(), Some("mcp__plugin_reflex-mcp_reflex__"));
         assert!(text.contains(
             "ToolSearch(\"select:mcp__plugin_reflex-mcp_reflex__search_code,mcp__plugin_reflex-mcp_reflex__find_references\")"
@@ -4389,15 +4435,14 @@ mod tests {
     /// The freshness paragraph names the index tools only when they are listed.
     #[test]
     fn test_instructions_follow_the_listing() {
-        assert!(MCP_INSTRUCTIONS.contains(FRESHNESS_TEXT));
-        let default = ToolListing {
-            structural: true,
-            extra: Vec::new(),
-            auto_update: true,
-            hidden_params: true,
-            at_tests: true,
-        };
+        let default = default_listing();
         let text = instructions(&default);
+        let auto = crate::routing::RULES
+            .iter()
+            .find(|r| r.name == "freshness")
+            .and_then(|r| r.mcp.text())
+            .unwrap();
+        assert!(text.contains(auto), "{text}");
         assert!(!text.contains("index_project"), "{text}");
         assert!(!text.contains("check_index_status"), "{text}");
 

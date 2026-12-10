@@ -29,6 +29,8 @@ Reflex uses **trigram-based indexing** to enable instant full-text search across
 | **Background Symbol Indexer** | `rfx index-symbols-internal`, spawned by `rfx index`; parses every file with a grammar and fills the symbol cache |
 | **Symbol Cache** | zstd-compressed symbol blobs in `meta.db` (`src/symbol_cache.rs`); symbol queries read it first |
 | **Language parity table** | `src/parity.rs`: what each language supports (symbols, imports, `find_references`, each construct the tests walk reads); tests hold it to the code and the docs |
+| **Routing rules** | `src/routing.rs`: the text that sends an agent to Reflex, one row per rule with its MCP, `routing.md` and `SKILL.md` wording; the MCP instructions are built from it, tests hold the two files to it |
+| **Stored paths** | `src/index_path.rs`: the only place a path becomes text. `IndexPath` (relative to the root, `/` on every OS) for stores and lookups; `rel_slash` / `slash` / `slash_text` for other path text |
 | **CLI / API Layer** | Single binary for human and programmatic use (CLI and optional HTTP/MCP) |
 | **Incremental updates** | `rfx index` and `Indexer::update_paths` publish a delta over the base instead of rebuilding (`src/snapshot.rs`, `src/indexer.rs`) |
 | **Auto-update** | Every command that reads the index updates a stale one first (`src/auto_update.rs`); `--no-update` opts out |
@@ -191,14 +193,21 @@ on code-only questions, MCP 0.95×).
 Versions live only in each `plugin.json`; `release.toml` bumps them and
 `tests/plugin_manifest.rs` checks them. `rfx refs` / `rfx locations` run the MCP tools
 (`mcp::call_tool_data`), so their `--json` is the MCP answer (`tests/cli_tools.rs`).
-When the routing sentences of `MCP_INSTRUCTIONS`
-change, change `plugins/reflex/skills/reflex/SKILL.md` and `hooks/routing.md` too.
+The routing sentences live in one table, `src/routing.rs` (`RULES`): one row per
+rule, one cell each for the MCP instructions, `hooks/routing.md` and
+`skills/reflex/SKILL.md`, plus `why` (what the wording was measured to change). The
+MCP instructions are built from it; tests fail when `routing.md` says what no row
+says, or when either file loses a row's text. Change a routing sentence in the table
+first.
 
 The required argument is always `pattern` (never `query`, `symbol`, `text`); the result cap is `limit`
 (never `max_results`); the path filter is `file` (substring) or `glob` (array), never `path`. The
 server accepts those wrong names as aliases and returns a `warnings` field; unknown keys are rejected with a
 did-you-mean error, an unknown `lang` is rejected (it used to search every language), and numeric strings
-like `"40"` are coerced.
+like `"40"` are coerced. A value outside a schema's `enum` (`mode: "cnt"`) and an unknown symbol
+`kind` are rejected with the valid values (they ran list mode, and answered a confident zero); case is
+ignored. An invalid `glob` / `exclude` pattern is an error (it was skipped: an invalid exclude excluded
+nothing). Policy: "No silent widening" in `.context/TODO.md`.
 
 ### Matching semantics
 
@@ -276,11 +285,12 @@ every listed schema on every turn, so `tools/list` is kept small (~6.2 KB, guard
 `tests/mcp_tool_surface.rs`, cap 7,000 bytes). The search schemas leave out `HIDDEN_PARAMS` (`exclude`,
 `force`, `dependencies`, `preview_length`, `expand`, `exact`: no agent passed them in
 5,914 calls); the server still accepts them; the shared matching / coverage / freshness rules live in
-`MCP_INSTRUCTIONS`, said once. `find_references` lists `at` and `tests` (since
+the instructions (`src/routing.rs`), said once. `find_references` lists `at` and `tests` (since
 2026-12-06), and the instructions carry routing.md's two `--at` / `--tests` lines in MCP
-words (`WALK_TEXT`); `REFLEX_MCP_AT_TESTS=0` hides both (benchmark arm `Beager_noat`). Four more tools (`HIDDEN_TOOLS`) are callable by name but
+words (`routing::WALK_RULES`); `REFLEX_MCP_AT_TESTS=0` hides both (benchmark arm `Beager_noat`). Four more tools (`HIDDEN_TOOLS`) are callable by name but
 listed only on request: `[mcp] extra_tools = ["search_ast", ...]` in
-`~/.reflex/config.toml`. `rfx mcp --no-update` lists `index_project` and
+`~/.reflex/config.toml` (a name that is no tool, an unknown `[mcp]` key or a wrong type stops
+`rfx mcp` with the reason). `rfx mcp --no-update` lists `index_project` and
 `check_index_status` (the only way to refresh the index then). The freshness paragraph of
 the instructions follows the listing (`instructions()`).
 
@@ -368,7 +378,9 @@ Library readers: `PaginationInfo::exact_total()` (the total or `None`) and
 | `target/` | any `target/` directory and everything under it |
 | `src/*.rs` | directly in `src/`; `*` never crosses `/` |
 
-`./` and a leading `/` are dropped.
+`./` and a leading `/` are dropped. An invalid pattern is an error. A zero result whose globs match no
+indexed path (or whose excludes leave out every one) carries a `hint` with the anchoring rule
+(`excluded_reason: "no_path_matches"`).
 
 ### Latency diagnostics
 
@@ -666,6 +678,11 @@ rfx analyze --hotspots          # Find most-imported files
 rfx analyze --unused            # Find orphaned files
 ```
 
+A path for `rfx deps` / `get_dependencies` is relative to the root or absolute under it
+(`DependencyIndex::find_named_file`); a path outside the root is an error. The end of a
+path is enough when one file ends with it (`mcp.rs` → `src/mcp.rs`); the CLI prints a
+note and MCP adds a warning naming the file.
+
 ### Use Cases
 
 Designed for **codebase structure analysis**:
@@ -699,6 +716,34 @@ Designed for **codebase structure analysis**:
 ### Test
     cargo test
     scripts/windows-check.sh   # Windows clippy from Linux/macOS (lefthook pre-push; skips without mingw)
+    scripts/agent-check.sh     # what the agent hook runs (reads hook JSON on stdin; `echo '{}' |`)
+    scripts/wait-for.sh 30m -- grep -q '^done' run.log   # a wait with a deadline (exit 124 at it)
+
+**Checks inside the agent's loop.** `.claude/settings.json` runs `scripts/agent-check.sh`
+as a `Stop` and `SubagentStop` hook. When an agent ends its turn with uncommitted
+changes (outside `.context/`, `.claude/`, `benches/efficacy/`) not yet checked, it runs
+`cargo clippy --all-targets -- -D warnings`, `cargo test --lib`, and `cargo test --test X`
+for each changed `tests/X.rs`; a failure is sent back to the agent (exit 2), which keeps
+working. Each set of changes is checked once (fingerprint in the worktree's git
+directory), so after a reported failure the agent may stop if it changes nothing more.
+About 5 s for clippy and 35 s to rebuild the lib tests after a lib edit; the full
+suite (~4 min) stays in CI. `REFLEX_AGENT_CHECK=0` turns it off for a session.
+lefthook's pre-push also runs the clippy step.
+
+**Waits with a deadline.** `scripts/wait-guard.py`, a `PreToolUse` hook on `Bash` and
+`Monitor`, refuses (exit 2, the fix in the message):
+- a background poll loop (`while`/`until … do … sleep`, `run_in_background` or detached
+  with `&`) with no deadline (`timeout` / `gtimeout` / `wait-for.sh … sh -c` around it,
+  or `$SECONDS` in it). A foreground command has the Bash tool's timeout.
+- a `pgrep -f` / `pkill -f` / `ps … | grep` pattern that matches the command's own text:
+  Claude Code runs a command as `zsh -c '… eval <command>'`, so `pgrep -f X` always
+  finds that shell and `pkill -f X` kills it. `[s]ession_bench` does not match itself;
+  a later `| grep -v pgrep` drops the shell's line.
+
+Wait with `scripts/wait-for.sh DEADLINE [--every N] -- CMD…` (or `--pid PID`, or
+`--gone PATTERN`, which leaves out its own shell): exit 0 when the condition holds, 124
+at the deadline. A background task needs no wait: Claude Code reports when it exits.
+`REFLEX_WAIT_GUARD=0` turns the guard off. Tests: `tests/agent_hooks.rs`.
 
 ### Refresh Index
     rfx index
@@ -735,10 +780,12 @@ Full-text queries never touch tree-sitter. New symbol kinds go into the language
 ## Design Notes
 - **Trigram Algorithm**: Extracts 3-character substrings; builds inverted index for O(1) lookups
 - **Symbol detection**: symbol cache first, tree-sitter on cache misses among trigram candidates (see above)
+- **Paths as text**: only through `src/index_path.rs`. `clippy.toml` refuses `Path::to_string_lossy` / `Path::to_str` elsewhere (escape: `#[expect(clippy::disallowed_methods, reason = "...")]`), and a test refuses `replace('\\', "/")` and `MAIN_SEPARATOR` outside the module. A path spelled the OS's way (`src\util.rs`) misses every index lookup without an error
+- **The working directory is the CLI's input**: `clippy.toml` refuses `std::env::current_dir` / `set_current_dir`; the CLI reads it through `cli::command_root()` and moves to the enclosing index root once, in `execute`. Library code takes the root as a parameter. A path argument a user types on a command that answers from the enclosing index is listed in `cli::PATH_ARGS` (read from where `rfx` ran, from the root, or not a path); a test holds the table to clap's arguments and `tests/cli_tools.rs` runs each "from here" row in a subdirectory (`--at` and `context --path` were read from the root)
 - **Change detection by stat, then content**: files whose (size, mtime) match their row are not read; the rest are hashed (`blake3`). A change publishes a delta (see Incremental updates); a schema or extraction-code change forces one full rebuild
 - **Memory-mapped I/O**: Zero-copy access to the stores the manifest names
 - **Regex support**: Extracts guaranteed trigrams from patterns; falls back to full scan if needed
-- **Deterministic**: Same query always returns same results (sorted by file:line)
+- **Deterministic**: the same query prints the same bytes. `tests/stable_output.rs` runs every read command and MCP tool in three processes and over a second build of the same tree (a new command needs a case there, or a reason in `NOT_RUN`); a JSON answer carries no run time unless asked (`--timing`). `clippy::iter_over_hash_type` (`[lints.clippy]` in Cargo.toml) refuses a `for` loop over a `HashMap` / `HashSet`: use a `BTreeMap` or sort, or say why the order reaches no answer in `#[expect(clippy::iter_over_hash_type, reason = "...")]`. Search results are sorted by file:line; graph lists follow walk order (the file system's directory order, so another machine can list them in another order; see TODO.md)
 - **Respects .gitignore**: Uses the `ignore` crate to skip gitignored files (untracked, non-ignored files are indexed)
 - **Programmatic output**: File-grouped results with spans and previews:
   ```json
@@ -804,6 +851,13 @@ Located in the workspace's `.reflex/` directory.
 **Sections**:
 - `[index]`: Languages, the plain-text tier, coverage mode, hidden files, file size limits, symlink handling, include/exclude patterns
 - `[performance]`: Thread counts for querying, indexing and the background symbol pass
+- `[pulse]`: Pulse docs-site settings (`src/pulse/config.rs`)
+
+**Read strictly** (`src/project_config.rs`): an unknown section or key, a wrong type, an
+unknown language or `mode`, or an invalid pattern stops `rfx index` with the key, the
+value and a did-you-mean; a search over an older index answers `stale` with the reason
+in `warnings`. `[search]`, `[semantic]` and `[performance] compression_level`, which
+templates before 2.0 wrote, are accepted and do nothing.
 
 **Example**:
 ```toml

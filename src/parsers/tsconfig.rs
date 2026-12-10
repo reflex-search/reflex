@@ -18,7 +18,7 @@
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Path alias mapping from tsconfig.json
@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 pub struct PathAliasMap {
     /// Map of alias pattern to target paths
     /// Example: "@packages/*" => ["../../packages/*"]
-    pub aliases: HashMap<String, Vec<String>>,
+    pub aliases: BTreeMap<String, Vec<String>>,
     /// Base URL for resolving relative paths
     pub base_url: Option<String>,
     /// Directory containing the tsconfig.json file
@@ -38,7 +38,7 @@ pub struct PathAliasMap {
 struct CompilerOptions {
     #[serde(rename = "baseUrl")]
     base_url: Option<String>,
-    paths: Option<HashMap<String, Vec<String>>>,
+    paths: Option<BTreeMap<String, Vec<String>>>,
 }
 
 /// TypeScript configuration file structure (subset)
@@ -102,78 +102,57 @@ impl PathAliasMap {
         }
     }
 
+    /// The alias that `import_path` uses, as TypeScript picks it: a pattern equal to
+    /// the import first, else the `…/*` pattern with the longest prefix
+    /// (`@/components/*` over `@/*`). The prefix keeps its `/`: `@/*` does not match
+    /// `@tanstack/query`. Returns the pattern's targets and the text its `*` matched
+    /// (`None` for an exact pattern).
+    pub fn matching_alias<'a>(
+        &'a self,
+        import_path: &'a str,
+    ) -> Option<(&'a [String], Option<&'a str>)> {
+        if let Some(targets) = self.aliases.get(import_path)
+            && !import_path.contains('*')
+        {
+            return Some((targets, None));
+        }
+        self.aliases
+            .iter()
+            .filter_map(|(pattern, targets)| {
+                let prefix = pattern.strip_suffix('*').filter(|p| p.ends_with('/'))?;
+                if prefix.contains('*') {
+                    return None;
+                }
+                let rest = import_path.strip_prefix(prefix)?;
+                Some((prefix.len(), targets.as_slice(), rest))
+            })
+            .max_by_key(|(len, _, _)| *len)
+            .map(|(_, targets, rest)| (targets, Some(rest)))
+    }
+
     /// Resolve an import path using the path alias mappings
     ///
     /// Returns the resolved path if the import matches an alias, None otherwise.
+    /// The alias is [`Self::matching_alias`]; its first target is used (tsconfig
+    /// allows several).
     ///
     /// Example:
     /// - Alias: `@packages/*` => `../../packages/*`
     /// - Import: `@packages/ui/stores/auth`
     /// - Resolves to: `../../packages/ui/stores/auth`
     pub fn resolve_alias(&self, import_path: &str) -> Option<String> {
-        log::debug!(
-            "  resolve_alias: trying to match '{}' against {} aliases",
-            import_path,
-            self.aliases.len()
-        );
-
-        // Try to match against each alias pattern
-        for (alias_pattern, target_paths) in &self.aliases {
-            log::trace!(
-                "    Checking alias pattern: {} => {:?}",
-                alias_pattern,
-                target_paths
-            );
-            // Check if pattern has a wildcard
-            if alias_pattern.ends_with("/*") {
-                let alias_prefix = alias_pattern.trim_end_matches("/*");
-
-                // Check if import starts with the alias prefix
-                if import_path.starts_with(alias_prefix) {
-                    // Extract the suffix after the alias prefix
-                    // Example: "@packages/ui/stores/auth" with alias "@packages"
-                    //          => suffix = "/ui/stores/auth"
-                    let suffix = import_path.strip_prefix(alias_prefix).unwrap_or("");
-
-                    // Use the first target path (tsconfig allows multiple, but we'll use the first)
-                    if let Some(target_pattern) = target_paths.first() {
-                        // Replace wildcard in target with the suffix
-                        let resolved = if target_pattern.ends_with("/*") {
-                            let target_prefix = target_pattern.trim_end_matches("/*");
-                            format!("{}{}", target_prefix, suffix)
-                        } else {
-                            // No wildcard in target - append suffix with proper path joining
-                            // Strip leading '/' from suffix to avoid double slashes
-                            // Example: ".." + "/ui/stores/auth" => "../ui/stores/auth"
-                            let clean_suffix = suffix.trim_start_matches('/');
-                            if clean_suffix.is_empty() {
-                                target_pattern.to_string()
-                            } else {
-                                format!("{}/{}", target_pattern, clean_suffix)
-                            }
-                        };
-
-                        log::trace!(
-                            "Resolved alias {} + {} => {}",
-                            alias_pattern,
-                            import_path,
-                            resolved
-                        );
-                        return Some(resolved);
-                    }
-                }
-            } else {
-                // Exact match (no wildcard)
-                if import_path == alias_pattern
-                    && let Some(target) = target_paths.first()
-                {
-                    log::trace!("Resolved exact alias {} => {}", alias_pattern, target);
-                    return Some(target.clone());
-                }
-            }
-        }
-
-        None
+        let (targets, star) = self.matching_alias(import_path)?;
+        let target = targets.first()?;
+        let resolved = match star {
+            None => target.clone(),
+            Some(star) if target.contains('*') => target.replacen('*', star, 1),
+            // No wildcard in the target: the matched text is joined to it
+            // (`..` + `ui/stores/auth` => `../ui/stores/auth`).
+            Some("") => target.clone(),
+            Some(star) => format!("{}/{}", target.trim_end_matches('/'), star),
+        };
+        log::trace!("Resolved alias {import_path} => {resolved}");
+        Some(resolved)
     }
 
     /// Resolve a path relative to the tsconfig directory and baseUrl
@@ -315,7 +294,7 @@ mod tests {
     fn test_resolve_wildcard_alias() {
         let temp = TempDir::new().unwrap();
         let alias_map = PathAliasMap {
-            aliases: HashMap::from([(
+            aliases: BTreeMap::from([(
                 "@packages/*".to_string(),
                 vec!["../../packages/*".to_string()],
             )]),
@@ -332,7 +311,7 @@ mod tests {
     fn test_resolve_exact_alias() {
         let temp = TempDir::new().unwrap();
         let alias_map = PathAliasMap {
-            aliases: HashMap::from([("~".to_string(), vec!["./src".to_string()])]),
+            aliases: BTreeMap::from([("~".to_string(), vec!["./src".to_string()])]),
             base_url: None,
             config_dir: temp.path().to_path_buf(),
         };
@@ -342,11 +321,49 @@ mod tests {
         assert_eq!(resolved, Some("./src".to_string()));
     }
 
+    /// TypeScript's rule: an exact pattern first, else the longest `…/*` prefix. The
+    /// loop over a HashMap took the first match, so one project resolved
+    /// `@/components/Button` to either file from one build to the next (2026-12-09:
+    /// 5 graphs in 12 builds), and `@/*` claimed `@tanstack/query`.
+    #[test]
+    fn the_longest_alias_prefix_wins() {
+        let map = PathAliasMap {
+            aliases: BTreeMap::from([
+                ("@/*".to_string(), vec!["src/*".to_string()]),
+                (
+                    "@/components/*".to_string(),
+                    vec!["src/ui/components/*".to_string()],
+                ),
+                ("@/config".to_string(), vec!["src/config/index".to_string()]),
+                ("@lib/*".to_string(), vec!["src/lib/*".to_string()]),
+                ("@lib/core/*".to_string(), vec!["src/core/*".to_string()]),
+            ]),
+            base_url: None,
+            config_dir: PathBuf::new(),
+        };
+        let resolve = |s: &str| map.resolve_alias(s);
+        assert_eq!(
+            resolve("@/components/Button").as_deref(),
+            Some("src/ui/components/Button")
+        );
+        assert_eq!(resolve("@/hooks/use").as_deref(), Some("src/hooks/use"));
+        assert_eq!(
+            resolve("@lib/core/index").as_deref(),
+            Some("src/core/index")
+        );
+        assert_eq!(resolve("@lib/x").as_deref(), Some("src/lib/x"));
+        assert_eq!(resolve("@/config").as_deref(), Some("src/config/index"));
+        // The prefix keeps its `/`: a scoped package is no alias.
+        assert_eq!(resolve("@tanstack/query"), None);
+        assert_eq!(resolve("@library/x"), None);
+        assert_eq!(resolve("@"), None);
+    }
+
     #[test]
     fn test_no_match() {
         let temp = TempDir::new().unwrap();
         let alias_map = PathAliasMap {
-            aliases: HashMap::from([(
+            aliases: BTreeMap::from([(
                 "@packages/*".to_string(),
                 vec!["../../packages/*".to_string()],
             )]),
@@ -385,7 +402,7 @@ mod tests {
     fn test_resolve_relative_to_config() {
         let temp = TempDir::new().unwrap();
         let alias_map = PathAliasMap {
-            aliases: HashMap::new(),
+            aliases: BTreeMap::new(),
             base_url: Some("src".to_string()),
             config_dir: temp.path().to_path_buf(),
         };
