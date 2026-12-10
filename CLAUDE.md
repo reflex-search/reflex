@@ -717,6 +717,7 @@ Designed for **codebase structure analysis**:
     cargo test
     scripts/windows-check.sh   # Windows clippy from Linux/macOS (lefthook pre-push; skips without mingw)
     scripts/agent-check.sh     # what the agent hook runs (reads hook JSON on stdin; `echo '{}' |`)
+    scripts/wait-for.sh 30m -- grep -q '^done' run.log   # a wait with a deadline (exit 124 at it)
 
 **Checks inside the agent's loop.** `.claude/settings.json` runs `scripts/agent-check.sh`
 as a `Stop` and `SubagentStop` hook. When an agent ends its turn with uncommitted
@@ -728,6 +729,21 @@ directory), so after a reported failure the agent may stop if it changes nothing
 About 5 s for clippy and 35 s to rebuild the lib tests after a lib edit; the full
 suite (~4 min) stays in CI. `REFLEX_AGENT_CHECK=0` turns it off for a session.
 lefthook's pre-push also runs the clippy step.
+
+**Waits with a deadline.** `scripts/wait-guard.py`, a `PreToolUse` hook on `Bash` and
+`Monitor`, refuses (exit 2, the fix in the message):
+- a background poll loop (`while`/`until … do … sleep`, `run_in_background` or detached
+  with `&`) with no deadline (`timeout` / `gtimeout` / `wait-for.sh … sh -c` around it,
+  or `$SECONDS` in it). A foreground command has the Bash tool's timeout.
+- a `pgrep -f` / `pkill -f` / `ps … | grep` pattern that matches the command's own text:
+  Claude Code runs a command as `zsh -c '… eval <command>'`, so `pgrep -f X` always
+  finds that shell and `pkill -f X` kills it. `[s]ession_bench` does not match itself;
+  a later `| grep -v pgrep` drops the shell's line.
+
+Wait with `scripts/wait-for.sh DEADLINE [--every N] -- CMD…` (or `--pid PID`, or
+`--gone PATTERN`, which leaves out its own shell): exit 0 when the condition holds, 124
+at the deadline. A background task needs no wait: Claude Code reports when it exits.
+`REFLEX_WAIT_GUARD=0` turns the guard off. Tests: `tests/agent_hooks.rs`.
 
 ### Refresh Index
     rfx index
