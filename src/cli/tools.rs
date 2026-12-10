@@ -138,7 +138,7 @@ pub(crate) fn scope_globs(scope: &[String], globs: &[String]) -> Result<Vec<Stri
     if scope.is_empty() {
         return Ok(globs.to_vec());
     }
-    let root = std::env::current_dir()?;
+    let root = super::command_root()?;
     let mut dirs = Vec::new();
     let mut files = Vec::new();
     for raw in scope {
@@ -192,7 +192,7 @@ pub(crate) fn scope_globs(scope: &[String], globs: &[String]) -> Result<Vec<Stri
 
 /// Run one MCP tool for the CLI, with the CLI's automatic update.
 fn call(name: &str, args: Map<String, Value>, no_update: bool) -> Result<Value> {
-    let root = std::env::current_dir()?;
+    let root = super::command_root()?;
     let update = (!no_update).then(crate::auto_update::UpdateOptions::cli);
     crate::mcp::call_tool_data(name, Value::Object(args), &root, update)
 }

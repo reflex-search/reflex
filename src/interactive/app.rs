@@ -162,7 +162,7 @@ pub enum IndexStatusState {
 impl InteractiveApp {
     /// Create a new interactive application
     pub fn new(no_update: bool) -> Result<Self> {
-        let cwd = std::env::current_dir()?;
+        let cwd = crate::cli::command_root()?;
         let cache = CacheManager::new(&cwd);
         let cache2 = CacheManager::new(&cwd); // Create second instance for engine
         let engine = QueryEngine::new(cache2);

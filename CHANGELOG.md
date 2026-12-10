@@ -19,6 +19,13 @@
 
 ### Fixed
 
+- **`rfx context --path` run in a subdirectory reads the path from there.** In
+  `src/`, `rfx context --path cli` failed with "Path 'cli' does not exist in
+  workspace": it was read from the index root, as `rfx refs --at` was before. A path
+  that names nothing from the subdirectory is still read from the root. Every path
+  argument of the commands that answer from the enclosing index is now listed in one
+  table, and tests run each one from a subdirectory. The note those commands print
+  reads "results and globs are relative to it".
 - **An unknown symbol `kind` is refused everywhere.** MCP (`search_code`,
   `find_references`) and `rfx serve` searched for a kind that matches nothing and
   answered a confident zero for `kind: "functoin"`. They now refuse it with the list

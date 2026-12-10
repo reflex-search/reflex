@@ -216,6 +216,15 @@ about 16 hours; `pgrep -f` loops that matched their own shell never ended (2026-
 with a self-matching pattern (pkill among them: it killed its own shell). Read one by
 one, none of the 97 was a correct command.
 
+**The working directory is the CLI's input (2026-12-09).** Library code takes the index
+root as a parameter; `clippy.toml` refuses `std::env::current_dir` / `set_current_dir`
+outside `cli::command_root()` and the one move to the root in `execute`. Every path
+argument of a command that answers from the enclosing index is in `cli::PATH_ARGS`,
+held to clap's arguments by a unit test and run from a subdirectory by
+`tests/cli_tools.rs`. Evidence: `rfx refs --at` (9239357) and `rfx context --path`
+(found 2026-12-09) were read from the root after `execute` moved there; the two other
+fix commits of the mining row (4b73e65, 6c0b17d) were shell scripts.
+
 From the agent edge plan (2026-11-10): **the `reflex` plugin (CLI + skill + SessionStart
 hook) is the primary route for Claude Code** (D2); `reflex-mcp` is for clients without a
 shell. Docs recommend the plugin first. The skill alone does not fire: keep the hook.
@@ -306,6 +315,15 @@ Waits with a deadline (2026-12-09, `scripts/wait-guard.py`, `scripts/wait-for.sh
   the tool for those); no session did it, so the guard does not check it.
 - Any deadline passes, however long. A cap (say 2 h) waits for evidence that agents
   pick deadlines that are too long.
+
+Working directory (2026-12-09, `cli::PATH_ARGS`):
+- `rfx index` run in a subdirectory of an indexed project builds a second index there,
+  and later commands in that subdirectory answer from it: results from that
+  subdirectory only, with no note. Open: should `rfx index` there update the
+  enclosing index (with a note), as the read commands do? Not seen in a session yet.
+- A path-like argument is found by its name and value name (path, file, dir, glob,
+  exclude, scope, root) or a `PathBuf` parser; a path argument named otherwise
+  (`--target`) is not caught.
 
 Routing rules (2026-12-08, `src/routing.rs`):
 - `SKILL.md` is checked one way only: it must hold each `skill` cell, but a sentence
