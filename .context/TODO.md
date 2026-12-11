@@ -61,25 +61,13 @@ Sonnet and Opus; impact met on Haiku and Opus, parity on Sonnet.
   `stop`: 333–369 tests each), monkeypatched functions, untyped helper parameters
   (`_exit_code(cli, …)`). Java: precision through `Evaluator.matches` (27 tests →
   1,000+ listed); overrides of JDK calls (`AbstractMap.entrySet`).
-- [ ] **`find_references` latency: the caller on every use** (2026-12-04, 2.4.0).
-  `latency_budget`, 2.3.1 vs 2.4.0, 12 alternating runs each, load 4–6: all 24 green
-  with `REFLEX_LATENCY_BUDGET=1`; sum of medians 63.55 → 65.01 ms (+2.3 %).
-  `mcp/find_references` 6.16 → 8.23 ms (+33.5 %; ranges 5.77–6.54 vs 7.79–8.67),
-  every other shape within ±7 % with overlapping ranges. Cause, by a probe build that
-  skips `bind::enclosing_fns` (8 runs each): 6.63 ms off, 8.63 ms on: a tree-sitter
-  parse of each file that holds a use, one after another.
-  **Fixed in part (branch `perf/caller-parse`):** files parsed in parallel
-  (`bind::by_file_parallel`, rayon's global pool; not Java, Kotlin, C#, PHP: their
-  parsed files live in per-thread caches, `Spec::keeps_files_per_thread`), and Rust
-  callers from `parse_items` (expression macros left closed: up to 8 parses fewer per
-  file). tokio, `rfx refs X --json`, 10 alternating runs (2.4.0 → fix): `waker_ref`
-  (14 uses, 7 files) 40 → 25 ms; `block_on` (120, 40) 80 → 31 ms; `poll_read` (101,
-  54) 173 → 41 ms; `spawn` (149, 46) 79 → 36 ms. Same answers on 620 names in 11
-  repositories and 24 tests walks (the walks: 176 s → 178 s, no change).
-  Left: one file is one parse, so the synthetic shape (1 use in 1 file) is unchanged
-  (`mcp/find_references` 9.46 → 9.34 ms, 8 runs each, load 6–8) and stays about 2 ms
-  over 2.3.1. Next step if needed: keep parsed trees in `rfx mcp` by (path, size,
-  mtime). The in-process harness now names the callers too (8.8 ms; budget 30 ms).
+- [ ] **`find_references` latency: one use in one file** (2.6.0). Naming the caller
+  of every use costs one tree-sitter parse per file that holds a use. Since 2.5.0
+  (PR #73) those files parse in parallel (`bind::by_file_parallel`) and Rust parses once
+  for them: tokio `poll_read` 173 → 41 ms, `block_on` 80 → 31 ms (2026-12-04). Left: one
+  file is one parse, so the synthetic shape `mcp/find_references` stays about 2 ms over
+  2.3.1 (9.34 ms vs 6.16 ms, 2026-12-04, load 6–8; budget 30 ms). Next step if needed:
+  keep parsed trees in `rfx mcp` by (path, size, mtime).
 - [ ] **Arm L (LSP):** agents made 0 LSP calls in every round, nudged or not (L ≈ A).
   Unmeasured: Opus, more than 1 trial.
 - [ ] **Later phases** (AGENT_EDGE_PLAN.md, items still unchecked there): 2.1 code /
