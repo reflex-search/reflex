@@ -149,6 +149,9 @@ path = "src/lib.rs"
 # `#[expect(clippy::iter_over_hash_type, reason = "...")]`.
 [lints.clippy]
 iter_over_hash_type = "warn"
+# In `rfx mcp`, stdout carries the protocol: a stray `println!` breaks the client.
+# Only the CLI front ends print (their modules in src/lib.rs carry an #[expect]).
+print_stdout = "warn"
 
 # Optimized release profile for cargo install users
 [profile.release]

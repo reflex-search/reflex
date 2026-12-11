@@ -13,6 +13,10 @@ pub mod schema;
 pub mod agentic;
 pub mod evaluator;
 pub mod prompt_agentic;
+#[expect(
+    clippy::print_stdout,
+    reason = "`rfx ask --agentic` reports its steps on the terminal"
+)]
 pub mod reporter;
 pub mod schema_agentic;
 pub mod tools;

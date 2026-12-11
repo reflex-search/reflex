@@ -346,7 +346,7 @@ pub(super) fn handle_query(
                         serde_json::to_string(&error_response)?
                     };
                     println!("{}", json_output);
-                    std::process::exit(1);
+                    return Err(super::Reported.into());
                 } else {
                     return Err(e);
                 }
@@ -395,7 +395,7 @@ pub(super) fn handle_query(
                         serde_json::to_string(&error_response)?
                     };
                     println!("{}", json_output);
-                    std::process::exit(1);
+                    return Err(super::Reported.into());
                 } else {
                     return Err(e);
                 }

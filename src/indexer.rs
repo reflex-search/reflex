@@ -1204,6 +1204,10 @@ impl Indexer {
         self.abort_at = Some(point.to_string());
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "simulates a killed process: skipping every Drop is the point"
+    )]
     fn abort_point(&self, point: &str) {
         if self.abort_at.as_deref() == Some(point) {
             // No destructor, no later write: what a killed process leaves.

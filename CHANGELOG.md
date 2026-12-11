@@ -11,6 +11,10 @@
   from a `before` / `after` / `around` block (or a `describe` body) listed 0 tests; only
   a minitest class body was read. It now lists each test of that `describe` or
   `context`, nested groups included.
+- **A bug in one MCP call no longer stops `rfx mcp`.** The server answers requests on
+  one thread, so a panic in any tool ended it, and every later call in the session
+  failed. The panic is now that call's error (`Reflex panicked on this call …`), and
+  the next call is answered.
 
 ## [2.6.0] - 2026-12-11
 

@@ -298,6 +298,7 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
     if at.is_some() && tests {
         print!("{}", walk_text(&data, true));
         // The note goes to stderr: flush first, so a merged capture keeps the order.
+        #[expect(clippy::disallowed_methods, reason = "the CLI prints the walk")]
         std::io::Write::flush(&mut std::io::stdout()).ok();
         eprintln!(
             "{} tests reach it. {}rfx refs NAME --tests",
@@ -307,6 +308,7 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
         return Ok(());
     }
     print!("{}", refs_text(&data, at_hint));
+    #[expect(clippy::disallowed_methods, reason = "the CLI prints the references")]
     std::io::Write::flush(&mut std::io::stdout()).ok();
     if at.is_some() {
         let n = |k: &str| data[k].as_array().map_or(0, |a| a.len());

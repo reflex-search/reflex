@@ -6,6 +6,7 @@
 //! `<file>` is relative to the tree. Every edit is reverted (and the revert
 //! applied) before the next run. `RUST_LOG=info` prints the phase lines.
 //! Used by `benches/incremental/perf.sh`.
+#![expect(clippy::print_stdout, reason = "an example prints its measurements")]
 
 use reflex::query::{QueryEngine, QueryFilter};
 use reflex::{CacheManager, IndexConfig, Indexer};

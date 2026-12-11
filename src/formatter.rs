@@ -99,6 +99,10 @@ pub struct OutputFormatter {
 impl OutputFormatter {
     /// Create a new formatter with automatic TTY detection
     pub fn new(plain: bool) -> Self {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the CLI's formatter checks for a terminal"
+        )]
         let is_tty = io::stdout().is_tty();
         let no_color = std::env::var("NO_COLOR").is_ok();
 

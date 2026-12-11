@@ -5,6 +5,20 @@ use anyhow::Result;
 use clap::{CommandFactory, Parser, Subcommand};
 use std::path::PathBuf;
 
+/// An error the command has already printed (`rfx query --json` prints its error as
+/// a JSON object): `main` exits with 1 and prints nothing more. Return it instead of
+/// calling `process::exit`, which skips every `Drop`.
+#[derive(Debug)]
+pub struct Reported;
+
+impl std::fmt::Display for Reported {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the error was already printed")
+    }
+}
+
+impl std::error::Error for Reported {}
+
 mod ask;
 mod deps;
 mod index;
@@ -1547,9 +1561,10 @@ impl Cli {
                     None => {
                         use crossterm::tty::IsTty;
                         if !std::io::stdin().is_tty() {
-                            eprintln!("error: interactive mode requires a terminal (TTY).");
-                            eprintln!("Use 'rfx query <pattern>' for non-interactive search.");
-                            std::process::exit(1);
+                            anyhow::bail!(
+                                "interactive mode requires a terminal (TTY).\n\
+                                 Use 'rfx query <pattern>' for non-interactive search."
+                            );
                         }
                         query::handle_interactive(no_update)
                     }

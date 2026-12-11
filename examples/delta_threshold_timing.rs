@@ -11,6 +11,7 @@
 //!
 //! The `n` files are the first tracked `.go` / `.rs` files in sorted order; every
 //! edit is restored with `git checkout` at the end.
+#![expect(clippy::print_stdout, reason = "an example prints its measurements")]
 
 use reflex::query::{QueryEngine, QueryFilter};
 use reflex::snapshot::read_manifest;
