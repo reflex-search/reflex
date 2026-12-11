@@ -291,13 +291,15 @@ From the grep-parity work (user decisions, 2026-10-27):
 ## 🔭 Open follow-ups
 
 Language parity (2026-12-08, `src/parity.rs`):
-- Walk probes (2026-12-10, `tests/walk_probes.rs`): 47 Yes probes, 30 gap probes. A
-  probe shows one case per column, the plainest spelling; a Yes cell can still miss
-  other spellings. Seen while writing them:
-  - C# hooks: only the xUnit constructor. NUnit `[SetUp]` and MSTest
-    `[TestInitialize]` are not read (no probe; `hook_tests` in `bind/csharp.rs`).
-  - Ruby setup blocks: a test class body only. RSpec `before do … end` is not read by
-    `setup_tests`.
+- Walk probes (2026-12-10, `tests/walk_probes.rs`): 47 Yes probes, 30 gap probes, and
+  3 more spellings of Yes cells (NUnit, MSTest, RSpec, 2026-12-11). A probe shows one
+  case per column, the plainest spelling; a Yes cell can still miss other spellings:
+  - C# hooks: xUnit's `IAsyncLifetime.InitializeAsync` and NUnit's `[SetUpFixture]`
+    class are not read.
+  - RSpec: a use in a lazy `let` / `subject` block serves every test of its group, also
+    the tests that never name it. A `before` in a `shared_examples` block serves the
+    tests around that block, not the tests of the groups that include it.
+  Seen while writing them:
   - Setup code saves only a test a dispatch need would drop (`dispatch_left_out`), so
     Java and Kotlin, whose dispatch is a gap, have no setup-code gap probe.
   - Rust dispatch: in the probe the trait-impl hop already gives the right tests; the

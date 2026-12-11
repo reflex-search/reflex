@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+### Fixed
+
+- **`rfx refs --at … --tests` reads NUnit and MSTest setup hooks.** A function called
+  only from a C# `[SetUp]` / `[TearDown]` (NUnit) or `[TestInitialize]` /
+  `[TestCleanup]` (MSTest) method listed 0 tests; only xUnit's constructor was read. It
+  now lists each test of the hook's class and of its subclasses. A once-per-class hook
+  (`[OneTimeSetUp]`, `[ClassInitialize]`) lists no test, as Java's `@BeforeAll` does.
+- **`rfx refs --at … --tests` reads RSpec `before` blocks.** A function called only
+  from a `before` / `after` / `around` block (or a `describe` body) listed 0 tests; only
+  a minitest class body was read. It now lists each test of that `describe` or
+  `context`, nested groups included.
+
 ## [2.6.0] - 2026-12-11
 
 ### Changed

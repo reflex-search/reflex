@@ -1,7 +1,8 @@
 //! The C# spec: L1 (the member a line is in, xUnit tests), L2 (`--at`: the uses of one
 //! method, constructor or property) from C#'s own name rules, L3 (the tests walk) with
 //! C# guards, calls on a base type or an interface the target implements, and test
-//! class constructors as per-test hooks (`.context/MULTI_LANGUAGE_PLAN.md`, step 6c).
+//! class constructors (xUnit), `[SetUp]` / `[TearDown]` (NUnit) and `[TestInitialize]` /
+//! `[TestCleanup]` (MSTest) as per-test hooks (`.context/MULTI_LANGUAGE_PLAN.md`, step 6c).
 //!
 //! A use is the one the C# compiler would bind:
 //! - `x.M(…)`, `x?.M(…)`: `x`'s type is read from what is written (a local's,
@@ -100,6 +101,20 @@ const TEST_ATTRS: &[&str] = &[
     "TestCase",
     "TestCaseSource",
     "DataTestMethod",
+];
+
+/// Per-test hooks: NUnit and MSTest run them around each test of their class and its
+/// subclasses (xUnit's is the constructor).
+const EACH_HOOKS: &[&str] = &["SetUp", "TearDown", "TestInitialize", "TestCleanup"];
+/// Hooks around all the tests of a class or an assembly: they run for no one test, as
+/// Java's `@BeforeAll`.
+const ALL_HOOKS: &[&str] = &[
+    "OneTimeSetUp",
+    "OneTimeTearDown",
+    "ClassInitialize",
+    "ClassCleanup",
+    "AssemblyInitialize",
+    "AssemblyCleanup",
 ];
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
@@ -3143,8 +3158,9 @@ impl Cx {
         }
     }
 
-    /// The tests a constructor of `cls` runs for: xUnit builds the test class (and so
-    /// its base classes) for each of its tests.
+    /// The tests a constructor or a per-test hook of `cls` runs for: xUnit builds the
+    /// test class (and so its base classes) for each of its tests; NUnit and MSTest run
+    /// a base class's `[SetUp]` / `[TestInitialize]` for a subclass's tests.
     fn hooked_tests(&self, cls: &Cls) -> Rc<Tests> {
         if let Some(t) = self.hooked.borrow().get(&cls.0.key) {
             return t.clone();
@@ -4670,6 +4686,16 @@ impl Spec for CSharpSpec {
                 enclosing_types(m.parent()?).into_iter().next()?
             }
             "class_declaration" | "record_declaration" => m,
+            "method_declaration" => {
+                let attrs = attributes(m, &f.src);
+                if attrs.iter().any(|a| ALL_HOOKS.contains(&a.as_str())) {
+                    return Some(Vec::new());
+                }
+                if !attrs.iter().any(|a| EACH_HOOKS.contains(&a.as_str())) {
+                    return None;
+                }
+                enclosing_types(m.parent()?).into_iter().next()?
+            }
             _ => return None,
         };
         let cls = cx.cls_for(&f, cls_node)?;
@@ -4968,6 +4994,72 @@ public class ATests : Helper\n\
         assert_eq!(CSHARP.hook_tests(dir.path(), "T.Test/Helper.cs", 4), want);
         assert_eq!(CSHARP.hook_tests(dir.path(), "T.Test/ATests.cs", 7), None);
         assert_eq!(CSHARP.hook_tests(dir.path(), "T.Test/Helper.cs", 5), None);
+    }
+
+    #[test]
+    fn nunit_and_mstest_hooks_run_for_each_test_of_their_class() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = "using NUnit.Framework;\n\
+namespace T;\n\
+public class Fixture\n\
+{\n\
+    [SetUp]\n\
+    public void Init() { }\n\
+    [OneTimeSetUp]\n\
+    public void Once() { }\n\
+    public void Helper() { }\n\
+}\n";
+        let t = "using NUnit.Framework;\n\
+namespace T;\n\
+public class ATests : Fixture\n\
+{\n\
+    [TearDown]\n\
+    public void Done() { }\n\
+    [Test]\n\
+    public void One() { }\n\
+    [TestCase(1)]\n\
+    public void Two(int x) { }\n\
+}\n";
+        let ms = "using Microsoft.VisualStudio.TestTools.UnitTesting;\n\
+namespace T;\n\
+[TestClass]\n\
+public class BTests\n\
+{\n\
+    [TestInitialize]\n\
+    public void Init() { }\n\
+    [ClassInitialize]\n\
+    public static void Once(TestContext c) { }\n\
+    [TestMethod]\n\
+    public void Three() { }\n\
+}\n";
+        write(
+            dir.path(),
+            &[
+                ("T.Test/Fixture.cs", base),
+                ("T.Test/ATests.cs", t),
+                ("T.Test/BTests.cs", ms),
+            ],
+        );
+        let a = Some(vec![("One".to_string(), 8), ("Two".to_string(), 10)]);
+        // A base class's `[SetUp]` runs for a subclass's tests.
+        assert_eq!(CSHARP.hook_tests(dir.path(), "T.Test/Fixture.cs", 6), a);
+        assert_eq!(CSHARP.hook_tests(dir.path(), "T.Test/ATests.cs", 6), a);
+        assert_eq!(
+            CSHARP.hook_tests(dir.path(), "T.Test/BTests.cs", 7),
+            Some(vec![("Three".to_string(), 11)])
+        );
+        // Once per class: no one test.
+        assert_eq!(
+            CSHARP.hook_tests(dir.path(), "T.Test/Fixture.cs", 8),
+            Some(vec![])
+        );
+        assert_eq!(
+            CSHARP.hook_tests(dir.path(), "T.Test/BTests.cs", 9),
+            Some(vec![])
+        );
+        // Not a hook.
+        assert_eq!(CSHARP.hook_tests(dir.path(), "T.Test/Fixture.cs", 9), None);
+        assert_eq!(CSHARP.hook_tests(dir.path(), "T.Test/ATests.cs", 8), None);
     }
 
     #[test]

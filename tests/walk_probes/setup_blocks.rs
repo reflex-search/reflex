@@ -107,3 +107,46 @@ pub fn probe(lang: Language) -> Option<Probe> {
         shows,
     })
 }
+
+/// RSpec's `before do … end`, beside a minitest class body.
+pub fn spellings(lang: Language) -> Vec<(&'static str, Probe)> {
+    if lang != Language::Ruby {
+        return Vec::new();
+    }
+    let a = "class A\n\
+             \x20 def self.register\n\
+             \x20   1\n\
+             \x20 end\n\
+             end\n";
+    let spec = "require \"a\"\n\n\
+                RSpec.describe A do\n\
+                \x20 before do\n\
+                \x20   A.register\n\
+                \x20 end\n\n\
+                \x20 it \"does one\" do\n\
+                \x20   expect(1).to eq(1)\n\
+                \x20 end\n\n\
+                \x20 context \"nested\" do\n\
+                \x20   it \"does two\" do\n\
+                \x20     expect(2).to eq(2)\n\
+                \x20   end\n\
+                \x20 end\n\
+                end\n\n\
+                RSpec.describe \"other\" do\n\
+                \x20 it \"does other\" do\n\
+                \x20   expect(3).to eq(3)\n\
+                \x20 end\n\
+                end\n";
+    vec![(
+        "RSpec",
+        Probe {
+            files: vec![
+                ("lib/a.rb", a.to_string()),
+                ("spec/a_spec.rb", spec.to_string()),
+            ],
+            target: "register",
+            at: ("lib/a.rb", "def self.register"),
+            shows,
+        },
+    )]
+}

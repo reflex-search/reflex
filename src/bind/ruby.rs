@@ -20,8 +20,9 @@
 //! every project definition of the name is the target or an override of it and no core
 //! class has the name (`ruby_core.rs`); else `Possible`.
 //!
-//! The tests walk: tests are `def test_*` in minitest files; `setup` and a use in the
-//! class body run for each test of the class. A string in a test file that names the
+//! The tests walk: tests are `def test_*` in minitest files and `it` / `test` blocks;
+//! `setup` and a use in the class body run for each test of the class, a `before` block
+//! or a use in a `describe` body for each test of the `describe`. A string in a test file that names the
 //! method is a use the walk follows (a filter named in a template, `parity::Walk::string_uses`);
 //! `--at` leaves strings out. `X.instance_methods(false).each { |m| send(m) }` calls each
 //! public method of `X`; `X.new` calls `initialize`. A call that is the target's only
@@ -215,6 +216,40 @@ fn class_tests(cls: Node, src: &str) -> Vec<(String, usize)> {
     }
     out.sort_by_key(|t| t.1);
     out
+}
+
+/// [`Spec::setup_tests`] for minitest: a use in a test class's body, outside every
+/// method, runs when the class loads (`Filters.add_filter(Liquid::StandardFilters)`):
+/// for each of its tests.
+fn class_setup_tests(root: &Path, path: &str, line: usize) -> Vec<(String, usize)> {
+    if !is_test_file(path) {
+        return Vec::new();
+    }
+    let Some(f) = Cx::shared(root).file(path) else {
+        return Vec::new();
+    };
+    let Some((start, row)) = f.line_text(line) else {
+        return Vec::new();
+    };
+    let col = row.len() - row.trim_start().len();
+    let Some(mut n) = f
+        .tree
+        .root_node()
+        .descendant_for_byte_range(start + col, start + col)
+    else {
+        return Vec::new();
+    };
+    loop {
+        match n.kind() {
+            "method" | "singleton_method" | "lambda" => return Vec::new(),
+            "class" => return class_tests(n, &f.src),
+            _ => {}
+        }
+        let Some(p) = n.parent() else {
+            return Vec::new();
+        };
+        n = p;
+    }
 }
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
@@ -2859,40 +2894,17 @@ impl Spec for RubySpec {
     fn setup_tests(
         &self,
         root: &Path,
-        _name: &str,
+        name: &str,
         path: &str,
         line: usize,
     ) -> Vec<(String, usize)> {
-        // A use in a test class's body, outside every method, runs when the class
-        // loads (`Filters.add_filter(Liquid::StandardFilters)`): for each of its tests.
-        if !is_test_file(path) {
-            return Vec::new();
+        let class = class_setup_tests(root, path, line);
+        if !class.is_empty() {
+            return class;
         }
-        let Some(f) = Cx::shared(root).file(path) else {
-            return Vec::new();
-        };
-        let Some((start, row)) = f.line_text(line) else {
-            return Vec::new();
-        };
-        let col = row.len() - row.trim_start().len();
-        let Some(mut n) = f
-            .tree
-            .root_node()
-            .descendant_for_byte_range(start + col, start + col)
-        else {
-            return Vec::new();
-        };
-        loop {
-            match n.kind() {
-                "method" | "singleton_method" | "lambda" => return Vec::new(),
-                "class" => return class_tests(n, &f.src),
-                _ => {}
-            }
-            let Some(p) = n.parent() else {
-                return Vec::new();
-            };
-            n = p;
-        }
+        // RSpec and minitest/spec: a `before do … end` block (or a `describe` body)
+        // serves each test of its `describe`.
+        table::RUBY.setup_tests(root, name, path, line)
     }
 
     fn bind(
@@ -3574,5 +3586,67 @@ end
             "invokable_methods",
         );
         assert_eq!(lines_of(&v, Verdict::This), vec![5]);
+    }
+
+    #[test]
+    fn an_rspec_before_block_serves_the_tests_of_its_describe() {
+        let dir = tempfile::tempdir().unwrap();
+        let spec = "RSpec.describe A do\n\
+\x20 before do\n\
+\x20   A.register\n\
+\x20 end\n\
+\x20 it \"does one\" do\n\
+\x20   go\n\
+\x20 end\n\
+\x20 context \"nested\" do\n\
+\x20   before(:each) { A.reset }\n\
+\x20   specify \"does two\" do\n\
+\x20   end\n\
+\x20 end\n\
+end\n\
+describe \"other\" do\n\
+\x20 it \"does three\" do\n\
+\x20 end\n\
+end\n\
+Helper.describe \"not a suite\" do\n\
+\x20 before { A.skip }\n\
+\x20 it \"does four\" do\n\
+\x20 end\n\
+end\n";
+        let minitest = "class ATest < Minitest::Test\n\
+\x20 A.register\n\
+\x20 def test_one\n\
+\x20 end\n\
+end\n";
+        std::fs::create_dir_all(dir.path().join("spec")).unwrap();
+        std::fs::create_dir_all(dir.path().join("test")).unwrap();
+        std::fs::write(dir.path().join("spec/a_spec.rb"), spec).unwrap();
+        std::fs::write(dir.path().join("test/a_test.rb"), minitest).unwrap();
+        let t = |name: &str, p: &str, line: usize| RUBY.setup_tests(dir.path(), name, p, line);
+        let s = |v: &[(&str, usize)]| {
+            v.iter()
+                .map(|(n, l)| (n.to_string(), *l))
+                .collect::<Vec<_>>()
+        };
+        // The outer `before` serves the nested group's test too, not the other group's.
+        assert_eq!(
+            t("register", "spec/a_spec.rb", 3),
+            s(&[("does one", 5), ("does two", 10)])
+        );
+        assert_eq!(t("reset", "spec/a_spec.rb", 9), s(&[("does two", 10)]));
+        // A use in a test is that test's own call.
+        assert_eq!(t("go", "spec/a_spec.rb", 6), s(&[]));
+        // `Helper.describe` is not RSpec's: its block's line serves the file's tests.
+        assert_eq!(
+            t("skip", "spec/a_spec.rb", 19),
+            s(&[
+                ("does one", 5),
+                ("does two", 10),
+                ("does three", 15),
+                ("does four", 20)
+            ])
+        );
+        // A minitest class body still serves its class's tests.
+        assert_eq!(t("register", "test/a_test.rb", 2), s(&[("test_one", 3)]));
     }
 }

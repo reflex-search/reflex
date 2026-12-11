@@ -546,8 +546,10 @@ in the docs matches no column, when code spells a language list instead of calli
 Each walk cell is also held to an answer (`tests/walk_probes.rs`): one probe per column,
 the same case in every language (`tests/walk_probes/<column>.rs`), run through
 `find_references` with `at` and `tests`. A `Yes` cell needs a probe that passes; a
-`Gap` probe (optional) must fail, so a closed gap is seen; `NotApplicable` has none. A new
-walk column does not compile there until it has a test.
+`Gap` probe (optional) must fail, so a closed gap is seen; `NotApplicable` has none. A
+`Yes` cell can also list other spellings of its construct (`spellings`: NUnit and MSTest
+hooks beside xUnit's constructor, RSpec `before` beside a minitest class body); each must
+pass. A new walk column does not compile there until it has a test.
 
 **Special features**:
 - **React/JSX**: Components, hooks, TypeScript support
