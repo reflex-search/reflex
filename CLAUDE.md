@@ -1040,4 +1040,15 @@ Reflex favors local autonomy, speed, and clarity.
 
 See [RELEASE.md](./RELEASE.md) for full release process, semantic versioning, and changelog format.
 
+**Dry run.** A pull request that changes a release file (`RELEASE_FILES` in
+`.github/workflows/release.yml`: the release workflows, `dist-workspace.toml`,
+`release.toml`, `cliff.toml`, `Cargo.toml`, `Cargo.lock`, `build.rs`,
+`scripts/release_assets.py`) runs the whole release but the `Create GitHub Release` step,
+plus `cargo release patch` in its dry-run mode. `scripts/release_assets.py check` fails
+on a missing or extra binary, a missing installer, an npm tarball with links or another
+version, and an x86_64 Linux binary that does not print the version. Most release fixes
+were found only at a tag push; `publish-packages.yml`'s triggers are still not tested.
+`CHANGELOG.md` is written by hand: a release only puts `## [x.y.z] - date` under
+`## [Unreleased]` (`release.toml`).
+
 ---
