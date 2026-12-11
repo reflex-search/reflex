@@ -601,7 +601,7 @@ impl Cx {
             return s;
         }
         let mut files = Vec::new();
-        for e in ignore::WalkBuilder::new(&self.root)
+        for e in crate::walk_order::walk_builder(&self.root)
             .hidden(true)
             .build()
             .flatten()

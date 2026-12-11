@@ -1647,11 +1647,9 @@ pub fn parse_composer_psr4(project_root: &Path) -> Result<Vec<Psr4Mapping>> {
 ///
 /// Vector of absolute paths to composer.json files (excluding vendor/)
 pub fn find_all_composer_json(index_root: &Path) -> Result<Vec<PathBuf>> {
-    use ignore::WalkBuilder;
-
     let mut composer_files = Vec::new();
 
-    let walker = WalkBuilder::new(index_root)
+    let walker = crate::walk_order::walk_builder(index_root)
         .follow_links(false)
         .git_ignore(true)
         .build();

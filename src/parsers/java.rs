@@ -1387,7 +1387,7 @@ fn find_package_from_sources(root: &std::path::Path) -> Option<String> {
             return;
         }
 
-        let entries = match std::fs::read_dir(dir) {
+        let entries = match crate::walk_order::read_dir(dir) {
             Ok(e) => e,
             Err(_) => return,
         };
@@ -1498,7 +1498,7 @@ pub struct JavaProject {
 pub fn find_all_maven_gradle_projects(root: &std::path::Path) -> Result<Vec<std::path::PathBuf>> {
     let mut config_files = Vec::new();
 
-    let walker = ignore::WalkBuilder::new(root)
+    let walker = crate::walk_order::walk_builder(root)
         .follow_links(false)
         .git_ignore(true)
         .build();

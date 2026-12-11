@@ -33,6 +33,13 @@
   and the `rfx refs --tests` walk, which read callers in HashMap order.
   `rfx query --count --json` no longer prints `timing_ms`; with `--timing` it carries
   the `timings` object, as the other JSON answers do.
+- **The same tree gives the same answers on every machine.** The index walk listed
+  each directory in the file system's order: creation order on xfs, hash order on
+  ext4, name order on NTFS. File ids and every list in walk order followed it, so
+  `rfx deps --reverse`, `rfx deps --depth`, `rfx analyze --unused` and ties in
+  `rfx analyze --hotspots` came out in another order on another machine. Every walk
+  and directory listing now sorts by name. The first command after the upgrade
+  rebuilds the index once.
 - **`rfx context --path` run in a subdirectory reads the path from there.** In
   `src/`, `rfx context --path cli` failed with "Path 'cli' does not exist in
   workspace": it was read from the index root, as `rfx refs --at` was before. A path

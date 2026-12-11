@@ -266,14 +266,14 @@ mod tests {
         assert_eq!(slash(&PathBuf::from("/").join("x").join("y")), "/x/y");
     }
 
-    /// Every `.rs` file of the crate, its tests and its build script.
-    /// The project's Rust files. Gitignored trees are left out: the benchmark corpora
-    /// under `benches/efficacy/corpus/` are other projects' code.
+    /// Every `.rs` file of the crate, its tests and its build script. Gitignored trees
+    /// are left out: the benchmark corpora under `benches/efficacy/corpus/` are other
+    /// projects' code.
     fn rust_sources() -> Vec<PathBuf> {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let mut out = vec![root.join("build.rs")];
         for dir in ["src", "tests", "benches"] {
-            let walk = ignore::WalkBuilder::new(root.join(dir))
+            let walk = crate::walk_order::walk_builder(root.join(dir))
                 .require_git(false)
                 .build();
             out.extend(

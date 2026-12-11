@@ -1379,7 +1379,7 @@ type Handler func(w io.Writer) error
             )
         });
         fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-            let Ok(rd) = std::fs::read_dir(dir) else {
+            let Ok(rd) = crate::walk_order::read_dir(dir) else {
                 return;
             };
             for e in rd.flatten() {

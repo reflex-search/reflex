@@ -657,7 +657,7 @@ fn workspace_crates(root: &Path) -> HashSet<String> {
         if depth == 4 {
             continue;
         }
-        let Ok(entries) = std::fs::read_dir(&dir) else {
+        let Ok(entries) = crate::walk_order::read_dir(&dir) else {
             continue;
         };
         for e in entries.flatten() {

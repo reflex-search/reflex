@@ -887,7 +887,7 @@ pub const CO: u8 = 1;
     #[ignore]
     fn extract_this_repository() {
         fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-            for e in std::fs::read_dir(dir).unwrap().flatten() {
+            for e in crate::walk_order::read_dir(dir).unwrap().flatten() {
                 let p = e.path();
                 if p.is_dir() {
                     walk(&p, out);

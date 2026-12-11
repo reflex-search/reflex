@@ -31,7 +31,7 @@ pub fn check_target(out: &Path, workspace: &Path, clean: bool) -> Result<()> {
             out.display()
         );
     }
-    let non_empty = std::fs::read_dir(out)
+    let non_empty = crate::walk_order::read_dir(out)
         .map(|mut d| d.next().is_some())
         .unwrap_or(false);
     if non_empty && !out.join(MARKER).exists() && !clean {
@@ -53,7 +53,7 @@ pub fn check_target(out: &Path, workspace: &Path, clean: bool) -> Result<()> {
 fn copy_dir(from: &Path, to: &Path) -> Result<u64> {
     std::fs::create_dir_all(to)?;
     let mut n = 0;
-    for e in std::fs::read_dir(from)? {
+    for e in crate::walk_order::read_dir(from)? {
         let e = e?;
         let dest = to.join(e.file_name());
         if e.file_type()?.is_dir() {

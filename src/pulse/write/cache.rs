@@ -165,11 +165,11 @@ impl WriteCache {
             .collect();
         let mut deleted = 0;
         let root = self.dir.join(LAYOUT);
-        let Ok(shards) = std::fs::read_dir(&root) else {
+        let Ok(shards) = crate::walk_order::read_dir(&root) else {
             return Ok(0);
         };
         for shard in shards.flatten() {
-            let Ok(files) = std::fs::read_dir(shard.path()) else {
+            let Ok(files) = crate::walk_order::read_dir(shard.path()) else {
                 continue;
             };
             for file in files.flatten() {
@@ -188,12 +188,12 @@ impl WriteCache {
 
     /// Number of entries on disk.
     pub fn count(&self) -> usize {
-        let Ok(shards) = std::fs::read_dir(self.dir.join(LAYOUT)) else {
+        let Ok(shards) = crate::walk_order::read_dir(self.dir.join(LAYOUT)) else {
             return 0;
         };
         shards
             .flatten()
-            .filter_map(|s| std::fs::read_dir(s.path()).ok())
+            .filter_map(|s| crate::walk_order::read_dir(s.path()).ok())
             .map(|files| {
                 files
                     .flatten()

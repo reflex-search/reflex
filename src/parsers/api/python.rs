@@ -1139,7 +1139,11 @@ def add(x, y=0):
             return;
         };
         fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-            for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            for e in crate::walk_order::read_dir(dir)
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
                 let p = e.path();
                 if p.is_dir() {
                     if !p

@@ -843,7 +843,7 @@ mod tests {
     /// `.context/` record history and plans, so they are left out.
     fn checked_docs() -> Vec<PathBuf> {
         fn md_under(dir: &Path, out: &mut Vec<PathBuf>) {
-            let Ok(entries) = std::fs::read_dir(dir) else {
+            let Ok(entries) = crate::walk_order::read_dir(dir) else {
                 return;
             };
             for e in entries.flatten() {
@@ -911,7 +911,7 @@ mod tests {
         )
         .unwrap();
         fn rs_under(dir: &Path, out: &mut Vec<PathBuf>) {
-            for e in std::fs::read_dir(dir).unwrap().flatten() {
+            for e in crate::walk_order::read_dir(dir).unwrap().flatten() {
                 let p = e.path();
                 if p.is_dir() {
                     rs_under(&p, out);

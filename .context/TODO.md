@@ -345,17 +345,6 @@ Working directory (2026-12-09, `cli::PATH_ARGS`):
   (`--target`) is not caught.
 
 Stable output (2026-12-09, `tests/stable_output.rs`):
-- **Walk order differs between machines.** File ids, `walk_seq` and every id-ordered
-  output follow the directory walk, which lists entries in the file system's order. The
-  same tree written in another order (2026-12-09, xfs) printed 5 outputs differently:
-  `deps --reverse`, `deps --depth` tree, `analyze --unused`, ties in
-  `analyze --hotspots`, `list-files`; 7a5dbf5 was this on CI (ext4). Search results
-  are sorted by path and did not change. Proposed fix: sort the walk by name
-  (`WalkBuilder::sort_by_file_name`; the index walk is sequential), make
-  `walk_order::WalkOrder` a comparison of names (no listing), force one full rebuild,
-  and refuse `ignore::WalkBuilder::new` / `std::fs::read_dir` outside one sorted helper
-  (14 walk sites, ~40 `read_dir` sites). Resolver configs found in walk order may also
-  choose between two configs (src/parsers/go.rs:874). Not started: needs a decision.
 - The lint sees `for` loops only: `.iter().map(…).collect()` over a HashMap, and a
   `HashMap` field that serde writes, are caught only by the end-to-end test (two such
   fields today, `IndexStats` sorts both with `serialize_with`).

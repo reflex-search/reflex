@@ -48,7 +48,7 @@ fn generate_tree_recursive(
     }
 
     // Read directory entries
-    let mut entries: Vec<_> = fs::read_dir(dir)?
+    let mut entries: Vec<_> = crate::walk_order::read_dir(dir)?
         .filter_map(|e| e.ok())
         .filter(|e| !should_exclude(e.path().as_path()))
         .collect();
@@ -111,7 +111,7 @@ fn generate_tree_recursive(
 /// Get directory information (file count, description)
 fn get_dir_info(dir: &Path) -> String {
     // Count direct children
-    if let Ok(entries) = fs::read_dir(dir) {
+    if let Ok(entries) = crate::walk_order::read_dir(dir) {
         let count = entries
             .filter_map(|e| e.ok())
             .filter(|e| !should_exclude(&e.path()))
@@ -204,7 +204,7 @@ fn generate_tree_json_recursive(
         return Ok(json!({}));
     }
 
-    let mut entries: Vec<_> = fs::read_dir(dir)?
+    let mut entries: Vec<_> = crate::walk_order::read_dir(dir)?
         .filter_map(|e| e.ok())
         .filter(|e| !should_exclude(&e.path()))
         .collect();

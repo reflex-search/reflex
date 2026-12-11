@@ -873,7 +873,7 @@ mod tests {
         let mut paths = Vec::new();
         let mut stack = vec![root.clone()];
         while let Some(dir) = stack.pop() {
-            let Ok(rd) = std::fs::read_dir(&dir) else {
+            let Ok(rd) = crate::walk_order::read_dir(&dir) else {
                 continue;
             };
             for e in rd.flatten() {

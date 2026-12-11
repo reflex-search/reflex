@@ -141,7 +141,7 @@ fn seed_tree(root: &Path) {
 /// Every file under `root` (not `.git`, not the caches) with its bytes.
 fn tree_state(root: &Path) -> BTreeMap<String, Vec<u8>> {
     fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
-        for entry in fs::read_dir(dir).unwrap() {
+        for entry in reflex::walk_order::read_dir(dir).unwrap() {
             let entry = entry.unwrap();
             let name = entry.file_name().to_string_lossy().into_owned();
             if dir == root && (name == ".git" || name.starts_with(".reflex")) {
