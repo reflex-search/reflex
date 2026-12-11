@@ -373,11 +373,12 @@ Wide chars (2026-12-10, `tests/wide_chars.rs`, `src/bind/cut.rs`):
   fixed by the 16 MiB command thread; nothing tests that a deep input stays within it.
 
 Release dry run (2026-12-10, `release.yml`, `scripts/release_assets.py`, RELEASE.md):
-- `publish-packages.yml` is not dry-run. Its triggers and conditions caused 4 of the
-  release fixes (2efd6f7, a20908b, 808b821, 3b416fe) and depend on events a pull
-  request does not send (a tag push, `workflow_run` from one). `cargo publish
-  --dry-run` (the crate builds from its packaged files) is not run either; no fix
-  traces to it yet.
+- `publish-packages.yml` is not dry-run; `tests/publish_triggers.rs` (2026-12-11)
+  plays its events instead. The GitHub behaviour it models is what the 4 fixes taught
+  (written in the test's header); a GitHub change outside those stays unseen. Only
+  the steps whose outputs an `if` reads run for real; `gh release download` and the
+  publish commands are counted, not run. `cargo publish --dry-run` (the crate builds
+  from its packaged files) is not run either; no fix traces to it yet.
 - No way to dry-run on `main` before Bump & Release (`workflow_dispatch` on
   `release.yml` would publish: `publishing` is "not a pull request").
 - `{{date}}` in the CHANGELOG replacement is the UTC date (an evening release in

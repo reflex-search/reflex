@@ -127,6 +127,8 @@ sha2 = "0.10"
 tempfile = "3.12"
 criterion = { version = "0.5", features = ["html_reports"] }
 insta = "1"
+# tests/publish_triggers.rs reads the release workflows
+yaml-rust2 = "0.13"
 
 [[bench]]
 name = "trigram_bench"

@@ -68,9 +68,17 @@ Most release fixes so far were found at a tag push: a retired runner (`b771706`)
 audit fix` (`3b9a2de`), links in the npm tarball (`3569b84`, `a6d0295`), a
 `release.toml` cargo-release could not read (`b0623d9`). The dry run runs the same
 steps on a pull request, so failures like these show there, before a tag exists. (A
-runner retired after the last release-file pull request still shows only at the tag.) It cannot test `publish-packages.yml`'s triggers and
-conditions: they depend on events (a tag push, `workflow_run`) that a pull request
-does not send.
+runner retired after the last release-file pull request still shows only at the tag.)
+
+The dry run cannot run `publish-packages.yml`: its jobs depend on events (a tag push,
+`workflow_run` from one) that a pull request does not send. `tests/publish_triggers.rs`
+plays those events instead. For each story (a tag release, a prerelease, a failed Release
+run, a pull request, a push to `main`, a dispatch, a release made by hand) it reads the
+workflow, evaluates its `on:` filters and every `if:`, runs the bash steps that set
+outputs, and counts the steps that run `cargo publish` and `npm publish`: once per
+release, never for a pull request or a prerelease, and crates.io never on
+`workflow_run`. It also puts each past trigger bug (`2efd6f7`, `a20908b`, `808b821`,
+`3b416fe`) back into the workflow's text and checks that it fails.
 
 ## What Gets Released
 

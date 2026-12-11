@@ -1052,7 +1052,11 @@ See [RELEASE.md](./RELEASE.md) for full release process, semantic versioning, an
 plus `cargo release patch` in its dry-run mode. `scripts/release_assets.py check` fails
 on a missing or extra binary, a missing installer, an npm tarball with links or another
 version, and an x86_64 Linux binary that does not print the version. Most release fixes
-were found only at a tag push; `publish-packages.yml`'s triggers are still not tested.
+were found only at a tag push. `publish-packages.yml` is not dry-run (its events never come
+from a pull request): `tests/publish_triggers.rs` plays each release story's events
+through its `on:` filters, `if:`s and output-setting bash steps, and counts the publish
+steps that run (once per release, never for a pull request or a prerelease, crates.io
+never on `workflow_run`).
 `CHANGELOG.md` is written by hand: a release only puts `## [x.y.z] - date` under
 `## [Unreleased]` (`release.toml`).
 
