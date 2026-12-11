@@ -2164,3 +2164,149 @@ added (`generate-tests --sessions 6`).
 0.994, A 0.953, L 0.951; S cost 0.66× A (API-equivalent $17.80 vs $26.42), L 1.02×.
 **Zig: D5 met** (rounds 2 and 3; round 1, before the compile-time fix, did not).
 Arm L (ZLS 0.17.0) made 0 LSP calls in all 108 sessions.
+
+## Step 7: Python, a second corpus (rich, started 2026-12-08, 2.5.0)
+
+Why: Python missed D5 on click (pooled 0.89× A's cost at +0.023, 2026-12-01), and only 1
+fresh click question was left, so no fix could be scored blind. A second corpus gives
+fresh held questions. It also gives the first MCP numbers outside Rust: `find_references`
+lists `at` / `tests` since 2.5.0 (D1 win on Rust, 2026-12-07).
+
+### Corpus (2026-12-08)
+
+`Textualize/rich` v15.0.0 (`6ac483c`; `benches/efficacy/repos.md`): 38.5k lines in
+`rich/` (data tables included), 956 pytest tests, 4.0 s. The keys' venv pins the
+`poetry.lock` versions of pygments (2.19.2) and markdown-it-py (3.0.0): newer ones fail
+8 rendering tests. Chosen over `pallets/jinja` 3.1.6 (14.4k lines, 909 tests, 1.8 s):
+jinja compiles templates to Python and runs the generated code, so template data, not
+names or calls, chooses its tests: the case the `likely` study (step 6f) found no rule
+for. rich is ordinary class code whose calls run under console settings, like click's
+`Context` settings. No Python rule was tuned on rich.
+
+### Gates, stated before any rich score (2026-12-08)
+
+- **Offline (blind first score, 2.5.0 binary):** the tests walk (`score_ml_walk.py`) on
+  every rich probe with tests, and per half. The L3 gate of step 5 applies: walk recall
+  ≥ 0.90. click's held score was 0.871.
+- **Live (deciding):** Sonnet 5.5, rich held sessions 1–2 (2 × 8 questions, probes with
+  ≤ 60 key tests), 6 trials each (12 sessions per arm, as click's rounds). Arms: A (Grep), S (the `reflex`
+  plugin, CLI) and Beager (MCP, eager schemas, `at` / `tests` listed). Arm L is left
+  out: it made 0 LSP calls in every earlier round. D5 is judged for S vs A and for
+  Beager vs A, each on its own; Python pooled with click is reported too.
+- **Blindness for any fix:** rules are tuned on click and on the rich `tune` half only.
+  rich held sessions 3 and later are not read per question until a fix is frozen; they
+  are its blind score.
+
+### Keys (2026-12-08)
+
+`tasks/ml_tests_keys_rich.json`: all 147 candidates probed; 25 reach no test; 98 have
+1–60 key tests (47 tune, 51 held; median 8.5), 24 more have over 60. `ml_keys.py`'s
+Python locator now takes the last of two same-name definitions in one scope (pytest runs
+only that one): rich's `test_console.py` defines `test_soft_wrap` twice, which had
+dropped 3 questions. Gate (`ml/check_tests_keys.py`, `RFX_TESTS_KEYS` names the file): 5
+questions, 17 of 17 key tests printed the marker alone, 0 of 5 non-key tests did.
+
+### Blind first score (2.5.0, offline, `score_ml_walk.py --max-tests 60`)
+
+| rich half | probes | walk recall | F1 | likely-first F1 |
+| --- | --- | --- | --- | --- |
+| tune | 47 | 0.693 | 0.351 | 0.416 |
+| held | 51 | 0.673 | 0.402 | 0.441 |
+
+**The L3 gate (≥ 0.90) fails.** Causes, from a profile-hook tracer on the tune misses
+(the real call stack at the target's first call; scratch `stackprobe.py`):
+- **A method with no typed caller stops the walk.** `Progress()` runs `Progress.__init__`
+  (`rfx refs __init__ --at rich/progress.py:1077` finds 0 uses); `rich_cast` fetches
+  `__rich__` by `getattr`; `logging` calls `RichHandler.emit`; Console calls
+  `renderable.__rich_console__(…)` on an untyped value.
+- **The hub cut:** at `Console.print` (208 uses) only the tests that call it are kept,
+  so tests that print through `inspect()` or `Live.refresh` are lost.
+- An unpacked `NamedTuple` is untyped: `for text, style, control in buffer` in
+  `Console._render_buffer` left `style.render(…)` unbound (`get_ansi_codes`: 2 of 20).
+- Smaller: `__call__` on an instance (`column(task)`), a `@property` read in a format
+  string (`"{task.percentage}"`), receiver typing through `Text.split`.
+
+### Live round 1: held sessions 1–2, 2.5.0 (2026-12-08, 22:24–22:36 EST)
+
+`results-sessions/sonnet55-rich-tests1`; 12 sessions per arm, `--warm-tree`.
+
+| arm | acc | cost vs A (median) |
+| --- | --- | --- |
+| A | 0.894 | 1.00× ($1.36 mean) |
+| S | 0.872 | 0.74× |
+| Beager | 0.876 | 0.82× |
+
+**D5 not met** (cheaper, −0.02 accuracy). Losses: `get_ansi_codes` (A 0.42, S 0.26),
+`rstrip` (0.89, 0.71), `ratio_reduce` (0.59, 0.47): agents trusted short, incomplete
+walks and grepped little.
+
+### Changes (branch `bench/python-corpus2`, binary `bench-rfx-stop`)
+
+1. **Class hop** (`Spec::hops_by_class`, Python only; `walk.rs` takes the Rust
+   trait-impl hop for it): a method with no sure use goes on from the functions that
+   name its class. Before the possible lines, as for traits. A narrower variant (hop
+   only when the method has no possible lines, or more than 24) was tried: rich tune
+   recall 0.779, most of the gain lost (`__rich_console__` keeps its untyped calls).
+2. **`NamedTuple` unpacking** (`py.rs` `namedtuple_item`): item `i` of an unpacked
+   NamedTuple class is its field `i`'s annotation, in `for` targets and assignments.
+3. **Python `guard_stop_words`** (keywords, common builtins): `and`, `not` were
+   likely words.
+
+| set | 2.5.0 recall / precision / median listed | class hop + NamedTuple + stop words |
+| --- | --- | --- |
+| rich tune (47) | 0.693 / 0.425 / 167 | **0.939** / 0.445 / 57 |
+| click tune (17) | 0.806 / 0.446 / 8 | **0.923** / 0.447 / 19 |
+| click held (25) | 0.833 / 0.601 / 9 | **0.981** / 0.546 / 18 |
+
+Likely-first F1 with the stop words: rich tune 0.528 → 0.519, click held 0.592 → 0.609.
+Walk time: mean 0.8 → 1.3 s, slowest 2.3 → 4.6 s. Lists stay long where Console's
+renderable dispatch decides: `ratio_reduce` hops to every maker of a `Table` (384 tests
+for a key of 8, which runs only when a table is wider than the console).
+
+### Live round 2: held sessions 3–4 (blind), class-hop build vs 2.5.0 (2026-12-08, 23:20–23:55 EST)
+
+`results-sessions/sonnet55-rich-tests2` (class hop) and `…-tests2-v250` (2.5.0, S and
+Beager only; A is shared): the same 16 fresh questions.
+
+| arm | build | acc | cost vs A |
+| --- | --- | --- | --- |
+| A | — | 0.863 | 1.00× ($1.51 mean) |
+| S | 2.5.0 | 0.844 | 0.95× |
+| S | class hop | **0.886** | 1.11× |
+| Beager | 2.5.0 | 0.878 | 1.14× |
+| Beager | class hop | 0.887 | 1.38× |
+
+- **D5 not met by either build.** The class hop buys accuracy (S +0.042 on the same
+  questions; `measure_renderables` 0.29 → 0.74) and costs ~17 % more (longer lists,
+  more checking).
+- Agents grep about as much as A with either build: the walk adds to grep here, it
+  does not replace it.
+
+### Check round on click (2026-12-09, Sonnet 5.5, sessions 1–2, 12 per arm)
+
+`results-sessions/sonnet55-click-classhop` (class hop, with A) and
+`results-sessions/sonnet55-click-v250` (2.5.0, S and Beager; scored with the same A in
+`…-click-ctl2`). The same 16 questions.
+
+| arm | build | acc | cost vs A |
+| --- | --- | --- | --- |
+| A | — | 0.944 | 1.00× ($0.63 mean) |
+| S | 2.5.0 | 0.974 | 0.89× |
+| S | class hop | 0.973 | 0.87× |
+| Beager | 2.5.0 | 0.972 | 0.90× |
+| Beager | class hop | 0.968 | 1.04× |
+
+- S is unchanged on click. Beager costs more (`open_stream` $0.12 → $0.18,
+  `split_arg_string`); one round, within the run-to-run spread seen before.
+- **Byte check:** 1,425 non-Python walks (11 corpora): 1,423 byte-identical under the
+  parallel run; the other 2 (nghttp2 `nghttp2_rcbuf_incref`, yamldotnet `GetProperty`)
+  are identical when rerun alone, twice per build. The parallel load changed them, not
+  the fix.
+
+### Decision (2026-12-09)
+
+Keep the class hop, NamedTuple unpacking and stop words (user, 2026-12-09: "check
+click, then PR"). Rich: accuracy from below Grep to above it at ~17 % more cost; click
+unchanged. **D5 is still not met on rich.** Open: the cost of long walks on
+render-pipeline functions (`ratio_reduce`: 384 tests for a key of 8). The parity table
+has a new column, class hops: Python yes, 10 gaps (every other language with methods).

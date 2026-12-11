@@ -222,6 +222,14 @@ pub trait Spec: Sync {
         false
     }
 
+    /// L3: a method with no sure use runs on an object of its class that some code made
+    /// and passed on: the walk goes on from the functions that name the class, as for a
+    /// method of a Rust trait impl. Python: `C(...)` runs `C.__init__`; a hook fetched by
+    /// `getattr` (rich's `__rich__`) or called by a library (`logging` calls `emit`).
+    fn hops_by_class(&self) -> bool {
+        false
+    }
+
     /// L3: the most functions the tests walk visits (tests not counted).
     fn walk_functions(&self) -> usize {
         walk::WALK_FUNCTIONS

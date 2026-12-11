@@ -78,6 +78,11 @@ REPOS = {
              "test": ["node_modules/.bin/vp", "test", "--run", "--project", "main", "src"]},
     "click": {"lang": "python", "scope": "src/click", "count": ["src", "tests"],
               "test": [".venv/bin/pytest", "-q", "-p", "no:cacheprovider", "-p", "no:randomly"]},
+    # rich: a second Python corpus (2026-12-08), held out from every Python rule so far.
+    # Its venv pins the poetry.lock versions of pygments and markdown-it-py (newer ones
+    # fail 8 rendering tests).
+    "rich": {"lang": "python", "scope": "rich", "count": ["rich", "tests"],
+             "test": [".venv/bin/pytest", "-q", "-p", "no:cacheprovider", "-p", "no:randomly"]},
     # Java (step 6). The `java11` overlays (the HTTP client) are left out of scope and count.
     "jsoup": {"lang": "java", "scope": "src/main/java", "count": ["src/main/java", "src/test/java"],
               "test": [f"{os.environ.get('MAVEN_HOME', '/scratch/cache/maven')}/bin/mvn", "-B", "-o", "-q",
@@ -1421,9 +1426,11 @@ def locate(repo: str, tree: Path, tid: str, locs: dict, cache: dict) -> str | No
     for i, nm in enumerate(chain):
         kids = [c for c in ast.iter_child_nodes(node)
                 if isinstance(c, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and c.name == nm]
-        if len(kids) != 1:
+        if not kids:
             return None
-        node = kids[0]
+        # A name defined twice in one scope: the last definition replaces the first, and
+        # pytest collects only that one (rich's `test_console.py` has two `test_soft_wrap`).
+        node = kids[-1]
     return f"{path}:{node.lineno}"
 
 

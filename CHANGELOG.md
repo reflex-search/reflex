@@ -16,6 +16,8 @@
   file that does not parse fell back to the defaults; a wrong type reset the whole
   section. The only word was a stderr line no MCP client shows. `rfx mcp` now exits
   with the reason before the handshake.
+- **`docs/language-support.md` has a class hops column.** Python is the first language
+  with it; the 10 other languages with methods are gaps (50 in all, was 40).
 
 ### Fixed
 
@@ -64,6 +66,17 @@
   `src`, `app` or `lib`, so a file outside the root answered as one inside it. A path
   that is not a file under the root is now an error. When only the end of a path
   matches (`mcp.rs` → `src/mcp.rs`), the CLI prints a note and MCP adds a warning.
+- **Python: the tests walk goes on past methods no typed call reaches.** `rfx refs X
+  --at FILE:LINE --tests` stopped at a method that only runs through its class:
+  `Progress()` runs `__init__`, `rich_cast` fetches `__rich__` with `getattr`, `logging`
+  calls a handler's `emit`. The walk now goes on from the code that makes the class, as
+  it does for a Rust trait impl; `via` says so. On rich, the walk finds 0.94 of the
+  tests that run a function (was 0.69); on click, 0.98 (was 0.83). Walks list more
+  tests (median 18, was 9 on click) and take longer (slowest 4.6 s, was 2.3 s).
+- **Python: an unpacked `NamedTuple` is typed.** `for text, style, control in segments`
+  gives `style` the type of the tuple's second field, so `style.render(…)` binds.
+- **Python: guard words leave out keywords and builtins** (`and`, `not`, `len`,
+  `isinstance`). They no longer pick tests as likely.
 
 ## [2.5.0] - 2026-12-08
 

@@ -72,7 +72,7 @@ HERE = Path(__file__).resolve().parent
 SESSIONS_JSON = HERE / "tasks" / "sessions.json"
 WORK = Path(os.environ.get("SESSION_BENCH_WORK", "/scratch/cache/session-bench"))
 SCOPES = {"reflex": "src", "ripgrep": "crates", "tokio": "tokio/src", "fzf": "src", "gin": ".",
-          "hono": "src", "click": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
+          "hono": "src", "click": ".", "rich": ".", "jsoup": "src", "kotlinpoet": "kotlinpoet/src",
           "yamldotnet": ".", "commonmark": ".", "liquid": ".",
           # C (step 6f): the tests questions name tests/ (src/ holds the C++ apps' tests).
           "nghttp2": "tests",
