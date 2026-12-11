@@ -20,6 +20,7 @@
 //! - Never: a definition, a property, a string callable (`[$this, 'm']`; the tests
 //!   walk follows those), a name in a type.
 
+use crate::bind::cut::Cut;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -68,7 +69,7 @@ const SCOPE_KINDS: &[&str] = &[
 ];
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
-    &src[n.byte_range()]
+    src.cut(n.byte_range())
 }
 
 fn is_php(p: &str) -> bool {
@@ -128,7 +129,7 @@ impl PFile {
             .get(line)
             .map_or(self.src.len(), |e| e - 1)
             .max(start);
-        Some((start, self.src[start..end].trim_end_matches('\r')))
+        Some((start, self.src.cut(start..end).trim_end_matches('\r')))
     }
 
     fn scope_at(&self, b: usize) -> &NsScope {
@@ -176,7 +177,7 @@ fn resolve_class_in(s: &NsScope, raw: &str) -> String {
         return r.to_string();
     }
     if lc(raw).starts_with("namespace\\") {
-        return join_ns(&s.ns, &raw[10..]);
+        return join_ns(&s.ns, raw.cut(10..));
     }
     let (first, rest) = match raw.split_once('\\') {
         Some((a, b)) => (a, Some(b)),
@@ -455,13 +456,13 @@ fn take_type(s: &str) -> (&str, &str) {
             b'>' | b')' | b'}' | b']' => depth -= 1,
             b'-' if b.get(i + 1) == Some(&b'>') => i += 1,
             c if c.is_ascii_whitespace() && depth <= 0 => {
-                let rest = s[i..].trim_start();
-                let prev = s[..i].trim_end();
+                let rest = s.cut(i..).trim_start();
+                let prev = s.cut(..i).trim_end();
                 if rest.starts_with('|') || prev.ends_with('|') || prev.ends_with(':') {
                     i += 1;
                     continue;
                 }
-                return (&s[..i], &s[i..]);
+                return (s.cut(..i), s.cut(i..));
             }
             _ => {}
         }
@@ -500,7 +501,7 @@ fn parse_doc(c: &str) -> Doc {
                 .next()
                 .map(|w| w.trim_start_matches('&').trim_start_matches("..."))
                 .filter(|w| w.starts_with('$'))
-                .map(|w| w[1..].to_string());
+                .map(|w| w.cut(1..).to_string());
             (t.to_string(), n)
         };
         match base {
@@ -647,14 +648,14 @@ fn split_top(s: &str, sep: u8) -> Vec<&str> {
             b'>' | b')' | b'}' | b']' => depth -= 1,
             b'-' if b.get(i + 1) == Some(&b'>') => i += 1,
             c if c == sep && depth == 0 => {
-                out.push(&s[last..i]);
+                out.push(s.cut(last..i));
                 last = i + 1;
             }
             _ => {}
         }
         i += 1;
     }
-    out.push(&s[last..]);
+    out.push(s.cut(last..));
     out
 }
 
@@ -907,13 +908,14 @@ fn declared_names(src: &str) -> (Vec<String>, Vec<String>) {
                 i += 1;
             }
             if let Some((ps, pe)) = prev
-                && src[pe..s]
+                && src
+                    .cut(pe..s)
                     .bytes()
                     .all(|c| c.is_ascii_whitespace() || c == b'&')
-                && !src[pe..s].is_empty()
+                && !src.cut(pe..s).is_empty()
             {
-                let kw = lc(&src[ps..pe]);
-                let w = lc(&src[s..i]);
+                let kw = lc(src.cut(ps..pe));
+                let w = lc(src.cut(s..i));
                 match kw.as_str() {
                     "class" | "interface" | "trait" | "enum" => classes.push(w),
                     "function" => funcs.push(w),
@@ -1392,7 +1394,7 @@ impl Cx {
             return union(vec![self.parse_type(cx, r), Ty::Null]);
         }
         if s.starts_with('(') && s.ends_with(')') {
-            return self.parse_type(cx, &s[1..s.len() - 1]);
+            return self.parse_type(cx, s.cut(1..s.len() - 1));
         }
         if let Some(b) = s.strip_suffix("[]") {
             return Ty::Iter(Box::new(self.parse_type(cx, b)));
@@ -1403,11 +1405,11 @@ impl Cx {
         }
         let (base, args): (&str, Vec<&str>) = match s.find(['<', '{', '(']) {
             Some(i) if s.as_bytes()[i] == b'<' && s.ends_with('>') => {
-                (&s[..i], split_top(&s[i + 1..s.len() - 1], b','))
+                (s.cut(..i), split_top(s.cut(i + 1..s.len() - 1), b','))
             }
             Some(i) if s.as_bytes()[i] == b'{' => return Ty::Prim,
             Some(i) => {
-                let b = lc(s[..i].trim_start_matches('\\'));
+                let b = lc(s.cut(..i).trim_start_matches('\\'));
                 return if b == "closure" {
                     Ty::Ext("closure".into())
                 } else {
@@ -1901,7 +1903,7 @@ impl Cx {
                 if t == "$this" {
                     self.this_ty(f, e)
                 } else {
-                    self.var_type(f, e, &t[1..], d)
+                    self.var_type(f, e, t.cut(1..), d)
                 }
             }
             "member_access_expression" | "nullsafe_member_access_expression" => {
@@ -2066,7 +2068,7 @@ impl Cx {
         let src = &f.src;
         let key = text(e, src);
         let fnode = fn_around(e);
-        let scope = fnode.map_or(&src[..], |m| text(m, src));
+        let scope = fnode.map_or(src.cut(..), |m| text(m, src));
         if !scope.contains("instanceof") {
             return None;
         }
@@ -2175,13 +2177,13 @@ impl Cx {
         let mut t = self
             .choose(
                 &cx,
-                doc.params.get(&dollar[1..]).map(|(_, t)| t.as_str()),
+                doc.params.get(dollar.cut(1..)).map(|(_, t)| t.as_str()),
                 p.child_by_field_name("type"),
             )
             .unwrap_or(Ty::Unknown);
         // No `@param`: the one of the same method in an ancestor (PHPStan inherits it,
         // `{@inheritDoc}` or not).
-        if !doc.params.contains_key(&dollar[1..])
+        if !doc.params.contains_key(dollar.cut(1..))
             && fnode.kind() == "method_declaration"
             && let Some(c) = &cls
         {
@@ -2192,7 +2194,7 @@ impl Cx {
                     && let Some(am) = a.method_node(*s)
                 {
                     let ad = self.doc_of(&a.0.f, am);
-                    if let Some((_, dt)) = ad.params.get(&dollar[1..]) {
+                    if let Some((_, dt)) = ad.params.get(dollar.cut(1..)) {
                         let atm = self.tmpls_of(Some(a), &ad);
                         let acx = TCtx {
                             f: &a.0.f,
@@ -2324,7 +2326,7 @@ impl Cx {
                 let t = text(x, src);
                 if t.starts_with("/**") && t.contains(dollar) {
                     let d = parse_doc(t);
-                    if let Some(ty) = d.var(Some(&dollar[1..])) {
+                    if let Some(ty) = d.var(Some(dollar.cut(1..))) {
                         return Some(self.doc_type_at(f, x, ty));
                     }
                 }
@@ -2360,7 +2362,7 @@ impl Cx {
             let ct = text(c, src);
             if ct.starts_with("/**") {
                 let d = parse_doc(ct);
-                if let Some(ty) = d.var(Some(&dollar[1..])).or_else(|| {
+                if let Some(ty) = d.var(Some(dollar.cut(1..))).or_else(|| {
                     d.vars
                         .iter()
                         .find(|(_, n, _)| n.is_none())

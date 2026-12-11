@@ -19,6 +19,7 @@
 //! - Never: a definition, a struct field, an interface method, a composite literal key
 //!   (`M: v`), a local's declaration.
 
+use crate::bind::cut::Cut;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -268,7 +269,7 @@ fn default_import_name(path: &str) -> String {
     let mut parts: Vec<&str> = path.split('/').collect();
     if parts.len() > 1
         && parts.last().is_some_and(|l| {
-            l.len() > 1 && l.starts_with('v') && l[1..].chars().all(|c| c.is_ascii_digit())
+            l.len() > 1 && l.starts_with('v') && l.cut(1..).chars().all(|c| c.is_ascii_digit())
         })
     {
         parts.pop();
@@ -2133,12 +2134,12 @@ fn ids_on_line<'t>(f: &'t GoFile, line: usize, name: &str) -> Vec<Node<'t>> {
     if start >= f.src.len() {
         return Vec::new();
     }
-    let text_line = f.src[start..].split('\n').next().unwrap_or("");
+    let text_line = f.src.cut(start..).split('\n').next().unwrap_or("");
     let mut out = Vec::new();
     let bytes = text_line.as_bytes();
     let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let mut i = 0;
-    while let Some(k) = text_line[i..].find(name) {
+    while let Some(k) = text_line.cut(i..).find(name) {
         let s = i + k;
         let e = s + name.len();
         i = e;

@@ -22,6 +22,7 @@
 //! - Never: a definition, a parameter of another name, a keyword argument's name,
 //!   an attribute of an object of another class.
 
+use crate::bind::cut::Cut;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -52,7 +53,7 @@ fn is_py(p: &str) -> bool {
 }
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
-    &src[n.byte_range()]
+    src.cut(n.byte_range())
 }
 
 struct PyFile {
@@ -468,13 +469,13 @@ fn split_top(s: &str, sep: char) -> Vec<&str> {
             '[' | '(' => depth += 1,
             ']' | ')' => depth -= 1,
             c if c == sep && depth == 0 => {
-                out.push(&s[start..i]);
+                out.push(s.cut(start..i));
                 start = i + c.len_utf8();
             }
             _ => {}
         }
     }
-    out.push(&s[start..]);
+    out.push(s.cut(start..));
     out
 }
 
@@ -588,9 +589,9 @@ fn generic(s: &str) -> Option<(&str, Vec<&str>)> {
         .collect();
     let [one] = parts[..] else { return None };
     let open = one.find('[')?;
-    let base = one[..open].trim();
+    let base = one.cut(..open).trim();
     let last = base.rsplit('.').next().unwrap_or(base);
-    let inner = one[open + 1..].trim_end().strip_suffix(']')?;
+    let inner = one.cut(open + 1..).trim_end().strip_suffix(']')?;
     let args: Vec<&str> = split_top(inner, ',').into_iter().map(str::trim).collect();
     if WRAPPERS.contains(&last) {
         return generic(args.first()?);
@@ -1130,9 +1131,9 @@ impl Cx {
                 continue;
             }
             let ty = if let Some(open) = part.find('[') {
-                let base = part[..open].trim();
+                let base = part.cut(..open).trim();
                 let last = base.rsplit('.').next().unwrap_or(base);
-                let inner = part[open + 1..].trim_end().trim_end_matches(']');
+                let inner = part.cut(open + 1..).trim_end().trim_end_matches(']');
                 if WRAPPERS.contains(&last) {
                     let first = split_top(inner, ',').into_iter().next().unwrap_or("");
                     self.type_text_ty(f, at, first, slf, depth + 1)
@@ -2597,12 +2598,12 @@ fn ids_on_line<'t>(f: &'t PyFile, line: usize, name: &str) -> Vec<Node<'t>> {
     if start >= f.src.len() {
         return Vec::new();
     }
-    let text_line = f.src[start..].split('\n').next().unwrap_or("");
+    let text_line = f.src.cut(start..).split('\n').next().unwrap_or("");
     let bytes = text_line.as_bytes();
     let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let mut out = Vec::new();
     let mut i = 0;
-    while let Some(k) = text_line[i..].find(name) {
+    while let Some(k) = text_line.cut(i..).find(name) {
         let s = i + k;
         let e = s + name.len();
         i = e;

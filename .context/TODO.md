@@ -343,6 +343,16 @@ Stable output (2026-12-09, `tests/stable_output.rs`):
 - `rfx stats` reports `total_files: 0` in a repository with no commit, or an empty
   `.git` folder: files are counted per branch, and there is no branch.
 
+Wide chars (2026-12-10, `tests/wide_chars.rs`, `src/bind/cut.rs`):
+- `clippy::string_slice` is denied in `bind/` only. Outside it, 137 slices remain
+  (`parsers/` 66, `pulse/` 23, `semantic/` 13, `ast_query.rs` 12, 23 more). The fuzz
+  test indexes and searches the corpus written with wide chars and found none of
+  them panicking; it does not run `pulse` or `semantic`.
+- `rust::sets_word` reads `c as u8` for a char before `let`: a wide char is taken
+  as its low byte (`中` as `-`). No panic; may misjudge a local.
+- The two Windows stack overflows of the same fix-commit row (ef34cbf, 3933c5c) are
+  fixed by the 16 MiB command thread; nothing tests that a deep input stays within it.
+
 Routing rules (2026-12-08, `src/routing.rs`):
 - `SKILL.md` is checked one way only: it must hold each `skill` cell, but a sentence
   added to the skill alone is not caught (the skill also holds the full command

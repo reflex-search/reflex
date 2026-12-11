@@ -19,6 +19,7 @@
 //!   `T::new`, and `class D extends T` (D's constructors run it; the caller is `D`).
 //! - Never: a definition, a field, a local, a type name in a declaration.
 
+use crate::bind::cut::Cut;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -53,7 +54,7 @@ const CLASS_KINDS: &[&str] = &[
 const OBJECT_METHODS: &[&str] = &["toString", "equals", "hashCode", "clone", "finalize"];
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
-    &src[n.byte_range()]
+    src.cut(n.byte_range())
 }
 
 fn is_java(p: &str) -> bool {
@@ -2182,12 +2183,12 @@ fn ids_on_line<'t>(f: &'t JFile, line: usize, name: &str) -> Vec<Node<'t>> {
     if start >= f.src.len() {
         return Vec::new();
     }
-    let text_line = f.src[start..].split('\n').next().unwrap_or("");
+    let text_line = f.src.cut(start..).split('\n').next().unwrap_or("");
     let bytes = text_line.as_bytes();
     let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
     let mut out = Vec::new();
     let mut i = 0;
-    while let Some(k) = text_line[i..].find(name) {
+    while let Some(k) = text_line.cut(i..).find(name) {
         let s = i + k;
         let e = s + name.len();
         i = e;

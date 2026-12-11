@@ -30,6 +30,7 @@
 //! them in code, or (on the test side) in a string the key a registry keeps it under
 //! (`'cycle' => Cycle`, `{% cycle %}`).
 
+use crate::bind::cut::Cut;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -217,7 +218,7 @@ fn class_tests(cls: Node, src: &str) -> Vec<(String, usize)> {
 }
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
-    &src[n.byte_range()]
+    src.cut(n.byte_range())
 }
 
 struct RFile {
@@ -236,7 +237,7 @@ impl RFile {
             .get(line)
             .map_or(self.src.len(), |e| e - 1)
             .max(start);
-        Some((start, self.src[start..end].trim_end_matches('\r')))
+        Some((start, self.src.cut(start..end).trim_end_matches('\r')))
     }
 }
 
@@ -2057,7 +2058,7 @@ fn uses_on_line<'t>(f: &'t RFile, line: usize, name: &str) -> Vec<Node<'t>> {
     let last_word = name.as_bytes().last().is_some_and(|&b| is_word(b));
     let mut out = Vec::new();
     let mut i = 0;
-    while let Some(k) = row[i..].find(name) {
+    while let Some(k) = row.cut(i..).find(name) {
         let s = i + k;
         let e = s + name.len();
         i = s + 1;
