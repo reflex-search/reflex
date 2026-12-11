@@ -185,7 +185,7 @@ fn count_subprojects(root: &Path) -> usize {
     let package_files = ["package.json", "Cargo.toml", "go.mod", "pyproject.toml"];
     let mut count = 0;
 
-    if let Ok(entries) = fs::read_dir(root) {
+    if let Ok(entries) = crate::walk_order::read_dir(root) {
         for entry in entries.filter_map(|e| e.ok()) {
             let path = entry.path();
             if path.is_dir() {
@@ -237,7 +237,7 @@ pub fn find_entry_points(root: &Path) -> Result<Vec<String>> {
     // Check for bin/ directories (Rust)
     let bin_dir = root.join("src/bin");
     if bin_dir.exists()
-        && let Ok(entries) = fs::read_dir(&bin_dir)
+        && let Ok(entries) = crate::walk_order::read_dir(&bin_dir)
     {
         for entry in entries.filter_map(|e| e.ok()) {
             let name = entry.file_name();
@@ -251,7 +251,7 @@ pub fn find_entry_points(root: &Path) -> Result<Vec<String>> {
     // Check for cmd/ directories (Go)
     let cmd_dir = root.join("cmd");
     if cmd_dir.exists()
-        && let Ok(entries) = fs::read_dir(&cmd_dir)
+        && let Ok(entries) = crate::walk_order::read_dir(&cmd_dir)
     {
         for entry in entries.filter_map(|e| e.ok()) {
             if entry.path().is_dir() {
@@ -444,7 +444,7 @@ fn has_inline_tests(root: &Path) -> Result<bool> {
         return Ok(false);
     }
 
-    if let Ok(entries) = fs::read_dir(&src_dir) {
+    if let Ok(entries) = crate::walk_order::read_dir(&src_dir) {
         for entry in entries.filter_map(|e| e.ok()) {
             let path = entry.path();
             if path.extension().and_then(|e| e.to_str()) == Some("rs")
@@ -822,7 +822,7 @@ fn detect_java_frameworks_from_content(content: &str, frameworks: &mut Vec<(Stri
 
 /// Detect C# frameworks from .csproj files
 fn detect_csharp_frameworks(root: &Path, frameworks: &mut Vec<(String, String)>) {
-    if let Ok(entries) = fs::read_dir(root) {
+    if let Ok(entries) = crate::walk_order::read_dir(root) {
         for entry in entries.filter_map(|e| e.ok()) {
             let path = entry.path();
             if path.extension().and_then(|e| e.to_str()) == Some("csproj") {
@@ -1089,7 +1089,7 @@ fn count_lines_in_file(path: &Path) -> Result<usize> {
 fn count_files_recursive(dir: &Path) -> Result<usize> {
     let mut count = 0;
 
-    if let Ok(entries) = fs::read_dir(dir) {
+    if let Ok(entries) = crate::walk_order::read_dir(dir) {
         for entry in entries.filter_map(|e| e.ok()) {
             let path = entry.path();
             if path.is_dir() {

@@ -297,7 +297,7 @@ fn execute_search_documentation(
     let context_dir = workspace_root.join(".context");
     if context_dir.exists()
         && context_dir.is_dir()
-        && let Ok(entries) = std::fs::read_dir(&context_dir)
+        && let Ok(entries) = crate::walk_order::read_dir(&context_dir)
     {
         for entry in entries.flatten() {
             let path = entry.path();

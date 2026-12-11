@@ -895,7 +895,7 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
                 )
             })?;
 
-        for entry in std::fs::read_dir(&self.cache_path)? {
+        for entry in crate::walk_order::read_dir(&self.cache_path)? {
             let entry = entry?;
             let path = entry.path();
             if path.file_name().and_then(|n| n.to_str())

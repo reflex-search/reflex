@@ -867,16 +867,16 @@ impl Targets {
 /// `walk_seq` order with the walk-order comparator. A rewritten file keeps its
 /// position while its neighbours still bracket it; a new or moved one gets a
 /// value between the rows that now bracket it. Rows in `skip` (deleted) are left
-/// out. `None` when a comparison cannot be made or a gap has no room: the caller
-/// then runs a full index, which renumbers.
+/// out. `None` when a gap has no room (or a row already holds the path): the
+/// caller then runs a full index, which renumbers.
 fn place_rewrites(
     conn: &rusqlite::Connection,
-    walk: &mut crate::walk_order::WalkOrder<'_>,
     rewrites: &[(&str, Option<&crate::meta_update::StoredFile>)],
     skip: &std::collections::HashSet<i64>,
 ) -> Result<Option<HashMap<String, i64>>> {
     use crate::meta_update::row_near_seq;
-    use std::cmp::Ordering::{Greater, Less};
+    use crate::walk_order::cmp as walk_cmp;
+    use std::cmp::Ordering::{Equal, Greater, Less};
     let mut skip = skip.clone();
     let mut kept: HashMap<&str, i64> = HashMap::new();
     // Rows whose neighbours no longer bracket them are placed anew; a row moved
@@ -894,10 +894,10 @@ fn place_rewrites(
             let after = row_near_seq(conn, row.walk_seq + 1, false, &skip)?;
             let fits = before
                 .as_ref()
-                .is_none_or(|(_, p, _)| walk.cmp(p, path) == Some(Less))
+                .is_none_or(|(_, p, _)| walk_cmp(p, path) == Less)
                 && after
                     .as_ref()
-                    .is_none_or(|(_, p, _)| walk.cmp(path, p) == Some(Less));
+                    .is_none_or(|(_, p, _)| walk_cmp(path, p) == Less);
             if fits {
                 kept.insert(path, row.walk_seq);
             } else {
@@ -929,10 +929,10 @@ fn place_rewrites(
                     let mid = lo + (hi - lo) / 2;
                     let after_path = match row_near_seq(conn, mid, false, &skip)? {
                         None => true,
-                        Some((_, q, _)) => match walk.cmp(&q, path) {
-                            Some(Greater) => true,
-                            Some(Less) => false,
-                            _ => return Ok(None),
+                        Some((_, q, _)) => match walk_cmp(&q, path) {
+                            Greater => true,
+                            Less => false,
+                            Equal => return Ok(None),
                         },
                     };
                     if after_path {
@@ -1145,7 +1145,7 @@ fn rule_files_record<'a>(root: &Path, dirty: impl IntoIterator<Item = &'a String
 /// Whether a directory holds a file named like a resolver config at any depth (no
 /// ignore rules: a superset of what the config walk would find).
 fn holds_resolver_config(dir: &Path) -> bool {
-    ignore::WalkBuilder::new(dir)
+    crate::walk_order::walk_builder(dir)
         .standard_filters(false)
         .build()
         .flatten()
@@ -1502,8 +1502,7 @@ impl Indexer {
             .collect();
         let deleted_ids: std::collections::HashSet<i64> =
             deleted.iter().map(|p| stored[*p].id).collect();
-        let mut walk_order = crate::walk_order::WalkOrder::new(root);
-        let Some(seq_of) = place_rewrites(&conn, &mut walk_order, &to_place, &deleted_ids)? else {
+        let Some(seq_of) = place_rewrites(&conn, &to_place, &deleted_ids)? else {
             return Ok(None);
         };
         drop(conn);
@@ -3863,7 +3862,7 @@ impl Indexer {
         // - .gitignore (when in a git repo)
         // - .ignore files
         // - Hidden files (can be configured)
-        let mut builder = WalkBuilder::new(root);
+        let mut builder = crate::walk_order::walk_builder(root);
         builder
             .follow_links(config.follow_symlinks)
             .hidden(!policy.hidden())

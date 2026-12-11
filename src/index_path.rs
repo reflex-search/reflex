@@ -272,7 +272,7 @@ mod tests {
         let mut out = vec![root.join("build.rs")];
         let mut dirs = vec![root.join("src"), root.join("tests"), root.join("benches")];
         while let Some(dir) = dirs.pop() {
-            let Ok(entries) = std::fs::read_dir(&dir) else {
+            let Ok(entries) = crate::walk_order::read_dir(&dir) else {
                 continue;
             };
             for e in entries.flatten() {

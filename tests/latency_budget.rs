@@ -323,7 +323,7 @@ fn expected_hits(root: &Path) -> Vec<usize> {
 }
 
 fn collect_rs(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
-    for entry in fs::read_dir(dir).expect("read corpus dir") {
+    for entry in reflex::walk_order::read_dir(dir).expect("read corpus dir") {
         let path = entry.unwrap().path();
         if path.is_dir() {
             collect_rs(&path, out);

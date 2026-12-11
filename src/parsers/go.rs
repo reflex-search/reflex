@@ -1200,11 +1200,9 @@ pub(crate) fn in_vendor_dir(index_root: &std::path::Path, path: &std::path::Path
 
 /// Recursively find all go.mod files in the repository, respecting .gitignore
 pub fn find_all_go_mods(index_root: &std::path::Path) -> Result<Vec<std::path::PathBuf>> {
-    use ignore::WalkBuilder;
-
     let mut go_mod_files = Vec::new();
 
-    let walker = WalkBuilder::new(index_root)
+    let walker = crate::walk_order::walk_builder(index_root)
         .follow_links(false)
         .git_ignore(true)
         .build();

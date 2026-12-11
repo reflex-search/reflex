@@ -1786,7 +1786,9 @@ pub fn parse_all_rust_crates(root: &std::path::Path) -> anyhow::Result<Vec<RustC
         return Ok(Vec::new());
     }
 
-    let walker = ignore::WalkBuilder::new(root).git_ignore(true).build();
+    let walker = crate::walk_order::walk_builder(root)
+        .git_ignore(true)
+        .build();
     let mut manifests = Vec::new();
     for entry in walker {
         let entry = entry?;

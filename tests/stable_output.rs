@@ -308,27 +308,24 @@ fn rfx(dir: &Path, args: &[&str]) -> Output {
         .expect("rfx runs")
 }
 
-/// No `.git`: git commands would fail in an empty one, and log it with the time.
-fn write_fixture(root: &Path) {
-    let write = |rel: &str, text: &str| {
-        let path = root.join(rel);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, text).unwrap();
-    };
-    for (rel, text) in FILES {
-        write(rel, text);
-    }
+/// The fixture's files, in the order `write_fixture` writes them.
+fn fixture_files() -> Vec<(String, String)> {
+    let mut files: Vec<(String, String)> = FILES
+        .iter()
+        .map(|(rel, text)| (rel.to_string(), text.to_string()))
+        .collect();
+    let mut add = |rel: String, text: &str| files.push((rel, text.to_string()));
     // Three modules, each with a file six others import: `pulse map` marks a
     // module a hotspot at five importers, so three can come out in any order.
     for m in ["shared", "common", "infra"] {
-        write(
-            &format!("{m}/core.ts"),
+        add(
+            format!("{m}/core.ts"),
             &format!("export const {m} = () => 1;\n"),
         );
     }
     for i in 1..=6 {
-        write(
-            &format!("web/src/feature{i}.ts"),
+        add(
+            format!("web/src/feature{i}.ts"),
             "import { shared } from '../../shared/core';\n\
              import { common } from '../../common/core';\n\
              import { infra } from '../../infra/core';\n\
@@ -340,23 +337,39 @@ fn write_fixture(root: &Path) {
     // two builds with odds of 1 in 32.
     for i in 1..=5 {
         let p = format!("pkgs/p{i}");
-        write(
-            &format!("{p}/tsconfig.json"),
+        add(
+            format!("{p}/tsconfig.json"),
             "{\"compilerOptions\": {\"paths\": {\"@/*\": [\"./src/*\"], \
              \"@/components/*\": [\"./src/ui/components/*\"]}}}\n",
         );
-        write(
-            &format!("{p}/src/app.ts"),
+        add(
+            format!("{p}/src/app.ts"),
             "import { Button } from '@/components/Button';\nexport const app = () => Button();\n",
         );
-        write(
-            &format!("{p}/src/components/Button.ts"),
+        add(
+            format!("{p}/src/components/Button.ts"),
             "export const Button = () => 1;\n",
         );
-        write(
-            &format!("{p}/src/ui/components/Button.ts"),
+        add(
+            format!("{p}/src/ui/components/Button.ts"),
             "export const Button = () => 2;\n",
         );
+    }
+    files
+}
+
+/// No `.git`: git commands would fail in an empty one, and log it with the time.
+/// `reversed` writes the files (and so creates the directories) in reverse order:
+/// on xfs, btrfs and tmpfs a directory then lists its entries in another order.
+fn write_fixture(root: &Path, reversed: bool) {
+    let mut files = fixture_files();
+    if reversed {
+        files.reverse();
+    }
+    for (rel, text) in files {
+        let path = root.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
     }
 }
 
@@ -504,9 +517,10 @@ fn first_difference(a: &str, b: &str) -> String {
 /// builds, where the index's own time (`last_updated`) differs.
 #[test]
 fn every_read_command_prints_the_same_bytes() {
+    // Both trees are named `repo`: `pulse model` titles the site with the root's name.
     let temp = TempDir::new().unwrap();
-    let root = temp.path();
-    write_fixture(root);
+    let root = &temp.path().join("repo");
+    write_fixture(root, false);
     build(root);
 
     let mut first = Vec::new();
@@ -575,6 +589,44 @@ fn every_read_command_prints_the_same_bytes() {
             first_difference(&mask(&mcp[0][i]), &mask(again))
         );
     }
+
+    // The walk is in name order on every file system (ext4 lists a directory in
+    // hash order, xfs in creation order): `walk_seq` records it.
+    let db = rusqlite::Connection::open(root.join(".reflex/meta.db")).unwrap();
+    let walked: Vec<String> = db
+        .prepare("SELECT path FROM files ORDER BY walk_seq")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let mut by_name = walked.clone();
+    by_name.sort_by(|a, b| reflex::walk_order::cmp(a, b));
+    assert_eq!(walked, by_name, "the walk must visit entries by name");
+
+    // The same tree written in reverse order in another directory, which xfs,
+    // btrfs and tmpfs then list in another order (7a5dbf5: ext4 on CI).
+    let other_temp = TempDir::new().unwrap();
+    let other = &other_temp.path().join("repo");
+    write_fixture(other, true);
+    build(other);
+    let in_root = |s: &str, root: &Path| mask(&s.replace(&root.display().to_string(), "<root>"));
+    for (args, before) in CASES.iter().zip(&first) {
+        let again = run_case(other, args);
+        assert!(
+            in_root(&again, other) == in_root(before, root),
+            "rfx {args:?} printed different bytes for the same tree written in another order; {}",
+            first_difference(&in_root(before, root), &in_root(&again, other))
+        );
+    }
+    for (i, again) in run_mcp(other).iter().enumerate() {
+        assert!(
+            in_root(again, other) == in_root(&mcp[0][i], root),
+            "MCP {:?} answered different bytes for the same tree written in another order; {}",
+            MCP_CASES[i],
+            first_difference(&in_root(&mcp[0][i], root), &in_root(again, other))
+        );
+    }
 }
 
 /// `rfx snapshot diff` and `snapshot list` over two snapshots with changes between
@@ -583,7 +635,7 @@ fn every_read_command_prints_the_same_bytes() {
 fn snapshots_print_the_same_bytes() {
     let temp = TempDir::new().unwrap();
     let root = temp.path();
-    write_fixture(root);
+    write_fixture(root, false);
     build(root);
     let take = |root: &Path| {
         let out = rfx(root, &["snapshot"]);

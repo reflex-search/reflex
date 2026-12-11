@@ -340,7 +340,7 @@ pub fn list_snapshots(cache: &CacheManager) -> Result<Vec<SnapshotInfo>> {
 
     let mut snapshots = Vec::new();
 
-    for entry in std::fs::read_dir(&snapshots_dir)? {
+    for entry in crate::walk_order::read_dir(&snapshots_dir)? {
         let entry = entry?;
         let path = entry.path();
 

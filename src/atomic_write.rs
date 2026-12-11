@@ -83,7 +83,7 @@ pub fn atomic_replace(tmp: &Path, final_path: &Path) -> io::Result<()> {
 ///
 /// Errors are logged, never fatal: a stray temp file only wastes disk.
 pub fn remove_stale_tmp(dir: &Path) {
-    let entries = match fs::read_dir(dir) {
+    let entries = match crate::walk_order::read_dir(dir) {
         Ok(e) => e,
         Err(_) => return,
     };

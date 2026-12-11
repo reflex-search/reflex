@@ -272,7 +272,7 @@ fn query_engines_are_built_by_the_known_front_ends_only() {
     let mut offenders = Vec::new();
     let mut stack = vec![root.join("src")];
     while let Some(dir) = stack.pop() {
-        for entry in fs::read_dir(dir).unwrap().flatten() {
+        for entry in reflex::walk_order::read_dir(dir).unwrap().flatten() {
             let path = entry.path();
             if path.is_dir() {
                 stack.push(path);
