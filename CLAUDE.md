@@ -79,7 +79,8 @@ See `.context/BINARY_FORMAT_RESEARCH.md` for the on-disk formats and
   change or the merge limit. Test knobs are Rust APIs (`set_merge_limits`,
   `set_recent_limits`, `set_abort_point`), never env vars. Every variable Reflex does
   read is a row of `src/env_vars.rs` (`docs/environment.md` is generated from it);
-  `clippy.toml` refuses `std::env::var` / `var_os` elsewhere.
+  `clippy.toml` refuses `std::env::var` / `var_os` elsewhere. A value its row does not
+  accept stops every command (`env_vars::check_all` in `main`).
 
 ### Auto-update
 - Every command that reads the index (`rfx query`, `deps`, `analyze`, `stats`, `context`,

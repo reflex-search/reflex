@@ -9,6 +9,18 @@
   `REFLEX_BIND_DEBUG`. The page is generated from the one table the code reads them
   through.
 
+### Changed
+
+- **A bad value in a Reflex environment variable stops the command, with the valid
+  values.** `REFLEX_SYMBOL_THREADS=abc`, `REFLEX_MCP_GROUPED=flase` or
+  `REFLEX_SQLITE_JOURNAL=wall` used to fall back to the default without a word (the
+  journal mode went into SQLite's pragma as written). Now every `rfx` command, `rfx mcp`
+  included, refuses to start and names each bad variable, what it accepts and the
+  nearest valid word. An empty value counts as unset. On/off variables accept `1`/`0`,
+  `true`/`false`, `on`/`off` and `yes`/`no`; `REFLEX_ALLOW_SCHEMA_REBUILD` is now one of
+  them (any value turned it on). `NO_COLOR` set to an empty string no longer turns colour
+  off, as no-color.org says.
+
 ### Fixed
 
 - **`rfx refs --at … --tests` reads NUnit and MSTest setup hooks.** A function called

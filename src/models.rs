@@ -809,12 +809,8 @@ fn serialize_sorted<S: serde::Serializer>(
 /// and runs while the user may be querying, so it takes half the machine rather
 /// than the indexer's 80%; before 2.0.0 it took 27.5%.
 pub fn resolve_symbol_thread_count(configured: usize) -> usize {
-    if let Some(n) = crate::env_vars::SYMBOL_THREADS
-        .get()
-        .and_then(|v| v.parse::<usize>().ok())
-        .filter(|&n| n > 0)
-    {
-        return n;
+    if let Some(n) = crate::env_vars::SYMBOL_THREADS.number() {
+        return usize::try_from(n).unwrap_or(usize::MAX);
     }
     if configured != 0 {
         return configured.max(1);

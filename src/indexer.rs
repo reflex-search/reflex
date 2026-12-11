@@ -1241,14 +1241,12 @@ impl Indexer {
             return limits;
         }
         let files = crate::env_vars::INDEX_BATCH_FILES
-            .get()
-            .and_then(|v| v.parse::<usize>().ok())
-            .filter(|&n| n > 0)
-            .unwrap_or(BATCH_MAX_FILES);
+            .number()
+            .map_or(BATCH_MAX_FILES, |n| {
+                usize::try_from(n).unwrap_or(usize::MAX)
+            });
         let bytes = crate::env_vars::INDEX_BATCH_BYTES
-            .get()
-            .and_then(|v| v.parse::<u64>().ok())
-            .filter(|&n| n > 0)
+            .number()
             .unwrap_or(BATCH_MAX_BYTES);
         (files, bytes)
     }

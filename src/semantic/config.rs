@@ -231,20 +231,10 @@ fn apply_env_overrides(mut config: SemanticConfig) -> SemanticConfig {
         config.model = Some(model);
     }
 
-    if let Some(val) = crate::env_vars::LLM_TIMEOUT_SECONDS.get() {
-        match val.trim().parse::<u64>() {
-            Ok(secs) if secs > 0 => {
-                log::debug!(
-                    "Overriding LLM timeout from REFLEX_LLM_TIMEOUT_SECONDS: {}s",
-                    secs
-                );
-                config.timeout_seconds = secs;
-            }
-            _ => log::warn!(
-                "REFLEX_LLM_TIMEOUT_SECONDS is invalid (must be a positive integer): {}",
-                val
-            ),
-        }
+    // A value that is no whole number above 0 stopped the command (`env_vars::check_all`).
+    if let Some(secs) = crate::env_vars::LLM_TIMEOUT_SECONDS.number() {
+        log::debug!("Overriding LLM timeout from REFLEX_LLM_TIMEOUT_SECONDS: {secs}s");
+        config.timeout_seconds = secs;
     }
 
     config
