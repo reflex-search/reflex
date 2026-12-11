@@ -22,10 +22,15 @@
 //!
 //! The front ends call the functions of this module; they pick the spec from each
 //! file's language.
+//!
+//! Text is cut with [`cut::Cut`], never `s[a..b]` (`clippy::string_slice` is denied
+//! here): a byte offset inside a wide char panicked and failed the whole call.
+#![deny(clippy::string_slice)]
 
 mod c;
 mod cpp;
 mod csharp;
+pub(crate) mod cut;
 mod go;
 mod java;
 mod kotlin;

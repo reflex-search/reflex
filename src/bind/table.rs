@@ -20,6 +20,7 @@
 //!
 //! `defines` stays None: the symbol cache already lists these languages' definitions.
 
+use crate::bind::cut::Cut;
 use std::collections::HashMap;
 use std::path::Path;
 use tree_sitter::{Node, Parser, Tree};
@@ -44,7 +45,7 @@ pub(crate) struct Table {
 }
 
 fn has_word_before_name(f: Node, src: &str, name: Node, words: &[&str]) -> bool {
-    let head = &src[f.start_byte()..name.start_byte()];
+    let head = src.cut(f.start_byte()..name.start_byte());
     let is_word = |c: char| c.is_alphanumeric() || c == '_';
     head.split(|c: char| !is_word(c))
         .any(|w| words.contains(&w))
@@ -76,10 +77,10 @@ fn python_test(f: Node, src: &str, name: &str, path: &str) -> bool {
             "class_definition" => {
                 let cname = n
                     .child_by_field_name("name")
-                    .map_or("", |c| &src[c.byte_range()]);
+                    .map_or("", |c| src.cut(c.byte_range()));
                 let bases = n
                     .child_by_field_name("superclasses")
-                    .map_or("", |c| &src[c.byte_range()]);
+                    .map_or("", |c| src.cut(c.byte_range()));
                 return cname.starts_with("Test") || bases.contains("TestCase");
             }
             "function_definition" => return false,
@@ -93,7 +94,7 @@ fn annotated_test(f: Node, src: &str, _name: &str, _path: &str) -> bool {
     let Some(n) = f.child_by_field_name("name") else {
         return false;
     };
-    let head = &src[f.start_byte()..n.start_byte()];
+    let head = src.cut(f.start_byte()..n.start_byte());
     (has_word_before_name(f, src, n, &["TestFactory", "TestTemplate"]) && head.contains('@'))
         // `@Test`, `@ParameterizedTest`, and a project's own test annotation that
         // carries one (jsoup's `@MultiLocaleTest`, 2026-11-26).
@@ -110,7 +111,7 @@ fn csharp_test(f: Node, src: &str, _name: &str, _path: &str) -> bool {
     let Some(n) = f.child_by_field_name("name") else {
         return false;
     };
-    src[f.start_byte()..n.start_byte()].contains('[')
+    src.cut(f.start_byte()..n.start_byte()).contains('[')
         && has_word_before_name(
             f,
             src,
@@ -134,11 +135,11 @@ fn php_test(f: Node, src: &str, name: &str, _path: &str) -> bool {
     let doc = f
         .prev_named_sibling()
         .filter(|p| p.kind() == "comment")
-        .is_some_and(|p| src[p.byte_range()].contains("@test"));
+        .is_some_and(|p| src.cut(p.byte_range()).contains("@test"));
     name.starts_with("test")
         || doc
         || f.child_by_field_name("name")
-            .is_some_and(|n| src[f.start_byte()..n.start_byte()].contains("#[Test"))
+            .is_some_and(|n| src.cut(f.start_byte()..n.start_byte()).contains("#[Test"))
 }
 
 fn ruby_test(f: Node, _src: &str, name: &str, path: &str) -> bool {
@@ -333,13 +334,14 @@ fn name_node<'t>(n: Node<'t>) -> Option<Node<'t>> {
 /// parameters.
 fn gtest_name(nm: Node, src: &str) -> Option<String> {
     if !matches!(
-        &src[nm.byte_range()],
+        src.cut(nm.byte_range()),
         "TEST" | "TEST_F" | "TEST_P" | "TYPED_TEST" | "TYPED_TEST_P"
     ) {
         return None;
     }
     let params = nm.parent()?.child_by_field_name("parameters")?;
-    let text = src[params.byte_range()]
+    let text = src
+        .cut(params.byte_range())
         .trim_start_matches('(')
         .trim_end_matches(')');
     let parts: Vec<&str> = text.split(',').map(str::trim).collect();
@@ -381,7 +383,7 @@ fn test_call<'t>(n: Node<'t>, src: &str) -> Option<Node<'t>> {
                     _ => break,
                 }
             }
-            if f.kind() != "identifier" || !TEST_FNS.contains(&&src[f.byte_range()]) {
+            if f.kind() != "identifier" || !TEST_FNS.contains(&src.cut(f.byte_range())) {
                 return None;
             }
             let args = n.child_by_field_name("arguments")?;
@@ -405,7 +407,7 @@ fn test_call<'t>(n: Node<'t>, src: &str) -> Option<Node<'t>> {
         "call" => {
             let m = n.child_by_field_name("method")?;
             if n.child_by_field_name("receiver").is_some()
-                || !TEST_FNS.contains(&&src[m.byte_range()])
+                || !TEST_FNS.contains(&src.cut(m.byte_range()))
                 || n.child_by_field_name("block").is_none()
             {
                 return None;
@@ -435,7 +437,7 @@ fn test_line(c: Node) -> usize {
 
 /// A test call's name as an agent reads it: the string without its quotes.
 fn call_name(n: Node, src: &str) -> String {
-    let t = &src[n.byte_range()];
+    let t = src.cut(n.byte_range());
     match n.kind() {
         "string" | "template_string" => t
             .trim_matches(|c| c == '"' || c == '\'' || c == '`')
@@ -485,7 +487,7 @@ impl Table {
                 let base = |c: Node| {
                     call_base(c)
                         .filter(|b| b.kind() == "identifier")
-                        .map(|b| &src[b.byte_range()])
+                        .map(|b| src.cut(b.byte_range()))
                 };
                 let mut scope = None;
                 let mut cur = Some(n);
@@ -588,7 +590,7 @@ impl Table {
                 named = assigned_name(c);
             }
             if let Some(nm) = named {
-                let name = src[nm.byte_range()].to_string();
+                let name = src.cut(nm.byte_range()).to_string();
                 let test = (self.test)(c, src, &name, path);
                 let name = if c.kind() == "test_declaration" {
                     call_name(nm, src)
@@ -612,7 +614,7 @@ impl Table {
             1 => 0,
             _ => src.match_indices('\n').nth(line - 2)?.0 + 1,
         };
-        let row = src[start..].split('\n').next()?;
+        let row = src.cut(start..).split('\n').next()?;
         let col = row.find(name).unwrap_or(row.len() - row.trim_start().len());
         Some(start + col)
     }
@@ -749,7 +751,7 @@ impl Table {
         let row = src.split('\n').nth(line - 1).unwrap_or("");
         let a = start + (row.len() - row.trim_start().len());
         let (node, ..) = self.function_at(tree, src, p, a)?;
-        Some(&src[node.byte_range()])
+        Some(src.cut(node.byte_range()))
     }
 }
 

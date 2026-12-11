@@ -19,6 +19,7 @@
 //! binds to the target only when the target is the only method with that name.
 //! Rust only. Measured on compiler answer keys: `.context/AGENT_EDGE_RESEARCH.md`.
 
+use crate::bind::cut::Cut;
 use anyhow::{Result, bail};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -352,11 +353,11 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
                 if matches!(c.kind(), "function_item" | "function_signature_item")
                     && let Some(nm) = c.child_by_field_name("name")
                 {
-                    if nm.start_byte() == a && &src[nm.start_byte()..nm.end_byte()] == name {
+                    if nm.start_byte() == a && src.cut(nm.start_byte()..nm.end_byte()) == name {
                         let method = ancestor(c, &["impl_item", "trait_item"]).is_some();
                         out.defines = Some(if method { "Method" } else { "Function" });
                     } else if c.kind() == "function_item" {
-                        out.caller = Some(src[nm.start_byte()..nm.end_byte()].to_string());
+                        out.caller = Some(src.cut(nm.start_byte()..nm.end_byte()).to_string());
                         out.caller_line = Some(nm.start_position().row + 1);
                         out.caller_test = is_test_fn(c, src);
                         break;
@@ -522,7 +523,7 @@ fn expr_macro_bangs(tree: &Tree, src: &str) -> Vec<usize> {
         if body.kind() != "token_tree" || src.as_bytes().get(body.start_byte()) != Some(&b'(') {
             continue;
         }
-        if let Some(i) = src[name.end_byte()..body.start_byte()].find('!') {
+        if let Some(i) = src.cut(name.end_byte()..body.start_byte()).find('!') {
             bangs.push(name.end_byte() + i);
         }
     }
@@ -890,9 +891,10 @@ pub fn bodies_set(
 /// and `"blue box ul"` hold `box ul`; `"box ulx"` does not.
 pub fn names_in_string(body: &str, s: &str) -> bool {
     body.match_indices(s).any(|(i, _)| {
-        body[..i].ends_with(['"', ' '])
-            && body[i + s.len()..].starts_with(['"', ' '])
-            && body[..i]
+        body.cut(..i).ends_with(['"', ' '])
+            && body.cut(i + s.len()..).starts_with(['"', ' '])
+            && body
+                .cut(..i)
                 .rsplit('\n')
                 .next()
                 .is_some_and(|l| l.contains('"'))
@@ -905,8 +907,8 @@ pub fn calls_fn(body: &str, f: &str) -> bool {
     let b = body.as_bytes();
     body.match_indices(f).any(|(i, _)| {
         (i == 0 || !is_word(b[i - 1]))
-            && body[i + f.len()..].starts_with('(')
-            && !body[..i].trim_end().ends_with("fn")
+            && body.cut(i + f.len()..).starts_with('(')
+            && !body.cut(..i).trim_end().ends_with("fn")
     })
 }
 
@@ -914,7 +916,7 @@ pub fn calls_fn(body: &str, f: &str) -> bool {
 pub fn names_word(s: &str, w: &str) -> bool {
     let word = |c: char| c.is_alphanumeric() || c == '_';
     s.match_indices(w)
-        .any(|(i, _)| !s[..i].ends_with(word) && !s[i + w.len()..].starts_with(word))
+        .any(|(i, _)| !s.cut(..i).ends_with(word) && !s.cut(i + w.len()..).starts_with(word))
 }
 
 /// Whether the line gives `w` a value that is not off (`sets_word`), outside a function's
@@ -935,7 +937,7 @@ pub fn line_sets(line: &str, w: &str) -> bool {
     }
 
     let body = match line.find("fn ") {
-        Some(i) => line[i..].split_once('{').map_or("", |(_, b)| b),
+        Some(i) => line.cut(i..).split_once('{').map_or("", |(_, b)| b),
         None => line,
     };
     sets_word(body, w)
@@ -970,8 +972,8 @@ fn flag_sets(body: &str, w: &str) -> bool {
         if b.get(end).is_some_and(|&c| key_char(c)) {
             return false;
         }
-        let rest = &body[end..];
-        let before = &body[..i];
+        let rest = body.cut(end..);
+        let before = body.cut(..i);
         if let Some(pre) = before.strip_suffix("--") {
             return !pre.as_bytes().last().is_some_and(|&c| key_char(c)) && on(rest);
         }
@@ -1041,7 +1043,7 @@ pub fn sets_word(body: &str, w: &str) -> bool {
         let derived = !head.contains("||")
             && head
                 .match_indices(&format!(".{w}"))
-                .any(|(k, _)| names_word(&head[k + 1..], w));
+                .any(|(k, _)| names_word(head.cut(k + 1..), w));
         let copy = head == w || head.ends_with(&format!(".{w}")) || derived;
         // A default value is off: `colors: ColorSpecs::default()` in ripgrep's
         // `Config::default` sets no color.
@@ -1054,25 +1056,30 @@ pub fn sets_word(body: &str, w: &str) -> bool {
         }
         // A local of that name is no setting: ripgrep's `Standard::sink` has
         // `let stats = if self.config.stats { … }`.
-        let before = body[..i].trim_end();
+        let before = body.cut(..i).trim_end();
         let before = before.strip_suffix("mut").map_or(before, str::trim_end);
         if before.ends_with("let")
-            && !before[..before.len() - 3].ends_with(|c: char| is_word(c as u8))
+            && !before
+                .cut(..before.len() - 3)
+                .ends_with(|c: char| is_word(c as u8))
         {
             return false;
         }
-        let rest = &body[i + w.len()..];
+        let rest = body.cut(i + w.len()..);
         // A variant given as a value (`.kind(SummaryKind::CountMatches)`): not a pattern
         // (`V =>`, `A | V`), not a comparison (`k == V`, `matches!(k, V)`).
-        if w.starts_with(|c: char| c.is_ascii_uppercase()) && body[..i].ends_with("::") {
-            let start = body[..i]
-                .rfind(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
-                .map_or(0, |k| k + 1);
-            let pre = body[..start].trim_end();
+        if w.starts_with(|c: char| c.is_ascii_uppercase()) && body.cut(..i).ends_with("::") {
+            // The byte after the char found: it can be wider than one byte (`…`).
+            let start = body
+                .cut(..i)
+                .char_indices()
+                .rfind(|&(_, c)| !(c.is_alphanumeric() || c == '_' || c == ':'))
+                .map_or(0, |(k, c)| k + c.len_utf8());
+            let pre = body.cut(..start).trim_end();
             let r = rest.trim_start();
             let pattern = r.starts_with("=>") || r.starts_with('|') || pre.ends_with('|');
-            let in_matches = body[..start].rfind("matches!(").is_some_and(|k| {
-                let inside = &body[k..start];
+            let in_matches = body.cut(..start).rfind("matches!(").is_some_and(|k| {
+                let inside = body.cut(k..start);
                 inside.matches('(').count() > inside.matches(')').count()
             });
             let compared = pre.ends_with("==") || pre.ends_with("!=") || in_matches;
@@ -1185,12 +1192,12 @@ fn fn_body(root: &Path, path: &str, name: &str) -> Option<String> {
     let head = format!("fn {name}");
     let at = src
         .match_indices(&head)
-        .find(|(i, _)| src[i + head.len()..].starts_with(['(', '<']))?
+        .find(|(i, _)| src.cut(i + head.len()..).starts_with(['(', '<']))?
         .0;
-    let open = at + src[at..].find('{')?;
+    let open = at + src.cut(at..).find('{')?;
     let mut depth = 0usize;
     let mut end = None;
-    for (i, c) in src[open..].char_indices() {
+    for (i, c) in src.cut(open..).char_indices() {
         match c {
             '{' => depth += 1,
             '}' => {
@@ -1203,7 +1210,8 @@ fn fn_body(root: &Path, path: &str, name: &str) -> Option<String> {
             _ => {}
         }
     }
-    let body = src[open + 1..end?]
+    let body = src
+        .cut(open + 1..end?)
         .lines()
         .map(|l| l.split("//").next().unwrap_or("").trim())
         .filter(|l| !l.is_empty())
@@ -1238,17 +1246,17 @@ pub fn fn_tail(root: &Path, path: &str, name: &str) -> Option<String> {
         let mut out = String::new();
         let mut rest = tail.as_str();
         while let Some(i) = rest.find(local) {
-            let before = rest[..i].chars().last();
-            let after = rest[i + local.len()..].chars().next();
+            let before = rest.cut(..i).chars().last();
+            let after = rest.cut(i + local.len()..).chars().next();
             let word =
                 |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.');
-            out.push_str(&rest[..i]);
+            out.push_str(rest.cut(..i));
             if word(before) || after.is_some_and(|c| c.is_alphanumeric() || c == '_') {
                 out.push_str(local);
             } else {
                 out.push_str(&format!("({})", v.trim()));
             }
-            rest = &rest[i + local.len()..];
+            rest = rest.cut(i + local.len()..);
         }
         out.push_str(rest);
         tail = out;
@@ -1385,22 +1393,22 @@ pub fn call_args(root: &Path, path: &str, line: usize, name: &str) -> Option<(bo
     let b = text.as_bytes();
     let (i, _) = text.match_indices(name).find(|(i, _)| {
         (*i == 0 || !is_word(b[i - 1]))
-            && text[i + name.len()..].trim_start().starts_with('(')
-            && !text[..*i].trim_end().ends_with("fn")
+            && text.cut(i + name.len()..).trim_start().starts_with('(')
+            && !text.cut(..*i).trim_end().ends_with("fn")
     })?;
-    let path_call = text[..i].ends_with("::");
-    let open = i + name.len() + text[i + name.len()..].find('(')?;
+    let path_call = text.cut(..i).ends_with("::");
+    let open = i + name.len() + text.cut(i + name.len()..).find('(')?;
     let mut depth = 0i32;
     let mut args = Vec::new();
     let mut from = open + 1;
-    for (j, c) in text[open..].char_indices() {
+    for (j, c) in text.cut(open..).char_indices() {
         let j = open + j;
         match c {
             '(' | '[' | '{' => depth += 1,
             ')' | ']' | '}' => {
                 depth -= 1;
                 if depth == 0 {
-                    let a = text[from..j].trim();
+                    let a = text.cut(from..j).trim();
                     if !a.is_empty() {
                         args.push(a.to_string());
                     }
@@ -1408,7 +1416,7 @@ pub fn call_args(root: &Path, path: &str, line: usize, name: &str) -> Option<(bo
                 }
             }
             ',' if depth == 1 => {
-                args.push(text[from..j].trim().to_string());
+                args.push(text.cut(from..j).trim().to_string());
                 from = j + 1;
             }
             _ => {}
@@ -1889,7 +1897,10 @@ fn type_name(t: &str) -> String {
         }
     }
     let (base, generics) = match t.find('<') {
-        Some(i) => (&t[..i], Some(&t[i + 1..t.rfind('>').unwrap_or(t.len())])),
+        Some(i) => (
+            t.cut(..i),
+            Some(t.cut(i + 1..t.rfind('>').unwrap_or(t.len()))),
+        ),
         None => (t, None),
     };
     let base = base.trim();
@@ -2146,7 +2157,7 @@ fn macro_name(n: Node, src: &str) -> Option<String> {
     let nm = n.child_by_field_name("name")?;
     Some(format!(
         "macro_rules! {}",
-        &src[nm.start_byte()..nm.end_byte()]
+        src.cut(nm.start_byte()..nm.end_byte())
     ))
 }
 
@@ -2194,7 +2205,7 @@ fn fn_trait_args(bound: &str) -> Option<Vec<String>> {
         if i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_') {
             continue;
         }
-        let rest = &bound[i + 2..];
+        let rest = bound.cut(i + 2..);
         let rest = rest
             .strip_prefix("Mut")
             .or_else(|| rest.strip_prefix("Once"))
@@ -2208,19 +2219,19 @@ fn fn_trait_args(bound: &str) -> Option<Vec<String>> {
     let mut depth = 0;
     let mut parts = Vec::new();
     let mut from = start;
-    for (j, ch) in bound[start..].char_indices() {
+    for (j, ch) in bound.cut(start..).char_indices() {
         let j = start + j;
         match ch {
             '<' | '(' | '[' => depth += 1,
             '>' if j > 0 && b[j - 1] == b'-' => {}
             '>' | ']' => depth -= 1,
             ')' if depth == 0 => {
-                parts.push(bound[from..j].trim().to_string());
+                parts.push(bound.cut(from..j).trim().to_string());
                 return Some(parts.into_iter().filter(|p| !p.is_empty()).collect());
             }
             ')' => depth -= 1,
             ',' if depth == 0 => {
-                parts.push(bound[from..j].trim().to_string());
+                parts.push(bound.cut(from..j).trim().to_string());
                 from = j + 1;
             }
             _ => {}
@@ -3807,13 +3818,13 @@ fn tuple_elems(t: &str) -> Option<Vec<&str>> {
             '<' | '(' | '[' => depth += 1,
             '>' | ')' | ']' => depth -= 1,
             ',' if depth == 0 => {
-                out.push(inner[start..i].trim());
+                out.push(inner.cut(start..i).trim());
                 start = i + 1;
             }
             _ => {}
         }
     }
-    let last = inner[start..].trim();
+    let last = inner.cut(start..).trim();
     if !last.is_empty() {
         out.push(last);
     }
@@ -3937,11 +3948,11 @@ fn unwrap_ret(ret: &str) -> &str {
     let t = ret.trim().trim_start_matches('&').trim_start();
     let t = t.strip_prefix("mut ").unwrap_or(t).trim_start();
     if let Some(i) = t.find('<') {
-        let last = t[..i].rsplit("::").next().unwrap_or(&t[..i]).trim();
+        let last = t.cut(..i).rsplit("::").next().unwrap_or(t.cut(..i)).trim();
         if matches!(last, "Result" | "Option")
             && let Some(j) = t.rfind('>')
         {
-            return unwrap_ret(first_generic(&t[i + 1..j]));
+            return unwrap_ret(first_generic(t.cut(i + 1..j)));
         }
     }
     t
@@ -3953,10 +3964,10 @@ fn unwrap_ret(ret: &str) -> &str {
 fn return_type(ret: &str, impl_ty: &str) -> Option<String> {
     let t = ret.trim();
     if let Some(i) = t.find('<') {
-        let base = t[..i].trim().trim_start_matches('&').trim();
+        let base = t.cut(..i).trim().trim_start_matches('&').trim();
         let last = base.rsplit("::").next().unwrap_or(base);
         if matches!(last, "Result" | "Option") {
-            let inner = &t[i + 1..t.rfind('>')?];
+            let inner = t.cut(i + 1..t.rfind('>')?);
             return return_type(first_generic(inner), impl_ty);
         }
     }
@@ -3977,8 +3988,8 @@ fn return_type(ret: &str, impl_ty: &str) -> Option<String> {
 fn without_option(t: &str) -> &str {
     let t = t.trim();
     match t.find('<') {
-        Some(i) if t[..i].trim().rsplit("::").next() == Some("Option") && t.ends_with('>') => {
-            first_generic(&t[i + 1..t.len() - 1])
+        Some(i) if t.cut(..i).trim().rsplit("::").next() == Some("Option") && t.ends_with('>') => {
+            first_generic(t.cut(i + 1..t.len() - 1))
         }
         _ => t,
     }
@@ -3995,7 +4006,7 @@ fn first_generic(g: &str) -> &str {
             '<' | '(' | '[' => depth += 1,
             '>' | ')' | ']' => depth -= 1,
             ',' if depth == 0 => {
-                let arg = g[from..i].trim();
+                let arg = g.cut(from..i).trim();
                 if !arg.starts_with('\'') {
                     return arg;
                 }
@@ -4004,7 +4015,7 @@ fn first_generic(g: &str) -> &str {
             _ => {}
         }
     }
-    g[from..].trim()
+    g.cut(from..).trim()
 }
 
 /// The element of `Box<[T; N]>`, `[T]`, `Vec<T>`, `VecDeque<T>`: `T`.
@@ -4139,7 +4150,10 @@ fn type_path(t: &str) -> Vec<String> {
         }
     }
     let (base, generics) = match t.find('<') {
-        Some(i) => (&t[..i], Some(&t[i + 1..t.rfind('>').unwrap_or(t.len())])),
+        Some(i) => (
+            t.cut(..i),
+            Some(t.cut(i + 1..t.rfind('>').unwrap_or(t.len()))),
+        ),
         None => (t, None),
     };
     let segs = path_segments(base.trim());
@@ -5106,6 +5120,19 @@ mod tests {\n\
         // `_` is not a variant: the arms cannot be read.
         assert_eq!(true_variants(root, "a.rs", "quit_early"), None);
         assert_eq!(true_variants(root, "a.rs", "name"), None);
+    }
+
+    #[test]
+    fn a_wide_char_before_a_variant_path_reads_like_a_space() {
+        // The start of `SummaryKind::` was the byte after the `…`, inside it.
+        for (body, w) in [
+            (".kind(…SummaryKind::CountMatches)", "CountMatches"),
+            ("x = 😀Mode::Fast;", "Fast"),
+            ("match k { …K::V => 1 }", "V"),
+        ] {
+            let spaced = body.replace(['…', '😀'], " ");
+            assert_eq!(sets_word(body, w), sets_word(&spaced, w), "{body}");
+        }
     }
 
     #[test]

@@ -24,6 +24,7 @@
 //!   type): the enclosing types, the namespaces around the use, `using` aliases, then
 //!   `using` namespaces.
 
+use crate::bind::cut::Cut;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -102,7 +103,7 @@ const TEST_ATTRS: &[&str] = &[
 ];
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
-    &src[n.byte_range()]
+    src.cut(n.byte_range())
 }
 
 fn is_cs(p: &str) -> bool {
@@ -154,7 +155,7 @@ impl CFile {
             .get(line)
             .map_or(self.src.len(), |e| e - 1)
             .max(start);
-        Some((start, self.src[start..end].trim_end_matches('\r')))
+        Some((start, self.src.cut(start..end).trim_end_matches('\r')))
     }
 }
 
@@ -794,7 +795,7 @@ fn declared_names(src: &str) -> Vec<String> {
             while i < b.len() && is_word(b[i]) {
                 i += 1;
             }
-            let w = &src[s..i];
+            let w = src.cut(s..i);
             if w == "delegate" {
                 // `delegate R Name<T>(…)`: the name is the word before `<` or `(`.
                 let mut j = i;
@@ -806,7 +807,7 @@ fn declared_names(src: &str) -> Vec<String> {
                         while j < b.len() && is_word(b[j]) {
                             j += 1;
                         }
-                        last = Some(&src[s2..j]);
+                        last = Some(src.cut(s2..j));
                         continue;
                     }
                     if c == b'<' || c == b'(' {
@@ -1761,7 +1762,7 @@ impl Cx {
                     || GENERAL.contains(&b.as_str())
                     || a.ends_with(b.as_str())
                     || b.strip_prefix('I').is_some_and(|i| a.ends_with(i))
-                    || (b.starts_with("IReadOnly") && a.ends_with(&b[9..]))
+                    || (b.starts_with("IReadOnly") && a.ends_with(b.cut(9..)))
             }
             (Ty::Ext(..), Ty::Class(..))
             | (Ty::Prim(_), Ty::Class(..))
@@ -3817,7 +3818,7 @@ fn ids_on_line<'t>(f: &'t CFile, line: usize, name: &str) -> Vec<Node<'t>> {
     let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let mut out = Vec::new();
     let mut i = 0;
-    while let Some(k) = row[i..].find(name) {
+    while let Some(k) = row.cut(i..).find(name) {
         let s = i + k;
         let e = s + name.len();
         i = e;
@@ -3851,7 +3852,7 @@ fn initializer_adds(cx: &Cx, f: &Rc<CFile>, line: usize, t: &Target) -> Vec<(Ver
     let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'@';
     let mut out = Vec::new();
     let mut i = 0;
-    while let Some(k) = row[i..].find("new") {
+    while let Some(k) = row.cut(i..).find("new") {
         let s = i + k;
         let e = s + 3;
         i = e;

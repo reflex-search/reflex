@@ -23,6 +23,7 @@
 //! function stored as a value (`.formatDetect = formatDetect`) runs where it is called:
 //! the walk does not go up from it (`stored`).
 
+use crate::bind::cut::Cut;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -274,7 +275,7 @@ fn shared_cx(root: &Path) -> Result<Rc<Cx>> {
 }
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
-    &src[n.byte_range()]
+    src.cut(n.byte_range())
 }
 
 fn named<'t>(n: Node<'t>) -> Vec<Node<'t>> {
@@ -1369,7 +1370,7 @@ fn words_on_line(src: &str, starts: &[usize], line: usize, name: &str) -> Vec<us
     if start >= src.len() {
         return Vec::new();
     }
-    let row = src[start..].split('\n').next().unwrap_or("");
+    let row = src.cut(start..).split('\n').next().unwrap_or("");
     let b = row.as_bytes();
     let is_word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
     row.match_indices(name)

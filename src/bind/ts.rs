@@ -19,6 +19,7 @@
 //! - Never: a definition or an overload signature, an object key, a type member, a
 //!   local's declaration, a property of another object.
 
+use crate::bind::cut::Cut;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -76,7 +77,7 @@ fn grammar(p: &str) -> tree_sitter::Language {
 }
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
-    &src[n.byte_range()]
+    src.cut(n.byte_range())
 }
 
 struct TsFile {
@@ -1215,7 +1216,7 @@ fn find_target(f: &TsFile, name: &str, at_line: usize) -> Option<Target> {
             .filter(|x| x.kind() == "identifier")
             .map(|x| Sym::Top(f.path.clone(), text(x, src).to_string()));
         let is_static = member && {
-            let head = &src[n.start_byte()..nm.start_byte()];
+            let head = src.cut(n.start_byte()..nm.start_byte());
             head.split_whitespace().any(|w| w == "static")
         };
         let top = !member && is_top(n);
@@ -1394,12 +1395,12 @@ fn ids_on_line<'t>(f: &'t TsFile, line: usize, name: &str) -> Vec<Node<'t>> {
     if start >= f.src.len() {
         return Vec::new();
     }
-    let text_line = f.src[start..].split('\n').next().unwrap_or("");
+    let text_line = f.src.cut(start..).split('\n').next().unwrap_or("");
     let bytes = text_line.as_bytes();
     let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
     let mut out = Vec::new();
     let mut i = 0;
-    while let Some(k) = text_line[i..].find(name) {
+    while let Some(k) = text_line.cut(i..).find(name) {
         let s = i + k;
         let e = s + name.len();
         i = e;

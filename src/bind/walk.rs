@@ -3,6 +3,7 @@
 //! guard each call runs under, then leave out the tests that never set what a guard
 //! needs (`unset`).
 
+use crate::bind::cut::Cut;
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -36,9 +37,9 @@ fn forwards(root: &Path, path: &str, line: usize, callee: &str) -> bool {
             // The signature: up to the line that opens the body.
             if let Some(i) = t.find('{') {
                 opened = true;
-                depth = 1 + t[i + 1..].matches('{').count() as i32
-                    - t[i + 1..].matches('}').count() as i32;
-                let rest = t[i + 1..].trim().trim_end_matches('}').trim();
+                depth = 1 + t.cut(i + 1..).matches('{').count() as i32
+                    - t.cut(i + 1..).matches('}').count() as i32;
+                let rest = t.cut(i + 1..).trim().trim_end_matches('}').trim();
                 if !rest.is_empty() {
                     if !rest.contains(&call) {
                         return false;
@@ -119,22 +120,22 @@ fn guard_words(g: &str, bound: &std::collections::HashSet<String>) -> Vec<String
     // `type` a likely word (2026-11-29).
     let mut chain_end: Option<usize> = None;
     while i < g.len() {
-        let rest = &g[i..];
+        let rest = g.cut(i..);
         let len = rest.find(|c: char| !is_word(c)).unwrap_or(rest.len());
         if len == 0 {
             i += rest.chars().next().map_or(1, char::len_utf8);
             continue;
         }
-        let w = &rest[..len];
-        let chained = chain_end.is_some_and(|e| matches!(&g[e..i], "." | "->"));
-        let path = rest[len..].starts_with("::") && !w.starts_with(|c: char| c.is_uppercase());
+        let w = rest.cut(..len);
+        let chained = chain_end.is_some_and(|e| matches!(g.cut(e..i), "." | "->"));
+        let path = rest.cut(len..).starts_with("::") && !w.starts_with(|c: char| c.is_uppercase());
         // `x.w` with `x` bound: the receiver is a local.
         // C `x->w` too; not PHP's `$x->w` (its bound names have no `$`).
-        let arrow = i > 1 && &g[i - 2..i] == "->";
+        let arrow = i > 1 && g.cut(i - 2..i) == "->";
         let on_local = ((i > 0 && b[i - 1] == b'.') || arrow) && {
-            let before = &g[..i - if arrow { 2 } else { 1 }];
+            let before = g.cut(..i - if arrow { 2 } else { 1 });
             let r = before.trim_end_matches(is_word);
-            !(arrow && r.ends_with('$')) && bound.contains(&before[r.len()..])
+            !(arrow && r.ends_with('$')) && bound.contains(before.cut(r.len()..))
         };
         let in_chain = (arrow && on_local) || chained;
         chain_end = in_chain.then_some(i + len);
@@ -158,15 +159,15 @@ fn guard_words(g: &str, bound: &std::collections::HashSet<String>) -> Vec<String
 fn names_parse_of(row: &str, ty: &str) -> bool {
     let word_end = |s: &str| !s.starts_with(|c: char| c.is_alphanumeric() || c == '_');
     let turbofish = row.match_indices("parse::<").any(|(i, m)| {
-        let rest = &row[i + m.len()..];
+        let rest = row.cut(i + m.len()..);
         let end = rest.find(['>', ',']).unwrap_or(rest.len());
-        let arg = rest[..end].trim();
+        let arg = rest.cut(..end).trim();
         arg.rsplit("::").next() == Some(ty)
     });
     let annotated = row.contains(".parse()")
         && row
             .match_indices(&format!(": {ty}"))
-            .any(|(i, m)| word_end(&row[i + m.len()..]));
+            .any(|(i, m)| word_end(row.cut(i + m.len()..)));
     turbofish || annotated
 }
 
@@ -261,15 +262,15 @@ fn last_name(x: &str) -> Option<(String, bool, bool)> {
             }
         }
         let open = open?;
-        args = !x[open + 1..x.len() - 1].trim().is_empty();
-        x = &x[..open];
+        args = !x.cut(open + 1..x.len() - 1).trim().is_empty();
+        x = x.cut(..open);
     }
     // The byte after the last non-name char: that char can be wider than one byte (`…`).
     let start = x
         .char_indices()
         .rfind(|&(_, c)| !(c.is_alphanumeric() || c == '_'))
         .map_or(0, |(i, c)| i + c.len_utf8());
-    let w = &x[start..];
+    let w = x.cut(start..);
     (!w.is_empty() && !w.starts_with(|c: char| c.is_ascii_digit()))
         .then(|| (w.to_string(), start == 0, args))
 }
@@ -1709,8 +1710,10 @@ fn split_top<'a>(e: &'a str, op: &str) -> Vec<&'a str> {
         match b[i] {
             b'(' | b'[' | b'{' => depth += 1,
             b')' | b']' | b'}' => depth -= 1,
-            _ if depth == 0 && e[i..].starts_with(op) => {
-                out.push(&e[start..i]);
+            // Bytes, not `e[i..]`: `i` can be inside a wide char (`…`). `op` is ASCII,
+            // so a match starts on a char boundary.
+            _ if depth == 0 && b[i..].starts_with(op.as_bytes()) => {
+                out.push(e.cut(start..i));
                 i += op.len();
                 start = i;
                 continue;
@@ -1719,15 +1722,15 @@ fn split_top<'a>(e: &'a str, op: &str) -> Vec<&'a str> {
         }
         i += 1;
     }
-    out.push(&e[start..]);
+    out.push(e.cut(start..));
     out
 }
 
 /// `(x)` → `x`, when the brackets hold all of it.
 fn unwrap_parens(e: &str) -> &str {
     let e = e.trim();
-    if e.starts_with('(') && e.ends_with(')') && split_top(&e[1..e.len() - 1], ")").len() == 1 {
-        let inner = &e[1..e.len() - 1];
+    if e.starts_with('(') && e.ends_with(')') && split_top(e.cut(1..e.len() - 1), ")").len() == 1 {
+        let inner = e.cut(1..e.len() - 1);
         let mut depth = 0i32;
         if inner.chars().all(|c| {
             match c {
@@ -2136,7 +2139,7 @@ fn setters_of(
                 // (`self.config.multi_line = yes`); a constant (`.multi_line(true)`)
                 // makes every call a setting.
                 let t = line_of(p, *at);
-                let value = t.find(bare).map_or("", |i| &t[i + bare.len()..]);
+                let value = t.find(bare).map_or("", |i| t.cut(i + bare.len()..));
                 let args = ps.iter().any(|q| crate::bind::names_word(value, q));
                 let f = match owner.as_deref() {
                     Some(t) if !t.is_empty() && !has_self => format!("{t}::{f}"),
@@ -2200,14 +2203,16 @@ fn short_flag(root: &Path, w: &str, rows: &dyn Fn(&str) -> Vec<(String, usize)>)
 fn self_path_before(line: &str, w: &str) -> bool {
     let word = |c: char| c.is_alphanumeric() || c == '_';
     line.match_indices(w).any(|(i, _)| {
-        let before = &line[..i];
-        if !before.ends_with('.') || line[i + w.len()..].starts_with(word) {
+        let before = line.cut(..i);
+        if !before.ends_with('.') || line.cut(i + w.len()..).starts_with(word) {
             return false;
         }
+        // The byte after the char found: it can be wider than one byte (`…`).
         let start = before
-            .rfind(|c: char| !(word(c) || c == '.'))
-            .map_or(0, |k| k + 1);
-        before[start..].starts_with("self.")
+            .char_indices()
+            .rfind(|&(_, c)| !(word(c) || c == '.'))
+            .map_or(0, |(k, c)| k + c.len_utf8());
+        before.cut(start..).starts_with("self.")
     })
 }
 

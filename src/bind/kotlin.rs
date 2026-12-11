@@ -25,6 +25,7 @@
 //!   `class D : T(…)` (D's construction runs it; the caller is `D`).
 //! - Never: a definition, a property, a parameter, a named argument, a type.
 
+use crate::bind::cut::Cut;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -160,7 +161,7 @@ const MAPS: &[&str] = &[
 ];
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
-    &src[n.byte_range()]
+    src.cut(n.byte_range())
 }
 
 fn is_kt(p: &str) -> bool {
@@ -315,7 +316,7 @@ impl KFile {
     fn line(&self, line: usize) -> Option<(usize, &str)> {
         let start = *self.line_starts.get(line.checked_sub(1)?)?;
         let end = self.line_starts.get(line).map_or(self.src.len(), |e| e - 1);
-        Some((start, &self.src[start..end.max(start)]))
+        Some((start, self.src.cut(start..end.max(start))))
     }
 }
 
@@ -3316,7 +3317,7 @@ fn ids_on_line<'t>(f: &'t KFile, line: usize, name: &str) -> Vec<Node<'t>> {
     let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let mut out = Vec::new();
     let mut i = 0;
-    while let Some(k) = text_line[i..].find(name) {
+    while let Some(k) = text_line.cut(i..).find(name) {
         let s = i + k;
         let e = s + name.len();
         i = e;
@@ -3498,7 +3499,7 @@ impl Spec for KotlinSpec {
                 unset.iter().any(|u| {
                     c.match_indices(&format!("{w}{u}")).any(|(i, _)| {
                         i == 0
-                            || !c[..i].ends_with(|x: char| {
+                            || !c.cut(..i).ends_with(|x: char| {
                                 x.is_alphanumeric() || x == '_' || x == '.' || x == '!'
                             })
                     })
@@ -3688,8 +3689,12 @@ fn same_name_fn(f: &KFile, name: &str, line: usize) -> Option<(String, usize)> {
             && b.start_position().row < line
         {
             let from = b.start_byte();
-            let row_end = f.src[from..].find('\n').map_or(f.src.len(), |i| from + i);
-            if crate::bind::rust::names_word(&f.src[from..row_end], name) {
+            let row_end = f
+                .src
+                .cut(from..)
+                .find('\n')
+                .map_or(f.src.len(), |i| from + i);
+            if crate::bind::rust::names_word(f.src.cut(from..row_end), name) {
                 return Some((name.to_string(), line));
             }
         }
@@ -3796,7 +3801,7 @@ fn cond_text(c: Node, src: &str, neg: bool) -> String {
     let negated = t.starts_with('!') && !t.starts_with("!=") && c.kind() != "binary_expression";
     match (neg, negated) {
         (false, _) => format!("if {t}"),
-        (true, true) => format!("if {}", t[1..].trim_start()),
+        (true, true) => format!("if {}", t.cut(1..).trim_start()),
         (true, false) => format!("unless {t}"),
     }
 }
@@ -4126,7 +4131,7 @@ fn enclosing_one(cx: &Cx, name: &str, p: &str, line: usize) -> LineFn {
                 && c.starts_with('`')
                 && c.ends_with('`')
             {
-                *c = c[1..c.len() - 1].to_string();
+                *c = c.cut(1..c.len() - 1).to_string();
             }
             lf
         }

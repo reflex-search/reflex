@@ -24,6 +24,7 @@
 //! Classes are found by name through the index (`Spec::type_def_pattern`), and known by
 //! their qualified name (`leveldb::TableBuilder::Rep`).
 
+use crate::bind::cut::Cut;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -96,7 +97,7 @@ const FIXTURE_TESTS: &[&str] = &["TEST_F", "TEST_P", "TYPED_TEST", "TYPED_TEST_P
 const GTEST_BASES: &[&str] = &["Test", "TestWithParam", "WithParamInterface"];
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
-    &src[n.byte_range()]
+    src.cut(n.byte_range())
 }
 
 fn kids(n: Node) -> Vec<Node> {
@@ -625,7 +626,7 @@ fn words_on_line(f: &PFile, line: usize, name: &str) -> Vec<usize> {
     if start >= f.src.len() {
         return Vec::new();
     }
-    let row = f.src[start..].split('\n').next().unwrap_or("");
+    let row = f.src.cut(start..).split('\n').next().unwrap_or("");
     let b = row.as_bytes();
     let is_word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
     row.match_indices(name)

@@ -19,6 +19,7 @@
 //! The walk goes up from each use's function. A use that stores `f` (`cb->f = f`, a
 //! `{ .f = f }` initializer) runs nothing there: the walk does not go up from it.
 
+use crate::bind::cut::Cut;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -134,7 +135,7 @@ fn is_cpp(root: &Path, p: &str) -> bool {
 }
 
 fn text<'s>(n: Node, src: &'s str) -> &'s str {
-    &src[n.byte_range()]
+    src.cut(n.byte_range())
 }
 
 /// The innermost name of a declarator (`*f(void)` → `f`).
@@ -315,7 +316,7 @@ fn words_on_line(src: &str, starts: &[usize], line: usize, name: &str) -> Vec<us
     if start >= src.len() {
         return Vec::new();
     }
-    let row = src[start..].split('\n').next().unwrap_or("");
+    let row = src.cut(start..).split('\n').next().unwrap_or("");
     let b = row.as_bytes();
     let is_word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
     row.match_indices(name)
@@ -443,10 +444,10 @@ fn cpp_bare(src_line: &str, name: &str) -> bool {
         if (s > 0 && is_word(b[s - 1])) || (e < b.len() && is_word(b[e])) {
             return false;
         }
-        let before = src_line[..s].trim_end();
+        let before = src_line.cut(..s).trim_end();
         !(before.ends_with('.')
             || before.ends_with("->")
-            || (before.ends_with("::") && before[..before.len() - 2].ends_with(is_word_char)))
+            || (before.ends_with("::") && before.cut(..before.len() - 2).ends_with(is_word_char)))
     })
 }
 

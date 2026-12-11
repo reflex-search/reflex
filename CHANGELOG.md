@@ -21,6 +21,11 @@
 
 ### Fixed
 
+- **`rfx refs --tests` no longer fails on a wide character in a guard.** A guard
+  with a `…`, an emoji or a CJK character in it could make the tests walk cut text
+  inside the character and panic, and the whole `find_references` call failed. Three more such cuts were found and fixed, and every
+  text cut in the walk and the binders now goes through one function that cannot
+  panic.
 - **A tsconfig path alias resolves the way TypeScript resolves it.** When two aliases
   matched one import (`@/*` and `@/components/*` for `@/components/Button`), the first
   one in HashMap order won: the dependency graph changed from one index build to the
