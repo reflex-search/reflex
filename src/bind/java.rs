@@ -535,7 +535,7 @@ impl Cx {
         if parts.len() >= 3 && parts[parts.len() - 3] == "src" {
             let lang = parts[parts.len() - 1];
             let src_dir = parts[..parts.len() - 2].join("/");
-            for set in std::fs::read_dir(self.root.join(&src_dir))
+            for set in crate::walk_order::read_dir(self.root.join(&src_dir))
                 .into_iter()
                 .flatten()
                 .flatten()
@@ -569,7 +569,7 @@ impl Cx {
             Some(m) => m,
             None => {
                 let mut m = HashMap::new();
-                let mut paths: Vec<String> = std::fs::read_dir(self.root.join(dir))
+                let mut paths: Vec<String> = crate::walk_order::read_dir(self.root.join(dir))
                     .into_iter()
                     .flatten()
                     .flatten()

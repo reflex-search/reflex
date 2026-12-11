@@ -196,13 +196,11 @@ impl PathAliasMap {
 pub fn parse_all_tsconfigs(
     root: &Path,
 ) -> Result<std::collections::HashMap<PathBuf, PathAliasMap>> {
-    use ignore::WalkBuilder;
-
     log::debug!("Starting tsconfig discovery in {}", root.display());
     let mut paths = Vec::new();
 
     // Walk directory tree respecting .gitignore
-    for entry in WalkBuilder::new(root)
+    for entry in crate::walk_order::walk_builder(root)
         .follow_links(false)
         .build()
         .filter_map(|e| e.ok())

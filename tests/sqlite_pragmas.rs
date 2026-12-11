@@ -101,7 +101,7 @@ fn walk_rust_sources(dir: &str) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![std::path::PathBuf::from(dir)];
     while let Some(d) = stack.pop() {
-        for entry in std::fs::read_dir(&d).unwrap().flatten() {
+        for entry in reflex::walk_order::read_dir(&d).unwrap().flatten() {
             let path = entry.path();
             if path.is_dir() {
                 stack.push(path);

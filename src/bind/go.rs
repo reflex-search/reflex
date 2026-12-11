@@ -294,7 +294,11 @@ fn dir_stamp(root: &Path, dir: &str) -> Vec<(String, u64, u128)> {
         let (l, t) = stamp(&m);
         out.push((String::new(), l, t));
     }
-    for e in std::fs::read_dir(&full).into_iter().flatten().flatten() {
+    for e in crate::walk_order::read_dir(&full)
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
         let n = e.file_name().to_string_lossy().into_owned();
         if (n.ends_with(".go") || n == "go.mod")
             && let Ok(m) = e.metadata()
@@ -1179,7 +1183,7 @@ impl Cx {
 
 /// The `.go` file names in `dir`.
 fn go_files(root: &Path, dir: &str) -> Vec<String> {
-    std::fs::read_dir(root.join(dir))
+    crate::walk_order::read_dir(root.join(dir))
         .into_iter()
         .flatten()
         .flatten()

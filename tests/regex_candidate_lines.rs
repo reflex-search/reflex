@@ -40,7 +40,7 @@ const PATTERNS: &[&str] = &[
 fn brute_force(root: &Path, pattern: &str) -> BTreeSet<(String, usize)> {
     let re = Regex::new(pattern).unwrap();
     let mut hits = BTreeSet::new();
-    let walker = ignore::WalkBuilder::new(root).hidden(true).build();
+    let walker = reflex::walk_order::walk_builder(root).hidden(true).build();
     for entry in walker.flatten() {
         let path = entry.path();
         if !path.is_file() || path.components().any(|c| c.as_os_str() == ".reflex") {

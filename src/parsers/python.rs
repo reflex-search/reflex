@@ -996,11 +996,9 @@ pub(crate) fn in_skipped_dir(index_root: &std::path::Path, path: &std::path::Pat
 /// Recursively find all Python configuration files (pyproject.toml, setup.py, setup.cfg)
 /// in the repository, respecting .gitignore
 pub fn find_all_python_configs(index_root: &std::path::Path) -> Result<Vec<std::path::PathBuf>> {
-    use ignore::WalkBuilder;
-
     let mut config_files = Vec::new();
 
-    let walker = WalkBuilder::new(index_root)
+    let walker = crate::walk_order::walk_builder(index_root)
         .follow_links(false)
         .git_ignore(true)
         .build();

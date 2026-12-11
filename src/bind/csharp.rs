@@ -938,7 +938,7 @@ impl Cx {
             return s;
         }
         let mut files = Vec::new();
-        for e in ignore::WalkBuilder::new(&self.root)
+        for e in crate::walk_order::walk_builder(&self.root)
             .hidden(true)
             .build()
             .flatten()
@@ -4167,7 +4167,7 @@ fn creators(cx: &Cx, r: &Cls) -> Option<Vec<String>> {
     let mut dir = Path::new(&home.path).parent();
     let project = loop {
         let Some(d) = dir else { break String::new() };
-        let csproj = std::fs::read_dir(cx.root.join(d)).is_ok_and(|es| {
+        let csproj = crate::walk_order::read_dir(cx.root.join(d)).is_ok_and(|es| {
             es.flatten()
                 .any(|e| e.path().extension().is_some_and(|x| x == "csproj"))
         });

@@ -20,6 +20,7 @@
 //! - src/trigram_build.rs: The trigrams.bin writer used by `rfx index`
 //! - src/snapshot.rs: manifest.json, planning-size and tombstone files, delta tiers
 //! - src/meta_update.rs: how an index run writes `files` rows (ids, walk order)
+//! - src/walk_order.rs: the walk order itself (`files.walk_seq`)
 //!
 //! Changes to these files may break compatibility with existing cache files.
 
@@ -39,6 +40,7 @@ const CACHE_CRITICAL_FILES: &[&str] = &[
     "src/dependency.rs",
     "src/snapshot.rs",
     "src/meta_update.rs",
+    "src/walk_order.rs",
 ];
 
 /// Code that decides what goes into the dependency, export and symbol rows. A
@@ -125,6 +127,10 @@ fn embed_pulse_template() {
     ];
     let root = Path::new("pulse-template");
     let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a build script cannot use walk_order; the caller sorts `files`"
+    )]
     fn walk(
         dir: &Path,
         root: &Path,
@@ -207,6 +213,10 @@ fn slash(path: &std::path::Path) -> String {
 }
 
 /// Every `.rs` file of [`EXTRACTION_FILES`] and under [`EXTRACTION_DIRS`], sorted.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a build script cannot use walk_order; a BTreeSet sorts the files"
+)]
 fn extraction_files() -> BTreeSet<String> {
     let mut files: BTreeSet<String> = EXTRACTION_FILES.iter().map(|s| s.to_string()).collect();
     let mut dirs: Vec<std::path::PathBuf> = EXTRACTION_DIRS.iter().map(Into::into).collect();

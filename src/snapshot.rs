@@ -351,7 +351,7 @@ pub fn remove_unreferenced(cache_dir: &Path, current: &Manifest, previous: Optio
     if let Some(prev) = previous {
         keep.extend(prev.files());
     }
-    let Ok(entries) = std::fs::read_dir(cache_dir) else {
+    let Ok(entries) = crate::walk_order::read_dir(cache_dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -1266,7 +1266,7 @@ mod tests {
 
     /// Copy the files under `from` into `to`, without `.reflex`.
     fn copy_tree(from: &Path, to: &Path) {
-        for entry in std::fs::read_dir(from).unwrap() {
+        for entry in crate::walk_order::read_dir(from).unwrap() {
             let entry = entry.unwrap();
             let name = entry.file_name();
             if name == ".reflex" {

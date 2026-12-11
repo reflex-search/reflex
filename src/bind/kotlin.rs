@@ -1002,7 +1002,7 @@ impl Cx {
     fn read_dir(&self, dir: &str) -> Vec<String> {
         let full = self.root.join(dir);
         self.stamps.borrow_mut().push((full.clone(), stamp(&full)));
-        let mut out: Vec<String> = std::fs::read_dir(&full)
+        let mut out: Vec<String> = crate::walk_order::read_dir(&full)
             .into_iter()
             .flatten()
             .flatten()

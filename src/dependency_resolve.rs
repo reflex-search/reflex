@@ -145,7 +145,7 @@ impl ConfigFiles {
     /// filter.
     fn walk(root: &Path) -> Self {
         let mut out = Self::default();
-        let walker = ignore::WalkBuilder::new(root)
+        let walker = crate::walk_order::walk_builder(root)
             .follow_links(false)
             .git_ignore(true)
             .build();

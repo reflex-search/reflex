@@ -31,9 +31,11 @@ What differs from the proposal below, and why:
   code) took 260–500 ms; the change set brought it to ~135 ms, and loading only the
   named rows (index lookups; `files(walk_seq)` index for placement) to 73–103 ms at
   load 9.
-- **Walk placement** by readdir order of the named paths' ancestors
-  (`src/walk_order.rs`) and a binary search over `walk_seq` values, not cached
-  listings of whole directories.
+- **Walk placement** by comparing paths part by part (`walk_order::cmp`) and a binary
+  search over `walk_seq` values. (2026-12-10: the walk is sorted by name, so placement
+  lists no directory; before, it listed the named paths' ancestors in readdir order.
+  Cost of the sort, nothing-changed `rfx index` on a generated tree of 30,000 files in
+  1,500 directories, xfs, release, median of 9: 276–278 ms unsorted, 287–289 ms sorted.)
 - **Resolver configs**: every walk saves the config file list
   (`resolver-configs.json`); `update_paths` re-parses those files (36 on Kubernetes)
   and checks the digest instead of walking.

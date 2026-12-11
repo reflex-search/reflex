@@ -349,7 +349,7 @@ fn only_the_current_and_previous_generations_stay_on_disk() {
     for name in &keep {
         assert!(cache.join(name).exists(), "{name} is named by a manifest");
     }
-    for entry in fs::read_dir(&cache).unwrap() {
+    for entry in reflex::walk_order::read_dir(&cache).unwrap() {
         let name = entry.unwrap().file_name().to_string_lossy().into_owned();
         if reflex::snapshot::is_generation_file(&name) {
             assert!(

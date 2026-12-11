@@ -784,7 +784,7 @@ impl RubyProject {
 
 /// The top-level names under `<project>/lib`: `.rb` file stems and directories.
 fn lib_provides(project_abs: &std::path::Path) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(project_abs.join("lib"))
+    let mut names: Vec<String> = crate::walk_order::read_dir(project_abs.join("lib"))
         .into_iter()
         .flatten()
         .flatten()
@@ -806,7 +806,7 @@ fn lib_provides(project_abs: &std::path::Path) -> Vec<String> {
 pub fn find_all_gemspec_files(root: &std::path::Path) -> Result<Vec<std::path::PathBuf>> {
     let mut gemspec_files = Vec::new();
 
-    let walker = ignore::WalkBuilder::new(root)
+    let walker = crate::walk_order::walk_builder(root)
         .follow_links(false)
         .git_ignore(true)
         .build();
