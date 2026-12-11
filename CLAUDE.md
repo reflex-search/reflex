@@ -543,6 +543,11 @@ leaves a cell out. Tests fail when a cell disagrees with the code, when a langua
 in the docs matches no column, when code spells a language list instead of calling
 `parity::names`, or when the gap count (`GAPS`) changes. Regenerate the page with
 `cargo test --lib parity::tests::write_language_support_doc -- --ignored`.
+Each walk cell is also held to an answer (`tests/walk_probes.rs`): one probe per column,
+the same case in every language (`tests/walk_probes/<column>.rs`), run through
+`find_references` with `at` and `tests`. A `Yes` cell needs a probe that passes; a
+`Gap` probe (optional) must fail, so a closed gap is seen; `NotApplicable` has none. A new
+walk column does not compile there until it has a test.
 
 **Special features**:
 - **React/JSX**: Components, hooks, TypeScript support
