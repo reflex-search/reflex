@@ -98,13 +98,17 @@ holds() {
     esac
 }
 
+# $SECONDS counts whole seconds of the clock, so SECONDS - start can be 1 when a few
+# milliseconds have passed (start late in one second, check early in the next). Bash
+# 3.2 (macOS) has no finer clock. Count 1 s less: the wait gives up after the full
+# deadline, up to 1 s late, never early.
 start=$SECONDS
 while :; do
     if holds "$@"; then
         echo "wait-for: done after $((SECONDS - start)) s: $what"
         exit 0
     fi
-    left=$((limit - (SECONDS - start)))
+    left=$((limit - (SECONDS - start) + 1))
     if [ "$left" -le 0 ]; then
         echo "wait-for: gave up at the deadline ($deadline): $what"
         exit 124

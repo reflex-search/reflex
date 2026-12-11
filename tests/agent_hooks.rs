@@ -293,7 +293,36 @@ fn wait_for_gives_up_at_the_deadline() {
     let (code, out, secs) = sh("scripts/wait-for.sh 2 --every 1 -- false");
     assert_eq!(code, 124, "{out}");
     assert!(out.contains("gave up at the deadline (2): false"), "{out}");
-    assert!((1.5..10.0).contains(&secs), "{secs} s");
+    assert!((2.0..10.0).contains(&secs), "{secs} s");
+}
+
+/// `$SECONDS` counts whole seconds: a wait that starts late in one second and checks
+/// early in the next saw 1 s pass after a few milliseconds, and gave up 1 s early
+/// (macOS CI, 2026-12-10: a 2 s deadline after 1.15 s). Start 0.8 s into a second,
+/// with a condition that takes 0.3 s, so the first check ends in the next second.
+#[test]
+fn wait_for_never_gives_up_before_the_deadline() {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let sub_ms = || {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .subsec_millis()
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !(800..850).contains(&sub_ms()) {
+        assert!(
+            Instant::now() < deadline,
+            "the clock never reached 0.8 s into a second"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let (code, out, secs) = sh("scripts/wait-for.sh 2 --every 1 -- sh -c 'sleep 0.3; false'");
+    assert_eq!(code, 124, "{out}");
+    assert!(
+        (2.0..10.0).contains(&secs),
+        "gave up after {secs} s, before the 2 s deadline"
+    );
 }
 
 #[test]
