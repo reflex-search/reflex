@@ -238,3 +238,56 @@ pub fn probe(lang: Language) -> Option<Probe> {
         shows,
     })
 }
+
+/// NUnit's `[SetUp]` and MSTest's `[TestInitialize]`, beside xUnit's constructor.
+pub fn spellings(lang: Language) -> Vec<(&'static str, Probe)> {
+    if lang != Language::CSharp {
+        return Vec::new();
+    }
+    let a = "namespace P\n{\n\
+             \x20   public static class A\n\
+             \x20   {\n\
+             \x20       public static int Leaf() { return 1; }\n\
+             \x20   }\n\
+             }\n";
+    let nunit = "using NUnit.Framework;\n\n\
+                 namespace P\n{\n\
+                 \x20   public class ATest\n\
+                 \x20   {\n\
+                 \x20       [SetUp]\n\
+                 \x20       public void Init() { A.Leaf(); }\n\n\
+                 \x20       [Test]\n\
+                 \x20       public void First() { }\n\n\
+                 \x20       [Test]\n\
+                 \x20       public void Second() { }\n\
+                 \x20   }\n\
+                 }\n";
+    let mstest = "using Microsoft.VisualStudio.TestTools.UnitTesting;\n\n\
+                  namespace P\n{\n\
+                  \x20   [TestClass]\n\
+                  \x20   public class ATest\n\
+                  \x20   {\n\
+                  \x20       [TestInitialize]\n\
+                  \x20       public void Init() { A.Leaf(); }\n\n\
+                  \x20       [TestMethod]\n\
+                  \x20       public void First() { }\n\n\
+                  \x20       [TestMethod]\n\
+                  \x20       public void Second() { }\n\
+                  \x20   }\n\
+                  }\n";
+    [("NUnit", nunit), ("MSTest", mstest)]
+        .into_iter()
+        .map(|(label, test)| {
+            let probe = Probe {
+                files: vec![
+                    ("src/A.cs", a.to_string()),
+                    ("tests/ATest.cs", test.to_string()),
+                ],
+                target: "Leaf",
+                at: ("src/A.cs", "static int Leaf"),
+                shows,
+            };
+            (label, probe)
+        })
+        .collect()
+}

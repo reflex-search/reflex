@@ -459,11 +459,12 @@ fn call_base<'t>(n: Node<'t>) -> Option<Node<'t>> {
 }
 
 impl Table {
-    /// [`super::Spec::setup_tests`] for JS / TS: a line in a `describe(…)` callback or
-    /// a `beforeEach` / `beforeAll` / `afterEach` / `afterAll` hook, in no test and no
-    /// named function, serves every test of that `describe`; at the top of a test file,
-    /// every test of the file. An app built there (`app.use(mw())`) runs in each test
-    /// that sends it a request.
+    /// [`super::Spec::setup_tests`] for JS / TS and RSpec: a line in a `describe(…)`
+    /// callback or a `beforeEach` / `beforeAll` / `afterEach` / `afterAll` hook (RSpec:
+    /// a `describe` / `context` block or a `before` / `after` / `around` / `let` block),
+    /// in no test and no named function, serves every test of that `describe`; at the
+    /// top of a test file, every test of the file. An app built there (`app.use(mw())`)
+    /// runs in each test that sends it a request.
     pub(crate) fn setup_tests(
         &self,
         root: &Path,
@@ -471,7 +472,7 @@ impl Table {
         path: &str,
         line: usize,
     ) -> Vec<(String, usize)> {
-        const SUITES: &[&str] = &["describe", "suite", "context"];
+        const SUITES: &[&str] = &["describe", "suite", "context", "feature"];
         let mut out = Vec::new();
         self.each_line(
             root,
@@ -485,6 +486,17 @@ impl Table {
                     return;
                 };
                 let base = |c: Node| {
+                    if c.kind() == "call" {
+                        // Ruby: `describe "x" do`, `RSpec.describe A do`.
+                        if c.child_by_field_name("receiver")
+                            .is_some_and(|r| src.cut(r.byte_range()) != "RSpec")
+                        {
+                            return None;
+                        }
+                        return c
+                            .child_by_field_name("method")
+                            .map(|m| src.cut(m.byte_range()));
+                    }
                     call_base(c)
                         .filter(|b| b.kind() == "identifier")
                         .map(|b| src.cut(b.byte_range()))

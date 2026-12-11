@@ -4,7 +4,9 @@
 //! file checks that the construct changes what `find_references` with `at` and `tests`
 //! answers. Each column has one probe per language, the same case in every language that
 //! has the construct (`walk_probes/<column>.rs`). A probe is a small project, the target
-//! the walk starts from, and what the walk must show when it reads the construct.
+//! the walk starts from, and what the walk must show when it reads the construct. A
+//! `Yes` cell can also list other spellings of the construct (`spellings`: NUnit's
+//! `[SetUp]` beside xUnit's constructor), each held to the same answer.
 //!
 //! The cell decides what the probe must do:
 //! - `Yes`: the probe exists and passes.
@@ -117,12 +119,22 @@ pub fn test_names(walk: &Value) -> Vec<String> {
     out
 }
 
+/// Other spellings of a column's construct in one language, beside its probe (NUnit's
+/// `[SetUp]` beside xUnit's constructor): a label and a probe each. Only a `Yes` cell
+/// has them, and each must pass.
+type Spellings = fn(Language) -> Vec<(&'static str, Probe)>;
+
+fn no_spellings(_: Language) -> Vec<(&'static str, Probe)> {
+    Vec::new()
+}
+
 /// Hold one column to its probes in every language the walk reads.
 fn check(
     column: &str,
     file: &str,
     cell_of: fn(&Walk) -> Cell,
     probe_of: fn(Language) -> Option<Probe>,
+    spellings_of: Spellings,
 ) {
     let mut failures = Vec::new();
     for lang in parity::LANGUAGES {
@@ -130,6 +142,23 @@ fn check(
             continue;
         };
         let cell = cell_of(w);
+        let spellings = spellings_of(lang);
+        if !spellings.is_empty() && cell != Cell::Yes {
+            failures.push(format!(
+                "{lang:?}: {column} is {cell:?} and has other spellings. Only a Yes cell has \
+                 them: move the case to the probe, or remove it"
+            ));
+            continue;
+        }
+        for (spelling, probe) in spellings {
+            let walk = probe.walk();
+            if let Err(e) = (probe.shows)(&walk) {
+                failures.push(format!(
+                    "{lang:?} ({spelling}): {column} is Yes, and the walk does not show it: \
+                     {e}\nwalk: {walk:#}"
+                ));
+            }
+        }
         let probe = probe_of(lang);
         let probe = match (cell, probe) {
             (Cell::Yes, None) => {
@@ -185,7 +214,13 @@ fn every_column_has_a_test(w: &Walk) {
 
 #[test]
 fn guards() {
-    check("guards", "guards", |w| w.guards, guards::probe);
+    check(
+        "guards",
+        "guards",
+        |w| w.guards,
+        guards::probe,
+        no_spellings,
+    );
 }
 
 #[test]
@@ -195,17 +230,30 @@ fn bound_names() {
         "bound_names",
         |w| w.bound_names,
         bound_names::probe,
+        no_spellings,
     );
 }
 
 #[test]
 fn settings() {
-    check("settings", "settings", |w| w.settings, settings::probe);
+    check(
+        "settings",
+        "settings",
+        |w| w.settings,
+        settings::probe,
+        no_spellings,
+    );
 }
 
 #[test]
 fn hooks() {
-    check("hooks", "hooks", |w| w.hooks, hooks::probe);
+    check(
+        "hooks",
+        "hooks",
+        |w| w.hooks,
+        hooks::probe,
+        hooks::spellings,
+    );
 }
 
 #[test]
@@ -215,6 +263,7 @@ fn setup_blocks() {
         "setup_blocks",
         |w| w.setup_blocks,
         setup_blocks::probe,
+        setup_blocks::spellings,
     );
 }
 
@@ -225,12 +274,19 @@ fn setup_code() {
         "setup_code",
         |w| w.setup_code,
         setup_code::probe,
+        no_spellings,
     );
 }
 
 #[test]
 fn dispatch() {
-    check("dispatch", "dispatch", |w| w.dispatch, dispatch::probe);
+    check(
+        "dispatch",
+        "dispatch",
+        |w| w.dispatch,
+        dispatch::probe,
+        no_spellings,
+    );
 }
 
 #[test]
@@ -240,6 +296,7 @@ fn implicit_calls() {
         "implicit_calls",
         |w| w.implicit_calls,
         implicit_calls::probe,
+        no_spellings,
     );
 }
 
@@ -250,6 +307,7 @@ fn string_uses() {
         "string_uses",
         |w| w.string_uses,
         string_uses::probe,
+        no_spellings,
     );
 }
 
@@ -260,5 +318,6 @@ fn class_hops() {
         "class_hops",
         |w| w.class_hops,
         class_hops::probe,
+        no_spellings,
     );
 }
