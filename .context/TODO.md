@@ -198,8 +198,16 @@ to stdout (`print_stdout` in Cargo.toml, `io::stdout` in `clippy.toml`; an
 `#[expect]` with the reason marks each allowed module or site). `process::exit` is
 refused outside `main` (the crash-test knob `set_abort_point` is the one exception):
 a command that has printed its own error returns `cli::Reported`, and `main` exits 1.
-Not done: one settings module for the 39 `env::var` reads (some are user settings,
-some test knobs).
+
+**Environment variables (2026-12-11).** Every variable Reflex reads at run time is a
+row of `src/env_vars.rs` (`VARS`: name, kind, what it does): settings, credentials,
+benchmark arms, diagnostics, standard variables (`NO_COLOR`, `EDITOR`, `HOME` …) and
+two read by ignored tests. Code reads one with `env_vars::NAME.get()`; `clippy.toml`
+refuses `std::env::var` / `var_os` elsewhere (test harness reads and `build.rs` carry
+an `#[expect]`). `docs/environment.md` is generated from the table; tests fail when it
+is stale or when a `REFLEX_` name in `src/` has no row. A bad value still falls back
+to the default without a word (`REFLEX_SYMBOL_THREADS=abc` → the config value): see
+Open follow-ups.
 
 **Routing rules (2026-12-08).** `src/routing.rs` (`RULES`) holds every sentence that
 routes an agent to Reflex: one row per rule, one cell each for the MCP instructions,
@@ -303,6 +311,14 @@ From the grep-parity work (user decisions, 2026-10-27):
 ---
 
 ## 🔭 Open follow-ups
+
+Environment variables (2026-12-11, `src/env_vars.rs`):
+- A value that does not parse falls back to the default with no word: a number
+  (`REFLEX_SYMBOL_THREADS`, `REFLEX_INDEX_BATCH_*`, `REFLEX_FRESHNESS_TTL_MS`,
+  `REFLEX_LLM_TIMEOUT_SECONDS`) or an on/off arm. "No silent widening" says to name it;
+  a server cannot stop on it, so a `warnings` line or one stderr line at startup.
+- `REFLEX_SQLITE_JOURNAL` goes into `PRAGMA journal_mode=…` as written: check it
+  against SQLite's modes.
 
 Language parity (2026-12-08, `src/parity.rs`):
 - Walk probes (2026-12-10, `tests/walk_probes.rs`): 47 Yes probes, 30 gap probes, and

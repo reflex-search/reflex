@@ -1,7 +1,5 @@
 #![allow(dead_code)] // TUI refactor in progress
 
-use std::env;
-
 /// Terminal capabilities and feature detection
 #[derive(Debug, Clone)]
 pub struct TerminalCapabilities {
@@ -41,7 +39,7 @@ impl TerminalCapabilities {
 
     fn detect_terminal_type() -> TerminalType {
         // Check TERM_PROGRAM first (most specific)
-        if let Ok(term_program) = env::var("TERM_PROGRAM") {
+        if let Some(term_program) = crate::env_vars::TERM_PROGRAM.get() {
             return match term_program.as_str() {
                 "iTerm.app" => TerminalType::ITerm2,
                 "WezTerm" => TerminalType::WezTerm,
@@ -54,7 +52,7 @@ impl TerminalCapabilities {
     }
 
     fn detect_from_term_var() -> TerminalType {
-        if let Ok(term) = env::var("TERM") {
+        if let Some(term) = crate::env_vars::TERM.get() {
             if term.contains("kitty") {
                 return TerminalType::Kitty;
             } else if term.contains("alacritty") {

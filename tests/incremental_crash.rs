@@ -99,6 +99,10 @@ fn indexer(root: &Path, merge: bool) -> Indexer {
 /// The child: set the abort point and run the update; the process dies there.
 #[test]
 fn crash_child() {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the parent test passes the child its setup"
+    )]
     let (Ok(point), Ok(root), Ok(mode)) = (
         std::env::var(POINT),
         std::env::var(ROOT),

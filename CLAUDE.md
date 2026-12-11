@@ -77,7 +77,9 @@ See `.context/BINARY_FORMAT_RESEARCH.md` for the on-disk formats and
   the same edit 0.3 s, nothing changed 0.19 s; see PERFORMANCE_RESEARCH.md). It falls back to
   `Indexer::index` for ignore files, `.reflex/config.toml`, resolver configs, a branch
   change or the merge limit. Test knobs are Rust APIs (`set_merge_limits`,
-  `set_recent_limits`, `set_abort_point`), never env vars.
+  `set_recent_limits`, `set_abort_point`), never env vars. Every variable Reflex does
+  read is a row of `src/env_vars.rs` (`docs/environment.md` is generated from it);
+  `clippy.toml` refuses `std::env::var` / `var_os` elsewhere.
 
 ### Auto-update
 - Every command that reads the index (`rfx query`, `deps`, `analyze`, `stats`, `context`,

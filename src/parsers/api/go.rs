@@ -1372,10 +1372,10 @@ type Handler func(w io.Writer) error
     #[test]
     #[ignore]
     fn extract_go_tree() {
-        let root = std::env::var("REFLEX_GO_TREE").unwrap_or_else(|_| {
+        let root = crate::env_vars::GO_TREE.get().unwrap_or_else(|| {
             format!(
                 "{}/Code/misc/test/kubernetes",
-                std::env::var("HOME").unwrap_or_default()
+                crate::env_vars::HOME.get().unwrap_or_default()
             )
         });
         fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {

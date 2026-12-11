@@ -3,7 +3,6 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::env;
 use std::path::{Path, PathBuf};
 
 /// Locate the user's home directory.
@@ -15,8 +14,9 @@ use std::path::{Path, PathBuf};
 /// the OS-native lookup so test code can point us at a temp directory on
 /// every platform.
 fn user_home_dir() -> Option<PathBuf> {
-    for var in ["REFLEX_HOME", "HOME", "USERPROFILE"] {
-        if let Some(val) = env::var_os(var)
+    use crate::env_vars::{HOME, HOME_DIR, USERPROFILE};
+    for var in [HOME_DIR, HOME, USERPROFILE] {
+        if let Some(val) = var.get_os()
             && !val.is_empty()
         {
             return Some(PathBuf::from(val));
@@ -214,7 +214,7 @@ impl Default for SemanticConfig {
 ///
 /// This enables CI/headless usage where there's no ~/.reflex/config.toml.
 fn apply_env_overrides(mut config: SemanticConfig) -> SemanticConfig {
-    if let Ok(provider) = env::var("REFLEX_PROVIDER")
+    if let Some(provider) = crate::env_vars::PROVIDER.get()
         && !provider.is_empty()
     {
         log::debug!(
@@ -224,14 +224,14 @@ fn apply_env_overrides(mut config: SemanticConfig) -> SemanticConfig {
         config.provider = provider;
     }
 
-    if let Ok(model) = env::var("REFLEX_MODEL")
+    if let Some(model) = crate::env_vars::MODEL.get()
         && !model.is_empty()
     {
         log::debug!("Overriding model from REFLEX_MODEL env var: {}", model);
         config.model = Some(model);
     }
 
-    if let Ok(val) = env::var("REFLEX_LLM_TIMEOUT_SECONDS") {
+    if let Some(val) = crate::env_vars::LLM_TIMEOUT_SECONDS.get() {
         match val.trim().parse::<u64>() {
             Ok(secs) if secs > 0 => {
                 log::debug!(
@@ -421,7 +421,7 @@ pub fn get_api_key(provider: &str) -> Result<String> {
     }
 
     // Check generic REFLEX_AI_API_KEY env var (provider-agnostic, useful for CI)
-    if let Ok(key) = env::var("REFLEX_AI_API_KEY")
+    if let Some(key) = crate::env_vars::AI_API_KEY.get()
         && !key.is_empty()
     {
         log::debug!(
@@ -433,14 +433,14 @@ pub fn get_api_key(provider: &str) -> Result<String> {
 
     // Fall back to provider-specific environment variables
     let env_var = match provider_lc.as_str() {
-        "openai" => "OPENAI_API_KEY",
-        "anthropic" => "ANTHROPIC_API_KEY",
-        "openrouter" => "OPENROUTER_API_KEY",
-        "openai-compatible" | "openai_compatible" => "OPENAI_COMPATIBLE_API_KEY",
+        "openai" => crate::env_vars::OPENAI_API_KEY,
+        "anthropic" => crate::env_vars::ANTHROPIC_API_KEY,
+        "openrouter" => crate::env_vars::OPENROUTER_API_KEY,
+        "openai-compatible" | "openai_compatible" => crate::env_vars::OPENAI_COMPATIBLE_API_KEY,
         _ => anyhow::bail!("Unknown provider: {}", provider),
     };
 
-    if let Ok(key) = env::var(env_var) {
+    if let Some(key) = env_var.get() {
         return Ok(key);
     }
 
@@ -464,7 +464,7 @@ pub fn get_api_key(provider: &str) -> Result<String> {
          \n\
          Example: export REFLEX_AI_API_KEY=sk-...",
         provider,
-        env_var
+        env_var.name
     ))
 }
 
@@ -496,7 +496,7 @@ pub fn is_any_api_key_configured() -> bool {
     }
 
     // Check generic REFLEX_AI_API_KEY
-    if let Ok(key) = env::var("REFLEX_AI_API_KEY")
+    if let Some(key) = crate::env_vars::AI_API_KEY.get()
         && !key.is_empty()
     {
         log::debug!("Found REFLEX_AI_API_KEY env var");
@@ -505,16 +505,16 @@ pub fn is_any_api_key_configured() -> bool {
 
     // Check provider-specific environment variables
     let env_vars = [
-        "OPENAI_API_KEY",
-        "ANTHROPIC_API_KEY",
-        "OPENROUTER_API_KEY",
-        "OPENAI_COMPATIBLE_API_KEY",
-        "OPENAI_COMPATIBLE_BASE_URL",
+        crate::env_vars::OPENAI_API_KEY,
+        crate::env_vars::ANTHROPIC_API_KEY,
+        crate::env_vars::OPENROUTER_API_KEY,
+        crate::env_vars::OPENAI_COMPATIBLE_API_KEY,
+        crate::env_vars::OPENAI_COMPATIBLE_BASE_URL,
     ];
 
     for env_var in &env_vars {
-        if env::var(env_var).is_ok() {
-            log::debug!("Found {} environment variable", env_var);
+        if env_var.get().is_some() {
+            log::debug!("Found {} environment variable", env_var.name);
             return true;
         }
     }
@@ -554,7 +554,7 @@ pub fn get_user_model(provider: &str) -> Option<String> {
     // Fall back to OPENAI_COMPATIBLE_MODEL env var for the openai-compatible provider
     let provider_lc = provider.to_lowercase();
     if (provider_lc == "openai-compatible" || provider_lc == "openai_compatible")
-        && let Ok(model) = env::var("OPENAI_COMPATIBLE_MODEL")
+        && let Some(model) = crate::env_vars::OPENAI_COMPATIBLE_MODEL.get()
         && !model.is_empty()
     {
         log::debug!(
@@ -670,7 +670,7 @@ pub fn get_provider_options(provider: &str) -> Option<HashMap<String, String>> {
                 .flatten()
                 .and_then(|cfg| cfg.credentials)
                 .and_then(|c| c.openai_compatible_base_url)
-                .or_else(|| env::var("OPENAI_COMPATIBLE_BASE_URL").ok())
+                .or_else(|| crate::env_vars::OPENAI_COMPATIBLE_BASE_URL.get())
                 .filter(|s| !s.is_empty());
 
             base_url.map(|url| {
@@ -686,6 +686,7 @@ pub fn get_provider_options(provider: &str) -> Option<HashMap<String, String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::env;
     use std::sync::{Mutex, MutexGuard};
     use tempfile::TempDir;
 

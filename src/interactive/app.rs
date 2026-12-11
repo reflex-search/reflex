@@ -1220,7 +1220,9 @@ impl InteractiveApp {
         terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
         result: &SearchResult,
     ) -> Result<()> {
-        let editor = std::env::var("EDITOR").unwrap_or_else(|_| "vim".to_string());
+        let editor = crate::env_vars::EDITOR
+            .get()
+            .unwrap_or_else(|| "vim".to_string());
         let line = result.span.start_line;
 
         // Build command with line number

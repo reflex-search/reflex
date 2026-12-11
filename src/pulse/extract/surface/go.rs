@@ -863,10 +863,10 @@ mod tests {
     #[ignore]
     fn resolve_go_tree() {
         use crate::pulse::extract::roles;
-        let root = std::env::var("REFLEX_GO_TREE").unwrap_or_else(|_| {
+        let root = crate::env_vars::GO_TREE.get().unwrap_or_else(|| {
             format!(
                 "{}/Code/misc/test/kubernetes",
-                std::env::var("HOME").unwrap_or_default()
+                crate::env_vars::HOME.get().unwrap_or_default()
             )
         });
         let root = std::path::PathBuf::from(root);

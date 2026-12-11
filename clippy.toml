@@ -23,7 +23,13 @@
 # #[expect]). Library code returns data and the front end prints it.
 # `process::exit` skips every `Drop` (a lock, a temp file, a buffered writer): return
 # an error, and let `main` choose the exit code.
+#
+# Every environment variable Reflex reads is a row of `src/env_vars.rs` (its kind and
+# what it does; `docs/environment.md` is generated from it): read it with
+# `env_vars::NAME.get()`. Test knobs are Rust APIs, never variables.
 disallowed-methods = [
+  { path = "std::env::var", reason = "read a variable through its row in src/env_vars.rs (the one list; docs/environment.md)" },
+  { path = "std::env::var_os", reason = "read a variable through its row in src/env_vars.rs (the one list; docs/environment.md)" },
   { path = "std::io::stdout", reason = "stdout is the MCP protocol: return data, let the CLI front end print (clippy.toml)" },
   { path = "std::process::exit", reason = "skips every Drop: return an error, let main choose the exit code (clippy.toml)" },
   { path = "std::path::Path::to_string_lossy", reason = "a path as text: see clippy.toml (IndexPath, index_path::slash, display)" },

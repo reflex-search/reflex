@@ -37,6 +37,7 @@ pub mod content_store;
 pub mod context;
 pub mod dependency;
 pub mod dependency_resolve;
+pub mod env_vars;
 pub mod errors;
 #[expect(clippy::print_stdout, reason = "the CLI's output formatter")]
 pub mod formatter;

@@ -199,6 +199,10 @@ fn embed_pulse_template() {
         "pub const RUNTIME_LOCK: &str = {:?};\n",
         lock_json
     ));
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a build script reads Cargo's OUT_DIR"
+    )]
     let out = Path::new(&std::env::var("OUT_DIR").unwrap()).join("pulse_template.rs");
     fs::write(out, table).expect("write pulse_template.rs");
 }
