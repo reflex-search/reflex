@@ -1135,7 +1135,7 @@ def add(x, y=0):
     #[test]
     #[ignore]
     fn extract_python_repository() {
-        let Ok(root) = std::env::var("PULSE_PY_REPO") else {
+        let Some(root) = crate::env_vars::PULSE_PY_REPO.get() else {
             return;
         };
         fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {

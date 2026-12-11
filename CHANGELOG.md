@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Added
+
+- **`docs/environment.md` lists every environment variable Reflex reads**, with what
+  each does: settings, `rfx ask` keys, benchmark arms, diagnostics and the standard
+  variables. Five settings were in no doc before: `REFLEX_ALLOW_SCHEMA_REBUILD`,
+  `REFLEX_SQLITE_JOURNAL`, `REFLEX_LLM_TIMEOUT_SECONDS`, `REFLEX_HOME` and
+  `REFLEX_BIND_DEBUG`. The page is generated from the one table the code reads them
+  through.
+
 ### Fixed
 
 - **`rfx refs --at … --tests` reads NUnit and MSTest setup hooks.** A function called

@@ -104,6 +104,10 @@ fn subagent_start_hook_gives_subagents_the_routing_rules() {
     let routing = std::fs::read_to_string(dir.join("routing.md")).expect("routing.md");
 
     // PATH without any `rfx`, then the same PATH with a stand-in `rfx` in front.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the hook runs with a PATH built from this one"
+    )]
     let path = std::env::var("PATH").unwrap_or_default();
     let without: Vec<&str> = path
         .split(':')

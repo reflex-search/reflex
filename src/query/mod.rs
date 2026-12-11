@@ -4142,8 +4142,8 @@ mod status_cache {
     fn ttl() -> Duration {
         static TTL: OnceLock<Duration> = OnceLock::new();
         *TTL.get_or_init(|| {
-            let ms = std::env::var("REFLEX_FRESHNESS_TTL_MS")
-                .ok()
+            let ms = crate::env_vars::FRESHNESS_TTL_MS
+                .get()
                 .and_then(|v| v.trim().parse::<u64>().ok())
                 .unwrap_or(DEFAULT_TTL_MS);
             Duration::from_millis(ms)

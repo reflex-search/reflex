@@ -43,8 +43,10 @@ fn ripgrep_available() -> bool {
         .output()
         .is_ok_and(|out| out.status.success());
     if !found {
+        #[expect(clippy::disallowed_methods, reason = "CI requires ripgrep")]
+        let required = std::env::var("REFLEX_REQUIRE_RG").as_deref() == Ok("1");
         assert!(
-            std::env::var("REFLEX_REQUIRE_RG").as_deref() != Ok("1"),
+            !required,
             "REFLEX_REQUIRE_RG=1 but ripgrep (rg) is not on PATH"
         );
         eprintln!("ripgrep not installed; skipping the parity test");

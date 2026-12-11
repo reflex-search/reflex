@@ -1,7 +1,6 @@
 #![allow(dead_code)] // TUI refactor in progress
 
 use ratatui::style::{Color, Style};
-use std::env;
 use syntect::highlighting::{Theme, ThemeSet};
 
 /// Theme manager for syntax highlighting and UI colors
@@ -59,7 +58,7 @@ impl ThemeManager {
     fn detect_background() -> BackgroundType {
         // Parse COLORFGBG environment variable
         // Format: "foreground;background" where 0-7=dark, 8-15=light
-        if let Ok(colorfgbg) = env::var("COLORFGBG")
+        if let Some(colorfgbg) = crate::env_vars::COLORFGBG.get()
             && let Some(bg) = colorfgbg.split(';').nth(1)
             && let Ok(bg_val) = bg.parse::<u8>()
         {

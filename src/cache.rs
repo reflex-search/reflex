@@ -66,8 +66,9 @@ pub fn open_meta_db(db_path: impl AsRef<Path>) -> Result<Connection> {
     conn.busy_timeout(std::time::Duration::from_millis(SQLITE_BUSY_TIMEOUT_MS))
         .context("Failed to set busy_timeout")?;
 
-    let journal_mode = std::env::var("REFLEX_SQLITE_JOURNAL")
-        .unwrap_or_else(|_| "WAL".to_string())
+    let journal_mode = crate::env_vars::SQLITE_JOURNAL
+        .get()
+        .unwrap_or_else(|| "WAL".to_string())
         .to_uppercase();
 
     // query_row, not execute: `PRAGMA journal_mode` returns the resulting mode as a row.
@@ -1397,7 +1398,7 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
     /// `force` (which clears the cache first) and `REFLEX_ALLOW_SCHEMA_REBUILD=1`
     /// always pass — taking ownership is what force means.
     pub fn assert_writable(&self, force: bool) -> Result<()> {
-        if force || std::env::var("REFLEX_ALLOW_SCHEMA_REBUILD").is_ok() {
+        if force || crate::env_vars::ALLOW_SCHEMA_REBUILD.get().is_some() {
             return Ok(());
         }
 

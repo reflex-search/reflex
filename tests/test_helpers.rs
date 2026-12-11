@@ -597,6 +597,10 @@ pub mod synthetic_corpus {
     /// ripgrep's rules (parent `.gitignore` files included), so a corpus there
     /// indexes 0 files and every query returns 0 hits.
     pub fn root_for(seed: u64) -> PathBuf {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the corpus goes under Cargo's target directory"
+        )]
         let base = match std::env::var_os("CARGO_TARGET_DIR") {
             Some(t) => PathBuf::from(t).join("latency_corpus"),
             None => std::env::temp_dir().join("reflex-latency-corpus"),

@@ -27,7 +27,7 @@ pub mod template {
 pub const MIN_NODE: (u32, u32, u32) = (22, 12, 0);
 
 pub fn pulse_home() -> PathBuf {
-    if let Ok(h) = std::env::var("REFLEX_PULSE_HOME") {
+    if let Some(h) = crate::env_vars::PULSE_HOME.get() {
         return PathBuf::from(h);
     }
     dirs::home_dir()
@@ -50,9 +50,10 @@ pub fn parse_node_version(s: &str) -> Option<(u32, u32, u32)> {
 
 /// `$REFLEX_PULSE_NODE`, else `node` on `PATH`, at [`MIN_NODE`] or newer.
 pub fn find_node() -> Result<Node> {
-    let path = std::env::var("REFLEX_PULSE_NODE")
+    let path = crate::env_vars::PULSE_NODE
+        .get()
         .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("node"));
+        .unwrap_or_else(|| PathBuf::from("node"));
     let out = Command::new(&path)
         .arg("--version")
         .output()
@@ -114,7 +115,7 @@ const COMPLETE: &str = ".pulse-runtime-complete";
 /// template's dependency hash, and is installed once with `npm ci --ignore-scripts`.
 pub fn ensure(offline: bool) -> Result<Runtime> {
     let node = find_node()?;
-    if let Ok(dir) = std::env::var("REFLEX_PULSE_RUNTIME") {
+    if let Some(dir) = crate::env_vars::PULSE_RUNTIME.get() {
         let root = PathBuf::from(dir);
         if !root.join("node_modules/astro").exists() {
             bail!(
@@ -232,8 +233,9 @@ impl RuntimeLock {
 
     /// Download URL; `REFLEX_PULSE_MIRROR` replaces the release base (air-gapped CI).
     pub fn url(&self, asset: &Asset) -> String {
-        let base =
-            std::env::var("REFLEX_PULSE_MIRROR").unwrap_or_else(|_| self.release_base.clone());
+        let base = crate::env_vars::PULSE_MIRROR
+            .get()
+            .unwrap_or_else(|| self.release_base.clone());
         format!(
             "{}/pulse-runtime-{}/{}",
             base.trim_end_matches('/'),

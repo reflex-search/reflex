@@ -117,6 +117,10 @@ fn expected() -> HashMap<String, BTreeSet<Vec<String>>> {
 /// The reader child: query until the stop file appears; one line per answer.
 #[test]
 fn reader_child() {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the parent test passes the child its root"
+    )]
     let Ok(root) = std::env::var(READER_ROOT) else {
         return; // not a child run
     };

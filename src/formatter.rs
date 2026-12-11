@@ -104,7 +104,7 @@ impl OutputFormatter {
             reason = "the CLI's formatter checks for a terminal"
         )]
         let is_tty = io::stdout().is_tty();
-        let no_color = std::env::var("NO_COLOR").is_ok();
+        let no_color = crate::env_vars::NO_COLOR.get().is_some();
 
         let use_colors = !plain && !no_color && is_tty;
 

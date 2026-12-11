@@ -239,7 +239,7 @@ fn parse_symbol_kind(kind: Option<String>) -> Option<SymbolKind> {
 fn instructions(listing: &ToolListing) -> std::borrow::Cow<'static, str> {
     with_tool_prefix(
         std::borrow::Cow::Owned(instructions_for(listing)),
-        std::env::var("REFLEX_MCP_TOOL_PREFIX").ok().as_deref(),
+        crate::env_vars::MCP_TOOL_PREFIX.get().as_deref(),
     )
 }
 
@@ -1294,7 +1294,8 @@ fn mcp_facing_message(e: &anyhow::Error, index_tool: bool) -> String {
 /// `REFLEX_MCP_TIMING=1` adds per-phase `timings` to `search_code` / `search_regex`
 /// responses. Off by default: it is a diagnostic, not part of the tool contract.
 fn timing_enabled() -> bool {
-    std::env::var("REFLEX_MCP_TIMING")
+    crate::env_vars::MCP_TIMING
+        .get()
         .map(|v| {
             matches!(
                 v.trim().to_ascii_lowercase().as_str(),
@@ -1305,12 +1306,12 @@ fn timing_enabled() -> bool {
 }
 
 fn columnar_enabled() -> bool {
-    match std::env::var("REFLEX_MCP_COLUMNAR") {
-        Ok(v) => !matches!(
+    match crate::env_vars::MCP_COLUMNAR.get() {
+        Some(v) => !matches!(
             v.trim().to_ascii_lowercase().as_str(),
             "0" | "false" | "off" | "no"
         ),
-        Err(_) => true,
+        None => true,
     }
 }
 
@@ -1318,24 +1319,24 @@ fn columnar_enabled() -> bool {
 /// `REFLEX_MCP_HIDDEN_PARAMS=0` (`false`/`off`/`no`) lists them, for the benchmark's
 /// same-wave A/B arm (`Beager_allparams`).
 fn hidden_params_enabled() -> bool {
-    match std::env::var("REFLEX_MCP_HIDDEN_PARAMS") {
-        Ok(v) => !matches!(
+    match crate::env_vars::MCP_HIDDEN_PARAMS.get() {
+        Some(v) => !matches!(
             v.trim().to_ascii_lowercase().as_str(),
             "0" | "false" | "off" | "no"
         ),
-        Err(_) => true,
+        None => true,
     }
 }
 
 /// [`AT_TESTS`] and the walk routes are listed. Default ON; `REFLEX_MCP_AT_TESTS=0`
 /// (`false`/`off`/`no`) hides them, for the benchmark's baseline arm (`Beager_noat`).
 fn at_tests_enabled() -> bool {
-    match std::env::var("REFLEX_MCP_AT_TESTS") {
-        Ok(v) => !matches!(
+    match crate::env_vars::MCP_AT_TESTS.get() {
+        Some(v) => !matches!(
             v.trim().to_ascii_lowercase().as_str(),
             "0" | "false" | "off" | "no"
         ),
-        Err(_) => true,
+        None => true,
     }
 }
 
@@ -1345,12 +1346,12 @@ fn at_tests_enabled() -> bool {
 /// 2026-09-30 session transcripts (eager arms), grouping removes 51–64 % of the
 /// weighted size of Reflex replies (cache write ×1.25, then ×0.1 per later turn).
 fn grouped_locations_enabled() -> bool {
-    match std::env::var("REFLEX_MCP_GROUPED") {
-        Ok(v) => !matches!(
+    match crate::env_vars::MCP_GROUPED.get() {
+        Some(v) => !matches!(
             v.trim().to_ascii_lowercase().as_str(),
             "0" | "false" | "off" | "no"
         ),
-        Err(_) => true,
+        None => true,
     }
 }
 

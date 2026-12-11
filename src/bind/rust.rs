@@ -3349,7 +3349,7 @@ impl Cx<'_> {
             Some(t) => self.of_type(&self.resolve(f, t)),
             None => self.unknown_receiver(),
         };
-        if std::env::var_os("REFLEX_BIND_DEBUG").is_some() {
+        if bind_debug() {
             let row = n.start_position().row + 1;
             eprintln!("bind: {}:{row} receiver {t:?} -> {v:?}", f.rel);
         }
@@ -4714,7 +4714,7 @@ impl Cx<'_> {
                 self.type_home(f, &module_of(f, imp), None, impl_written(imp, ty, &f.src))
             })
             .flatten();
-        if std::env::var_os("REFLEX_BIND_DEBUG").is_some() {
+        if bind_debug() {
             eprintln!(
                 "bind: homes of {:?}: {:?}; target {:?}",
                 self.target.impl_type, self.ty_homes, self.target_home
@@ -4742,7 +4742,7 @@ impl Cx<'_> {
             Some(h) => format!("{t}{TAG}{}", home_key(&h)),
             None => format!("{t}{TAG}?"),
         };
-        if std::env::var_os("REFLEX_BIND_DEBUG").is_some() {
+        if bind_debug() {
             eprintln!("bind: {} {here:?} `{written}` -> {out}", f.rel);
         }
         out
@@ -4809,6 +4809,12 @@ impl Cx<'_> {
                 && d.free == t.free
                 && d.has_self == t.has_self)
     }
+}
+
+/// `REFLEX_BIND_DEBUG`, read once: the binder asks on every receiver it resolves.
+fn bind_debug() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| crate::env_vars::BIND_DEBUG.get_os().is_some())
 }
 
 #[cfg(test)]

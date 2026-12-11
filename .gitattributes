@@ -6,3 +6,4 @@ plugins/**      text eol=lf
 .claude-plugin/** text eol=lf
 # Tests compare these byte for byte with text the code builds with "\n".
 docs/language-support.md text eol=lf
+docs/environment.md text eol=lf

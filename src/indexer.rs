@@ -1240,13 +1240,13 @@ impl Indexer {
         if let Some(limits) = self.batch_limits {
             return limits;
         }
-        let files = std::env::var("REFLEX_INDEX_BATCH_FILES")
-            .ok()
+        let files = crate::env_vars::INDEX_BATCH_FILES
+            .get()
             .and_then(|v| v.parse::<usize>().ok())
             .filter(|&n| n > 0)
             .unwrap_or(BATCH_MAX_FILES);
-        let bytes = std::env::var("REFLEX_INDEX_BATCH_BYTES")
-            .ok()
+        let bytes = crate::env_vars::INDEX_BATCH_BYTES
+            .get()
             .and_then(|v| v.parse::<u64>().ok())
             .filter(|&n| n > 0)
             .unwrap_or(BATCH_MAX_BYTES);
