@@ -5,10 +5,13 @@ tag-name = "v{{version}}"
 pre-release-commit-message = "chore: bump version to {{version}}"
 # cargo-dist handles publishing to crates.io and npm; disable here
 publish = false
-# Update CHANGELOG.md from commit history before each release commit
-pre-release-hook = ["git-cliff", "--output", "CHANGELOG.md", "--tag", "{{version}}"]
-# The Claude Code plugins carry the crate version (tests/plugin_manifest.rs checks it)
 pre-release-replacements = [
+  # The Claude Code plugins carry the crate version (tests/plugin_manifest.rs checks it)
   { file = "plugins/reflex/.claude-plugin/plugin.json", search = '"version": "[^"]+"', replace = '"version": "{{version}}"', exactly = 1 },
   { file = "plugins/reflex-mcp/.claude-plugin/plugin.json", search = '"version": "[^"]+"', replace = '"version": "{{version}}"', exactly = 1 },
+  # CHANGELOG.md is written by hand under `## [Unreleased]`; a release puts its
+  # version and date under that heading, as the 2.4.0 and 2.5.0 bumps did by hand.
+  # (A git-cliff hook here rewrote the whole file from commit titles, dropping every
+  # entry; the GitHub release notes still come from git-cliff, in release.yml.)
+  { file = "CHANGELOG.md", search = '(?m)^## \[Unreleased\]$', replace = "## [Unreleased]\n\n## [{{version}}] - {{date}}", exactly = 1 },
 ]

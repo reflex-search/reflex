@@ -53,6 +53,7 @@ jobs:
       tag: ${{ !github.event.pull_request && github.ref_name || '' }}
       tag-flag: ${{ !github.event.pull_request && format('--tag={0}', github.ref_name) || '' }}
       publishing: ${{ !github.event.pull_request }}
+      dry-run: ${{ steps.dry-run.outputs.run == 'true' }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -60,6 +61,31 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+          # A pull request checks out its merge commit; the first parent is the base.
+          fetch-depth: ${{ github.event.pull_request && 2 || 1 }}
+      # The dry run: a pull request that touches a release file runs the whole
+      # release except the publish step (`Create GitHub Release`), and
+      # `cargo release` in dry-run mode (job `release-config`). Most release
+      # fixes were found at a tag push: a retired runner (b771706), `npm audit fix`
+      # (3b9a2de), links in the npm tarball (3569b84, a6d0295), release.toml
+      # (b0623d9). Cargo.toml and Cargo.lock count: a dependency can break the
+      # musl or ARM builds, which CI does not build.
+      - id: dry-run
+        name: Does this pull request touch a release file?
+        if: ${{ github.event.pull_request }}
+        shell: bash
+        env:
+          RELEASE_FILES: '^(\.github/workflows/(release|publish-packages|bump-and-release)\.yml|(dist-workspace|release|cliff)\.toml|Cargo\.(toml|lock)|build\.rs|rust-toolchain(\.toml)?|scripts/release_assets\.py)$'
+        run: |
+          set -euo pipefail
+          hits=$(git diff --name-only HEAD^1 HEAD | grep -E "$RELEASE_FILES" || true)
+          if [ -n "$hits" ]; then
+            echo "Release files changed, so the release runs as a dry run:"
+            echo "$hits"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No release file changed: plan only."
+          fi
       - name: Install dist
         # we specify bash to get pipefail; it guards against the `curl` command
         # failing. otherwise `sh` won't catch that `curl` returned non-0
@@ -87,13 +113,35 @@ jobs:
           name: artifacts-plan-dist-manifest
           path: plan-dist-manifest.json
 
+  # The dry run of `cargo release` (Bump & Release runs it with --execute on main).
+  # It reads release.toml and runs its replacements, which fail on a match count
+  # other than `exactly`; it commits, tags and pushes nothing.
+  release-config:
+    name: cargo release (dry run)
+    needs:
+      - plan
+    if: ${{ needs.plan.outputs.dry-run == 'true' }}
+    runs-on: "ubuntu-24.04"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8  # stable
+      - name: Install cargo-release
+        run: cargo install cargo-release --locked
+      - name: cargo release patch (dry run)
+        # A pull request checks out a detached merge commit (HEAD).
+        run: cargo release patch --no-confirm --allow-branch HEAD
+
   # Build and packages all the platform-specific things
   build-local-artifacts:
     name: build-local-artifacts (${{ join(matrix.targets, ', ') }})
     # Let the initial task tell us to not run (currently very blunt)
     needs:
       - plan
-    if: ${{ fromJson(needs.plan.outputs.val).ci.github.artifacts_matrix.include != null && (needs.plan.outputs.publishing == 'true' || fromJson(needs.plan.outputs.val).ci.github.pr_run_mode == 'upload') }}
+    if: ${{ fromJson(needs.plan.outputs.val).ci.github.artifacts_matrix.include != null && (needs.plan.outputs.publishing == 'true' || needs.plan.outputs.dry-run == 'true' || fromJson(needs.plan.outputs.val).ci.github.pr_run_mode == 'upload') }}
     strategy:
       fail-fast: false
       # Target platforms/runners are computed by dist in create-release.
@@ -245,8 +293,9 @@ jobs:
       - plan
       - build-local-artifacts
       - build-global-artifacts
-    # Only run if we're "publishing", and only if plan, local and global didn't fail (skipped is fine)
-    if: ${{ always() && needs.plan.result == 'success' && needs.plan.outputs.publishing == 'true' && (needs.build-global-artifacts.result == 'skipped' || needs.build-global-artifacts.result == 'success') && (needs.build-local-artifacts.result == 'skipped' || needs.build-local-artifacts.result == 'success') }}
+    # Only run if we're "publishing" or in a dry run, and only if plan, local and global didn't fail (skipped is fine).
+    # A dry run runs every step but `Create GitHub Release`.
+    if: ${{ always() && needs.plan.result == 'success' && (needs.plan.outputs.publishing == 'true' || needs.plan.outputs.dry-run == 'true') && (needs.build-global-artifacts.result == 'skipped' || needs.build-global-artifacts.result == 'success') && (needs.build-local-artifacts.result == 'skipped' || needs.build-local-artifacts.result == 'success') }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     runs-on: "ubuntu-24.04"
@@ -297,126 +346,30 @@ jobs:
         run: |
           # Remove the granular manifests
           rm -f artifacts/*-dist-manifest.json
+      # rfx-search-<target>[.exe] from each archive, then every file the release
+      # needs: one archive and one binary per dist-workspace.toml target, both
+      # installers, an npm tarball with no links and the crate's version. The
+      # x86_64 Linux binaries must print that version.
       - name: Extract raw binaries from archives
+        run: python3 scripts/release_assets.py extract artifacts
+      - name: Check the release files
         run: |
-          set -euo pipefail
-          cd artifacts
-
-          echo "=== Files in artifacts directory before extraction ==="
-          ls -la
-
-          # Process tar.xz archives (Unix/Linux/macOS)
-          for archive in *.tar.xz; do
-            if [ -f "$archive" ]; then
-              echo "=== Processing $archive ==="
-              # Extract archive to temporary directory
-              temp_dir="temp_${archive%.tar.xz}"
-              mkdir -p "$temp_dir"
-              tar -xf "$archive" -C "$temp_dir"
-
-              # Find the binary (rfx) - recursively search
-              binary=$(find "$temp_dir" -type f -name "rfx" | head -1)
-              if [ -n "$binary" ]; then
-                # Extract platform from archive filename and transform to friendly name
-                platform=$(echo "$archive" | sed 's/^reflex-//' | sed 's/\.tar\.xz$//')
-
-                # Map cargo-dist Rust target triples → human-friendly release names.
-                # Convention: rfx-<os>-<arch>[.exe]  (matches install-script expectations).
-                # If a new target triple is added to cargo-dist config, the wildcard
-                # fallback below will produce rfx-<triple>, which is safe but ugly —
-                # add an explicit case entry for any new platform.
-                case "$platform" in
-                  x86_64-unknown-linux-gnu)
-                    friendly_name="rfx-linux-x64"
-                    ;;
-                  aarch64-unknown-linux-gnu)
-                    friendly_name="rfx-linux-arm64"
-                    ;;
-                  x86_64-apple-darwin)
-                    friendly_name="rfx-macos-x64"
-                    ;;
-                  aarch64-apple-darwin)
-                    friendly_name="rfx-macos-arm64"
-                    ;;
-                  *)
-                    friendly_name="rfx-${platform}"
-                    ;;
-                esac
-
-                echo "Found binary: $binary -> $friendly_name"
-                cp "$binary" "$friendly_name"
-                chmod +x "$friendly_name"
-              else
-                echo "WARNING: No rfx binary found in $archive"
-              fi
-
-              # Clean up temp directory
-              rm -rf "$temp_dir"
-            fi
-          done
-
-          # Process zip archives (Windows)
-          for archive in *.zip; do
-            # Skip source code archives
-            if [[ "$archive" == *"reflex-"* ]]; then
-              echo "=== Processing $archive ==="
-              # Extract archive to temporary directory
-              temp_dir="temp_${archive%.zip}"
-              mkdir -p "$temp_dir"
-              unzip -q "$archive" -d "$temp_dir"
-
-              # Find the binary (rfx.exe) - recursively search
-              binary=$(find "$temp_dir" -type f -name "rfx.exe" | head -1)
-              if [ -n "$binary" ]; then
-                # Extract platform from archive filename and transform to friendly name
-                platform=$(echo "$archive" | sed 's/^reflex-//' | sed 's/\.zip$//')
-
-                # Map Windows target triples → human-friendly release names (see Unix comment above).
-                case "$platform" in
-                  x86_64-pc-windows-msvc)
-                    friendly_name="rfx-windows-x64.exe"
-                    ;;
-                  *)
-                    friendly_name="rfx-${platform}.exe"
-                    ;;
-                esac
-
-                echo "Found binary: $binary -> $friendly_name"
-                cp "$binary" "$friendly_name"
-              else
-                echo "WARNING: No rfx.exe binary found in $archive"
-              fi
-
-              # Clean up temp directory
-              rm -rf "$temp_dir"
-            fi
-          done
-
-          # Hard gate: fail loudly if no binaries were produced so the release is never empty.
-          binary_count=$(ls rfx-* 2>/dev/null | wc -l)
-          if [ "$binary_count" -eq 0 ]; then
-            echo "ERROR: No binaries extracted — release would be empty"
-            exit 1
-          fi
-          echo "Extracted $binary_count platform binaries"
-
-          echo "=== Files to be uploaded to release ==="
-          ls -lh
-
-          echo "=== Binaries found ==="
-          ls -lh rfx-*
-
-          echo "=== Installers found ==="
-          ls -lh *installer* 2>/dev/null || echo "No installers found!"
+          ls -lh artifacts
+          python3 scripts/release_assets.py check artifacts
+      - name: Write the release notes
+        run: |
+          # Release notes from conventional commits since the last tag
+          git-cliff --latest --strip header > "$RUNNER_TEMP/notes.txt"
+          test -s "$RUNNER_TEMP/notes.txt"
+          cat "$RUNNER_TEMP/notes.txt"
       - name: Create GitHub Release
+        # The one step a dry run leaves out.
+        if: ${{ needs.plan.outputs.publishing == 'true' }}
         env:
           PRERELEASE_FLAG: "${{ fromJson(steps.host.outputs.manifest).announcement_is_prerelease && '--prerelease' || '' }}"
           ANNOUNCEMENT_TITLE: "${{ fromJson(steps.host.outputs.manifest).announcement_title }}"
           RELEASE_COMMIT: "${{ github.sha }}"
         run: |
-          # Generate release notes from conventional commits since last tag
-          git-cliff --latest --strip header > $RUNNER_TEMP/notes.txt
-
           # Upload binaries, installers, and archives (archives needed for npm)
           cd artifacts
           gh release create "${{ needs.plan.outputs.tag }}" \
