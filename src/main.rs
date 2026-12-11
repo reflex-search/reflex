@@ -24,6 +24,10 @@ use reflex::output;
 /// process from any thread, so its output and exit codes are unaffected.
 const WORKER_STACK_BYTES: usize = 16 * 1024 * 1024;
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "main chooses the exit code; everything else returns an error"
+)]
 fn main() {
     let worker = std::thread::Builder::new()
         .name("rfx".to_string())
@@ -32,8 +36,11 @@ fn main() {
             // Parsing lives here, not on main: see WORKER_STACK_BYTES.
             let cli = Cli::parse();
             if let Err(e) = cli.execute() {
-                // Display error in red with clean formatting
-                output::error(&format!("Error: {:#}", e));
+                // `Reported`: the command printed the error itself (`--json`).
+                if !e.is::<reflex::cli::Reported>() {
+                    // Display error in red with clean formatting
+                    output::error(&format!("Error: {:#}", e));
+                }
                 std::process::exit(1);
             }
         })

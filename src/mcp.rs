@@ -3524,6 +3524,27 @@ pub(crate) fn definition_of(t: &crate::bind::Def, pattern: &str) -> Value {
 /// `left_out`; past it they are `left_out_by_file` (`{path: [line, ...]}`).
 const LEFT_OUT_ROWS: usize = 40;
 
+/// Run one request's handler. A panic in it (a bug) is this request's error, and the
+/// server goes on: the loop runs on one thread, so a panic ended `rfx mcp` and every
+/// later call failed. Shared state survives the panic: each `Mutex` a tool locks takes
+/// the value of a poisoned lock.
+fn unless_it_panics(f: impl FnOnce() -> Result<Value>) -> Result<Value> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(r) => r,
+        Err(p) => {
+            let what = p
+                .downcast_ref::<&str>()
+                .map(|s| s.to_string())
+                .or_else(|| p.downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "no message".to_string());
+            Err(anyhow::anyhow!(
+                "Reflex panicked on this call ({what}): a bug, please report it. The server \
+                 is still running; other calls work."
+            ))
+        }
+    }
+}
+
 /// Process a single JSON-RPC request
 fn process_request(
     request: JsonRpcRequest,
@@ -3533,12 +3554,16 @@ fn process_request(
 ) -> JsonRpcResponse {
     log::debug!("MCP request: method={}", request.method);
 
-    let result = match request.method.as_str() {
-        "initialize" => handle_initialize(request.params, listing),
-        "tools/list" => handle_list_tools(request.params, listing),
-        "tools/call" => handle_call_tool(request.params, root, update, listing),
-        _ => Err(anyhow::anyhow!("Unknown method: {}", request.method)),
-    };
+    let method = request.method.as_str();
+    let params = request.params;
+    let result = unless_it_panics(|| match method {
+        "initialize" => handle_initialize(params, listing),
+        "tools/list" => handle_list_tools(params, listing),
+        "tools/call" => handle_call_tool(params, root, update, listing),
+        #[cfg(test)]
+        "reflex/test_panic" => panic!("a test panic"),
+        _ => Err(anyhow::anyhow!("Unknown method: {}", method)),
+    });
 
     match result {
         Ok(value) => JsonRpcResponse {
@@ -3606,6 +3631,10 @@ fn handle_notification(method: &str, _params: Option<Value>) {
 /// `no_update`.
 pub fn run_mcp_server(no_update: bool) -> Result<()> {
     let stdin = io::stdin();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "`rfx mcp` writes the protocol to stdout"
+    )]
     let stdout = io::stdout();
     // A bad `[mcp]` setting stops the server before the handshake, with the
     // reason on stderr (the MCP client's log).
@@ -3775,6 +3804,29 @@ mod tests {
         assert_eq!(resp["error"]["code"], -32700);
         // Per JSON-RPC 2.0, id must be null when id cannot be determined
         assert!(resp["id"].is_null(), "id must be null for parse errors");
+    }
+
+    /// A panic in one call is that call's error; the next call on the same server is
+    /// answered. Before, the panic ended `rfx mcp`.
+    #[test]
+    fn a_panic_fails_one_call_and_the_server_goes_on() {
+        let panics = r#"{"jsonrpc":"2.0","id":1,"method":"reflex/test_panic","params":null}"#;
+        let lists = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":null}"#;
+        let raw = call_server(&format!("{panics}\n{lists}\n"));
+        let lines: Vec<serde_json::Value> = raw
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(lines.len(), 2, "{raw}");
+        assert_eq!(lines[0]["id"], 1);
+        assert_eq!(lines[0]["error"]["code"], -32603);
+        let msg = lines[0]["error"]["message"].as_str().unwrap();
+        assert!(
+            msg.contains("panicked") && msg.contains("a test panic"),
+            "{msg}"
+        );
+        assert_eq!(lines[1]["id"], 2);
+        assert!(lines[1]["result"]["tools"].is_array(), "{raw}");
     }
 
     // REF-67: unknown method returns -32601 (Method not found)

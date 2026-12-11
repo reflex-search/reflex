@@ -118,6 +118,10 @@ fn crash_child() {
         }
     }
     // The point was not reached.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the child process reports by its exit code"
+    )]
     std::process::exit(3);
 }
 

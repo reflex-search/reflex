@@ -1797,6 +1797,10 @@ async fn execute_query_async(
 /// Setup terminal for TUI mode
 fn setup_terminal() -> Result<Terminal<CrosstermBackend<io::Stdout>>> {
     crossterm::terminal::enable_raw_mode()?;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the chat TUI draws on the terminal"
+    )]
     let mut stdout = io::stdout();
     crossterm::execute!(
         stdout,

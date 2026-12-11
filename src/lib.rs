@@ -31,12 +31,14 @@ pub mod auto_update;
 pub mod background_indexer;
 pub mod bind;
 pub mod cache;
+#[expect(clippy::print_stdout, reason = "the CLI front end prints its answers")]
 pub mod cli;
 pub mod content_store;
 pub mod context;
 pub mod dependency;
 pub mod dependency_resolve;
 pub mod errors;
+#[expect(clippy::print_stdout, reason = "the CLI's output formatter")]
 pub mod formatter;
 pub mod git;
 pub mod index_path;
@@ -62,6 +64,10 @@ pub mod trigram;
 pub mod trigram_build;
 pub mod vendor;
 pub mod walk_order;
+#[expect(
+    clippy::print_stdout,
+    reason = "`rfx watch` reports each update on the terminal"
+)]
 pub mod watcher;
 
 // Re-export commonly used types

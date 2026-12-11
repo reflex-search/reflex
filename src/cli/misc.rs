@@ -175,6 +175,7 @@ pub(super) fn handle_clear(skip_confirm: bool) -> Result<()> {
         );
         print!("Are you sure? [y/N] ");
         use std::io::{self, Write};
+        #[expect(clippy::disallowed_methods, reason = "the CLI's prompt")]
         io::stdout().flush()?;
 
         let mut input = String::new();

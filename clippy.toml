@@ -17,7 +17,15 @@
 # machines (creation order, hash order, name order): file ids and every output in
 # walk order followed it (7a5dbf5). Walk and list through `walk_order::walk_builder`
 # and `walk_order::read_dir`, which sort by name.
+#
+# In `rfx mcp`, stdout carries the protocol: only the CLI front ends write to it
+# (`print_stdout` in Cargo.toml; `io::stdout()` here, each use marked with
+# #[expect]). Library code returns data and the front end prints it.
+# `process::exit` skips every `Drop` (a lock, a temp file, a buffered writer): return
+# an error, and let `main` choose the exit code.
 disallowed-methods = [
+  { path = "std::io::stdout", reason = "stdout is the MCP protocol: return data, let the CLI front end print (clippy.toml)" },
+  { path = "std::process::exit", reason = "skips every Drop: return an error, let main choose the exit code (clippy.toml)" },
   { path = "std::path::Path::to_string_lossy", reason = "a path as text: see clippy.toml (IndexPath, index_path::slash, display)" },
   { path = "std::path::Path::to_str", reason = "a path as text: see clippy.toml (IndexPath, index_path::slash, display)" },
   { path = "std::env::current_dir", reason = "the working directory: only the CLI reads it; library code takes the root (clippy.toml)" },
@@ -25,3 +33,5 @@ disallowed-methods = [
   { path = "std::fs::read_dir", reason = "the file system's order differs between machines: use walk_order::read_dir (sorted by name)" },
   { path = "ignore::WalkBuilder::new", reason = "the file system's order differs between machines: use walk_order::walk_builder (sorted by name)" },
 ]
+# Tests print what they measure.
+allow-print-in-tests = true

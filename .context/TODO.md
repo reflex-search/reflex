@@ -187,6 +187,20 @@ reason is the escape, used twice: SQLite `ATTACH` file names in Pulse), and
 and `MAIN_SEPARATOR`. The writers of the content store and trigram index take
 `IndexPath`; readers return the stored `&str`.
 
+**Panics, stdout and exit (2026-12-11).** A panic in one MCP request is that
+request's JSON-RPC error (-32603), and `rfx mcp` goes on (`mcp::unless_it_panics`):
+the server reads requests on one thread, so a panic used to end it. Every shared
+`Mutex` a tool locks takes a poisoned lock's value. `rfx serve` already turned a
+panicked request into an error (`spawn_blocking`). So `unwrap` / `expect` are not
+banned: 148 sites in library code, most of them on invariants (tree-sitter queries
+built from constants), and a panic now costs one call. Only the CLI front ends write
+to stdout (`print_stdout` in Cargo.toml, `io::stdout` in `clippy.toml`; an
+`#[expect]` with the reason marks each allowed module or site). `process::exit` is
+refused outside `main` (the crash-test knob `set_abort_point` is the one exception):
+a command that has printed its own error returns `cli::Reported`, and `main` exits 1.
+Not done: one settings module for the 39 `env::var` reads (some are user settings,
+some test knobs).
+
 **Routing rules (2026-12-08).** `src/routing.rs` (`RULES`) holds every sentence that
 routes an agent to Reflex: one row per rule, one cell each for the MCP instructions,
 `hooks/routing.md` and `SKILL.md` (the exact text, or `Omit` with the reason), and

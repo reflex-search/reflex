@@ -1152,6 +1152,10 @@ impl ConfigWizard {
 /// Setup terminal for TUI
 fn setup_terminal() -> Result<Terminal<CrosstermBackend<Stdout>>> {
     enable_raw_mode().context("Failed to enable raw mode")?;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the `rfx llm config` TUI draws on the terminal"
+    )]
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen).context("Failed to enter alternate screen")?;
     let backend = CrosstermBackend::new(stdout);
