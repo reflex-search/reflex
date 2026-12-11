@@ -1294,50 +1294,24 @@ fn mcp_facing_message(e: &anyhow::Error, index_tool: bool) -> String {
 /// `REFLEX_MCP_TIMING=1` adds per-phase `timings` to `search_code` / `search_regex`
 /// responses. Off by default: it is a diagnostic, not part of the tool contract.
 fn timing_enabled() -> bool {
-    crate::env_vars::MCP_TIMING
-        .get()
-        .map(|v| {
-            matches!(
-                v.trim().to_ascii_lowercase().as_str(),
-                "1" | "true" | "on" | "yes"
-            )
-        })
-        .unwrap_or(false)
+    crate::env_vars::MCP_TIMING.switch(false)
 }
 
 fn columnar_enabled() -> bool {
-    match crate::env_vars::MCP_COLUMNAR.get() {
-        Some(v) => !matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "0" | "false" | "off" | "no"
-        ),
-        None => true,
-    }
+    crate::env_vars::MCP_COLUMNAR.switch(true)
 }
 
 /// [`HIDDEN_PARAMS`] stay out of the listed schemas. Default ON;
 /// `REFLEX_MCP_HIDDEN_PARAMS=0` (`false`/`off`/`no`) lists them, for the benchmark's
 /// same-wave A/B arm (`Beager_allparams`).
 fn hidden_params_enabled() -> bool {
-    match crate::env_vars::MCP_HIDDEN_PARAMS.get() {
-        Some(v) => !matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "0" | "false" | "off" | "no"
-        ),
-        None => true,
-    }
+    crate::env_vars::MCP_HIDDEN_PARAMS.switch(true)
 }
 
 /// [`AT_TESTS`] and the walk routes are listed. Default ON; `REFLEX_MCP_AT_TESTS=0`
 /// (`false`/`off`/`no`) hides them, for the benchmark's baseline arm (`Beager_noat`).
 fn at_tests_enabled() -> bool {
-    match crate::env_vars::MCP_AT_TESTS.get() {
-        Some(v) => !matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "0" | "false" | "off" | "no"
-        ),
-        None => true,
-    }
+    crate::env_vars::MCP_AT_TESTS.switch(true)
 }
 
 /// `list_locations` groups its matches by file (`{path: [line, ...]}`). Default ON;
@@ -1346,13 +1320,7 @@ fn at_tests_enabled() -> bool {
 /// 2026-09-30 session transcripts (eager arms), grouping removes 51–64 % of the
 /// weighted size of Reflex replies (cache write ×1.25, then ×0.1 per later turn).
 fn grouped_locations_enabled() -> bool {
-    match crate::env_vars::MCP_GROUPED.get() {
-        Some(v) => !matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "0" | "false" | "off" | "no"
-        ),
-        None => true,
-    }
+    crate::env_vars::MCP_GROUPED.switch(true)
 }
 
 /// `list_locations` matches as JSON. Grouped: `{path: [line, ...]}`, or

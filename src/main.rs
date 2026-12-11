@@ -35,7 +35,8 @@ fn main() {
         .spawn(|| {
             // Parsing lives here, not on main: see WORKER_STACK_BYTES.
             let cli = Cli::parse();
-            if let Err(e) = cli.execute() {
+            // A variable with a value its row does not accept stops every command.
+            if let Err(e) = reflex::env_vars::check_all().and_then(|()| cli.execute()) {
                 // `Reported`: the command printed the error itself (`--json`).
                 if !e.is::<reflex::cli::Reported>() {
                     // Display error in red with clean formatting

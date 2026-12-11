@@ -4814,7 +4814,7 @@ impl Cx<'_> {
 /// `REFLEX_BIND_DEBUG`, read once: the binder asks on every receiver it resolves.
 fn bind_debug() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| crate::env_vars::BIND_DEBUG.get_os().is_some())
+    *ON.get_or_init(|| crate::env_vars::BIND_DEBUG.flag())
 }
 
 #[cfg(test)]

@@ -200,14 +200,18 @@ refused outside `main` (the crash-test knob `set_abort_point` is the one excepti
 a command that has printed its own error returns `cli::Reported`, and `main` exits 1.
 
 **Environment variables (2026-12-11).** Every variable Reflex reads at run time is a
-row of `src/env_vars.rs` (`VARS`: name, kind, what it does): settings, credentials,
+row of `src/env_vars.rs` (`VARS`: name, kind, value, what it does): settings, credentials,
 benchmark arms, diagnostics, standard variables (`NO_COLOR`, `EDITOR`, `HOME` …) and
 two read by ignored tests. Code reads one with `env_vars::NAME.get()`; `clippy.toml`
 refuses `std::env::var` / `var_os` elsewhere (test harness reads and `build.rs` carry
 an `#[expect]`). `docs/environment.md` is generated from the table; tests fail when it
-is stale or when a `REFLEX_` name in `src/` has no row. A bad value still falls back
-to the default without a word (`REFLEX_SYMBOL_THREADS=abc` → the config value): see
-Open follow-ups.
+is stale or when a `REFLEX_` name in `src/` has no row. Each row says what value it
+accepts (`Value`: text, flag, count, number, on/off switch, one of a list); `main` runs
+`env_vars::check_all` before every command, and a value its row does not accept stops
+the command with the valid values and the nearest one, as a bad `[mcp]` setting stops
+`rfx mcp` ("No silent widening"). An empty value counts as unset. The typed getters
+(`number`, `switch`, `choice`, `flag`) return the default for a bad value, for a library
+caller that never ran the check.
 
 **Routing rules (2026-12-08).** `src/routing.rs` (`RULES`) holds every sentence that
 routes an agent to Reflex: one row per rule, one cell each for the MCP instructions,
@@ -311,14 +315,6 @@ From the grep-parity work (user decisions, 2026-10-27):
 ---
 
 ## 🔭 Open follow-ups
-
-Environment variables (2026-12-11, `src/env_vars.rs`):
-- A value that does not parse falls back to the default with no word: a number
-  (`REFLEX_SYMBOL_THREADS`, `REFLEX_INDEX_BATCH_*`, `REFLEX_FRESHNESS_TTL_MS`,
-  `REFLEX_LLM_TIMEOUT_SECONDS`) or an on/off arm. "No silent widening" says to name it;
-  a server cannot stop on it, so a `warnings` line or one stderr line at startup.
-- `REFLEX_SQLITE_JOURNAL` goes into `PRAGMA journal_mode=…` as written: check it
-  against SQLite's modes.
 
 Language parity (2026-12-08, `src/parity.rs`):
 - Walk probes (2026-12-10, `tests/walk_probes.rs`): 47 Yes probes, 30 gap probes, and
