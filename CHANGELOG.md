@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-11
+
 ### Changed
 
 - **A mistake in `.reflex/config.toml` is an error.** An unknown section or key, a

@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "reflex-mcp",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "The Reflex MCP server (rfx mcp) for local code search: search_code, list_locations, find_references, get_dependencies, analyze. Needs rfx on PATH (npm install -g reflex-search).",
   "author": {
     "name": "Reflex Contributors",
