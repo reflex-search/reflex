@@ -290,11 +290,22 @@ From the grep-parity work (user decisions, 2026-10-27):
 ## 🔭 Open follow-ups
 
 Language parity (2026-12-08, `src/parity.rs`):
-- The walk cells are checked by which `Spec` methods a binder overrides, not by answers.
-  Next: one probe per walk column per language (a guard, a hook, a dispatch), the same
-  scenario in every language.
-- 40 gaps (`docs/language-support.md`). Biggest groups: the setting check (12
-  languages), dispatch through an interface or base type (8), implicit calls (6).
+- Walk probes (2026-12-10, `tests/walk_probes.rs`): 47 Yes probes, 30 gap probes. A
+  probe shows one case per column, the plainest spelling; a Yes cell can still miss
+  other spellings. Seen while writing them:
+  - C# hooks: only the xUnit constructor. NUnit `[SetUp]` and MSTest
+    `[TestInitialize]` are not read (no probe; `hook_tests` in `bind/csharp.rs`).
+  - Ruby setup blocks: a test class body only. RSpec `before do … end` is not read by
+    `setup_tests`.
+  - Setup code saves only a test a dispatch need would drop (`dispatch_left_out`), so
+    Java and Kotlin, whose dispatch is a gap, have no setup-code gap probe.
+  - Rust dispatch: in the probe the trait-impl hop already gives the right tests; the
+    walk never follows `s.draw()` in `paint`.
+  - Gap probes skipped: hooks (pytest `autouse`, CMocka), implicit calls (TS/JS: no name
+    to start from), string uses (JS), settings (all but Go and Python).
+- 50 gaps (`docs/language-support.md`). Biggest groups: the setting check (12
+  languages), class hops (10), dispatch through an interface or base type (8),
+  implicit calls (6).
 - Ruby `def self.x` is stored as the symbol `self.x`, so `--symbols x` may miss it
   (seen 2026-12-08, not checked further).
 
