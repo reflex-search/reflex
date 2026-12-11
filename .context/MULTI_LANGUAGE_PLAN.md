@@ -2310,3 +2310,58 @@ click, then PR"). Rich: accuracy from below Grep to above it at ~17 % more cost;
 unchanged. **D5 is still not met on rich.** Open: the cost of long walks on
 render-pipeline functions (`ratio_reduce`: 384 tests for a key of 8). The parity table
 has a new column, class hops: Python yes, 10 gaps (every other language with methods).
+### Compact walk text (2026-12-11, 2.6.0; branch `perf/compact-walk`, not merged)
+
+**Why:** on rich held sessions 3–4, S's tool output per session was ~226K chars
+(A ~223K): file reads 163K (A 195K), walk text 44K. A 384-test walk printed 20 KB,
+60–75 % of it chain lines and far guards.
+
+**Tried:** past `TEXT_COMPACT_MIN` (100) tests, a chain line only for the groups that
+hold a likely test or call the target directly; every other test by file ("other
+tests (N, by file; their chains are in --json)"); guarded calls 0–1 calls away, not
+0–2. `--json` unchanged. Offline: walk text 0.47–0.93× per corpus on the walks over
+100 tests (rich 0.54×, kotlinpoet 0.47×, jsoup 0.58×, commonmark 0.84×).
+
+**Live, Sonnet 5.5, 6 trials per session (2026-12-11, 00:46–01:20 EST):** A shared,
+the same questions for both builds. `results-sessions/sonnet55-{rich,tokio}-{compact,main}`.
+
+| sessions | arm | `main` (2.6.0) acc / cost vs A | compact |
+| --- | --- | --- | --- |
+| rich held 5–6 (12 per arm) | S | 0.937 / 0.97× | 0.937 / 0.92× |
+| rich held 5–6 | Beager | 0.928 / 1.07× | 0.930 / 1.06× |
+| tokio tests (6 per arm) | S | 0.988 / 0.92× | 0.988 / 0.97× |
+| tokio tests | Beager | 0.988 / 0.98× | 0.987 / 1.02× |
+
+A: rich 0.911, tokio 0.988. **No measured win:** −5 % on rich S, +5 % on tokio S,
+within the run-to-run spread; accuracy unchanged. Not merged. Spend: $117.
+
+- Rich held 5–6 with 2.6.0: S 0.937 vs A 0.911 at 0.97× (D5 not met; cost).
+- **A bad key:** `_parse_version` (rich `_unicode_data/__init__.py:31`), every arm
+  0.11–0.16, the costliest question ($0.59–0.72). Its only caller, `load`, is
+  `@cache`d: only the first test of the pytest run that calls `load` runs it, so the key
+  (`test_card.py:29` + `test_unicode_data.py`) records test order, not what each test
+  runs. Fixed below.
+
+### Keys behind a cache (2026-12-11)
+
+`ml_keys.py` leaves out a Python candidate that is cached itself or has a use in the
+scope inside a cached function (`@cache`, `@lru_cache`, `@cached_property`,
+`@cached`): its marker fires in the first test of the run that reaches it, so the key
+records test order (`py_behind_cache`). `ml_keys.py prune` marks such probes in an
+existing keys file (`skip: "behind a cache"`, tests moved to `pruned_tests`): 13 of
+rich's 122 probes, none of click's. The rich sessions in `tasks/sessions.json` (a local
+file) still hold them; rebuild that file before the next rich round.
+
+Rich rounds rescored without those questions (per question, mean accuracy; cost summed
+over the questions, vs A):
+
+| round | questions | A acc | S acc / cost | Beager acc / cost |
+| --- | --- | --- | --- | --- |
+| held 1–2, 2.5.0 | 16 → 14 | 0.920 | 0.906 / 0.83× | 0.912 / 0.83× |
+| held 3–4, 2.5.0 | 16 → 13 | 0.892 | 0.873 / 0.89× | 0.898 / 1.04× |
+| held 3–4, class hop | 16 → 13 | 0.892 | 0.916 / 1.01× | 0.911 / 1.21× |
+| held 5–6, 2.6.0 | 16 → 15 | 0.952 | **0.988 / 0.93×** | 0.979 / 0.99× |
+
+The round-1 losses (`get_ansi_codes`, `get_html_style`, `get_character_cell_size`) were
+these keys. With the class hop, S is more accurate than A in every rich round; D5 is
+still not met (+0.024–0.036 at 0.93–1.01×).

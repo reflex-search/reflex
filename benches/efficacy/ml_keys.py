@@ -1092,11 +1092,29 @@ def java_probe_setup(tree: Path) -> None:
 # definitions: {file (relative), name, recv, line, end, body}
 # ---------------------------------------------------------------------------
 
+# A decorator that caches a function's result: the function's body runs for the first
+# call only, so a callee it calls runs in whichever test of the run comes first.
+PY_CACHE_DECORATORS = {"cache", "lru_cache", "cached_property", "cached"}
+
+
+def py_decorator_names(node) -> set[str]:
+    """`@functools.lru_cache(maxsize=1)` -> {"lru_cache"}."""
+    out = set()
+    for dec in node.decorator_list:
+        d = dec.func if isinstance(dec, ast.Call) else dec
+        if isinstance(d, ast.Attribute):
+            out.add(d.attr)
+        elif isinstance(d, ast.Name):
+            out.add(d.id)
+    return out
+
+
 def py_defs(tree: Path, scope: str) -> list[dict]:
     """Functions and methods; `body` is the line the marker goes on (the first
-    statement after the docstring) and `indent` its column. One-line bodies are left
-    out."""
+    statement after the docstring) and `indent` its column; `cached`: a decorator caches
+    its result. One-line bodies are left out (`cached_defs` keeps them)."""
     out = []
+    cached_defs = []
     for f in sorted((tree / scope).rglob("*.py")):
         src = f.read_text()
         mod = ast.parse(src)
@@ -1106,6 +1124,8 @@ def py_defs(tree: Path, scope: str) -> list[dict]:
                 if isinstance(ch, ast.ClassDef):
                     visit(ch, ch.name)
                 elif isinstance(ch, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    if py_decorator_names(ch) & PY_CACHE_DECORATORS:
+                        cached_defs.append((str(f.relative_to(tree)), ch.lineno, ch.end_lineno))
                     body = ch.body
                     first = body[0]
                     doc = (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
@@ -1126,7 +1146,31 @@ def py_defs(tree: Path, scope: str) -> list[dict]:
                     visit(ch, owner)
 
         visit(mod, "")
+    for d in out:
+        d["cached"] = any(c == (d["file"], d["line"], d["end"]) for c in cached_defs)
+    PY_CACHED[(str(tree), scope)] = cached_defs
     return out
+
+
+PY_CACHED: dict[tuple[str, str], list[tuple[str, int, int]]] = {}
+
+
+def py_behind_cache(tree: Path, scope: str, d: dict) -> bool:
+    """`d` is cached, or one of its uses in the scope sits in a cached function: the
+    marker then fires in the first test of the run that reaches it, not in each test
+    that does (rich `_parse_version`, called only by the `@cache`d `load`; 2026-12-11)."""
+    if (str(tree), scope) not in PY_CACHED:
+        py_defs(tree, scope)
+    cached = PY_CACHED[(str(tree), scope)]
+    if any(c[:2] == (d["file"], d["line"]) for c in cached):
+        return True
+    hits = subprocess.run(["rg", "--no-heading", "-n", "-w", "-t", "py", d["name"], scope],
+                          cwd=tree, capture_output=True, text=True).stdout.splitlines()
+    for h in hits:
+        path, line = h.split(":", 2)[:2]
+        if any(c[0] == path and c[1] < int(line) <= c[2] for c in cached):
+            return True
+    return False
 
 
 def defs(repo: str, tree: Path) -> list[dict]:
@@ -1222,6 +1266,8 @@ def candidates(repo: str, tree: Path) -> list[dict]:
         # Zig: a function that runs only at compile time (`fn T() type`) or that no test
         # build references (Zig compiles only what is referenced) has no code: neither
         # key sees its uses.
+        if r["lang"] == "python" and py_behind_cache(tree, r["scope"], d):
+            continue
         if d.get("lang") == "zig" and (d["ret"] == "type"
                                        or d["where"] not in set(zig_keys(repo, tree)["compiled"])):
             continue
@@ -1619,7 +1665,7 @@ def clean(tree: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["tests", "callers", "candidates"])
+    ap.add_argument("what", choices=["tests", "callers", "candidates", "prune"])
     ap.add_argument("--repos", nargs="+", default=list(REPOS))
     ap.add_argument("--per-repo", type=int, default=12)
     ap.add_argument("--max-tests", type=int, default=20)
@@ -1636,6 +1682,24 @@ def main() -> None:
             print(repo, len(c), [f"{d['name']}@{d['file']}:{d['line']}" for d in c[:10]])
         return
     out_path = Path(args.out)
+    if args.what == "prune":
+        # Mark the Python probes the candidate rules now leave out (`py_behind_cache`):
+        # their tests move to `pruned_tests`, so no scorer or session reads them.
+        done = json.loads(out_path.read_text())
+        for k in done["probes"]:
+            r = REPOS.get(k["repo"])
+            if not r or r["lang"] != "python" or "tests" not in k or args.repos and k["repo"] not in args.repos:
+                continue
+            file, line = k["where"].rsplit(":", 1)
+            if py_behind_cache(KEYS_WORK / k["repo"], r["scope"], {"name": k["name"], "file": file, "line": int(line)}):
+                k["pruned_tests"] = k.pop("tests")
+                k["skip"] = "behind a cache"
+                print(k["repo"], k["name"], k["where"], "-> behind a cache", flush=True)
+        gone = {(k["repo"], k["where"]) for k in done["probes"] if k.get("skip") == "behind a cache"}
+        for s in done.get("sessions", []):
+            s["steps"] = [st for st in s["steps"] if (s["repo"], st["key"]["where"]) not in gone]
+        out_path.write_text(json.dumps(done, indent=1) + "\n")
+        return
     if args.what == "callers":
         # Every candidate gets a key; a scorer picks the ones with 1-25 sites.
         done = json.loads(out_path.read_text()) if out_path.exists() else {"keys": []}

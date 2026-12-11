@@ -29,11 +29,12 @@ cost, 0.941 vs 0.902), Go, TypeScript, Java and Zig; not met in C#, Kotlin, Pyth
 PHP, C++ and Ruby. Other workflows (Rust, tokio, 2026-11-12 – 14): explain met on Haiku,
 Sonnet and Opus; impact met on Haiku and Opus, parity on Sonnet.
 
-- [ ] **Python tests walk on rich: D5 not met (2026-12-09).** Branch
-  `bench/python-corpus2` adds the corpus and the class hop (recall 0.69 → 0.94). Live,
-  held sessions 3–4: S 0.886 accuracy vs Grep 0.863 at 1.11× its cost. Open: long walks
-  on render-pipeline functions (`ratio_reduce`: 384 tests for a key of 8). 4 rich
-  sessions (5–6, and the tune half) are still unread. MULTI_LANGUAGE_PLAN.md step 7.
+- [ ] **Python tests walk on rich: D5 not met (2026-12-11, 2.6.0).** With the class
+  hop and the cache-order keys pruned, S beats A on accuracy in every rich round
+  (+0.024–0.036) at 0.93–1.01× its cost. The cost is agents reading test files to check
+  guards (163K of 226K chars per session); a shorter walk text did not change it
+  (compact walk, 2026-12-11: no measured win, branch `perf/compact-walk` not merged).
+  MULTI_LANGUAGE_PLAN.md step 7.
 - [ ] **Class hops in other languages** (`parity.rs`, 10 gaps since 2026-12-09): a
   method only a library or an untyped value calls stops the walk. Go `String`, Java
   `toString`, Ruby and JS untyped receivers. Measure a language's misses first.
