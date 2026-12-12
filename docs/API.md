@@ -41,7 +41,8 @@ Starting Reflex HTTP server...
   Address: http://127.0.0.1:7878
 
 Endpoints:
-  GET  /query?q=<pattern>&lang=<lang>&kind=<kind>&limit=<n>&symbols=true&regex=true&exact=true&contains=true&ignore_case=true&expand=true&file=<pattern>&timeout=<secs>&glob=<pattern>&exclude=<pattern>&paths=true&dependencies=true
+  GET  /query?q=<pattern>&<parameter>=<value>...
+       parameters: q, lang, kind, symbols, regex, contains, ignore_case, exact, expand, file, glob, exclude, include_locks, include_generated, exclude_text, limit, offset, paths, dependencies, force, timeout
   GET  /stats
   GET  /health
   POST /index
@@ -67,8 +68,10 @@ pagination.
 
 ### Query parameters
 
-Booleans must be the literal strings `true` or `false`. Any other value is a
-`400` (see [Errors](#errors)). Unknown parameters are ignored without a warning.
+Booleans are `true` or `false` (any case); integers are non-negative. An unknown
+parameter, a misspelled one included, is a `400` `InvalidParams` that names the
+nearest valid parameter, as is a wrong value or a parameter other than `glob` /
+`exclude` given twice (see [Errors](#errors)).
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -88,11 +91,13 @@ Booleans must be the literal strings `true` or `false`. Any other value is a
 | `dependencies` | bool | `false` | Add each file's static imports as `dependencies`. |
 | `force` | bool | `false` | Run a query the broad-query guard would refuse (for example a pattern under 3 characters). |
 | `timeout` | integer | `30` | Seconds before the query is abandoned. `0` means no timeout. |
-| `glob` | string | none | Declared, but not usable: any value is rejected with `400`. See [Known limitations](#known-limitations). |
-| `exclude` | string | none | Declared, but not usable: any value is rejected with `400`. See [Known limitations](#known-limitations). |
+| `glob` | string, repeatable | none | Only paths that match this pattern. Repeat the parameter for several patterns (`glob=src/**&glob=docs/*.md`); a path that matches any of them is kept. Gitignore rules: `src/**/*.rs` is anchored at the root, `*.rs` matches at any depth. A comma is part of the pattern, not a separator. An invalid pattern is a `400`. |
+| `exclude` | string, repeatable | none | Leave out paths that match this pattern. Repeatable, same rules as `glob`. |
+| `include_locks` | bool | `false` | Also search lock files (`Cargo.lock`, `package-lock.json`, `go.sum`, ...). |
+| `include_generated` | bool | `false` | Also search generated files (`*.pb.go`, `*.min.js`, `*.map`, `*_generated.*`, ...). |
+| `exclude_text` | bool | `false` | Leave out the plain-text tier (docs, config, every non-code file). |
 
-The HTTP API has no parameter for lock files, generated files, excluding the
-text tier, context lines or count mode. See [Known limitations](#known-limitations).
+The HTTP API has no context lines and no count mode. See [Known limitations](#known-limitations).
 
 ### Matching
 
@@ -121,8 +126,8 @@ A literal pattern matches **whole identifiers** by default, like `grep -w`.
 - Code, and the plain-text tier (docs, config, templates and every other
   non-binary file, `language: "text"`), are searched by default.
 - Lock files (`language: "lock"`) and generated files (`language: "generated"`)
-  are indexed but left out. Over HTTP the only way to search them is
-  `lang=lock` or `lang=generated`, which selects that tier alone.
+  are indexed but left out. `include_locks=true` / `include_generated=true` add
+  them to a search; `lang=lock` or `lang=generated` selects that tier alone.
 - A symbol search (`symbols`, `kind`) only returns files with a parser. Text, lock
   and generated files have none.
 
@@ -337,7 +342,7 @@ curl -s 'http://127.0.0.1:7878/query?q=Poin'
   "pagination": { "total": 0, "count": 0, "offset": 0, "limit": 100, "has_more": false, "total_is_exact": true },
   "results": [],
   "substring_hint_count": 30,
-  "hint": "0 whole-identifier matches; 30 substring matches — pass contains:true (--contains on the CLI) to see them. Reflex matches whole identifiers by default, so \"Poin\" does not match longer names that merely contain it.",
+  "hint": "0 whole-identifier matches; 30 substring matches — pass contains=true (--contains on the CLI) to see them. Reflex matches whole identifiers by default, so \"Poin\" does not match longer names that merely contain it.",
   "excluded_reason": "whole_identifier"
 }
 ```
@@ -351,14 +356,14 @@ Only lock files matched:
   "pagination": { "total": 0, "count": 0, "offset": 0, "limit": 100, "has_more": false, "total_is_exact": true },
   "results": [],
   "substring_hint_count": 0,
-  "hint": "1 candidate file(s) were lock or generated files, which every search leaves out by default — pass include_locks:true / include_generated:true (--include-locks / --include-generated on the CLI), or lang:\"lock\" / lang:\"generated\", to search them.",
+  "hint": "1 candidate file(s) were lock or generated files, which every search leaves out by default — pass include_locks=true / include_generated=true (--include-locks / --include-generated on the CLI), or lang=lock / lang=generated, to search them.",
   "excluded_reason": "lock_or_generated",
   "excluded_by_default": 1
 }
 ```
 
-Over HTTP, follow this hint with `lang=lock` or `lang=generated`.
-`include_locks` and `include_generated` are not HTTP parameters.
+Hints and warnings name options as query parameters (`contains=true`, not the MCP
+`contains:true`).
 
 ### Examples
 
@@ -390,6 +395,12 @@ curl -s 'http://127.0.0.1:7878/query?q=Point&limit=50&offset=50'
 # Lock files only
 curl -s 'http://127.0.0.1:7878/query?q=serde&lang=lock'
 
+# Lock files along with everything else
+curl -s 'http://127.0.0.1:7878/query?q=serde&include_locks=true'
+
+# Files under src/ or docs/, test files left out (repeat glob / exclude for more patterns)
+curl -s 'http://127.0.0.1:7878/query?q=serde&glob=src/**&glob=docs/**&exclude=*_test.rs'
+
 # Imports of each matching file
 curl -s 'http://127.0.0.1:7878/query?q=QueryEngine&dependencies=true&limit=5'
 ```
@@ -415,8 +426,8 @@ curl -s http://127.0.0.1:7878/stats
   "total_files": 93,
   "index_size_bytes": 740808,
   "last_updated": "2026-09-28T19:36:49+00:00",
-  "files_by_language": { "Rust": 38, "Text": 18, "TypeScript": 11, "PHP": 6, "Lock": 1 },
-  "lines_by_language": { "Rust": 2169, "Text": 230, "TypeScript": 834, "PHP": 448, "Lock": 1 },
+  "files_by_language": { "lock": 1, "php": 6, "rust": 38, "text": 18, "typescript": 11 },
+  "lines_by_language": { "lock": 1, "php": 448, "rust": 2169, "text": 230, "typescript": 834 },
   "corpus_bytes": 124222,
   "trigram_index_bytes": 368971
 }
@@ -427,7 +438,7 @@ curl -s http://127.0.0.1:7878/stats
 | `total_files` | Files in the index. |
 | `index_size_bytes` | Combined size of `meta.db`, `config.toml`, `content.bin` and `trigrams.bin` in `.reflex/`. |
 | `last_updated` | When the index was last written (RFC 3339). |
-| `files_by_language` | File count per language. Keys are **capitalized** (`"Rust"`, `"Text"`, `"Lock"`), unlike the lowercase `language` field in query results. |
+| `files_by_language` | File count per language. Keys are the lowercase names of the `language` field in query results (`"rust"`, `"csharp"`, `"text"`, `"lock"`). |
 | `lines_by_language` | Line count per language, same keys. |
 | `corpus_bytes` | Bytes of indexed source. Left out when 0. |
 | `trigram_index_bytes` | Size of `trigrams.bin`. Left out when 0. |
@@ -443,13 +454,14 @@ Build or update the index of the server's workspace. The request blocks until
 indexing finishes and returns the new statistics.
 
 The body is optional. With no body, no `Content-Type` header, or an empty body,
-the defaults apply. A body that is not valid JSON returns `400` `ParseError`.
-Unknown keys are ignored.
+the defaults apply. A body that is not valid JSON, or that has a key other than
+`force` and `languages`, returns `400` `ParseError`. The index is built with the
+settings in `.reflex/config.toml`.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `force` | bool | `false` | Delete the existing index and rebuild from scratch. Otherwise only changed files are reindexed. |
-| `languages` | string[] | `[]` (all) | Code languages to index. Text and lock files are indexed either way. Only `rust`/`rs`, `python`/`py`, `javascript`/`js`, `typescript`/`ts`, `vue`, `svelte`, `go`, `java`, `php`, `c` and `cpp`/`c++` are recognized; other names are dropped silently. |
+| `languages` | string[] | `[]` (all) | Code languages to index. Text and lock files are indexed either way. Takes the names and aliases `lang` takes (see [Languages](#languages)); an unknown name is a `400` `InvalidParams`. |
 
 ```bash
 # Incremental update
@@ -470,8 +482,8 @@ out when 0:
   "total_files": 94,
   "index_size_bytes": 745137,
   "last_updated": "2026-09-28T19:37:45+00:00",
-  "files_by_language": { "Rust": 39, "Text": 18, "TypeScript": 11, "Lock": 1 },
-  "lines_by_language": { "Rust": 2171, "Text": 230, "TypeScript": 834, "Lock": 1 },
+  "files_by_language": { "lock": 1, "rust": 39, "text": 18, "typescript": 11 },
+  "lines_by_language": { "lock": 1, "rust": 2171, "text": 230, "typescript": 834 },
   "new_files": 1,
   "modified_files": 1,
   "unchanged_files": 92,
@@ -483,8 +495,7 @@ out when 0:
 Other counts that can appear: `deleted_files`, `skipped_too_large`,
 `skipped_bytes_too_large`, `skipped_binary`.
 
-If another indexer holds the workspace lock, the call fails at once with `500`
-`IndexLocked`; it does not wait.
+If another indexer holds the workspace lock, the call waits until it is free.
 
 ---
 
@@ -501,7 +512,7 @@ Always `200` while the server is up. It does not check the index.
 
 ## Errors
 
-Errors raised by the handlers have a JSON body:
+Every error has a JSON body, query-string errors included:
 
 ```json
 { "error": { "kind": "QuerySyntaxError", "message": "Query parameter 'q' cannot be empty" } }
@@ -509,25 +520,21 @@ Errors raised by the handlers have a JSON body:
 
 | Status | `kind` | When |
 | --- | --- | --- |
-| `400` | `QuerySyntaxError` | Empty `q`; unknown `lang`. |
-| `400` | `ParseError` | `POST /index` body is not valid JSON. |
+| `400` | `InvalidParams` | Missing `q`; unknown parameter; a boolean other than `true`/`false`; a non-numeric integer; a parameter other than `glob`/`exclude` given twice; an invalid `glob`/`exclude` pattern; an unknown name in `POST /index` `languages`. |
+| `400` | `QuerySyntaxError` | Empty `q`; unknown `lang` or `kind`; invalid regex. |
+| `400` | `QueryTooBroad` | The broad-query guard refused the pattern (for example under 3 characters with `symbols=true`). Pass `force=true` to run it. |
+| `400` | `ParseError` | `POST /index` body is not valid JSON, or has an unknown key. |
 | `404` | `IndexNotFound` | No index in the workspace (`/query`, `/stats`). |
 | `404` | `NotFound` | Unknown path. |
-| `500` | `IoError` | Invalid regex; pattern refused by the broad-query guard; query timeout; other failures. |
+| `405` | `MethodNotAllowed` | A known path with the wrong method (`GET /index`). |
+| `500` | `IoError` | Query timeout; other failures. |
 | `500` | `CacheCorrupted`, `CacheVersionMismatch`, `IndexLocked`, ... | Index problems. Rebuild with `POST /index` and `{"force": true}`. |
 
-Query-string parsing errors are the exception. A missing `q`, a non-numeric
-`limit`, a boolean other than `true`/`false`, or any `glob`/`exclude` value
-returns `400` with a **plain-text** body:
+An unknown parameter names the nearest valid one:
 
+```json
+{ "error": { "kind": "InvalidParams", "message": "Unknown parameter \"langg\" for GET /query (did you mean \"lang\"?). Valid: q, lang, ..." } }
 ```
-HTTP/1.1 400 Bad Request
-content-type: text/plain; charset=utf-8
-
-Failed to deserialize query string: missing field `q`
-```
-
-Clients should check the status code before parsing the body as JSON.
 
 ---
 
@@ -572,25 +579,8 @@ symbol parser, so a symbol search with `lang=swift` returns nothing and says why
 
 These are current behaviours of `rfx serve`, not design goals.
 
-- **`glob` and `exclude` cannot be used.** They are declared as lists, and the
-  query-string parser cannot fill a list, so any value (`glob=src/**/*.rs`,
-  repeated or not) returns `400` `Failed to deserialize query string: invalid type:
-  string "...", expected a sequence`. Use `file` (path substring) or `lang`.
-- **No `include_locks`, `include_generated` or `exclude_text`.** These are MCP and
-  CLI options. Over HTTP they are unknown parameters and are ignored. Use
-  `lang=lock` or `lang=generated`.
 - **No count mode and no context lines.** `context_before`/`context_after` never
   appear in HTTP results.
-- **Unknown query parameters are ignored**, so a misspelled parameter silently
-  has no effect.
-- **`POST /index` does not read `.reflex/config.toml`.** It indexes with built-in
-  defaults, so project settings such as `[index] exclude`, `text_tier`, `mode`,
-  `hidden` and `max_file_size` are not applied. Run `rfx index` if you rely on them.
-- **`POST /index` recognizes fewer language names** than `lang`. `csharp`, `ruby`,
-  `kotlin` and `zig` are dropped; if every name is dropped, all languages are indexed.
-- **Hints and error messages use MCP and CLI names.** A `hint` may say
-  `contains:true` (use `contains=true`) or `include_locks:true` (use `lang=lock`);
-  the broad-query error says `--force` (use `force=true`).
 
 ---
 
