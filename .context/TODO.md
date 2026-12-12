@@ -140,20 +140,6 @@ failed Zola build still exits 0.
 - **MCP `index_project` never spawns the symbol pass** (`rebuild_index`, `src/mcp.rs`
   ~L903); only `rfx index` and auto-update do. Symbol queries then parse on demand.
 - **`src/watcher.rs` ignores `.gitignore` and reports only the first path of a rename.**
-- **`rfx serve` defects** (found 2026-09-28 while rewriting `docs/API.md`; listed there
-  under "Known limitations"):
-  1. `glob` / `exclude` are unusable: declared as lists, the query-string parser cannot
-     fill a list, so any value returns 400 "expected a sequence".
-  2. Unknown query parameters are ignored silently, so `include_locks`,
-     `include_generated`, `exclude_text` do nothing over HTTP (the lock-file zero `hint`
-     still tells callers to pass `include_locks:true`).
-  4. `POST /index` knows only 11 language names; `csharp`, `ruby`, `kotlin`, `zig` are
-     dropped silently (and an all-unknown list indexes everything).
-  5. Invalid regex and too-broad queries return 500 `IoError` instead of 400; the
-     too-broad message says `--force` instead of `force=true`.
-  6. Missing `q` / bad integer / bad boolean → 400 `text/plain`, not JSON.
-  7. `kind=bogus` → zero results with a misleading `contains:true` hint.
-  8. `/stats` language keys are capitalized, unlike the lowercase `language` field.
 
 ---
 
