@@ -99,7 +99,6 @@ pub(super) fn handle_index_build(
     log::info!("Starting index build");
 
     let cache = CacheManager::new(path);
-    let cache_path = cache.path().to_path_buf();
 
     if *force {
         log::info!("Force rebuild requested, clearing existing cache");
@@ -273,19 +272,18 @@ pub(super) fn handle_index_build(
         }
     }
 
-    // Start background symbol indexing (if not already running)
-    if !crate::background_indexer::BackgroundIndexer::is_running(&cache_path) {
-        if !quiet {
+    use crate::background_indexer::{BackgroundIndexer, SymbolPassStart};
+    match BackgroundIndexer::start(path)? {
+        SymbolPassStart::Started if !quiet => {
             println!("\nStarting background symbol indexing...");
             println!("  Symbols will be cached for faster queries");
             println!("  Check status with: rfx index status");
         }
-
-        // Pass the workspace root, not the .reflex directory
-        crate::background_indexer::BackgroundIndexer::spawn_detached(path)?;
-    } else if !quiet {
-        println!("\n⚠️  Background symbol indexing already in progress");
-        println!("  Check status with: rfx index status");
+        SymbolPassStart::AlreadyRunning if !quiet => {
+            println!("\n⚠️  Background symbol indexing already in progress");
+            println!("  Check status with: rfx index status");
+        }
+        _ => {}
     }
 
     Ok(())

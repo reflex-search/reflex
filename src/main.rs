@@ -35,6 +35,8 @@ fn main() {
         .spawn(|| {
             // Parsing lives here, not on main: see WORKER_STACK_BYTES.
             let cli = Cli::parse();
+            // This executable is `rfx`, so it may start the symbol pass as itself.
+            reflex::background_indexer::BackgroundIndexer::allow_spawn();
             // A variable with a value its row does not accept stops every command.
             if let Err(e) = reflex::env_vars::check_all().and_then(|()| cli.execute()) {
                 // `Reported`: the command printed the error itself (`--json`).

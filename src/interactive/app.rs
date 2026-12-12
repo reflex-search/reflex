@@ -1166,7 +1166,7 @@ impl InteractiveApp {
             if result.is_ok() {
                 log::debug!("Main indexing completed, spawning background symbol indexer");
 
-                if let Err(e) = crate::background_indexer::BackgroundIndexer::spawn_detached(&cwd) {
+                if let Err(e) = crate::background_indexer::BackgroundIndexer::start(&cwd) {
                     log::debug!("Could not start the symbol pass: {e}");
                 }
             }

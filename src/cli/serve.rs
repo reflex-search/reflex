@@ -1,5 +1,4 @@
 use crate::cache::CacheManager;
-use crate::indexer::Indexer;
 use crate::models::Language;
 use crate::query::{QueryEngine, QueryFilter};
 use anyhow::Result;
@@ -306,20 +305,6 @@ async fn run_server(
             req.languages
         );
 
-        let cache = CacheManager::new(&state.cache_path);
-
-        if req.force {
-            log::info!("Force rebuild requested, clearing existing cache");
-            if let Err(e) = cache.clear() {
-                return Err((
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(
-                        json!({ "error": { "kind": "IoError", "message": format!("Failed to clear cache: {}", e) } }),
-                    ),
-                ));
-            }
-        }
-
         // Parse language filters
         let lang_filters: Vec<Language> = req
             .languages
@@ -343,22 +328,13 @@ async fn run_server(
             })
             .collect();
 
-        let mut config = match cache.effective_index_config(&lang_filters) {
-            Ok(config) => config,
-            Err(e) => {
-                let (status, kind, msg) = classify_error(&e);
-                return Err((
-                    status,
-                    Json(json!({ "error": { "kind": kind, "message": msg } })),
-                ));
-            }
-        };
-        config.lock_wait_secs = crate::models::LOCK_WAIT_FOREVER;
-
-        let indexer = Indexer::new(cache, config);
         let path = std::path::PathBuf::from(&state.cache_path);
+        let force = req.force;
 
-        match blocking(move || indexer.index(&path, false)).await {
+        // Index, then start the symbol pass, as `rfx index` does.
+        match blocking(move || crate::auto_update::index_on_request(&path, force, &lang_filters))
+            .await
+        {
             Ok(stats) => Ok(Json(stats)),
             Err(e) => {
                 log::error!("Index error: {}", e);
