@@ -1,6 +1,5 @@
 use crate::cache::CacheManager;
 use crate::errors::ReflexError;
-use crate::indexer::Indexer;
 use crate::models::{IndexStats, Language, QueryResponse, SymbolKind};
 use crate::query::{QueryEngine, QueryFilter};
 use anyhow::Result;
@@ -593,28 +592,12 @@ async fn handle_index_endpoint(
         })
         .collect::<Result<Vec<_>, _>>()?;
 
-    let cache = CacheManager::new(&state.cache_path);
-
-    if req.force {
-        log::info!("Force rebuild requested, clearing existing cache");
-        if let Err(e) = cache.clear() {
-            return Err(ApiError {
-                status: StatusCode::INTERNAL_SERVER_ERROR,
-                kind: "IoError",
-                message: format!("Failed to clear cache: {}", e),
-            });
-        }
-    }
-
-    let mut config = cache
-        .effective_index_config(&lang_filters)
-        .map_err(|e| ApiError::from_anyhow(&e))?;
-    config.lock_wait_secs = crate::models::LOCK_WAIT_FOREVER;
-
-    let indexer = Indexer::new(cache, config);
     let path = state.cache_path.clone();
+    let force = req.force;
 
-    match blocking(move || indexer.index(&path, false)).await {
+    // Index, then start the symbol pass, as `rfx index` does.
+    match blocking(move || crate::auto_update::index_on_request(&path, force, &lang_filters)).await
+    {
         Ok(stats) => Ok(Json(lowercase_languages(stats))),
         Err(e) => {
             log::error!("Index error: {}", e);
@@ -657,6 +640,7 @@ async fn handle_method_not_allowed(method: axum::http::Method, uri: axum::http::
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::indexer::Indexer;
     use serde_json::Value;
     use std::path::Path;
 

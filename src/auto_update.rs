@@ -21,7 +21,7 @@ use crate::background_indexer::{BackgroundIndexer, IndexerState};
 use crate::cache::CacheManager;
 use crate::errors::ReflexError;
 use crate::indexer::Indexer;
-use crate::models::{IndexConfig, LOCK_WAIT_FOREVER};
+use crate::models::{IndexConfig, IndexStats, LOCK_WAIT_FOREVER, Language};
 use crate::query::UpdatePlan;
 use anyhow::Result;
 use std::collections::HashMap;
@@ -294,6 +294,26 @@ pub fn update_if_stale(cache: &CacheManager, opts: &UpdateOptions) -> Result<Upd
     Ok(updated)
 }
 
+/// An index run a server was asked for (MCP `index_project`, `POST /index`, the
+/// MCP corruption recovery): clear the cache first when `force`, index `root`,
+/// then start the symbol pass, as `rfx index` does. `languages`: as `--languages`
+/// (empty: the languages saved by the last `rfx index`).
+pub fn index_on_request(root: &Path, force: bool, languages: &[Language]) -> Result<IndexStats> {
+    let cache = CacheManager::new(root);
+    // Read before a forced clear: the saved `--languages` lives in meta.db.
+    let mut config = cache.effective_index_config(languages)?;
+    config.lock_wait_secs = LOCK_WAIT_FOREVER;
+    if force {
+        log::info!("Force rebuild requested, clearing existing cache");
+        cache.clear()?;
+    }
+    let stats = Indexer::new(cache, config).index(root, false)?;
+    if let Err(e) = BackgroundIndexer::start(root) {
+        log::warn!("Could not start the symbol pass: {e}");
+    }
+    Ok(stats)
+}
+
 /// The config every index run uses, waiting for `index.lock` as long as it takes.
 fn config(cache: &CacheManager) -> Result<IndexConfig> {
     let mut config = cache.effective_index_config(&[])?;
@@ -354,7 +374,7 @@ fn restart_symbol_pass(cache: &CacheManager, root: &Path, opts: &UpdateOptions, 
         .flatten()
         .is_some_and(|s| s.state == IndexerState::Cancelled);
     if (matches!(updated, Updated::Built | Updated::Index { .. }) || cancelled)
-        && let Err(e) = BackgroundIndexer::spawn_detached(root)
+        && let Err(e) = BackgroundIndexer::start(root)
     {
         log::warn!("Could not start the symbol pass: {e}");
     }

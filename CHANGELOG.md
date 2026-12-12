@@ -42,6 +42,14 @@
   an empty `405`. Hints and warnings say `contains=true`, not the MCP `contains:true`.
 - **`rfx serve` `/stats` and `POST /index` key languages in lowercase** (`rust`,
   `csharp`), like the `language` field of a result; they said `Rust`, `CSharp`.
+- **MCP `index_project` and `rfx serve`'s `POST /index` start the background symbol
+  pass**, as `rfx index` does. They indexed and stopped, so every symbol query
+  (`--symbols`, `find_references`) parsed its candidate files on demand until the next
+  `rfx index` or automatic update. Every front end now starts the pass through one
+  function (`BackgroundIndexer::start`), which starts nothing outside the `rfx` binary.
+  `POST /index` with `force` also keeps the languages the last `rfx index --languages`
+  saved (it read them after clearing the cache), as `index_project` does.
+
 - **`rfx refs --at … --tests` reads NUnit and MSTest setup hooks.** A function called
   only from a C# `[SetUp]` / `[TearDown]` (NUnit) or `[TestInitialize]` /
   `[TestCleanup]` (MSTest) method listed 0 tests; only xUnit's constructor was read. It
