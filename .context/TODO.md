@@ -384,8 +384,12 @@ Wide chars (2026-12-10, `tests/wide_chars.rs`, `src/bind/cut.rs`):
   (`parsers/` 66, `pulse/` 23, `semantic/` 13, `ast_query.rs` 12, 23 more). The fuzz
   test indexes and searches the corpus written with wide chars and found none of
   them panicking; it does not run `pulse` or `semantic`.
-- `rust::sets_word` reads `c as u8` for a char before `let`: a wide char is taken
-  as its low byte (`中` as `-`). No panic; may misjudge a local.
+- 22 word tests in `bind/` read bytes (`is_ascii_alphanumeric() || b == b'_'` on the
+  byte next to a match), so a wide letter next to a name is an edge there:
+  `中stats` names `stats`. Search reads chars (`\b`, `query/filter.rs`), and so do
+  `rust::names_word` and `rust::sets_word` (2026-12-11). No panic; a name spelled with
+  wide letters is rare. `clippy::as_conversions` is the only lint that flags
+  `char as u8`; not denied (24 other casts in `bind/`, all numbers or pointers).
 - The two Windows stack overflows of the same fix-commit row (ef34cbf, 3933c5c) are
   fixed by the 16 MiB command thread; nothing tests that a deep input stays within it.
 

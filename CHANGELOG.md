@@ -36,6 +36,10 @@
   one thread, so a panic in any tool ended it, and every later call in the session
   failed. The panic is now that call's error (`Reflex panicked on this call …`), and
   the next call is answered.
+- **`rfx refs --at … --tests` reads a wide letter next to a Rust name as part of it.**
+  When the walk asks whether a test sets a guard's setting, it read the text next to the
+  name byte by byte. So `c.中stats = true` set `stats`, and `中let stats` was read as a
+  `let`. It now reads chars, as a whole-identifier search does.
 
 ## [2.6.0] - 2026-12-11
 
