@@ -23,6 +23,25 @@
 
 ### Fixed
 
+- **`rfx serve`: `glob` and `exclude` work.** Every value returned `400 … expected a
+  sequence`. Give one pattern per parameter and repeat it for more
+  (`glob=src/**&glob=docs/*.md`).
+- **`rfx serve` refuses an unknown query parameter** with `400` `InvalidParams`, the
+  nearest valid name and the full list. A typo (`langg=rust`) used to be ignored, and the
+  answer was for a different question. `include_locks`, `include_generated` and
+  `exclude_text` are now parameters (they were among the ignored names). A parameter
+  other than `glob` / `exclude` given twice is refused too.
+- **`rfx serve` `POST /index` takes every language name `lang` takes** (`csharp`,
+  `ruby`, `kotlin`, `zig` were dropped) and refuses an unknown one with `400`; a list of
+  only unknown names indexed every language. An unknown body key is refused.
+- **`rfx serve` answers a bad regex with `400` `QuerySyntaxError` and a refused broad
+  query with `400` `QueryTooBroad`** (both were `500` `IoError`); the broad-query message
+  says to pass `force=true`.
+- **Every `rfx serve` error is JSON.** A missing `q`, a non-numeric integer or a boolean
+  other than `true`/`false` returned `text/plain`; a wrong method (`GET /index`) returned
+  an empty `405`. Hints and warnings say `contains=true`, not the MCP `contains:true`.
+- **`rfx serve` `/stats` and `POST /index` key languages in lowercase** (`rust`,
+  `csharp`), like the `language` field of a result; they said `Rust`, `CSharp`.
 - **MCP `index_project` and `rfx serve`'s `POST /index` start the background symbol
   pass**, as `rfx index` does. They indexed and stopped, so every symbol query
   (`--symbols`, `find_references`) parsed its candidate files on demand until the next
