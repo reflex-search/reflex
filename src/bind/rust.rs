@@ -912,11 +912,17 @@ pub fn calls_fn(body: &str, f: &str) -> bool {
     })
 }
 
+/// Whether `c` can be part of a name. A wide letter is (`中stats` is one name), as in a
+/// whole-identifier search (`\b`).
+fn word_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
 /// Whether `s` names `w` as a whole word.
 pub fn names_word(s: &str, w: &str) -> bool {
-    let word = |c: char| c.is_alphanumeric() || c == '_';
-    s.match_indices(w)
-        .any(|(i, _)| !s.cut(..i).ends_with(word) && !s.cut(i + w.len()..).starts_with(word))
+    s.match_indices(w).any(|(i, _)| {
+        !s.cut(..i).ends_with(word_char) && !s.cut(i + w.len()..).starts_with(word_char)
+    })
 }
 
 /// Whether the line gives `w` a value that is not off (`sets_word`), outside a function's
@@ -1014,8 +1020,6 @@ pub fn sets_word(body: &str, w: &str) -> bool {
     if flag_sets(body, w) {
         return true;
     }
-    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-    let b = body.as_bytes();
     // The value is not off: not `None`, not `false`, not empty.
     let on = |v: &str| {
         let v = v.trim_start();
@@ -1051,18 +1055,14 @@ pub fn sets_word(body: &str, w: &str) -> bool {
         !(v.is_empty() || v.starts_with(')') || off("None") || off("false") || copy || default)
     };
     body.match_indices(w).any(|(i, _)| {
-        if (i > 0 && is_word(b[i - 1])) || b.get(i + w.len()).is_some_and(|&c| is_word(c)) {
+        if body.cut(..i).ends_with(word_char) || body.cut(i + w.len()..).starts_with(word_char) {
             return false;
         }
         // A local of that name is no setting: ripgrep's `Standard::sink` has
         // `let stats = if self.config.stats { … }`.
         let before = body.cut(..i).trim_end();
         let before = before.strip_suffix("mut").map_or(before, str::trim_end);
-        if before.ends_with("let")
-            && !before
-                .cut(..before.len() - 3)
-                .ends_with(|c: char| is_word(c as u8))
-        {
+        if before.ends_with("let") && !before.cut(..before.len() - 3).ends_with(word_char) {
             return false;
         }
         let rest = body.cut(i + w.len()..);
@@ -5138,6 +5138,26 @@ mod tests {\n\
         ] {
             let spaced = body.replace(['…', '😀'], " ");
             assert_eq!(sets_word(body, w), sets_word(&spaced, w), "{body}");
+        }
+    }
+
+    #[test]
+    fn a_wide_letter_next_to_a_name_is_part_of_it() {
+        // A wide letter reads like `x`, a wide symbol like a space. `中` was read as its
+        // low byte `-` (so `中let` was the keyword), `‰` as `0` (so `‰let` was a name).
+        for (body, ascii, w, sets) in [
+            ("c.中stats = true;", "c.xstats = true;", "stats", false),
+            (
+                "Cfg { kind: Kind::Quiet中 }",
+                "Cfg { kind: Kind::Quietx }",
+                "Quiet",
+                false,
+            ),
+            ("中let stats = true;", "xlet stats = true;", "stats", true),
+            ("‰let stats = true;", " let stats = true;", "stats", false),
+        ] {
+            assert_eq!(sets_word(body, w), sets, "{body}");
+            assert_eq!(sets_word(ascii, w), sets, "{ascii}");
         }
     }
 
