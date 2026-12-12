@@ -377,3 +377,42 @@ engine's `update_us` / `status_compute_us` per call).
   update cost ~100 ms more until `df8cb1e` settled the verdict from the updated paths.
 - `latency_budget`: +1.6 % on the sum of medians, green 4/4 (fresh index: no update runs;
   the engine's handle moved from `OnceLock` to a `Mutex`).
+
+## Parsed trees kept in `rfx mcp` (2026-12-12, 2.6.0 + `5e4296f`, branch `perf/mcp-tree-cache`)
+
+`find_references` names each use's caller (`bind::enclosing_fns`): one tree-sitter parse
+per file that holds a use. `bind::trees` keeps the parsed trees across calls in `rfx mcp`
+(`bind::keep_parsed_files(true)` in `run_mcp_server`; off in the CLI and library),
+for Rust (`parse_items`) and every `Table` language (Go, Python, Ruby, TS, JS, C, C++,
+Zig). Java, Kotlin, C# and PHP already keep their own per-thread caches.
+
+- **Key:** (parse kind, path, blake3 of the bytes read). The file is read and hashed on
+  every call (16 KB: ~15 µs), so an edit, even one that keeps the size and mtime, is
+  parsed again; the answer is the one a fresh parse gives. (path, size, mtime) was the
+  first idea; the hash costs nothing next to the parse and has no same-mtime blind spot.
+- **Bound:** 2 MiB of source text, least recently used out first (`BTreeMap` by tick).
+  A tree is ~34× its text in RSS (300 synthetic Rust files, 4.6 MiB of text: +157 MiB),
+  so ~70 MiB at the cap.
+- **Cost of one parse** (`enclosing_fns` on `src/mod_24/file_34.rs`, 16 KB, probe test,
+  30 calls): 1.2 ms at load 6, 1.7–3.0 ms at load 10–16; a kept tree: 0.015–0.02 ms.
+
+`latency_budget`, 12 alternating runs per binary (`5e4296f` vs the branch), medians of
+the per-run medians, load 16–18 (other agents building on 12 cores):
+
+| shape | in-process before | after | mcp before | after |
+|---|---:|---:|---:|---:|
+| zero_hit | 0.11 | 0.12 | 0.14 | 0.12 |
+| rare_ident | 0.18 | 0.16 | 0.17 | 0.19 |
+| common_ident_limit1 | 2.00 | 2.10 | 2.02 | 2.02 |
+| common_word_limit1 | 2.91 | 2.71 | 2.82 | 2.89 |
+| common_word_count | 21.79 | 20.85 | 6.82 | 6.71 |
+| regex_getset | 8.60 | 8.15 | 6.99 | 6.97 |
+| ci_regex | 0.24 | 0.26 | 0.33 | 0.31 |
+| symbol_lookup | 4.05 | 4.08 | 4.38 | 4.24 |
+| find_references | 9.89 | 9.61 | **10.15** | **8.28** |
+
+The in-process harness calls the library (cache off): unchanged within noise. The MCP
+shape's first call still parses (14.40 vs 14.22 ms). Budgets pass
+(`REFLEX_LATENCY_BUDGET=1`). What is left of `mcp/find_references` over
+`mcp/symbol_lookup` is the reference search and the JSON; the definition lookup itself
+is the `symbol_lookup` shape (~4 ms).

@@ -322,7 +322,7 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
     {
         return vec![LineFn::default(); lines.len()];
     }
-    let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
+    let mut parsed: HashMap<String, Option<super::trees::Parsed>> = HashMap::new();
     lines
         .iter()
         .map(|(p, line)| {
@@ -333,9 +333,11 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
             // is still inside its function, and opening those costs up to 8 more parses.
             let entry = parsed.entry(p.clone()).or_insert_with(|| {
                 let src = std::fs::read_to_string(root.join(p)).ok()?;
-                parse_items(&mut parser, src)
+                super::trees::parsed(super::trees::Kind::RustItems, p, src, |src| {
+                    parse_items(&mut parser, src)
+                })
             });
-            let Some((src, tree)) = entry.as_ref() else {
+            let Some((src, tree)) = entry.as_deref() else {
                 return LineFn::default();
             };
             let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();

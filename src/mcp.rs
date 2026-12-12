@@ -3608,6 +3608,8 @@ pub fn run_mcp_server(no_update: bool) -> Result<()> {
     // A bad `[mcp]` setting stops the server before the handshake, with the
     // reason on stderr (the MCP client's log).
     let listing = ToolListing::from_config(&load_mcp_config()?, !no_update)?;
+    // Agents ask about the same files call after call: keep their syntax trees.
+    crate::bind::keep_parsed_files(true);
     run_mcp_server_io_impl(
         stdin.lock(),
         stdout.lock(),

@@ -41,9 +41,12 @@ mod ruby;
 mod ruby_core;
 mod rust;
 mod table;
+mod trees;
 mod ts;
 pub(crate) mod walk;
 mod zig;
+
+pub use trees::keep_parsed_files;
 
 use anyhow::{Result, bail};
 use std::collections::HashSet;
