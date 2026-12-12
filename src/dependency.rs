@@ -722,85 +722,14 @@ impl DependencyIndex {
     /// Returns a list of cycle paths, where each cycle is represented as
     /// a vector of file IDs forming the cycle.
     pub fn detect_circular_dependencies(&self) -> Result<Vec<Vec<i64>>> {
-        let conn = self.open_conn()?;
-
-        // Build in-memory dependency graph using resolved_file_id (instant)
-        let mut graph: HashMap<i64, Vec<i64>> = HashMap::new();
-
-        // Exclude mod_decl edges: `mod foo;` is parent→child ownership, not a usage dependency.
-        // Including them creates false positives when a child module uses `use crate::` (REF-88).
-        // Each file's edges in row order (= extraction order).
-        for (file_id, target_id) in load_edges(&conn, EdgeOrder::ImporterId, false)? {
-            graph.entry(file_id).or_default().push(target_id);
-        }
-
-        // Get all file IDs for traversal
-        let all_files = self.get_all_file_ids()?;
-
-        let mut visited = HashSet::new();
-        let mut rec_stack = HashSet::new();
-        let mut path = Vec::new();
-        let mut cycles = Vec::new();
-
-        for file_id in all_files {
-            if !visited.contains(&file_id) {
-                self.dfs_cycle_detect(
-                    file_id,
-                    &graph,
-                    &mut visited,
-                    &mut rec_stack,
-                    &mut path,
-                    &mut cycles,
-                )?;
-            }
-        }
-
-        Ok(cycles)
+        Ok(self.import_graph()?.cycles())
     }
 
-    /// DFS for cycle detection over the pre-built graph. Iterative (a real Go or
-    /// Java graph is thousands of files deep), visiting in the order the recursive
-    /// version did, so the cycles come out the same.
-    fn dfs_cycle_detect(
-        &self,
-        start: i64,
-        graph: &HashMap<i64, Vec<i64>>,
-        visited: &mut HashSet<i64>,
-        rec_stack: &mut HashSet<i64>,
-        path: &mut Vec<i64>,
-        cycles: &mut Vec<Vec<i64>>,
-    ) -> Result<()> {
-        const NONE: &[i64] = &[];
-        // (node, index of its next neighbour)
-        let mut stack: Vec<(i64, usize)> = vec![(start, 0)];
-        visited.insert(start);
-        rec_stack.insert(start);
-        path.push(start);
-
-        while let Some((node, next)) = stack.last_mut() {
-            let neighbors = graph.get(node).map_or(NONE, Vec::as_slice);
-            if let Some(&target_id) = neighbors.get(*next) {
-                *next += 1;
-                if !visited.contains(&target_id) {
-                    visited.insert(target_id);
-                    rec_stack.insert(target_id);
-                    path.push(target_id);
-                    stack.push((target_id, 0));
-                } else if rec_stack.contains(&target_id) {
-                    // Found a cycle! Extract it from path
-                    if let Some(cycle_start) = path.iter().position(|&id| id == target_id) {
-                        cycles.push(path[cycle_start..].to_vec());
-                    }
-                }
-            } else {
-                let node = *node;
-                stack.pop();
-                path.pop();
-                rec_stack.remove(&node);
-            }
-        }
-
-        Ok(())
+    /// The whole import graph, read once. `rfx analyze` (summary) and the other
+    /// callers that run several of cycles, hotspots, unused and islands load it
+    /// once and ask it each; the single-analysis methods load it for one answer.
+    pub fn import_graph(&self) -> Result<ImportGraph> {
+        ImportGraph::load(&self.open_conn()?)
     }
 
     /// Get file paths for a list of file IDs
@@ -853,26 +782,9 @@ impl DependencyIndex {
         Ok(path)
     }
 
-    /// Get all file IDs in the database, in path order (the order the path index
-    /// has always returned them in; graph traversals start from them in this order)
-    fn get_all_file_ids(&self) -> Result<Vec<i64>> {
-        let conn = self.open_conn()?;
-
-        let mut stmt = conn.prepare(&format!(
-            "SELECT id FROM files WHERE {CODE_FILES} ORDER BY path"
-        ))?;
-        let file_ids = stmt
-            .query_map([], |row| row.get(0))?
-            .collect::<Result<Vec<_>, _>>()?;
-
-        Ok(file_ids)
-    }
-
     /// Find hotspots (most imported files)
     ///
     /// Returns a list of (file_id, count) tuples sorted by import count descending.
-    ///
-    /// Uses `resolved_file_id` column for instant SQL aggregation (sub-100ms).
     ///
     /// # Arguments
     ///
@@ -883,40 +795,12 @@ impl DependencyIndex {
         limit: Option<usize>,
         min_dependents: usize,
     ) -> Result<Vec<(i64, usize)>> {
-        let conn = self.open_conn()?;
-
-        // Distinct importers per file (a file importing a target twice counts once).
-        // Ties in walk order, which is the id order a full build produces.
-        let mut stmt = conn.prepare(
-            "SELECT e.dst, COUNT(DISTINCT e.src) as count, MIN(f.walk_seq) AS ws
-             FROM import_edges e
-             JOIN files f ON f.id = e.dst
-             GROUP BY e.dst
-             ORDER BY count DESC, ws",
-        )?;
-
-        // Get all hotspots and filter by minimum dependent count
-        let mut hotspots: Vec<(i64, usize)> = stmt
-            .query_map([], |row| {
-                Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)? as usize))
-            })?
-            .collect::<Result<Vec<_>, _>>()?
-            .into_iter()
-            .filter(|(_, count)| *count >= min_dependents)
-            .collect();
-
-        // Apply limit if specified
-        if let Some(lim) = limit {
-            hotspots.truncate(lim);
-        }
-
-        Ok(hotspots)
+        Ok(self.import_graph()?.hotspots(limit, min_dependents))
     }
 
     /// Find unused files (files with no incoming dependencies)
     ///
     /// Files that are never imported are potential candidates for deletion.
-    /// Uses `resolved_file_id` column for instant SQL lookup (sub-10ms).
     ///
     /// **Barrel Export Resolution**: This function now follows barrel export chains
     /// to detect files that are indirectly imported via re-exports. For example:
@@ -924,67 +808,7 @@ impl DependencyIndex {
     /// - App imports `@packages/ui/components` (resolves to index.ts)
     /// - This function follows the export chain and marks `WithLabel.vue` as used
     pub fn find_unused_files(&self) -> Result<Vec<i64>> {
-        let conn = self.open_conn()?;
-
-        // Build set of used files by following barrel export chains
-        let mut used_files = HashSet::new();
-
-        // Step 1: Get all files directly referenced in resolved_file_id
-        let mut stmt = conn.prepare("SELECT DISTINCT dst FROM import_edges ORDER BY dst")?;
-
-        let direct_imports: Vec<i64> = stmt
-            .query_map([], |row| row.get(0))?
-            .collect::<Result<Vec<_>, _>>()?;
-
-        used_files.extend(&direct_imports);
-
-        // Step 2: For each direct import, follow barrel export chains
-        for file_id in direct_imports {
-            // Resolve through barrel exports to find all indirectly used files
-            let barrel_chain = self.resolve_through_barrel_exports(file_id)?;
-            used_files.extend(barrel_chain);
-        }
-
-        // Step 3: Get all files NOT in the used set, excluding known entry points.
-        // Entry points are always reachable by definition (they are the roots of the dep graph).
-        let mut stmt = conn.prepare(&format!(
-            "SELECT id, path FROM files WHERE {CODE_FILES} ORDER BY walk_seq"
-        ))?;
-        let all_files: Vec<(i64, String)> = stmt
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<Result<Vec<_>, _>>()?;
-
-        // A package whose member is used or an entry point is used as a whole
-        // (`cmd/x/flags.go` beside `cmd/x/main.go`)
-        let mut entry_points: HashSet<i64> = all_files
-            .iter()
-            .filter(|(_, path)| is_entry_point(path))
-            .map(|(id, _)| *id)
-            .collect();
-        // A SwiftPM executable, test, plugin or macro target: its `@main` file can
-        // have any name
-        let mut stmt = conn.prepare("SELECT file_id FROM package_members WHERE member = ?1")?;
-        for id in stmt.query_map([crate::parsers::swift_imports::ENTRY_MEMBER], |row| {
-            row.get::<_, i64>(0)
-        })? {
-            entry_points.insert(id?);
-        }
-        for group in sibling_groups(&conn)? {
-            if group
-                .iter()
-                .any(|id| used_files.contains(id) || entry_points.contains(id))
-            {
-                used_files.extend(group);
-            }
-        }
-
-        let unused: Vec<i64> = all_files
-            .into_iter()
-            .filter(|(id, path)| !used_files.contains(id) && !is_entry_point(path))
-            .map(|(id, _)| id)
-            .collect();
-
-        Ok(unused)
+        Ok(self.import_graph()?.unused())
     }
 
     /// Resolve barrel export chains to find all files transitively exported from a given file
@@ -1061,84 +885,7 @@ impl DependencyIndex {
     /// Returns a list of islands, where each island is a vector of file IDs.
     /// Islands are sorted by size (largest first).
     pub fn find_islands(&self) -> Result<Vec<Vec<i64>>> {
-        let conn = self.open_conn()?;
-
-        // Build undirected dependency graph (A imports B => edge A-B and B-A)
-        let mut graph: HashMap<i64, Vec<i64>> = HashMap::new();
-
-        // Rows in (importer walk order, row order): the order a full build inserts
-        // them in. Adjacency order decides each island's member order.
-        // Build adjacency list (undirected) directly from resolved IDs
-        for (file_id, target_id) in load_edges(&conn, EdgeOrder::ImporterWalk, true)? {
-            // Add edge in both directions for undirected graph
-            graph.entry(file_id).or_default().push(target_id);
-            graph.entry(target_id).or_default().push(file_id);
-        }
-
-        // Files of one package belong together even when none imports another
-        for group in sibling_groups(&conn)? {
-            for pair in group.windows(2) {
-                graph.entry(pair[0]).or_default().push(pair[1]);
-                graph.entry(pair[1]).or_default().push(pair[0]);
-            }
-        }
-
-        // Get all file IDs (including isolated files with no dependencies)
-        let all_files = self.get_all_file_ids()?;
-
-        // Ensure all files are in the graph (even if they have no edges)
-        for file_id in &all_files {
-            graph.entry(*file_id).or_default();
-        }
-
-        // Find connected components using DFS
-        let mut visited = HashSet::new();
-        let mut islands = Vec::new();
-
-        for &file_id in &all_files {
-            if !visited.contains(&file_id) {
-                let mut island = Vec::new();
-                self.dfs_island(&file_id, &graph, &mut visited, &mut island);
-                islands.push(island);
-            }
-        }
-
-        // Sort islands by size (largest first)
-        islands.sort_by_key(|a: &Vec<_>| std::cmp::Reverse(a.len()));
-
-        log::info!("Found {} islands (connected components)", islands.len());
-
-        Ok(islands)
-    }
-
-    /// DFS for finding connected components (islands). Iterative, in the
-    /// preorder the recursive version produced.
-    fn dfs_island(
-        &self,
-        start: &i64,
-        graph: &HashMap<i64, Vec<i64>>,
-        visited: &mut HashSet<i64>,
-        island: &mut Vec<i64>,
-    ) {
-        const NONE: &[i64] = &[];
-        visited.insert(*start);
-        island.push(*start);
-        let mut stack: Vec<(i64, usize)> = vec![(*start, 0)];
-        while let Some((node, next)) = stack.last_mut() {
-            let neighbors = graph.get(node).map_or(NONE, Vec::as_slice);
-            match neighbors.get(*next) {
-                Some(&neighbor) => {
-                    *next += 1;
-                    if visited.insert(neighbor) {
-                        island.push(neighbor);
-                        stack.push((neighbor, 0));
-                    }
-                }
-                None => {
-                    stack.pop();
-                }
-            }
-        }
+        Ok(self.import_graph()?.islands())
     }
 
     /// Build a cache of imported_path → file_id mappings for efficient lookup
@@ -1504,45 +1251,346 @@ impl DependencyIndex {
     }
 }
 
-/// The order [`load_edges`] returns edges in: the row order each graph reader read
-/// `file_dependencies` in before package edges existed, so outputs are unchanged.
+/// One row of `import_edges`, with what the analyses order and filter by.
 #[derive(Clone, Copy)]
-enum EdgeOrder {
-    /// By importer id, then import row (cycle detection).
-    ImporterId,
-    /// By importer walk position, then import row (islands).
-    ImporterWalk,
+struct GraphEdge {
+    src: i64,
+    dst: i64,
+    /// The import row (`file_dependencies.id`): extraction order within a file.
+    dep_id: i64,
+    src_walk: i64,
+    dst_walk: i64,
+    /// Not a Rust `mod foo;` (ownership rather than use) and not a C#
+    /// whole-namespace edge: the edges cycle detection follows.
+    in_cycles: bool,
 }
 
-/// Every import edge `(importer, imported file)` once, file-resolved and
-/// package-expanded (`import_edges`), targets of one import in walk order.
-/// With `every_edge` false (cycle detection), Rust `mod foo;` edges (ownership
-/// rather than use) and C# whole-namespace edges are left out.
-fn load_edges(conn: &Connection, order: EdgeOrder, every_edge: bool) -> Result<Vec<(i64, i64)>> {
-    let order_by = match order {
-        EdgeOrder::ImporterId => "e.src, e.dep_id, t.walk_seq",
-        EdgeOrder::ImporterWalk => "s.walk_seq, e.dep_id, t.walk_seq",
-    };
-    let filter = if every_edge {
-        ""
-    } else {
-        // Cycles: a C# `using` reaches every file of a namespace, which is no
-        // evidence that this file uses that one, and namespaces commonly use each
-        // other; as file edges they made 11,130 "cycles" of dotnet/runtime.
-        "WHERE e.import_type != 'mod_decl' AND (e.package IS NULL OR e.package NOT LIKE 'cs:%')"
-    };
-    let mut stmt = conn.prepare(&format!(
-        "SELECT e.src, e.dst FROM import_edges e
-         JOIN files s ON s.id = e.src
-         JOIN files t ON t.id = e.dst
-         {filter}
-         ORDER BY {order_by}"
-    ))?;
-    let mut seen = HashSet::new();
-    let edges = stmt
-        .query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)))?
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(edges.into_iter().filter(|e| seen.insert(*e)).collect())
+/// The import graph read once (`import_edges`, ~420k package-expanded edges on
+/// Kubernetes), with the nodes and groups the whole-graph analyses share.
+/// Each analysis used to load the edges on its own connection: `rfx analyze`
+/// read them four times.
+pub struct ImportGraph {
+    edges: Vec<GraphEdge>,
+    /// `CODE_FILES` `(id, path)` in walk order.
+    code_files: Vec<(i64, String)>,
+    /// `CODE_FILES` ids in path order: graph traversals start from them in this
+    /// order.
+    code_ids_by_path: Vec<i64>,
+    /// [`sibling_groups`]
+    siblings: Vec<Vec<i64>>,
+    /// SwiftPM entry targets' member files (`@main` can be in any file).
+    swift_entries: Vec<i64>,
+    /// `file_exports`: barrel file → files it re-exports.
+    exports: HashMap<i64, Vec<i64>>,
+}
+
+impl ImportGraph {
+    fn load(conn: &Connection) -> Result<Self> {
+        // Every file's walk position (an edge can end at any non-vendored file)
+        let mut stmt = conn.prepare("SELECT id, walk_seq FROM files")?;
+        let walk: HashMap<i64, i64> = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let walk_of = |id: i64| walk.get(&id).copied().unwrap_or_default();
+
+        // Cycles leave out a C# `using` too: it reaches every file of a namespace,
+        // which is no evidence that this file uses that one, and namespaces
+        // commonly use each other; as file edges they made 11,130 "cycles" of
+        // dotnet/runtime.
+        let mut stmt = conn.prepare(
+            "SELECT src, dst, dep_id,
+                    import_type != 'mod_decl' AND (package IS NULL OR package NOT LIKE 'cs:%')
+               FROM import_edges",
+        )?;
+        let edges = stmt
+            .query_map([], |row| {
+                let (src, dst) = (row.get::<_, i64>(0)?, row.get::<_, i64>(1)?);
+                Ok(GraphEdge {
+                    src,
+                    dst,
+                    dep_id: row.get(2)?,
+                    src_walk: walk_of(src),
+                    dst_walk: walk_of(dst),
+                    in_cycles: row.get::<_, Option<bool>>(3)?.unwrap_or(false),
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let mut stmt = conn.prepare(&format!(
+            "SELECT id, path FROM files WHERE {CODE_FILES} ORDER BY walk_seq"
+        ))?;
+        let code_files: Vec<(i64, String)> = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let mut stmt = conn.prepare(&format!(
+            "SELECT id FROM files WHERE {CODE_FILES} ORDER BY path"
+        ))?;
+        let code_ids_by_path: Vec<i64> = stmt
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+
+        let mut stmt = conn.prepare("SELECT file_id FROM package_members WHERE member = ?1")?;
+        let swift_entries: Vec<i64> = stmt
+            .query_map([crate::parsers::swift_imports::ENTRY_MEMBER], |row| {
+                row.get(0)
+            })?
+            .collect::<Result<_, _>>()?;
+
+        // Only the set the chains reach is used, so no order is needed (a
+        // snapshot's `file_exports` is a view, with no rowid)
+        let mut stmt = conn.prepare(
+            "SELECT file_id, resolved_source_id FROM file_exports
+              WHERE resolved_source_id IS NOT NULL",
+        )?;
+        let mut exports: HashMap<i64, Vec<i64>> = HashMap::new();
+        for row in stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)))? {
+            let (barrel, source) = row?;
+            exports.entry(barrel).or_default().push(source);
+        }
+
+        Ok(Self {
+            edges,
+            code_files,
+            code_ids_by_path,
+            siblings: sibling_groups(conn)?,
+            swift_entries,
+            exports,
+        })
+    }
+
+    /// Every `(importer, imported file)` pair once, the first time it occurs in
+    /// `key` order: the row order each reader read `file_dependencies` in before
+    /// package edges existed, so outputs are unchanged.
+    fn edge_pairs<K: Ord>(
+        &self,
+        keep: impl Fn(&GraphEdge) -> bool,
+        key: impl Fn(&GraphEdge) -> K,
+    ) -> Vec<(i64, i64)> {
+        let mut edges: Vec<&GraphEdge> = self.edges.iter().filter(|e| keep(e)).collect();
+        edges.sort_by_key(|e| key(e));
+        let mut seen = HashSet::with_capacity(edges.len());
+        edges
+            .into_iter()
+            .map(|e| (e.src, e.dst))
+            .filter(|pair| seen.insert(*pair))
+            .collect()
+    }
+
+    /// Circular dependencies: a list of cycle paths, each a vector of file ids.
+    pub fn cycles(&self) -> Vec<Vec<i64>> {
+        // Each file's edges by importer id, then import row (= extraction order)
+        let mut graph: HashMap<i64, Vec<i64>> = HashMap::new();
+        for (file_id, target_id) in
+            self.edge_pairs(|e| e.in_cycles, |e| (e.src, e.dep_id, e.dst_walk))
+        {
+            graph.entry(file_id).or_default().push(target_id);
+        }
+
+        let mut visited = HashSet::new();
+        let mut rec_stack = HashSet::new();
+        let mut path = Vec::new();
+        let mut cycles = Vec::new();
+        for &file_id in &self.code_ids_by_path {
+            if !visited.contains(&file_id) {
+                dfs_cycle_detect(
+                    file_id,
+                    &graph,
+                    &mut visited,
+                    &mut rec_stack,
+                    &mut path,
+                    &mut cycles,
+                );
+            }
+        }
+        cycles
+    }
+
+    /// Hotspots (most imported files): `(file_id, distinct importers)` by count
+    /// descending, then walk order (the id order a full build produces).
+    ///
+    /// * `limit` - Maximum number of hotspots to return (None = all)
+    /// * `min_dependents` - Minimum number of importers required to be a hotspot
+    pub fn hotspots(&self, limit: Option<usize>, min_dependents: usize) -> Vec<(i64, usize)> {
+        // Distinct importers per file (a file importing a target twice counts once)
+        let mut pairs: Vec<(i64, i64, i64)> = self
+            .edges
+            .iter()
+            .map(|e| (e.dst, e.dst_walk, e.src))
+            .collect();
+        pairs.sort_unstable();
+        pairs.dedup();
+        let mut counts: Vec<(i64, i64, usize)> = Vec::new();
+        for (dst, walk, _) in pairs {
+            match counts.last_mut() {
+                Some((last, _, n)) if *last == dst => *n += 1,
+                _ => counts.push((dst, walk, 1)),
+            }
+        }
+        counts.sort_by_key(|&(dst, walk, n)| (std::cmp::Reverse(n), walk, dst));
+        let mut hotspots: Vec<(i64, usize)> = counts
+            .into_iter()
+            .filter(|&(_, _, n)| n >= min_dependents)
+            .map(|(dst, _, n)| (dst, n))
+            .collect();
+        if let Some(lim) = limit {
+            hotspots.truncate(lim);
+        }
+        hotspots
+    }
+
+    /// Unused files: code files no import reaches, directly, through a barrel
+    /// file's re-exports, or as a sibling of a used file or entry point in one
+    /// Go package or SwiftPM target. Known entry points are never unused. Walk
+    /// order.
+    pub fn unused(&self) -> Vec<i64> {
+        // Files imported directly, then everything their re-export chains reach
+        let mut direct: Vec<i64> = self.edges.iter().map(|e| e.dst).collect();
+        direct.sort_unstable();
+        direct.dedup();
+        let mut used_files: HashSet<i64> = direct.iter().copied().collect();
+        let mut queue = VecDeque::from(direct);
+        while let Some(id) = queue.pop_front() {
+            for &source in self.exports.get(&id).map_or(&[][..], Vec::as_slice) {
+                if used_files.insert(source) {
+                    queue.push_back(source);
+                }
+            }
+        }
+
+        // A package whose member is used or an entry point is used as a whole
+        // (`cmd/x/flags.go` beside `cmd/x/main.go`)
+        let mut entry_points: HashSet<i64> = self
+            .code_files
+            .iter()
+            .filter(|(_, path)| is_entry_point(path))
+            .map(|(id, _)| *id)
+            .collect();
+        entry_points.extend(&self.swift_entries);
+        for group in &self.siblings {
+            if group
+                .iter()
+                .any(|id| used_files.contains(id) || entry_points.contains(id))
+            {
+                used_files.extend(group);
+            }
+        }
+
+        self.code_files
+            .iter()
+            .filter(|(id, path)| !used_files.contains(id) && !is_entry_point(path))
+            .map(|(id, _)| *id)
+            .collect()
+    }
+
+    /// Disconnected components (islands): groups of files that import each
+    /// other (directly or transitively) and nothing outside the group, largest
+    /// first.
+    pub fn islands(&self) -> Vec<Vec<i64>> {
+        // Undirected (A imports B => edge A-B and B-A). Rows in (importer walk
+        // order, row order): the order a full build inserts them in. Adjacency
+        // order decides each island's member order.
+        let mut graph: HashMap<i64, Vec<i64>> = HashMap::new();
+        for (file_id, target_id) in
+            self.edge_pairs(|_| true, |e| (e.src_walk, e.dep_id, e.dst_walk))
+        {
+            graph.entry(file_id).or_default().push(target_id);
+            graph.entry(target_id).or_default().push(file_id);
+        }
+
+        // Files of one package belong together even when none imports another
+        for group in &self.siblings {
+            for pair in group.windows(2) {
+                graph.entry(pair[0]).or_default().push(pair[1]);
+                graph.entry(pair[1]).or_default().push(pair[0]);
+            }
+        }
+
+        let mut visited = HashSet::new();
+        let mut islands = Vec::new();
+        for &file_id in &self.code_ids_by_path {
+            if !visited.contains(&file_id) {
+                let mut island = Vec::new();
+                dfs_island(file_id, &graph, &mut visited, &mut island);
+                islands.push(island);
+            }
+        }
+
+        // Largest first (a stable sort: equal sizes keep their discovery order)
+        islands.sort_by_key(|a: &Vec<_>| std::cmp::Reverse(a.len()));
+        log::info!("Found {} islands (connected components)", islands.len());
+        islands
+    }
+}
+
+/// DFS for cycle detection over the pre-built graph. Iterative (a real Go or
+/// Java graph is thousands of files deep), visiting in the order the recursive
+/// version did, so the cycles come out the same.
+fn dfs_cycle_detect(
+    start: i64,
+    graph: &HashMap<i64, Vec<i64>>,
+    visited: &mut HashSet<i64>,
+    rec_stack: &mut HashSet<i64>,
+    path: &mut Vec<i64>,
+    cycles: &mut Vec<Vec<i64>>,
+) {
+    const NONE: &[i64] = &[];
+    // (node, index of its next neighbour)
+    let mut stack: Vec<(i64, usize)> = vec![(start, 0)];
+    visited.insert(start);
+    rec_stack.insert(start);
+    path.push(start);
+
+    while let Some((node, next)) = stack.last_mut() {
+        let neighbors = graph.get(node).map_or(NONE, Vec::as_slice);
+        if let Some(&target_id) = neighbors.get(*next) {
+            *next += 1;
+            if !visited.contains(&target_id) {
+                visited.insert(target_id);
+                rec_stack.insert(target_id);
+                path.push(target_id);
+                stack.push((target_id, 0));
+            } else if rec_stack.contains(&target_id) {
+                // Found a cycle! Extract it from path
+                if let Some(cycle_start) = path.iter().position(|&id| id == target_id) {
+                    cycles.push(path[cycle_start..].to_vec());
+                }
+            }
+        } else {
+            let node = *node;
+            stack.pop();
+            path.pop();
+            rec_stack.remove(&node);
+        }
+    }
+}
+
+/// DFS for finding connected components (islands). Iterative, in the
+/// preorder the recursive version produced.
+fn dfs_island(
+    start: i64,
+    graph: &HashMap<i64, Vec<i64>>,
+    visited: &mut HashSet<i64>,
+    island: &mut Vec<i64>,
+) {
+    const NONE: &[i64] = &[];
+    visited.insert(start);
+    island.push(start);
+    let mut stack: Vec<(i64, usize)> = vec![(start, 0)];
+    while let Some((node, next)) = stack.last_mut() {
+        let neighbors = graph.get(node).map_or(NONE, Vec::as_slice);
+        match neighbors.get(*next) {
+            Some(&neighbor) => {
+                *next += 1;
+                if visited.insert(neighbor) {
+                    island.push(neighbor);
+                    stack.push((neighbor, 0));
+                }
+            }
+            None => {
+                stack.pop();
+            }
+        }
+    }
 }
 
 /// The member files of each Go package and SwiftPM target, in walk order. They

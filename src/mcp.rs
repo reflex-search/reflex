@@ -2749,10 +2749,11 @@ fn dispatch_tool(
             let cache = CacheManager::new(root);
             let deps_index = DependencyIndex::new(cache);
 
-            let cycles = deps_index.detect_circular_dependencies()?;
-            let hotspots = deps_index.find_hotspots(None, min_dependents)?;
-            let unused = deps_index.find_unused_files()?;
-            let all_islands = deps_index.find_islands()?;
+            let graph = deps_index.import_graph()?;
+            let cycles = graph.cycles();
+            let hotspots = graph.hotspots(None, min_dependents);
+            let unused = graph.unused();
+            let all_islands = graph.islands();
 
             let mut summary = json!({
                 "circular_dependencies": cycles.len(),
