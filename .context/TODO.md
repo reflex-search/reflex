@@ -61,13 +61,11 @@ Sonnet and Opus; impact met on Haiku and Opus, parity on Sonnet.
   `stop`: 333–369 tests each), monkeypatched functions, untyped helper parameters
   (`_exit_code(cli, …)`). Java: precision through `Evaluator.matches` (27 tests →
   1,000+ listed); overrides of JDK calls (`AbstractMap.entrySet`).
-- [ ] **`find_references` latency: one use in one file** (2.6.0). Naming the caller
-  of every use costs one tree-sitter parse per file that holds a use. Since 2.5.0
-  (PR #73) those files parse in parallel (`bind::by_file_parallel`) and Rust parses once
-  for them: tokio `poll_read` 173 → 41 ms, `block_on` 80 → 31 ms (2026-12-04). Left: one
-  file is one parse, so the synthetic shape `mcp/find_references` stays about 2 ms over
-  2.3.1 (9.34 ms vs 6.16 ms, 2026-12-04, load 6–8; budget 30 ms). Next step if needed:
-  keep parsed trees in `rfx mcp` by (path, size, mtime).
+- [ ] **`find_references` latency: the definition lookup** (2.6.0). `rfx mcp` keeps
+  parsed trees since 2026-12-12 (`bind::trees`): `mcp/find_references` 10.15 → 8.28 ms
+  (load 16–18). What is left is the `symbols: true` lookup of the definition, ~4–5 ms
+  for one file (`rfx query get_1234 --symbols --timing` on the synthetic corpus:
+  verify 5.7 ms), the whole `mcp/symbol_lookup` shape. A first call still parses.
 - [ ] **Arm L (LSP):** agents made 0 LSP calls in every round, nudged or not (L ≈ A).
   Unmeasured: Opus, more than 1 trial.
 - [ ] **Later phases** (AGENT_EDGE_PLAN.md, items still unchecked there): 2.1 code /

@@ -20,6 +20,14 @@
   `true`/`false`, `on`/`off` and `yes`/`no`; `REFLEX_ALLOW_SCHEMA_REBUILD` is now one of
   them (any value turned it on). `NO_COLOR` set to an empty string no longer turns colour
   off, as no-color.org says.
+- **`find_references` over MCP no longer parses a file it parsed before.** Naming the
+  caller of each use takes one tree-sitter parse per file (1.2 ms for a 16 KB Rust
+  file). `rfx mcp` now keeps the trees, keyed by the file's bytes, so an edited file is
+  parsed again and the answer is the same as before. Synthetic shape
+  `mcp/find_references` (one use in one file): 10.15 → 8.28 ms median (12 alternating
+  runs each, load 16–18, 2026-12-12); the other shapes are unchanged. Rust, Go, Python,
+  Ruby, TypeScript, JavaScript, C, C++ and Zig; at most 2 MiB of source (about 70 MiB of
+  trees), least recently used out first. The CLI does not keep them.
 
 ### Performance
 
