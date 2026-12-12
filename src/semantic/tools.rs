@@ -674,17 +674,11 @@ fn execute_get_analysis_summary(min_dependents: usize, cache: &CacheManager) -> 
     // Create dependency index
     let deps_index = DependencyIndex::new(CacheManager::new(cache.workspace_root()));
 
-    // Get hotspots
-    let hotspot_ids = deps_index.find_hotspots(Some(10), min_dependents)?;
-    let hotspot_count = hotspot_ids.len();
-
-    // Get unused files count
-    let unused_ids = deps_index.find_unused_files()?;
-    let unused_count = unused_ids.len();
-
-    // Get circular dependencies count
-    let circular_ids = deps_index.detect_circular_dependencies()?;
-    let circular_count = circular_ids.len();
+    // One read of the import graph for the three counts
+    let graph = deps_index.import_graph()?;
+    let hotspot_count = graph.hotspots(Some(10), min_dependents).len();
+    let unused_count = graph.unused().len();
+    let circular_count = graph.cycles().len();
 
     // Format summary
     let output =

@@ -21,6 +21,18 @@
   them (any value turned it on). `NO_COLOR` set to an empty string no longer turns colour
   off, as no-color.org says.
 
+### Performance
+
+- **`rfx analyze` reads the import graph once: 4.5 s → 0.73 s on Kubernetes.** The
+  summary ran cycles, hotspots, unused files and islands, and each one read the
+  ~420,000-edge `import_edges` view again. Unused files also opened one database
+  connection per imported file (8,515) to follow barrel re-exports. Now the edges and
+  the re-exports are read once and every analysis works on that copy. The MCP `analyze`
+  summary drops from 4.2 s to 0.71 s. `rfx snapshot diff` and `rfx ask`'s summary tool
+  also read each graph once. Single analyses are faster too: `--unused` 1.77 s →
+  0.57 s, `--islands` 1.25 → 0.74 s, `--hotspots` 1.00 → 0.64 s. Every answer is
+  byte-identical. Times are the median of 5 runs on a loaded 12-core machine, 2026-12-12.
+
 ### Fixed
 
 - **`rfx refs --at … --tests` reads NUnit and MSTest setup hooks.** A function called

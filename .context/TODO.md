@@ -129,9 +129,6 @@ failed Zola build still exits 0.
   include-path search (`-I`, `target_include_directories`, compile_commands.json). PHP
   (98.9 % on laravel) and Ruby (97.1 % on rails) were fixed on
   `fix/package-import-resolution`.
-- **`rfx analyze` (summary) takes 2.2 s on Kubernetes** since Go imports resolve (was 0.0 s
-  on an almost empty graph). Each of cycles, hotspots, unused and islands loads
-  `import_edges` (~420k package-expanded edges) on its own connection; load once.
 - **Stale index, but no `can_trust_results: false`** — MCP fixed on `feature/auto-update`
   (every JSON-object answer carries it). Left: `check_index_status` with no index returns
   only `{status, action_required}`; `rfx query --count --json` returns `{count,
