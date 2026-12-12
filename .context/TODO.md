@@ -137,8 +137,6 @@ failed Zola build still exits 0.
   only `{status, action_required}`; `rfx query --count --json` returns `{count,
   timing_ms}`; array answers (`get_dependencies`, `get_dependents`, `search_ast`) and
   `get_transitive_deps` (a path-keyed map) have no place for it.
-- **MCP `index_project` never spawns the symbol pass** (`rebuild_index`, `src/mcp.rs`
-  ~L903); only `rfx index` and auto-update do. Symbol queries then parse on demand.
 - **`src/watcher.rs` ignores `.gitignore` and reports only the first path of a rename.**
 - **`rfx serve` defects** (found 2026-09-28 while rewriting `docs/API.md`; listed there
   under "Known limitations"):
