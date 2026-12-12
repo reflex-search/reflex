@@ -91,7 +91,7 @@ nearest valid parameter, as is a wrong value or a parameter other than `glob` /
 | `dependencies` | bool | `false` | Add each file's static imports as `dependencies`. |
 | `force` | bool | `false` | Run a query the broad-query guard would refuse (for example a pattern under 3 characters). |
 | `timeout` | integer | `30` | Seconds before the query is abandoned. `0` means no timeout. |
-| `glob` | string, repeatable | none | Only paths that match this pattern. Repeat the parameter for several patterns (`glob=src/**&glob=docs/*.md`); a path that matches any of them is kept. Gitignore rules: `src/**/*.rs` is anchored at the root, `*.rs` matches at any depth. Commas are not separators (`{a,b}` is one pattern). An invalid pattern is a `400`. |
+| `glob` | string, repeatable | none | Only paths that match this pattern. Repeat the parameter for several patterns (`glob=src/**&glob=docs/*.md`); a path that matches any of them is kept. Gitignore rules: `src/**/*.rs` is anchored at the root, `*.rs` matches at any depth. A comma is part of the pattern, not a separator. An invalid pattern is a `400`. |
 | `exclude` | string, repeatable | none | Leave out paths that match this pattern. Repeatable, same rules as `glob`. |
 | `include_locks` | bool | `false` | Also search lock files (`Cargo.lock`, `package-lock.json`, `go.sum`, ...). |
 | `include_generated` | bool | `false` | Also search generated files (`*.pb.go`, `*.min.js`, `*.map`, `*_generated.*`, ...). |
