@@ -4278,6 +4278,27 @@ mod status_cache {
             });
         }
 
+        // Same format, other parsers: every stored import (its line, its type) and
+        // symbol may differ from what this binary extracts, though no file changed.
+        // A full run extracts them again (`Indexer::index`, `full_deps`).
+        if !reads.extraction_ok {
+            let warning = IndexWarning::new(
+                "The index was built by other parser code; its imports and symbols \
+                 may differ from this version's until it is rebuilt."
+                    .to_string(),
+                "index_project",
+            );
+            return Ok(Snapshot {
+                decided: Some((IndexStatus::Stale, false, Some(warning))),
+                details: None,
+                changes: WorktreeChanges::default(),
+                unreadable: false,
+                foreign: false,
+                rules_changed: false,
+                checked_at: Instant::now(),
+            });
+        }
+
         let config = cache.load_index_config().unwrap_or_else(|e| {
             log::debug!("Using default index config for freshness: {}", e);
             IndexConfig::default()

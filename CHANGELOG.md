@@ -2,6 +2,18 @@
 
 ### Fixed
 
+- **Each import of a grouped Go `import ( ... )` has its own line.** All of a block's
+  imports had the line of `import (`, in `rfx deps --json`, MCP `get_dependencies` and
+  the search `dependencies` attachments; each now has the line of its path (`import f
+  "fmt"`, `_ "x"` and `. "x"` included). A Python `import os, \` continued on the next
+  line gave the second module the line of `import` too.
+- **An index built by other parser code is updated by the next command.** The freshness
+  check compared only files, so a parser fix such as the one above reached an existing
+  index only once a file changed or `rfx index` ran: until then the old rows were
+  answered as `fresh`. An index whose import, export and symbol rows other parser code
+  wrote is now `stale` ("The index was built by other parser code …"), and the
+  automatic update rebuilds it. The first command after upgrading rebuilds the index
+  once.
 - **Python code indented to column 256 or more is read.** tree-sitter-python's scanner
   saves each indentation width in one byte, so a block that deep read as unindented and
   the whole file parsed as one error: a use in it had no caller (`in`), `--at` did not
