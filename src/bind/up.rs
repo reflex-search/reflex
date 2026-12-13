@@ -90,7 +90,17 @@ impl Indexed {
         write_trees().insert(root.tree as usize, entry.clone());
         Indexed { tree, entry }
     }
+
+    /// The bytes the tree's index takes once its climbs build one: 48 a node. A holder
+    /// of trees counts it from the start (`super::trees`).
+    pub(crate) fn index_bytes(&self) -> usize {
+        self.tree.root_node().descendant_count() * INDEX_BYTES_PER_NODE
+    }
 }
+
+/// What [`Index`] stores per node: the node, its start, its three links.
+const INDEX_BYTES_PER_NODE: usize =
+    std::mem::size_of::<Raw>() + std::mem::size_of::<u32>() + std::mem::size_of::<[u32; 3]>();
 
 impl Deref for Indexed {
     type Target = Tree;
@@ -441,7 +451,7 @@ fn sibling<'t>(p: Node<'t>, n: Node<'t>, s: Step) -> (Option<Option<Node<'t>>>, 
 
 /// Build the index of `tree` now; the bytes it takes.
 #[cfg(test)]
-pub(crate) fn index_bytes(tree: &Indexed) -> usize {
+pub(crate) fn build_index(tree: &Indexed) -> usize {
     let index = tree
         .entry
         .index
@@ -490,8 +500,14 @@ mod tests {
         parser.set_language(lang).unwrap();
         let tree = parser.parse_indexed(src).unwrap();
         let root = tree.root_node();
-        // Build the index now.
-        let _ = index_bytes(&tree);
+        // Build the index now: it takes the bytes `index_bytes` counts for it.
+        let built = build_index(&tree);
+        if built != tree.index_bytes() {
+            return Err(format!(
+                "the index took {built} bytes, index_bytes counts {}",
+                tree.index_bytes()
+            ));
+        }
         let mut c = root.walk();
         let mut count = 0;
         loop {
@@ -618,7 +634,7 @@ mod tests {
             let tree = parser.parse_indexed(src).unwrap();
             let key = tree.root_node().into_raw().tree as usize;
             let entry = tree.entry.clone();
-            let _ = index_bytes(&tree);
+            let _ = build_index(&tree);
             {
                 let mut c = tree.root_node().walk();
                 loop {

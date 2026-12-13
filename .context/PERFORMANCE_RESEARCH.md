@@ -392,7 +392,8 @@ Zig). Java, Kotlin, C# and PHP already keep their own per-thread caches.
   first idea; the hash costs nothing next to the parse and has no same-mtime blind spot.
 - **Bound:** 2 MiB of source text, least recently used out first (`BTreeMap` by tick).
   A tree is ~34× its text in RSS (300 synthetic Rust files, 4.6 MiB of text: +157 MiB),
-  so ~70 MiB at the cap.
+  so ~70 MiB at the cap. (2026-12-13: 92 MiB estimated, each tree's index counted;
+  see "Kept trees count the indexes they may get".)
 - **Cost of one parse** (`enclosing_fns` on `src/mod_24/file_34.rs`, 16 KB, probe test,
   30 calls): 1.2 ms at load 6, 1.7–3.0 ms at load 10–16; a kept tree: 0.015–0.02 ms.
 
@@ -502,7 +503,8 @@ old binary, 2 runs each, medians (s):
 `harness.rs` 8.8, ripgrep `defs.rs` 12.1, fzf `terminal.go` 15.1), against ~34 B per byte
 for the tree itself; only trees climbed past the budget have one. In `rfx mcp`, a kept
 tree (`bind::trees`) keeps its index: the 2 MiB text cap (~70 MiB of trees) can hold up
-to ~30 MiB of indexes more.
+to ~30 MiB of indexes more. (2026-12-13: the cache counts them now; see "Kept trees
+count the indexes they may get".)
 
 `latency_budget` (`REFLEX_LATENCY_BUDGET=1`, release, load 2.5) passes: `find_references`
 median 7.69 ms in process, 6.20 ms over `rfx mcp` (9.61 / 8.28 ms on 2026-12-12 at load
@@ -540,3 +542,51 @@ the C++ grammar. Sum of times (s), old → new, load 4–9: C++ `--at` 5.69 → 
 
 Seen, not changed: the C++ binder binds a call in a `.c` file that defines its own
 `int target()` to a C++ `target()` of the same arity (same before).
+
+## Kept trees count the indexes they may get (2026-12-13, 2.8.0 + branch `perf/bind-own-language`)
+
+`bind::trees` (`rfx mcp`) capped the source text of the files it keeps, 2 MiB, ~68 MiB
+of trees. A kept tree whose climbs pass the budget gets an index (`bind::up`, PR #110)
+the cap did not count.
+
+**Memory per byte of text** (every file of one language per corpus, parsed and held in
+one process, RSS growth; then every index built):
+
+| corpus | files | text | tree B/byte | tree B/node | index B/byte |
+|---|---:|---:|---:|---:|---:|
+| tokio (Rust) | 712 | 4.8 MiB | 28.9 | 119 | 11.7 |
+| hono (TS) | 401 | 2.3 MiB | 34.5 | 107 | 15.4 |
+| jsoup (Java) | 216 | 2.5 MiB | 21.9 | 95 | 11.1 |
+| rich (Python) | 213 | 1.7 MiB | 33.4 | 140 | 11.4 |
+| fzf (Go) | 91 | 0.9 MiB | 32.1 | 99 | 15.6 |
+| leveldb (C++) | 76 | 0.7 MiB | 32.2 | 108 | 14.3 |
+| yamldotnet (C#) | 379 | 2.1 MiB | 25.7 | 154 | 8.0 |
+
+The index is 48 B a node exactly (the RSS growth matched the bytes counted within 2 %).
+
+**What the old cache held** (in process, release, `find_references` on the most frequent
+identifiers, the text cap): tokio, 300 names × 3 rounds (7,000 lookups a round, the
+working set larger than the cache): 10–12 of ~137 kept trees indexed, 3.7–4.0 MiB of
+index beyond the cap; tokio, 40 names × 4 rounds (all kept, 1.8 MiB of text): 24 → 54 of
+287 trees indexed, 4.4 → 7.2 MiB, growing each round; 10 tokio tests walks
+(`at` + `tests`) × 2: 16 of 186, 5.0 MiB; hono (TS, the `Table` caller lookup): none.
+Worst case: every kept tree indexed, 16 B a byte, ~32 MiB beside the trees.
+
+**Counting an index once built** (tried first: a global count of built indexes, the
+cache counting again when it moved, 68 MiB cap): the cache let trees go to make room
+for indexes and parsed them again on the next round. tokio 300 × 3: hits per round
+3,564–3,616 → 3,404–3,413; `rfx mcp`, tokio 40 names × 20 rounds: RSS at round 20
+113 → 137–139 MiB, a round 0.57 → 0.66–0.71 s. Rejected.
+
+**Chosen: count the index before it is built.** `cost` = 34 B a byte of text (the tree)
++ 48 B a node (`Indexed::index_bytes`, the index its climbs may build), fixed when the
+file is kept; cap 92 MiB = 2 MiB of text at 34 + 12 B a byte (the median index density),
+so a session keeps about the files it kept before, and the cap holds whatever gets
+indexed. `up::tests::steps_match` checks that a built index takes what `index_bytes`
+counts. `rfx mcp` on tokio, peak RSS and seconds per round, 2 runs per binary,
+alternating, load 3–4:
+
+| session | old RSS | new RSS | old s/round | new s/round |
+|---|---:|---:|---:|---:|
+| 40 names × 20 rounds (round 20) | 113.0, 112.7 | 112.8, 112.7 | 0.52, 0.52 | 0.55, 0.53 |
+| 300 names × 3 rounds (round 3) | 174.4, 177.7 | 174.7, 177.3 | 4.25, 4.32 | 4.24, 4.21 |

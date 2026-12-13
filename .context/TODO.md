@@ -381,9 +381,10 @@ Deep input (2026-12-12, `tests/deep_input.rs`, `src/bind/up.rs`):
 - The C++ binder reads `.c` files (a C file can call an `extern "C"` function), and
   binds a call in a `.c` file that defines its own `int target()` to a C++ `target()`
   of the same arity (2026-12-13, the deep files in one directory; 2.8.0 too).
-- `bind::trees` (kept trees in `rfx mcp`) caps the source text, not the memory: a kept
-  tree climbed past its budget keeps its index too (48 B a node, 6–15 B per text byte),
-  so the 2 MiB cap can hold ~30 MiB of indexes beside ~70 MiB of trees.
+- An index outlives its tree on another thread: each thread keeps the entry of the
+  last tree it stepped in (`bind::up`, `LAST`), and a tree dropped elsewhere frees its
+  index only when that thread steps in another tree. At most one index per thread
+  (48 B a node); not measured.
 
 Release dry run (2026-12-10, `release.yml`, `scripts/release_assets.py`, RELEASE.md):
 - `publish-packages.yml` is not dry-run; `tests/publish_triggers.rs` (2026-12-11)

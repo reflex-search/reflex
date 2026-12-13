@@ -1,6 +1,17 @@
 ## [Unreleased]
 
-### Fixed
+### Performance
+
+- **`rfx mcp` counts the indexes of the parsed files it keeps.** The cache of parsed
+  files (`find_references` names each use's caller from them) was capped at 2 MiB of
+  source text, about 68 MiB of trees, but a kept tree that later calls climb a lot gets
+  an index of its parents and siblings (2.8.0, 48 bytes a node) that the cap did not
+  count: 4–7 MiB more in measured sessions on tokio, up to ~32 MiB if every kept tree
+  got one. Each kept file now counts its tree (34 bytes a byte of text) and the index it
+  may get from the moment it is kept, under a 92 MiB cap: a session keeps about the
+  same files as before, and memory stays under the cap whatever gets indexed. Peak RSS
+  and the speed of repeated calls are unchanged (tokio, 800 calls on 40 names: 113 MiB,
+  0.52–0.55 s per 40 calls).
 
 - **`rfx refs X --at FILE:LINE` on a C++ definition reads only C and C++ files.** The
   C++ binder parsed every file whose lines name `X` with the C++ grammar, whatever its
