@@ -376,8 +376,13 @@ Deep input (2026-12-12, `tests/deep_input.rs`, `src/bind/up.rs`):
   search, `--symbols`, `--ast`, `deps`, `analyze`, `context` in under 1 s each (debug).
   The two Windows overflows (ef34cbf, 3933c5c) were clap's parser, pinned by
   `tests/cli_stack.rs`. The caller lookup runs on a 2 MiB thread in `deep_input.rs`.
-- Python: a call under 1,000 nested `if`s has no caller (none in 2.6.0 either; 50
-  nested `if`s do). Not looked at: probably the grammar's error recovery.
+- Python (2026-12-13, `parsers::python::grammar_text`): tree-sitter-python 0.23.6's
+  scanner saves each indentation width in one byte, so a block at column 256 or more
+  (4 spaces: 64 deep, tabs: 32) made the whole file one ERROR node: no caller, no
+  symbol. Each width is now renumbered in the same bytes before parsing. Left: a file
+  with more than 256 widths (1,000 nested `if`s) is still one ERROR; it is not Python
+  (CPython stops at 100 levels: "too many levels of indentation"). The 12 other
+  grammars name the caller of a call under 1,000 nested `if`s.
 - `--at` and the tests walk step through `bind::up::Climb` (2026-12-13; numbers in
   PERFORMANCE_RESEARCH.md): linear at 20,000 in every language. Left: a binder reads
   every file named on a line with its own grammar, and tree-sitter's error recovery

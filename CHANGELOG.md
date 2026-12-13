@@ -1,5 +1,16 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Python code indented to column 256 or more is read.** tree-sitter-python's scanner
+  saves each indentation width in one byte, so a block that deep read as unindented and
+  the whole file parsed as one error: a use in it had no caller (`in`), `--at` did not
+  find it, and its function was no symbol. 4-space code gets there 64 blocks deep,
+  tab-indented code 32 (CPython accepts 99). Reflex now hands the grammar the file with
+  each indentation width renumbered in the same bytes (form feeds, then tabs and
+  spaces), so every byte offset, line and column stays the file's own. A file with
+  more than 256 indentation widths is still read as one error.
+
 ## [2.8.0] - 2026-12-13
 
 ### Changed
