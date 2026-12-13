@@ -42,6 +42,7 @@ mod ruby_core;
 mod rust;
 mod table;
 mod ts;
+mod up;
 pub(crate) mod walk;
 mod zig;
 

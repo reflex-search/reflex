@@ -28,6 +28,7 @@ use std::rc::Rc;
 use tree_sitter::{Node, Parser, Tree};
 
 use super::model::*;
+use super::up;
 
 /// The Rust spec: every level.
 pub(crate) struct RustSpec;
@@ -344,17 +345,16 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
             };
             let col = row.find(name).unwrap_or(row.len() - row.trim_start().len());
             let a = start + col;
-            let Some(n) = tree.root_node().descendant_for_byte_range(a, a) else {
-                return LineFn::default();
-            };
             let mut out = LineFn::default();
-            let mut cur = Some(n);
-            while let Some(c) = cur {
+            let chain = up::up_from_byte(tree, a);
+            for (k, &c) in chain.iter().enumerate() {
                 if matches!(c.kind(), "function_item" | "function_signature_item")
                     && let Some(nm) = c.child_by_field_name("name")
                 {
                     if nm.start_byte() == a && src.cut(nm.start_byte()..nm.end_byte()) == name {
-                        let method = ancestor(c, &["impl_item", "trait_item"]).is_some();
+                        let method = chain[k + 1..]
+                            .iter()
+                            .any(|p| matches!(p.kind(), "impl_item" | "trait_item"));
                         out.defines = Some(if method { "Method" } else { "Function" });
                     } else if c.kind() == "function_item" {
                         out.caller = Some(src.cut(nm.start_byte()..nm.end_byte()).to_string());
@@ -367,7 +367,6 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
                     out.caller = Some(m);
                     break;
                 }
-                cur = c.parent();
             }
             out
         })

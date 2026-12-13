@@ -23,6 +23,12 @@
 
 ### Fixed
 
+- **`rfx refs` no longer hangs on deeply nested code.** Naming each use's caller
+  climbed the syntax tree one parent at a time, and tree-sitter finds a parent by
+  walking down from the root, so the time grew with the depth squared: a call nested
+  20,000 deep took over 5 minutes, and `rfx mcp` answers one call at a time. It now
+  takes 0.1–0.3 s at that depth in every language (debug build). `--at` still slows
+  down on such input (debug build: up to 3 s at depth 1,000; see `.context/TODO.md`).
 - **`rfx refs --at … --tests` reads NUnit and MSTest setup hooks.** A function called
   only from a C# `[SetUp]` / `[TearDown]` (NUnit) or `[TestInitialize]` /
   `[TestCleanup]` (MSTest) method listed 0 tests; only xUnit's constructor was read. It

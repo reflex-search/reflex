@@ -37,6 +37,7 @@ use tree_sitter::{Node, Parser, Tree};
 use super::Spec;
 use super::model::*;
 use super::table;
+use super::up;
 use crate::models::Language;
 
 pub(crate) struct CSharpSpec;
@@ -3928,10 +3929,10 @@ fn initializer_adds(cx: &Cx, f: &Rc<CFile>, line: usize, t: &Target) -> Vec<(Ver
 }
 
 /// The member a node is in, by the keys' rule: (name, line of the name, is a test).
-fn member_of_node(n: Node, src: &str) -> Option<(String, usize, bool)> {
-    let mut cur = Some(n);
-    let mut found: Option<(Node, String, usize)> = None;
-    while let Some(a) = cur {
+fn member_of_node(chain: &[Node], src: &str) -> Option<(String, usize, bool)> {
+    let n = *chain.first()?;
+    let mut found: Option<(usize, Node, String, usize)> = None;
+    for (k, &a) in chain.iter().enumerate() {
         let hit = match a.kind() {
             "local_function_statement"
             | "method_declaration"
@@ -3972,18 +3973,16 @@ fn member_of_node(n: Node, src: &str) -> Option<(String, usize, bool)> {
         if let Some((nm, line)) = hit {
             // The name of a declaration is not in it.
             if name_node(a) != Some(n) {
-                found = Some((a, nm, line));
+                found = Some((k, a, nm, line));
                 break;
             }
         }
-        cur = a.parent();
     }
-    let (node, nm, line) = found?;
+    let (k, node, nm, line) = found?;
     let mut test = is_test_method(node, src);
     // A local function in a test is part of the test: only the test runs it.
     if node.kind() == "local_function_statement" {
-        let mut up = node.parent();
-        while let Some(u) = up {
+        for &u in &chain[k + 1..] {
             if u.kind() == "method_declaration" {
                 if is_test_method(u, src)
                     && let Some(un) = name_node(u)
@@ -3992,7 +3991,6 @@ fn member_of_node(n: Node, src: &str) -> Option<(String, usize, bool)> {
                 }
                 break;
             }
-            up = u.parent();
         }
         test = false;
     }
@@ -4024,7 +4022,7 @@ fn enclosing_one(f: &CFile, name: &str, line: usize) -> LineFn {
     let Some(n) = pick else {
         return LineFn::default();
     };
-    match member_of_node(n, &f.src) {
+    match member_of_node(&up::up(f.tree.root_node(), n), &f.src) {
         Some((c, l, test)) => LineFn {
             caller: Some(c),
             caller_line: Some(l),
