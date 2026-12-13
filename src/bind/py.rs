@@ -100,7 +100,7 @@ fn load(root: &Path, path: &str) -> Option<Rc<PyFile>> {
     let tree = PARSER.with(|p| {
         let mut p = p.borrow_mut();
         p.set_language(&tree_sitter_python::LANGUAGE.into()).ok()?;
-        p.parse_indexed(&src)
+        p.parse_indexed(crate::parsers::python::grammar_text(&src).as_ref())
     })?;
     let f = Rc::new(PyFile {
         path: path.to_string(),

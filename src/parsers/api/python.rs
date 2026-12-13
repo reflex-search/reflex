@@ -70,7 +70,9 @@ pub fn extract(source: &str) -> Result<ApiFile> {
             Language::Python,
         )?)
         .context("loading the Python grammar")?;
-    let tree = parser.parse_indexed(source).context("parsing Python")?;
+    let tree = parser
+        .parse_indexed(crate::parsers::python::grammar_text(source).as_ref())
+        .context("parsing Python")?;
     let root = tree.root_node();
 
     let mut w = Walker {

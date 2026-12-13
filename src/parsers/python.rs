@@ -14,8 +14,96 @@
 use crate::bind::up::{Climb, ParseIndexed};
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result};
+use std::borrow::Cow;
+use std::collections::BTreeMap;
 use streaming_iterator::StreamingIterator;
 use tree_sitter::{Parser, QueryCursor};
+
+/// How many indentation widths tree-sitter-python tells apart: its scanner saves each
+/// width of its indentation stack in one byte.
+const SCANNER_WIDTHS: usize = 256;
+
+/// The text to hand tree-sitter-python for `source`: the same bytes but for
+/// indentation, so every node's byte range, row and column is the one in `source`.
+///
+/// The grammar's scanner saves its stack of indentation widths one byte a width
+/// (`tree_sitter_python_external_scanner_serialize`, 0.23.6) and reads it back before
+/// each token, so a block indented to column 256 reads as indented to column 0: the
+/// whole file became one ERROR node, with no function around a use in it and no
+/// symbol for its function. 4-space code gets there 64 blocks deep, tab-indented code
+/// 32 (CPython accepts 99 levels). The scanner only compares widths, so each width
+/// becomes the smallest one above the width below it that its rows' bytes can spell:
+/// form feeds (each sets the count back to 0), then tabs and spaces. A file whose new
+/// widths do not all stay under 256 (one with more than 256 widths never does), or
+/// with a form feed, a lone carriage return or a backslash where a row's indentation
+/// ends (the scanner counts on past those), goes in as it is.
+pub fn grammar_text(source: &str) -> Cow<'_, str> {
+    // A row's indentation: its bytes, its width as the scanner counts it (a tab is 8),
+    // and the byte after it (none: a blank row, whose newline sets the count to 0).
+    let indent = |row: &[u8]| {
+        let n = row.iter().take_while(|c| matches!(c, b' ' | b'\t')).count();
+        let width: usize = row[..n]
+            .iter()
+            .map(|&c| if c == b'\t' { 8 } else { 1 })
+            .sum();
+        let next = row
+            .get(n)
+            .copied()
+            .filter(|&c| !(c == b'\r' && n + 1 == row.len()));
+        (n, width, next)
+    };
+    let rows = || source.as_bytes().split(|&c| c == b'\n');
+    if rows().all(|r| indent(r).1 < SCANNER_WIDTHS) {
+        return Cow::Borrowed(source);
+    }
+    // Each row with code or a comment: (its first byte, its indentation's bytes, width).
+    let mut lines = Vec::new();
+    let mut start = 0;
+    for row in rows() {
+        match indent(row) {
+            (_, _, None) => {}
+            (_, _, Some(b'\x0c' | b'\r' | b'\\')) => return Cow::Borrowed(source),
+            (n, w, Some(_)) => lines.push((start, n, w)),
+        }
+        start += row.len() + 1;
+    }
+    // Each width, with the fewest bytes a row spells it in.
+    let mut fewest = BTreeMap::from([(0, 0)]);
+    for &(_, n, w) in &lines {
+        let f = fewest.entry(w).or_insert(n);
+        *f = (*f).min(n);
+    }
+    // Each width's new one, as (tabs, spaces): the smallest above the last that fits in
+    // its fewest bytes. The old width fits, so the new one is never wider.
+    let mut spelled = BTreeMap::new();
+    let mut above: usize = 0;
+    for (w, n) in fewest {
+        let Some((tabs, spaces)) = (0..=n)
+            .map(|t| (t, above.saturating_sub(8 * t)))
+            .filter(|&(t, s)| t + s <= n)
+            .min_by_key(|&(t, s)| 8 * t + s)
+        else {
+            return Cow::Borrowed(source);
+        };
+        if 8 * tabs + spaces >= SCANNER_WIDTHS {
+            return Cow::Borrowed(source);
+        }
+        spelled.insert(w, (tabs, spaces));
+        above = 8 * tabs + spaces + 1;
+    }
+    let mut out = source.as_bytes().to_vec();
+    for (start, n, w) in lines {
+        let (tabs, spaces) = spelled[&w];
+        let new = [(b'\x0c', n - tabs - spaces), (b'\t', tabs), (b' ', spaces)]
+            .into_iter()
+            .flat_map(|(c, k)| std::iter::repeat_n(c, k));
+        for (slot, c) in out[start..start + n].iter_mut().zip(new) {
+            *slot = c;
+        }
+    }
+    // Spaces and tabs became form feeds, tabs and spaces: still UTF-8.
+    String::from_utf8(out).map_or(Cow::Borrowed(source), Cow::Owned)
+}
 
 /// Parse Python source code and extract symbols
 pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
@@ -27,7 +115,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set Python language")?;
 
     let tree = parser
-        .parse_indexed(source)
+        .parse_indexed(grammar_text(source).as_ref())
         .context("Failed to parse Python source")?;
 
     let root_node = tree.root_node();
@@ -472,7 +560,7 @@ impl DependencyExtractor for PythonDependencyExtractor {
             .context("Failed to set Python language")?;
 
         let tree = parser
-            .parse_indexed(source)
+            .parse_indexed(grammar_text(source).as_ref())
             .context("Failed to parse Python source")?;
 
         let root_node = tree.root_node();
@@ -1818,5 +1906,150 @@ exec("import dynamic")
             deps[0].imported_symbols.as_deref(),
             Some(&["BaseCommand".to_string(), "call_command".to_string()][..])
         );
+    }
+
+    fn tree(src: &str) -> crate::bind::up::Indexed {
+        let mut p = Parser::new();
+        p.set_language(&tree_sitter_python::LANGUAGE.into())
+            .unwrap();
+        p.parse_indexed(src).unwrap()
+    }
+
+    /// `import os`, then `def f():` with `depth` nested `if x:`, each indented by one
+    /// more `unit`, a call in the deepest, and `def h():` after it.
+    fn nested_ifs(depth: usize, unit: &str) -> String {
+        let mut s = String::from("import os\n\ndef f():\n");
+        for k in 1..=depth {
+            s += &format!("{}if x:\n", unit.repeat(k));
+        }
+        s + &format!("{}g()\n\ndef h():\n    pass\n", unit.repeat(depth + 1))
+    }
+
+    /// A call at column 256 made the whole file one ERROR: no `f`, no caller for the
+    /// call (2.8.0). 98 nested `if`s is the deepest CPython accepts.
+    #[test]
+    fn a_block_indented_to_column_256_parses_and_keeps_offsets() {
+        for (depth, unit) in [(63, "    "), (98, "    "), (31, "\t"), (98, "\t")] {
+            let src = nested_ifs(depth, unit);
+            assert!(
+                tree(&src).root_node().has_error(),
+                "the grammar bug is gone: drop grammar_text"
+            );
+            let t = grammar_text(&src);
+            assert!(!tree(&t).root_node().has_error(), "{depth} x {unit:?}");
+            assert_eq!(t.len(), src.len());
+            for (a, b) in src.bytes().zip(t.bytes()) {
+                assert!(a == b || (b" \t".contains(&a) && b" \t\x0c".contains(&b)));
+            }
+            let names: Vec<_> = parse("a.py", &src)
+                .unwrap()
+                .into_iter()
+                .filter_map(|s| s.symbol)
+                .collect();
+            assert_eq!(names, ["f", "h"], "{depth} x {unit:?}");
+            let deps = PythonDependencyExtractor::extract_dependencies(&src).unwrap();
+            assert_eq!(deps.len(), 1);
+        }
+    }
+
+    /// The scanner only compares widths: indentation 20 times as wide parses to the
+    /// same tree, comments, strings, brackets and partial dedents included.
+    #[test]
+    fn wider_indentation_keeps_the_tree() {
+        const SRC: &str = r#"import os
+
+@decorator(
+        arg)
+class A(Base):
+    """Doc.
+
+        indented in the string
+    """
+    # a comment at the class body's width
+    def m(self, x):
+        if x:
+            for i in range(x):
+                while i:
+                    try:
+                        call(a,
+                             b,
+                   c)
+                    # a comment before the dedent
+                    except E:
+                        pass
+                    finally:
+                        g = lambda: 1
+                else:
+                    with open(p) as f:
+                        s = """
+            text
+"""
+              # a comment at no block's width
+        elif x > 1:
+            return [
+    1,
+                ]
+        return x
+
+    def n(self):
+        pass
+
+def top():
+    pass
+"#;
+        let wide: String = SRC
+            .split_inclusive('\n')
+            .map(|l| {
+                let n = l.len() - l.trim_start_matches(' ').len();
+                format!("{}{}", " ".repeat(20 * n), &l[n..])
+            })
+            .collect();
+        assert!(
+            tree(&wide).root_node().has_error(),
+            "the grammar bug is gone"
+        );
+        let t = grammar_text(&wide);
+        assert!(matches!(t, Cow::Owned(_)));
+        assert_eq!(
+            tree(&t).root_node().to_sexp(),
+            tree(SRC).root_node().to_sexp()
+        );
+        assert!(!tree(SRC).root_node().has_error());
+    }
+
+    #[test]
+    fn other_text_is_unchanged() {
+        for s in [
+            "def f():\n    return 1\n".to_string(),
+            nested_ifs(62, "    "),
+            nested_ifs(30, "\t"),
+        ] {
+            assert!(matches!(grammar_text(&s), Cow::Borrowed(_)), "{s}");
+        }
+    }
+
+    /// The scanner counts on past a form feed, a lone carriage return and a backslash
+    /// that ends a row's indentation: such a file goes in as it is, as does one with
+    /// more widths than the scanner tells apart.
+    #[test]
+    fn indentation_it_cannot_renumber_goes_in_as_it_is() {
+        let deep = nested_ifs(63, "    ");
+        for extra in [
+            "\x0cy = 1\n",
+            "\x0c\n    y = 1\n",
+            "\\\ny = 1\n",
+            "\ry = 1\n",
+        ] {
+            let s = format!("{deep}{extra}");
+            assert!(matches!(grammar_text(&s), Cow::Borrowed(_)), "{extra:?}");
+        }
+        assert!(matches!(
+            grammar_text(&nested_ifs(300, " ")),
+            Cow::Borrowed(_)
+        ));
+        let crlf = deep.replace('\n', "\r\n");
+        let t = grammar_text(&crlf);
+        assert!(matches!(t, Cow::Owned(_)));
+        assert!(!tree(&t).root_node().has_error());
     }
 }
