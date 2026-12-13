@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-13
+
 ### Added
 
 - **`docs/environment.md` lists every environment variable Reflex reads**, with what
