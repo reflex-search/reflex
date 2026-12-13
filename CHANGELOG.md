@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Fixed
+
+- **`rfx watch` ignores what the index ignores.** A change under a gitignored directory
+  (`target/`, `node_modules/`), a file an ignore pattern names, a dot-directory, `.git/`
+  or `.reflex/` started an update; Reflex's own writes to `.reflex/` started the next one,
+  so the watcher never went quiet. A changed path now reaches the indexer only when the
+  index walk reaches it (`.gitignore`, `.ignore`, `[index] exclude`, `[index] hidden`),
+  and a deleted one only when the index holds it. An edit to an ignore file or to
+  `.reflex/config.toml` still starts the full run it needs. A steady stream of ignored
+  events no longer holds a pending update back.
+- **`rfx watch` updates both paths of a rename.** It read only the first path of each
+  event, and dropped a directory's new name: after `mv src/sub src/moved` the files under
+  `src/moved/` were left out of the index until the next `rfx index`.
+
+## [2.7.0] - 2026-12-12
+
 ### Added
 
 - **`docs/environment.md` lists every environment variable Reflex reads**, with what
@@ -43,17 +59,12 @@
 
 ### Fixed
 
-- **`rfx watch` ignores what the index ignores.** A change under a gitignored directory
-  (`target/`, `node_modules/`), a file an ignore pattern names, a dot-directory, `.git/`
-  or `.reflex/` started an update; Reflex's own writes to `.reflex/` started the next one,
-  so the watcher never went quiet. A changed path now reaches the indexer only when the
-  index walk reaches it (`.gitignore`, `.ignore`, `[index] exclude`, `[index] hidden`),
-  and a deleted one only when the index holds it. An edit to an ignore file or to
-  `.reflex/config.toml` still starts the full run it needs. A steady stream of ignored
-  events no longer holds a pending update back.
-- **`rfx watch` updates both paths of a rename.** It read only the first path of each
-  event, and dropped a directory's new name: after `mv src/sub src/moved` the files under
-  `src/moved/` were left out of the index until the next `rfx index`.
+- **`rfx refs` no longer hangs on deeply nested code.** Naming each use's caller
+  climbed the syntax tree one parent at a time, and tree-sitter finds a parent by
+  walking down from the root, so the time grew with the depth squared: a call nested
+  20,000 deep took over 5 minutes, and `rfx mcp` answers one call at a time. It now
+  takes 0.1–0.3 s at that depth in every language (debug build). `--at` still slows
+  down on such input (debug build: up to 3 s at depth 1,000; see `.context/TODO.md`).
 - **`rfx serve`: `glob` and `exclude` work.** Every value returned `400 … expected a
   sequence`. Give one pattern per parameter and repeat it for more
   (`glob=src/**&glob=docs/*.md`).
@@ -80,7 +91,6 @@
   function (`BackgroundIndexer::start`), which starts nothing outside the `rfx` binary.
   `POST /index` with `force` also keeps the languages the last `rfx index --languages`
   saved (it read them after clearing the cache), as `index_project` does.
-
 - **`rfx refs --at … --tests` reads NUnit and MSTest setup hooks.** A function called
   only from a C# `[SetUp]` / `[TearDown]` (NUnit) or `[TestInitialize]` /
   `[TestCleanup]` (MSTest) method listed 0 tests; only xUnit's constructor was read. It

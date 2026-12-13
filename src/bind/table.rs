@@ -27,6 +27,7 @@ use tree_sitter::{Node, Parser, Tree};
 
 use super::model::LineFn;
 use super::trees::Parsed;
+use super::up;
 use crate::models::Language;
 
 /// One language's L1 table.
@@ -42,7 +43,7 @@ pub(crate) struct Table {
     /// Call kinds that can be a test block (`it("x", () => …)`, `it "x" do … end`).
     calls: &'static [&'static str],
     /// Whether the function node is a test, given its name and the file's path.
-    test: fn(Node, &str, &str, &str) -> bool,
+    test: fn(Node, &[Node], &str, &str, &str) -> bool,
 }
 
 fn has_word_before_name(f: Node, src: &str, name: Node, words: &[&str]) -> bool {
@@ -56,7 +57,7 @@ fn file_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
-fn go_test(_f: Node, _src: &str, name: &str, path: &str) -> bool {
+fn go_test(_f: Node, _above: &[Node], _src: &str, name: &str, path: &str) -> bool {
     path.ends_with("_test.go")
         && ["Test", "Benchmark", "Fuzz", "Example"].iter().any(|p| {
             name.strip_prefix(p)
@@ -64,7 +65,7 @@ fn go_test(_f: Node, _src: &str, name: &str, path: &str) -> bool {
         })
 }
 
-fn python_test(f: Node, src: &str, name: &str, path: &str) -> bool {
+fn python_test(_f: Node, above: &[Node], src: &str, name: &str, path: &str) -> bool {
     let file = file_name(path);
     let collected =
         (file.starts_with("test_") || file.ends_with("_test.py")) && file.ends_with(".py");
@@ -72,8 +73,7 @@ fn python_test(f: Node, src: &str, name: &str, path: &str) -> bool {
         return false;
     }
     // In a class: `class TestX` or `class X(unittest.TestCase)`. At module level: yes.
-    let mut cur = f.parent();
-    while let Some(n) = cur {
+    for n in above {
         match n.kind() {
             "class_definition" => {
                 let cname = n
@@ -85,13 +85,13 @@ fn python_test(f: Node, src: &str, name: &str, path: &str) -> bool {
                 return cname.starts_with("Test") || bases.contains("TestCase");
             }
             "function_definition" => return false,
-            _ => cur = n.parent(),
+            _ => {}
         }
     }
     true
 }
 
-fn annotated_test(f: Node, src: &str, _name: &str, _path: &str) -> bool {
+fn annotated_test(f: Node, _above: &[Node], src: &str, _name: &str, _path: &str) -> bool {
     let Some(n) = f.child_by_field_name("name") else {
         return false;
     };
@@ -108,7 +108,7 @@ fn annotated_test(f: Node, src: &str, _name: &str, _path: &str) -> bool {
         })
 }
 
-fn csharp_test(f: Node, src: &str, _name: &str, _path: &str) -> bool {
+fn csharp_test(f: Node, _above: &[Node], src: &str, _name: &str, _path: &str) -> bool {
     let Some(n) = f.child_by_field_name("name") else {
         return false;
     };
@@ -129,7 +129,7 @@ fn csharp_test(f: Node, src: &str, _name: &str, _path: &str) -> bool {
         )
 }
 
-fn php_test(f: Node, src: &str, name: &str, _path: &str) -> bool {
+fn php_test(f: Node, _above: &[Node], src: &str, name: &str, _path: &str) -> bool {
     if f.kind() != "method_declaration" {
         return false;
     }
@@ -143,7 +143,7 @@ fn php_test(f: Node, src: &str, name: &str, _path: &str) -> bool {
             .is_some_and(|n| src.cut(f.start_byte()..n.start_byte()).contains("#[Test"))
 }
 
-fn ruby_test(f: Node, _src: &str, name: &str, path: &str) -> bool {
+fn ruby_test(f: Node, _above: &[Node], _src: &str, name: &str, path: &str) -> bool {
     f.kind() == "method"
         && name.starts_with("test_")
         && (file_name(path).starts_with("test_") || path.ends_with("_test.rb"))
@@ -151,7 +151,7 @@ fn ruby_test(f: Node, _src: &str, name: &str, path: &str) -> bool {
 
 /// C and C++ tests: a gtest / Catch2 / Check / Criterion test macro, or a `test_…` /
 /// `test…` function in test code (munit, Unity, CMocka, a hand-written runner list).
-fn c_test(f: Node, _src: &str, name: &str, path: &str) -> bool {
+fn c_test(f: Node, _above: &[Node], _src: &str, name: &str, path: &str) -> bool {
     // A test macro (`TEST_F(Suite, Name) {`, Criterion's `Test(suite, name) {`) has no
     // return type: `void Harness::Test(Random* rnd)` is a method named `Test`.
     let macro_form = f.kind() != "function_definition" || f.child_by_field_name("type").is_none();
@@ -175,11 +175,11 @@ fn c_test(f: Node, _src: &str, name: &str, path: &str) -> bool {
             }))
 }
 
-fn zig_test(f: Node, _src: &str, _name: &str, _path: &str) -> bool {
+fn zig_test(f: Node, _above: &[Node], _src: &str, _name: &str, _path: &str) -> bool {
     f.kind() == "test_declaration"
 }
 
-fn never(_f: Node, _src: &str, _name: &str, _path: &str) -> bool {
+fn never(_f: Node, _above: &[Node], _src: &str, _name: &str, _path: &str) -> bool {
     false
 }
 
@@ -350,9 +350,9 @@ fn gtest_name(nm: Node, src: &str) -> Option<String> {
     (parts.len() == 2 && parts.iter().all(|w| word(w))).then(|| parts.join("."))
 }
 
-/// The name of an anonymous function from what it is assigned to.
-fn assigned_name(n: Node) -> Option<Node> {
-    let p = n.parent()?;
+/// The name of an anonymous function from what it is assigned to (`p`, its parent).
+fn assigned_name(p: Option<Node>) -> Option<Node> {
+    let p = p?;
     match p.kind() {
         "variable_declarator" | "public_field_definition" | "field_definition" => {
             p.child_by_field_name("name")
@@ -483,9 +483,7 @@ impl Table {
                 let Some(a) = Self::byte_of(src, line, name) else {
                     return;
                 };
-                let Some(n) = tree.root_node().descendant_for_byte_range(a, a) else {
-                    return;
-                };
+                let path = up::up_from_byte(tree, a);
                 let base = |c: Node| {
                     if c.kind() == "call" {
                         // Ruby: `describe "x" do`, `RSpec.describe A do`.
@@ -503,8 +501,7 @@ impl Table {
                         .map(|b| src.cut(b.byte_range()))
                 };
                 let mut scope = None;
-                let mut cur = Some(n);
-                while let Some(c) = cur {
+                for (i, &c) in path.iter().enumerate() {
                     if self.calls.contains(&c.kind()) {
                         if test_call(c, src).is_some() {
                             return;
@@ -513,10 +510,12 @@ impl Table {
                         // `describe.each(table)("x", fn)`: the tests are in the outer call.
                         if base(c).is_some_and(|b| SUITES.contains(&b)) {
                             let mut outer = c;
-                            while let Some(p) = outer.parent().filter(|p| {
-                                p.kind() == "call_expression"
-                                    && p.child_by_field_name("function") == Some(outer)
-                            }) {
+                            for &p in &path[i + 1..] {
+                                if !(p.kind() == "call_expression"
+                                    && p.child_by_field_name("function") == Some(outer))
+                                {
+                                    break;
+                                }
                                 outer = p;
                             }
                             scope = Some(outer);
@@ -524,7 +523,8 @@ impl Table {
                         }
                     }
                     if (self.fns.contains(&c.kind()) && name_node(c).is_some())
-                        || (self.anon.contains(&c.kind()) && assigned_name(c).is_some())
+                        || (self.anon.contains(&c.kind())
+                            && assigned_name(path.get(i + 1).copied()).is_some())
                     {
                         return;
                     }
@@ -535,7 +535,6 @@ impl Table {
                         scope = Some(c);
                         break;
                     }
-                    cur = c.parent();
                 }
                 let Some(scope) = scope else { return };
                 let mut stack = vec![scope];
@@ -578,35 +577,37 @@ impl Table {
         path: &str,
         a: usize,
     ) -> Option<(Node<'t>, String, usize, bool)> {
-        let n = tree.root_node().descendant_for_byte_range(a, a)?;
-        self.function_from(n, src, path)
+        let chain = up::up_from_byte(tree, a);
+        self.function_on(&chain, src, path)
+            .map(|(k, name, line, test)| (chain[k], name, line, test))
     }
 
-    /// [`Table::function_at`], from a node up.
-    fn function_from<'t>(
+    /// [`Table::function_at`] on a chain from [`up::up`] (a node, then each node above
+    /// it): the first function on it, as (its index in `chain`, its name, the line of
+    /// its name, a test).
+    fn function_on(
         &self,
-        n: Node<'t>,
+        chain: &[Node],
         src: &str,
         path: &str,
-    ) -> Option<(Node<'t>, String, usize, bool)> {
-        let mut cur = Some(n);
-        while let Some(c) = cur {
+    ) -> Option<(usize, String, usize, bool)> {
+        for (k, &c) in chain.iter().enumerate() {
             if self.calls.contains(&c.kind())
                 && let Some(nm) = test_call(c, src)
             {
                 let line = test_line(c);
-                return Some((c, call_name(nm, src), line, true));
+                return Some((k, call_name(nm, src), line, true));
             }
             let mut named = None;
             if self.fns.contains(&c.kind()) {
                 named = name_node(c);
             }
             if named.is_none() && self.anon.contains(&c.kind()) {
-                named = assigned_name(c);
+                named = assigned_name(chain.get(k + 1).copied());
             }
             if let Some(nm) = named {
                 let name = src.cut(nm.byte_range()).to_string();
-                let test = (self.test)(c, src, &name, path);
+                let test = (self.test)(c, &chain[k + 1..], src, &name, path);
                 let name = if c.kind() == "test_declaration" {
                     call_name(nm, src)
                 } else if test && self.lang == Language::Cpp {
@@ -614,9 +615,8 @@ impl Table {
                 } else {
                     name
                 };
-                return Some((c, name, nm.start_position().row + 1, test));
+                return Some((k, name, nm.start_position().row + 1, test));
             }
-            cur = c.parent();
         }
         None
     }
@@ -651,24 +651,30 @@ impl Table {
             return LineFn::default();
         };
         let mut out = LineFn::default();
-        let mut found = self.function_at(tree, src, p, a);
+        let chain = up::up_from_byte(tree, a);
+        // The first function on `chain` past index `from`, its index made absolute.
+        let above = |from: usize| {
+            self.function_on(chain.get(from..)?, src, p)
+                .map(|(k, n, l, t)| (from + k, n, l, t))
+        };
+        let mut found = above(0);
         // The line that defines a function named `name` is in the function around it.
-        if let Some((node, fname, fline, _)) = &found
+        if let Some((k, fname, fline, _)) = &found
             && fname == name
             && *fline == line
         {
-            found = node.parent().and_then(|up| self.function_from(up, src, p));
+            found = above(k + 1);
         }
         // A function nested in a test is part of it (a click command or a React
         // component defined inside the test): only the test can call it.
-        if let Some((node, _, _, false)) = &found {
-            let mut up = node.parent().and_then(|u| self.function_from(u, src, p));
-            while let Some((n, ..)) = &up {
+        if let Some((k, _, _, false)) = &found {
+            let mut up = above(k + 1);
+            while let Some((k, ..)) = &up {
                 if up.as_ref().is_some_and(|u| u.3) {
                     found = up;
                     break;
                 }
-                up = n.parent().and_then(|u| self.function_from(u, src, p));
+                up = above(k + 1);
             }
         }
         if let Some((_, fname, fline, test)) = found {
