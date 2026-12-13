@@ -1216,6 +1216,10 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
             return Ok(false);
         }
         let conn = open_meta_db(&db_path)?;
+        Self::check_extraction_hash_on(&conn)
+    }
+
+    fn check_extraction_hash_on(conn: &Connection) -> Result<bool> {
         let stored: Option<String> = conn
             .query_row(
                 "SELECT value FROM statistics WHERE key = 'extraction_hash'",
@@ -1277,6 +1281,7 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
         if !db_path.exists() {
             return Ok(StatusReads {
                 schema_ok: false,
+                extraction_ok: false,
                 owner: None,
                 branch_indexed: false,
                 branch_info: None,
@@ -1290,7 +1295,23 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
         if !schema_ok {
             return Ok(StatusReads {
                 schema_ok,
+                extraction_ok: false,
                 owner: Self::cache_owner_on(&conn),
+                branch_indexed: false,
+                branch_info: None,
+                dirty_at_index: Vec::new(),
+                rule_files: None,
+            });
+        }
+
+        // The import, export and symbol rows came from other parser code: the next
+        // run extracts every file again, whatever the tree holds.
+        let extraction_ok = Self::check_extraction_hash_on(&conn).unwrap_or(true);
+        if !extraction_ok {
+            return Ok(StatusReads {
+                schema_ok,
+                extraction_ok,
+                owner: None,
                 branch_indexed: false,
                 branch_info: None,
                 dirty_at_index: Vec::new(),
@@ -1304,6 +1325,7 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
         let Some(branch) = branch else {
             return Ok(StatusReads {
                 schema_ok,
+                extraction_ok,
                 owner: None,
                 branch_indexed: false,
                 branch_info: None,
@@ -1335,6 +1357,7 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
 
         Ok(StatusReads {
             schema_ok,
+            extraction_ok,
             owner: None,
             branch_indexed,
             branch_info,
@@ -2387,6 +2410,10 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
 pub struct StatusReads {
     /// The stored schema hash matches this binary.
     pub schema_ok: bool,
+    /// The stored extraction hash (`build.rs`, `EXTRACTION_HASH`) matches this
+    /// binary: its parsers wrote the import, export and symbol rows. Read only when
+    /// `schema_ok`.
+    pub extraction_ok: bool,
     /// `(version, git_sha)` of the writer, read only when `schema_ok` is false.
     pub owner: Option<(String, Option<String>)>,
     /// The current branch has indexed files.

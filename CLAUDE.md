@@ -87,7 +87,7 @@ See `.context/BINARY_FORMAT_RESEARCH.md` for the on-disk formats and
   `list-files`, `ask`, `snapshot`, `pulse`, interactive mode, `rfx mcp` tools, `rfx serve`)
   calls `auto_update::update_if_stale` first. The freshness check plans it
   (`query::update_plan`): nothing; `update_paths` on the listed paths; a full `index` run
-  (lists truncated at 100, a rule-file edit, a format change). No index → built.
+  (lists truncated at 100, a rule-file edit, a format change, a parser change). No index → built.
 - Searches run the check alongside the search (`QueryEngine::with_update`): fresh costs
   nothing extra; stale → update → search again (at most twice). Other readers update
   before they run (`cli::update_before`, the MCP `handle_call_tool` chokepoint).

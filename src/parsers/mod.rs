@@ -119,6 +119,18 @@ impl ParserFactory {
         }
     }
 
+    /// The text to hand `language`'s grammar for `source`: the same bytes but for
+    /// whitespace, so every node's byte range and row is the one in `source`. Kotlin,
+    /// C++ and Python rewrite what their grammar misreads; the rest is `source`.
+    pub fn grammar_text(language: Language, source: &str) -> std::borrow::Cow<'_, str> {
+        match language {
+            Language::Kotlin => kotlin::grammar_text(source),
+            Language::Cpp => cpp::grammar_text(source),
+            Language::Python => python::grammar_text(source),
+            _ => std::borrow::Cow::Borrowed(source),
+        }
+    }
+
     /// Get language keywords that should trigger "list all symbols" behavior
     ///
     /// When a user searches for a keyword (like "class", "function") with --symbols,

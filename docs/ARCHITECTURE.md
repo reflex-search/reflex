@@ -175,7 +175,8 @@ A stored `SYMBOL_FORMAT_VERSION` that differs from the binary's drops the cache.
   (`CacheManager::check_schema_hash`, read before `init()` stamps the new hash).
 - A second hash, `EXTRACTION_HASH` (`src/parsers/`, `line_filter.rs`,
   `dependency_resolve.rs`), covers what fills the dependency, export and symbol rows: a
-  mismatch re-extracts every file's imports and clears the symbol cache.
+  mismatch reports stale though no file changed (`StatusReads::extraction_ok`), and
+  the next index run re-extracts every file's imports and clears the symbol cache.
 - Readers degrade, writers refuse: a cache stamped by a different released version is
   not rewritten unless forced (`CacheManager::assert_writable`).
 - A `trigrams.bin` of an older version is served from an in-memory rebuild
@@ -462,7 +463,7 @@ yields `can_trust_results: false`. Freshness is judged by file content, not by c
 Every command that reads the index updates a stale one before it answers
 (`src/auto_update.rs`). `query::update_plan` turns the snapshot into a plan: `Fresh`,
 `Paths` (→ `Indexer::update_paths`), `Full` (→ `Indexer::index`: lists truncated, a
-rule-file edit, a format change), `Foreign` (another released version: the CLI clears
+rule-file edit, a format change, a parser change), `Foreign` (another released version: the CLI clears
 and rebuilds, servers skip) or `Unknown` (meta.db unreadable: skip). A missing index is
 built. `update_if_stale` holds one mutex per workspace; runs wait for `index.lock`
 without a limit; a plan that did not make the index fresh is not retried over the same
