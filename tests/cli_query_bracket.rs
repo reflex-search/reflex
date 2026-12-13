@@ -175,14 +175,20 @@ fn plain_mode_finds_results_and_warns_on_stderr() {
     assert!(stderr(&out).contains("bracket"), "{}", stderr(&out));
 }
 
+/// `--paths --json` is the MCP `paths: true` answer: the rewrite is in `warnings`.
 #[test]
-fn paths_json_puts_the_warning_on_stderr() {
+fn paths_json_carries_the_warning() {
     let temp = indexed_fixture();
     let out = rfx(temp.path(), &["query", "--paths", "--json", "unwrap()"]);
     assert!(out.status.success(), "{}", stderr(&out));
     let v: Value = serde_json::from_str(stdout(&out).trim()).unwrap();
-    assert_eq!(v.as_array().map(Vec::len), Some(1), "one file: {v}");
-    assert!(stderr(&out).contains("bracket"), "{}", stderr(&out));
+    assert_eq!(
+        v["paths"].as_array().map(Vec::len),
+        Some(1),
+        "one file: {v}"
+    );
+    assert_eq!(v["total_files"], 1, "{v}");
+    assert!(v["warnings"].to_string().contains("bracket"), "{v}");
 }
 
 #[test]

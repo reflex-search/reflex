@@ -247,9 +247,12 @@ match `verify_csrf_form_field`. Three modes, each with a case-insensitive varian
 
 ### Freshness contract
 
-Every JSON-object MCP answer (search, count mode, `list_locations`, `find_references`,
-`analyze`) and `check_index_status` carry `status` and `can_trust_results`. Array answers
-(`get_dependencies` in every form, `search_ast`) do not. The index is updated before every call (see
+Every MCP answer that reads the index (search, count mode, `list_locations`, `find_references`,
+`analyze`, `get_dependencies`, `search_ast`) and `check_index_status` (also with no index:
+`missing`, `false`) carry `status` and `can_trust_results`. The list answers wrap their list:
+`get_dependencies` → `{dependencies}` (with `reverse` → `{dependents}`), `search_ast` →
+`{results}` (bare arrays until 2026-12-12). The CLI's `--json` answers do too (`rfx query --count`
+/ `--paths`, `rfx deps`, `rfx analyze`). The index is updated before every call (see
 Auto-update), so `check_index_status` and `index_project` are not listed (see below). Freshness is judged by
 **file content, not by commit**: every indexed file has a recorded fingerprint (size,
 mtime, blake3 hash), and the index is stale only when a file on disk differs from it —

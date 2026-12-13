@@ -1,7 +1,29 @@
 ## [Unreleased]
 
+### Changed
+
+- **Every answer that reads the index now says whether to trust it
+  (`can_trust_results`).** The list answers were bare arrays with no place for it, so a
+  stale import list read the same as a fresh one. They are now objects with `status`,
+  `can_trust_results` (and `warning` when stale):
+  - MCP `get_dependencies`: `[{path, line, ...}]` → `{dependencies: [...]}`; with
+    `reverse: true`, `[path, ...]` → `{dependents: [...]}`; with `depth: N`,
+    `[{path, depth}]` → `{dependencies: [...]}`. The old names `get_dependents` and
+    `get_transitive_deps` answer the same, with their deprecation warning in
+    `warnings` (it was a second content block).
+  - MCP `search_ast`: `[{path, kind, symbol, span, preview}]` → `{results: [...]}`.
+  - `rfx deps --json` (every form): the same `{dependencies}` / `{dependents}` objects.
+  - `rfx query --paths --json`: `[path, ...]` → `{paths, total_files}` (+ `has_more`),
+    the MCP `search_code` `paths: true` answer; the pattern rewrite warning and the
+    zero-result hint move from stderr into `warnings` / `hint`.
+
 ### Fixed
 
+- **The remaining JSON answers without `can_trust_results` carry it.**
+  `check_index_status` with no index answered `{status: "missing", action_required}`;
+  it now adds `can_trust_results: false`. `rfx query --ast --count --json` answered
+  `{count}` and `rfx analyze --circular|--hotspots|--unused|--islands --count --json`
+  answered `{count}`; both now add `status` and `can_trust_results`.
 - **`rfx watch` ignores what the index ignores.** A change under a gitignored directory
   (`target/`, `node_modules/`), a file an ignore pattern names, a dot-directory, `.git/`
   or `.reflex/` started an update; Reflex's own writes to `.reflex/` started the next one,

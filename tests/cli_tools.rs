@@ -234,7 +234,7 @@ fn a_subdirectory_uses_the_enclosing_index() {
         stderr(&out)
     );
     let deps = json_out(&src, &["deps", "util.rs", "--reverse", "--json"]);
-    assert_eq!(deps, json!(["src/lib.rs"]));
+    assert_eq!(deps["dependents"], json!(["src/lib.rs"]), "{deps}");
     assert!(
         !src.join(".reflex").exists(),
         "a second index was built in src/"

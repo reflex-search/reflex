@@ -463,6 +463,17 @@ pub(super) fn handle_query(
     };
 
     if as_json {
+        // The freshness contract: every JSON answer says whether to trust it. An AST
+        // search has no response; ask the engine (it updated first, unless --no-update).
+        // A verdict that cannot be had is not trusted.
+        use crate::models::IndexStatus;
+        let (fresh_status, fresh_trusted) = match query_response.as_ref() {
+            Some(r) => (r.status.clone(), r.can_trust_results),
+            None => engine
+                .get_index_status()
+                .map(|(s, t, _)| (s, t))
+                .unwrap_or((IndexStatus::Stale, false)),
+        };
         if count_only {
             // Count-only JSON mode: output simple count object
             // `--count` runs without a limit, so the total is exact; the fallback
@@ -474,11 +485,8 @@ pub(super) fn handle_query(
             if let Some(t) = query_response.as_ref().and_then(|r| r.timings.as_ref()) {
                 count_response["timings"] = serde_json::json!(t);
             }
-            // The freshness contract: every JSON-object answer says whether to trust it.
-            if let Some(r) = query_response.as_ref() {
-                count_response["status"] = serde_json::json!(r.status);
-                count_response["can_trust_results"] = serde_json::json!(r.can_trust_results);
-            }
+            count_response["status"] = serde_json::json!(fresh_status);
+            count_response["can_trust_results"] = serde_json::json!(fresh_trusted);
             if !engine_warnings.is_empty() {
                 count_response["warnings"] = serde_json::json!(engine_warnings);
             }
@@ -526,6 +534,8 @@ pub(super) fn handle_query(
                     "ai_instruction": ai_instruction,
                     "count": unique_paths.len(),
                     "results": unique_paths,
+                    "status": fresh_status,
+                    "can_trust_results": fresh_trusted,
                 });
                 if pretty_json {
                     serde_json::to_string_pretty(&wrapper)?
@@ -533,15 +543,33 @@ pub(super) fn handle_query(
                     serde_json::to_string(&wrapper)?
                 }
             } else {
+                // The MCP `search_code` `paths: true` answer's shape.
+                let mut paths = serde_json::json!({
+                    "status": fresh_status,
+                    "can_trust_results": fresh_trusted,
+                    "total_files": unique_paths.len(),
+                    "paths": unique_paths,
+                });
+                if has_more {
+                    paths["has_more"] = serde_json::json!(true);
+                }
+                if !engine_warnings.is_empty() {
+                    paths["warnings"] = serde_json::json!(engine_warnings);
+                }
+                if let Some(h) = &engine_hint {
+                    paths["hint"] = serde_json::json!(h);
+                }
                 if pretty_json {
-                    serde_json::to_string_pretty(&unique_paths)?
+                    serde_json::to_string_pretty(&paths)?
                 } else {
-                    serde_json::to_string(&unique_paths)?
+                    serde_json::to_string(&paths)?
                 }
             };
             println!("{}", json_output);
-            // A bare array has no room for the notes; stderr keeps stdout pure JSON.
-            notes_to_stderr();
+            // `--ai` keeps its shape; its notes go to stderr.
+            if ai_mode {
+                notes_to_stderr();
+            }
         } else {
             // Get or build QueryResponse for JSON output
             let mut response = if let Some(resp) = query_response {

@@ -296,13 +296,7 @@ pub(super) fn handle_deps(
             "json" => {
                 // Expose only paths (file_id is an internal detail)
                 let output: Vec<_> = dependents.iter().filter_map(|id| paths.get(id)).collect();
-
-                let json_str = if pretty_json {
-                    serde_json::to_string_pretty(&output)?
-                } else {
-                    serde_json::to_string(&output)?
-                };
-                println!("{}", json_str);
+                print_graph_json(serde_json::json!({ "dependents": output }), pretty_json)?;
             }
             "tree" => {
                 println!("Files that import {}:", file_str);
@@ -350,13 +344,7 @@ pub(super) fn handle_deps(
                             })
                         })
                         .collect();
-
-                    let json_str = if pretty_json {
-                        serde_json::to_string_pretty(&output)?
-                    } else {
-                        serde_json::to_string(&output)?
-                    };
-                    println!("{}", json_str);
+                    print_graph_json(serde_json::json!({ "dependencies": output }), pretty_json)?;
                 }
                 "tree" => {
                     println!("Dependencies of {}:", file_str);
@@ -415,13 +403,7 @@ pub(super) fn handle_deps(
                             })
                         })
                         .collect();
-
-                    let json_str = if pretty_json {
-                        serde_json::to_string_pretty(&output)?
-                    } else {
-                        serde_json::to_string(&output)?
-                    };
-                    println!("{}", json_str);
+                    print_graph_json(serde_json::json!({ "dependencies": output }), pretty_json)?;
                 }
                 "tree" => {
                     println!("Dependencies of {} (depth {}):", file_str, depth);
@@ -492,7 +474,7 @@ fn handle_deps_circular(
 
     if count_only {
         if as_json {
-            println!("{}", serde_json::json!({"count": total_count}));
+            print_graph_json(serde_json::json!({"count": total_count}), pretty_json)?;
         } else {
             println!("Found {} circular dependencies", total_count);
         }
@@ -662,7 +644,7 @@ fn handle_deps_hotspots(
 
     if count_only {
         if as_json {
-            println!("{}", serde_json::json!({"count": total_count}));
+            print_graph_json(serde_json::json!({"count": total_count}), pretty_json)?;
         } else {
             println!(
                 "Found {} hotspots with {}+ dependents",
@@ -795,7 +777,7 @@ fn handle_deps_unused(
 
     if count_only {
         if as_json {
-            println!("{}", serde_json::json!({"count": total_count}));
+            print_graph_json(serde_json::json!({"count": total_count}), pretty_json)?;
         } else {
             println!("Found {} unused files", total_count);
         }
@@ -969,7 +951,7 @@ fn handle_deps_islands(
 
     if count_only {
         if as_json {
-            println!("{}", serde_json::json!({"count": islands.len()}));
+            print_graph_json(serde_json::json!({"count": islands.len()}), pretty_json)?;
         } else if filtered_count > 0 {
             println!("Found {} islands{}", islands.len(), filter_note);
         } else {
@@ -1130,8 +1112,10 @@ fn handle_deps_islands(
     Ok(())
 }
 
-/// Print an `rfx analyze --json` answer with the freshness fields the MCP `analyze`
-/// answer carries (`status`, `can_trust_results`): the freshness contract.
+/// Print an `rfx analyze --json` / `rfx deps --json` answer with the freshness fields
+/// the MCP `analyze` / `get_dependencies` answer carries (`status`,
+/// `can_trust_results`): the freshness contract. A list goes in under a key
+/// (`{dependencies}`, `{dependents}`), as in the MCP answer.
 fn print_graph_json(mut output: serde_json::Value, pretty_json: bool) -> Result<()> {
     if let Some(obj) = output.as_object_mut()
         && let Ok((status, trusted, _)) =
