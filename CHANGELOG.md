@@ -43,6 +43,12 @@
 
 ### Fixed
 
+- **`rfx refs` no longer hangs on deeply nested code.** Naming each use's caller
+  climbed the syntax tree one parent at a time, and tree-sitter finds a parent by
+  walking down from the root, so the time grew with the depth squared: a call nested
+  20,000 deep took over 5 minutes, and `rfx mcp` answers one call at a time. It now
+  takes 0.1–0.3 s at that depth in every language (debug build). `--at` still slows
+  down on such input (debug build: up to 3 s at depth 1,000; see `.context/TODO.md`).
 - **`rfx serve`: `glob` and `exclude` work.** Every value returned `400 … expected a
   sequence`. Give one pattern per parameter and repeat it for more
   (`glob=src/**&glob=docs/*.md`).

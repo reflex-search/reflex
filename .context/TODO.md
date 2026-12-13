@@ -369,8 +369,22 @@ Wide chars (2026-12-10, `tests/wide_chars.rs`, `src/bind/cut.rs`):
   `rust::names_word` and `rust::sets_word` (2026-12-11). No panic; a name spelled with
   wide letters is rare. `clippy::as_conversions` is the only lint that flags
   `char as u8`; not denied (24 other casts in `bind/`, all numbers or pointers).
-- The two Windows stack overflows of the same fix-commit row (ef34cbf, 3933c5c) are
-  fixed by the 16 MiB command thread; nothing tests that a deep input stays within it.
+
+Deep input (2026-12-12, `tests/deep_input.rs`, `src/bind/up.rs`):
+- No stack overflow found. Files nested 20,000 deep (parentheses, blocks, arrays,
+  arrow functions, object literals; 8 languages) pass `rfx index`, the symbol pass,
+  search, `--symbols`, `--ast`, `deps`, `analyze`, `context` in under 1 s each (debug).
+  The two Windows overflows (ef34cbf, 3933c5c) were clap's parser, pinned by
+  `tests/cli_stack.rs`. The caller lookup runs on a 2 MiB thread in `deep_input.rs`.
+- `--at` (`bind::bind` and the tests walk) still climbs with `Node::parent`, and
+  sibling calls cost the same (`ts_node__prev_sibling` starts with `ts_node_parent`):
+  time grows with depth² or worse. `rfx refs target --at FILE:LINE`, one file, debug:
+  depth 1,000 0.2–3.1 s, 4,000 1.7–22.6 s (Rust worst: blocks over 30 s). Plain `refs`
+  and `refs --tests` are linear (0.1–0.3 s at 20,000). 544 `.parent()` calls in `src/`,
+  most in the 12 binders; a fix needs a parent lookup that does not walk from the root
+  (a per-tree parent map, or each climb on a `bind::up` path).
+- Python: a call under 1,000 nested `if`s has no caller (none in 2.6.0 either; 50
+  nested `if`s do). Not looked at: probably the grammar's error recovery.
 
 Release dry run (2026-12-10, `release.yml`, `scripts/release_assets.py`, RELEASE.md):
 - `publish-packages.yml` is not dry-run; `tests/publish_triggers.rs` (2026-12-11)
