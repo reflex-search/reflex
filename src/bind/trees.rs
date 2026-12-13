@@ -10,14 +10,14 @@
 //! it never reads again. Bounded by the source text it holds ([`CAP_BYTES`]), least
 //! recently used out first. Shared by every thread (rayon parses files in parallel).
 
+use super::up::Indexed;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
-use tree_sitter::Tree;
 
 /// A parsed file: the text the tree was parsed from (Rust's parse rewrites item macros
 /// to spaces first) and its tree.
-pub(crate) type Parsed = Arc<(String, Tree)>;
+pub(crate) type Parsed = Arc<(String, Indexed)>;
 
 /// Which parse made a tree: the same bytes give another tree under another parse.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -50,7 +50,7 @@ pub(crate) fn parsed(
     kind: Kind,
     path: &str,
     src: String,
-    parse: impl FnOnce(String) -> Option<(String, Tree)>,
+    parse: impl FnOnce(String) -> Option<(String, Indexed)>,
 ) -> Option<Parsed> {
     if !ON.load(Ordering::Relaxed) {
         return parse(src).map(Arc::new);
@@ -126,11 +126,12 @@ impl Cache {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bind::up::ParseIndexed;
 
-    fn tree(src: &str) -> (String, Tree) {
+    fn tree(src: &str) -> (String, Indexed) {
         let mut p = tree_sitter::Parser::new();
         p.set_language(&tree_sitter_rust::LANGUAGE.into()).unwrap();
-        (src.to_string(), p.parse(src, None).unwrap())
+        (src.to_string(), p.parse_indexed(src).unwrap())
     }
 
     fn key(path: &str, n: u8) -> Key {

@@ -13,6 +13,7 @@
 //! - Type aliases
 //! - Macros (macro_rules! definitions)
 
+use crate::bind::up::{Climb, ParseIndexed};
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use crate::parsers::{DependencyExtractor, ImportInfo};
 use anyhow::{Context, Result};
@@ -93,7 +94,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set Rust language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse_indexed(source)
         .context("Failed to parse Rust source")?;
 
     let root_node = tree.root_node();
@@ -195,7 +196,7 @@ fn extract_impls(
                     );
                     // Find the parent function_item node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "function_item" {
                             method_node = Some(parent);
                             break;
@@ -318,7 +319,7 @@ fn extract_attributes(
         if let (Some(name), Some(func_node)) = (name, func_node) {
             let mut has_proc_macro_attr = false;
 
-            if let Some(parent) = func_node.parent() {
+            if let Some(parent) = func_node.up() {
                 let mut func_index = None;
                 for i in 0..parent.child_count() {
                     if let Some(child) = parent.child(i as u32)
@@ -496,7 +497,7 @@ impl DependencyExtractor for RustDependencyExtractor {
             .context("Failed to set Rust language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse Rust source")?;
 
         let root_node = tree.root_node();

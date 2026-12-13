@@ -28,8 +28,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use anyhow::{Result, bail};
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::Spec;
 use super::model::*;
@@ -59,7 +60,7 @@ fn text<'s>(n: Node, src: &'s str) -> &'s str {
 struct PyFile {
     path: String,
     src: String,
-    tree: Tree,
+    tree: Indexed,
 }
 
 /// Parsed files by path, with the (size, mtime) they were read at.
@@ -99,7 +100,7 @@ fn load(root: &Path, path: &str) -> Option<Rc<PyFile>> {
     let tree = PARSER.with(|p| {
         let mut p = p.borrow_mut();
         p.set_language(&tree_sitter_python::LANGUAGE.into()).ok()?;
-        p.parse(&src, None)
+        p.parse_indexed(&src)
     })?;
     let f = Rc::new(PyFile {
         path: path.to_string(),
@@ -182,7 +183,7 @@ fn unwrap_def(n: Node) -> Node {
 
 /// The node that holds a `def` / `class` with its decorators.
 fn whole_def(d: Node) -> Node {
-    d.parent()
+    d.up()
         .filter(|p| p.kind() == "decorated_definition")
         .unwrap_or(d)
 }
@@ -437,12 +438,12 @@ fn scope_binds<'t>(s: Node<'t>, name: &str, src: &str) -> Vec<Node<'t>> {
 }
 
 fn ancestor<'t>(n: Node<'t>, kinds: &[&str]) -> Option<Node<'t>> {
-    let mut c = n.parent();
+    let mut c = n.up();
     while let Some(p) = c {
         if kinds.contains(&p.kind()) {
             return Some(p);
         }
-        c = p.parent();
+        c = p.up();
     }
     None
 }
@@ -879,7 +880,7 @@ impl Cx {
         let src = &f.src;
         let mut in_fn = false;
         let mut n = at;
-        while let Some(p) = n.parent() {
+        while let Some(p) = n.up() {
             let own = match p.kind() {
                 "function_definition" | "lambda" => p.child_by_field_name("body") == Some(n),
                 "class_definition" => !in_fn && p.child_by_field_name("body") == Some(n),
@@ -1430,7 +1431,7 @@ impl Cx {
                         let mut ids = scope_binds(scope, nm, src);
                         ids.sort_by_key(|i| (i.start_byte() > e.start_byte(), i.start_byte()));
                         ids.into_iter().find_map(|id| {
-                            let p = id.parent()?;
+                            let p = id.up()?;
                             if p.kind() != "assignment" || p.child_by_field_name("left") != Some(id)
                             {
                                 return None;
@@ -1720,13 +1721,13 @@ impl Cx {
     /// see its first parameter): (first parameter, class, kind).
     fn method_self(&self, f: &PyFile, n: Node) -> Option<(String, Sym, Kind)> {
         let src = &f.src;
-        let mut cur = n.parent();
+        let mut cur = n.up();
         while let Some(p) = cur {
             if p.kind() == "function_definition"
                 && let Some(c) = whole_def(p)
-                    .parent()
+                    .up()
                     .filter(|b| b.kind() == "block")
-                    .and_then(|b| b.parent())
+                    .and_then(|b| b.up())
                     .filter(|c| c.kind() == "class_definition")
             {
                 let sym = self.class_sym(f, c)?;
@@ -1735,7 +1736,7 @@ impl Cx {
                     .map(|x| text(x.0, src).to_string())?;
                 return Some((first, sym, method_kind(p, src)));
             }
-            cur = p.parent();
+            cur = p.up();
         }
         None
     }
@@ -1942,7 +1943,7 @@ impl Cx {
 
     /// The class of the value a binding identifier gets.
     fn decl_ty(&self, f: &PyFile, id: Node, depth: usize) -> Ty {
-        let Some(p) = id.parent() else {
+        let Some(p) = id.up() else {
             return Ty::Unknown;
         };
         match p.kind() {
@@ -1959,7 +1960,7 @@ impl Cx {
             "as_pattern_target" => {
                 // `with x as y`: what `x.__enter__()` returns, else `x` itself.
                 let v = p
-                    .parent()
+                    .up()
                     .and_then(|a| a.named_child(0))
                     .map_or(Ty::Unknown, |v| self.value_ty(f, v, depth + 1));
                 match &v {
@@ -1986,7 +1987,7 @@ impl Cx {
                 .child_by_field_name("right")
                 .map_or(Ty::Unknown, |r| self.loop_ty(f, r, None, depth + 1)),
             "pattern_list" | "tuple_pattern" => {
-                let Some(l) = p.parent().filter(|l| {
+                let Some(l) = p.up().filter(|l| {
                     matches!(l.kind(), "for_statement" | "for_in_clause" | "assignment")
                         && l.child_by_field_name("left") == Some(p)
                 }) else {
@@ -2223,7 +2224,7 @@ impl Cx {
             .tree
             .root_node()
             .descendant_for_byte_range(byte, byte)
-            .and_then(|n| n.parent())
+            .and_then(|n| n.up())
             .filter(|d| d.kind() == "function_definition")
         else {
             return Ty::Unknown;
@@ -2303,13 +2304,13 @@ fn node_at<'t>(f: &'t PyFile, byte: usize, kind: &str) -> Option<Node<'t>> {
         if n.kind() == kind && n.start_byte() == byte {
             return Some(n);
         }
-        n = n.parent()?;
+        n = n.up()?;
     }
 }
 
 /// The scope ancestor of `n` that starts at `byte`.
 fn scope_at(n: Node, byte: usize) -> Option<Node> {
-    let mut c = n.parent();
+    let mut c = n.up();
     while let Some(p) = c {
         if p.start_byte() == byte
             && (matches!(
@@ -2319,7 +2320,7 @@ fn scope_at(n: Node, byte: usize) -> Option<Node> {
         {
             return Some(p);
         }
-        c = p.parent();
+        c = p.up();
     }
     None
 }
@@ -2343,7 +2344,7 @@ fn narrowed(cx: &Cx, f: &PyFile, obj: Node) -> Option<Ty> {
                     stack.extend(c.child_by_field_name("right"));
                 }
                 "not_operator" if negated => stack.extend(c.child_by_field_name("argument")),
-                "call" if !negated || c.parent().is_some_and(|p| p.kind() == "not_operator") => {
+                "call" if !negated || c.up().is_some_and(|p| p.kind() == "not_operator") => {
                     let func = c.child_by_field_name("function")?;
                     let args = c.child_by_field_name("arguments")?;
                     if text(func, src) == "isinstance"
@@ -2361,7 +2362,7 @@ fn narrowed(cx: &Cx, f: &PyFile, obj: Node) -> Option<Ty> {
         None
     };
     let mut prev = obj;
-    let mut cur = obj.parent();
+    let mut cur = obj.up();
     while let Some(p) = cur {
         match p.kind() {
             "function_definition" | "class_definition" => break,
@@ -2381,7 +2382,7 @@ fn narrowed(cx: &Cx, f: &PyFile, obj: Node) -> Option<Ty> {
                 }
             }
             "block" | "module" => {
-                let mut s = prev.prev_named_sibling();
+                let mut s = prev.prev_named_sib();
                 while let Some(x) = s {
                     if x.kind() == "if_statement"
                         && x.child_by_field_name("alternative").is_none()
@@ -2392,13 +2393,13 @@ fn narrowed(cx: &Cx, f: &PyFile, obj: Node) -> Option<Ty> {
                     {
                         return Some(t);
                     }
-                    s = x.prev_named_sibling();
+                    s = x.prev_named_sib();
                 }
             }
             _ => {}
         }
         prev = p;
-        cur = p.parent();
+        cur = p.up();
     }
     None
 }
@@ -2472,24 +2473,24 @@ fn find_target(f: &PyFile, name: &str, at_line: usize) -> Option<Target> {
     let nm = d.child_by_field_name("name")?;
     let whole = whole_def(d);
     let (mut sym, mut local, mut class, mut member, mut owner) = (None, None, None, false, None);
-    let mut cur = whole.parent();
+    let mut cur = whole.up();
     while let Some(p) = cur {
         match p.kind() {
             "class_definition" => {
-                member = cur != whole.parent() || true;
+                member = cur != whole.up() || true;
                 let cname = p
                     .child_by_field_name("name")
                     .map(|x| text(x, src).to_string());
                 owner = cname.clone();
                 // A module-level class only (no function or class around it).
-                let mut up = p.parent();
+                let mut up = p.up();
                 let mut top = true;
                 while let Some(u) = up {
                     if matches!(u.kind(), "function_definition" | "class_definition") {
                         top = false;
                         break;
                     }
-                    up = u.parent();
+                    up = u.up();
                 }
                 if top {
                     class = cname.map(|c| Sym::Top(f.path.clone(), c));
@@ -2504,7 +2505,7 @@ fn find_target(f: &PyFile, name: &str, at_line: usize) -> Option<Target> {
                 sym = Some(Sym::Top(f.path.clone(), name.to_string()));
                 break;
             }
-            _ => cur = p.parent(),
+            _ => cur = p.up(),
         }
     }
     let kind = method_kind(d, src);
@@ -2538,13 +2539,13 @@ fn find_target(f: &PyFile, name: &str, at_line: usize) -> Option<Target> {
 
 /// `id` (named `as_name`) is the name of a parameter (not its default value).
 fn is_param(id: Node) -> bool {
-    let Some(p) = id.parent() else { return false };
+    let Some(p) = id.up() else { return false };
     match p.kind() {
         "parameters" | "lambda_parameters" | "typed_parameter" => true,
         "default_parameter" | "typed_default_parameter" => {
             p.child_by_field_name("name") == Some(id)
         }
-        "list_splat_pattern" | "dictionary_splat_pattern" => p.parent().is_some_and(|g| {
+        "list_splat_pattern" | "dictionary_splat_pattern" => p.up().is_some_and(|g| {
             matches!(
                 g.kind(),
                 "parameters" | "lambda_parameters" | "typed_parameter"
@@ -2558,7 +2559,7 @@ fn is_param(id: Node) -> bool {
 /// it), and whether it is an import.
 fn occurrence(cx: &Cx, f: &PyFile, id: Node, t: &Target, as_name: &str) -> (Verdict, bool) {
     let src = &f.src;
-    let Some(p) = id.parent() else {
+    let Some(p) = id.up() else {
         return (Verdict::Other, false);
     };
     if matches!(p.kind(), "function_definition" | "class_definition")
@@ -2671,10 +2672,10 @@ fn ids_on_line<'t>(f: &'t PyFile, line: usize, name: &str) -> Vec<Node<'t>> {
 /// through `… if … else …`, `or` and `and`; or only compared (`x is f`, `x == f`).
 fn stored_value(id: Node) -> bool {
     let mut expr = id
-        .parent()
+        .up()
         .filter(|p| p.kind() == "attribute" && p.child_by_field_name("attribute") == Some(id))
         .unwrap_or(id);
-    while let Some(p) = expr.parent() {
+    while let Some(p) = expr.up() {
         match p.kind() {
             "parenthesized_expression" | "boolean_operator" => expr = p,
             "conditional_expression" if p.named_child(1) != Some(expr) => expr = p,
@@ -2682,14 +2683,14 @@ fn stored_value(id: Node) -> bool {
             _ => break,
         }
     }
-    match expr.parent() {
+    match expr.up() {
         Some(a) if a.kind() == "assignment" && a.child_by_field_name("right") == Some(expr) => {
             a.child_by_field_name("left").is_some_and(|l| {
                 matches!(l.kind(), "attribute" | "subscript")
                     || (l.kind() == "identifier"
-                        && a.parent()
-                            .and_then(|s| s.parent())
-                            .and_then(|b| b.parent())
+                        && a.up()
+                            .and_then(|s| s.up())
+                            .and_then(|b| b.up())
                             .is_some_and(|c| c.kind() == "class_definition"))
             })
         }
@@ -3098,17 +3099,17 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
         }
     };
     let expr = n
-        .parent()
+        .up()
         .filter(|p| p.kind() == "attribute" && p.child_by_field_name("attribute") == Some(n))
         .unwrap_or(n);
-    let called = expr.parent().is_some_and(|p| {
+    let called = expr.up().is_some_and(|p| {
         (p.kind() == "call" && p.child_by_field_name("function") == Some(expr))
             || p.kind() == "decorator"
     });
     let in_import = ancestor(n, &["import_from_statement", "import_statement"]).is_some();
     let param = is_param(n);
     if !called && !in_import && !param {
-        let mut up = expr.parent();
+        let mut up = expr.up();
         while let Some(u) = up {
             match u.kind() {
                 "assignment" | "return_statement" | "pair" | "dictionary" => {
@@ -3119,7 +3120,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                     break;
                 }
                 "argument_list" => {
-                    let call = u.parent().unwrap_or(u);
+                    let call = u.up().unwrap_or(u);
                     cond = Some((
                         u.start_position().row + 1,
                         format!("passed as a value: {}", flat(call, src)),
@@ -3129,12 +3130,12 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 "block" | "module" | "function_definition" | "lambda" | "expression_statement" => {
                     break;
                 }
-                _ => up = u.parent(),
+                _ => up = u.up(),
             }
         }
     }
     let mut prev = n;
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         let full = cond.is_some() && outer.len() >= OUTER_GUARDS;
         match c.kind() {
@@ -3206,8 +3207,8 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
             }
             "case_clause" if cond.is_none() => {
                 let subject = c
-                    .parent()
-                    .and_then(|b| b.parent())
+                    .up()
+                    .and_then(|b| b.up())
                     .and_then(|m| m.child_by_field_name("subject"))
                     .map(|s| flat(s, src))
                     .unwrap_or_default();
@@ -3233,20 +3234,20 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 }
             }
             "block" => {
-                let mut s = prev.prev_named_sibling();
+                let mut s = prev.prev_named_sib();
                 while let Some(x) = s
                     && exits_.len() < EXIT_GUARDS
                 {
                     if let Some(g) = exit_guard(x, src) {
                         exits_.push(g);
                     }
-                    s = x.prev_named_sibling();
+                    s = x.prev_named_sib();
                 }
             }
             _ => {}
         }
         prev = c;
-        cur = c.parent();
+        cur = c.up();
     }
     ((cond, exits_), outer)
 }

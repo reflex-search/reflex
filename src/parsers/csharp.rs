@@ -15,6 +15,7 @@
 //! - Namespaces
 //! - Constructors
 
+use crate::bind::up::{Climb, ParseIndexed};
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result};
 use tree_sitter::Parser;
@@ -29,7 +30,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set C# language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse_indexed(source)
         .context("Failed to parse C# source")?;
 
     let root_node = tree.root_node();
@@ -274,7 +275,7 @@ fn extract_methods(
                     );
                     // Find the parent method_declaration node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "method_declaration" {
                             method_node = Some(parent);
                             break;
@@ -377,7 +378,7 @@ fn extract_properties(
                     );
                     // Find the parent property_declaration node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "property_declaration" {
                             property_node = Some(parent);
                             break;
@@ -470,7 +471,7 @@ fn extract_events(
                     );
                     // Find the parent event_field_declaration node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "event_field_declaration" {
                             event_node = Some(parent);
                             break;
@@ -1446,7 +1447,7 @@ impl DependencyExtractor for CSharpDependencyExtractor {
             .context("Failed to set C# language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse C# source")?;
 
         let root_node = tree.root_node();
@@ -1472,7 +1473,7 @@ impl CSharpDependencyExtractor {
             .set_language(&tree_sitter_c_sharp::LANGUAGE.into())
             .context("Failed to set C# language")?;
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse C# source")?;
         let root = tree.root_node();
         let usings = extract_csharp_usings(source, &root)?;
@@ -1492,7 +1493,7 @@ impl CSharpDependencyExtractor {
             .set_language(&tree_sitter_c_sharp::LANGUAGE.into())
             .context("Failed to set C# language")?;
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse C# source")?;
         let root = tree.root_node();
         let usings = extract_csharp_usings(source, &root)?;

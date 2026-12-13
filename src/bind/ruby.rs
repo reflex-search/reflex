@@ -38,8 +38,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::LazyLock;
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use anyhow::{Result, bail};
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::Spec;
 use super::model::*;
@@ -245,7 +246,7 @@ fn class_setup_tests(root: &Path, path: &str, line: usize) -> Vec<(String, usize
             "class" => return class_tests(n, &f.src),
             _ => {}
         }
-        let Some(p) = n.parent() else {
+        let Some(p) = n.up() else {
             return Vec::new();
         };
         n = p;
@@ -259,7 +260,7 @@ fn text<'s>(n: Node, src: &'s str) -> &'s str {
 struct RFile {
     path: String,
     src: String,
-    tree: Tree,
+    tree: Indexed,
     line_starts: Vec<usize>,
 }
 
@@ -303,7 +304,7 @@ fn stamp(full: &Path) -> Option<(u64, u128)> {
     Some((m.len(), t))
 }
 
-fn parse(src: &str) -> Option<Tree> {
+fn parse(src: &str) -> Option<Indexed> {
     PARSER.with(|p| {
         let mut p = p.borrow_mut();
         if p.is_none() {
@@ -311,7 +312,7 @@ fn parse(src: &str) -> Option<Tree> {
             np.set_language(&tree_sitter_ruby::LANGUAGE.into()).ok()?;
             *p = Some(np);
         }
-        p.as_mut()?.parse(src, None)
+        p.as_mut()?.parse_indexed(src)
     })
 }
 
@@ -354,7 +355,7 @@ fn node_at<'t>(f: &'t RFile, b: usize, kinds: &[&str]) -> Option<Node<'t>> {
         if n.start_byte() == b && n.is_named() && kinds.contains(&n.kind()) {
             return Some(n);
         }
-        n = n.parent()?;
+        n = n.up()?;
         if n.start_byte() != b {
             return None;
         }
@@ -711,7 +712,7 @@ impl Cx {
         if let Some(abs) = name.strip_prefix("::") {
             return abs.to_string();
         }
-        match n.parent().and_then(enclosing_scope) {
+        match n.up().and_then(enclosing_scope) {
             Some(o) => {
                 let ok = self.scope_key(f, o);
                 if ok.starts_with('#') {
@@ -734,7 +735,7 @@ impl Cx {
             if !k.starts_with('#') {
                 out.push(k);
             }
-            cur = s.parent().and_then(enclosing_scope);
+            cur = s.up().and_then(enclosing_scope);
         }
         out
     }
@@ -891,7 +892,7 @@ impl Cx {
             .tree
             .root_node()
             .descendant_for_byte_range(site.1, site.1)?;
-        while let Some(p) = n.parent() {
+        while let Some(p) = n.up() {
             if p.start_byte() != site.1 || matches!(p.kind(), "argument_list" | "superclass") {
                 break;
             }
@@ -1122,7 +1123,7 @@ impl Cx {
                 None => {}
             }
         }
-        let mut cur = n.parent();
+        let mut cur = n.up();
         while let Some(p) = cur {
             match p.kind() {
                 "singleton_class" => {
@@ -1138,7 +1139,7 @@ impl Cx {
                 }
                 _ => {}
             }
-            cur = p.parent();
+            cur = p.up();
         }
         (None, single)
     }
@@ -1173,7 +1174,7 @@ impl Cx {
                 }
                 _ => {}
             }
-            cur = p.parent();
+            cur = p.up();
         }
         Ty::Unknown(None)
     }
@@ -1535,7 +1536,7 @@ impl Cx {
                 };
                 // The outermost node that starts there: the whole right side.
                 let mut r = r;
-                while let Some(p) = r.parent() {
+                while let Some(p) = r.up() {
                     if p.start_byte() != *byte
                         || matches!(p.kind(), "assignment" | "operator_assignment")
                     {
@@ -1558,7 +1559,7 @@ impl Cx {
     /// scopes around); None when `name` is not a local there (it is a method call).
     fn local_ty(&self, f: &RFile, id: Node, name: &str, depth: usize) -> Option<Ty> {
         let at = id.start_byte();
-        let mut cur = id.parent();
+        let mut cur = id.up();
         while let Some(s) = cur {
             match s.kind() {
                 "block" | "do_block" | "lambda" => {
@@ -1570,7 +1571,7 @@ impl Cx {
                 | "program" => return self.scope_local(f, s, name, at, depth),
                 _ => {}
             }
-            cur = s.parent();
+            cur = s.up();
         }
         None
     }
@@ -1583,7 +1584,7 @@ impl Cx {
             return None;
         }
         let src = &f.src;
-        let call = blk.parent().filter(|c| c.kind() == "call")?;
+        let call = blk.up().filter(|c| c.kind() == "call")?;
         let m = text(call.child_by_field_name("method")?, src);
         let rt = match call.child_by_field_name("receiver") {
             None => self.self_ty(f, call),
@@ -1754,9 +1755,9 @@ impl Cx {
             };
             for n in uses_on_line(&f, *line, name) {
                 if def_name_of(n, &f.src, name).is_some() {
-                    let d = n.parent().unwrap_or(n);
+                    let d = n.up().unwrap_or(n);
                     let d = if d.kind() == "argument_list" {
-                        d.parent().unwrap_or(d)
+                        d.up().unwrap_or(d)
                     } else {
                         d
                     };
@@ -1793,7 +1794,7 @@ fn enclosing_scope(n: Node) -> Option<Node> {
             _ => {}
         }
         prev = p;
-        cur = p.parent();
+        cur = p.up();
     }
     None
 }
@@ -1825,7 +1826,7 @@ fn class_new<'t>(n: Node<'t>, src: &str) -> Option<Option<Node<'t>>> {
 
 /// The constant a `Class.new` call is assigned to (`Filters = Class.new(…)`).
 fn const_holding(n: Node) -> Option<Node> {
-    let p = n.parent()?;
+    let p = n.up()?;
     if matches!(p.kind(), "assignment" | "operator_assignment")
         && p.child_by_field_name("right")
             .is_some_and(|r| r.id() == n.id())
@@ -2128,7 +2129,7 @@ fn uses_on_line<'t>(f: &'t RFile, line: usize, name: &str) -> Vec<Node<'t>> {
 /// `n` (a use of `name`) defines a method of that name: a `def` name, or a symbol of an
 /// `attr_*` / `alias_method` / `define_method` call. Returns the defining node.
 fn def_name_of<'t>(n: Node<'t>, src: &str, name: &str) -> Option<Node<'t>> {
-    let p = n.parent()?;
+    let p = n.up()?;
     match p.kind() {
         "method" | "singleton_method"
             if p.child_by_field_name("name")
@@ -2137,7 +2138,7 @@ fn def_name_of<'t>(n: Node<'t>, src: &str, name: &str) -> Option<Node<'t>> {
             Some(p)
         }
         "argument_list" if n.kind() == "simple_symbol" => {
-            let c = p.parent().filter(|c| c.kind() == "call")?;
+            let c = p.up().filter(|c| c.kind() == "call")?;
             if c.child_by_field_name("receiver").is_some() {
                 return None;
             }
@@ -2374,7 +2375,7 @@ impl Bound<'_> {
     /// A `new` call when the target is an `initialize`: `X.new` runs `initialize` on a
     /// new `X`; a bare `new` in a class method, on a new object of `self`'s class.
     fn new_call(&self, f: &RFile, n: Node) -> Verdict {
-        let recv = match n.parent() {
+        let recv = match n.up() {
             Some(p) if p.kind() == "call" => {
                 if p.child_by_field_name("method")
                     .is_none_or(|m| m.id() != n.id())
@@ -2425,7 +2426,7 @@ impl Bound<'_> {
     /// method as a value (`method(:x)`).
     fn occurrence(&self, f: &RFile, n: Node) -> (Verdict, bool) {
         let src = &f.src;
-        let Some(p) = n.parent() else {
+        let Some(p) = n.up() else {
             return (Verdict::Other, false);
         };
         match n.kind() {
@@ -2492,7 +2493,7 @@ impl Bound<'_> {
                 {
                     return (Verdict::Other, false);
                 }
-                let Some(c) = p.parent().filter(|c| c.kind() == "call") else {
+                let Some(c) = p.up().filter(|c| c.kind() == "call") else {
                     return (Verdict::Other, false);
                 };
                 let m = c.child_by_field_name("method").map_or("", |x| text(x, src));
@@ -2549,9 +2550,9 @@ fn is_public(d: Node, src: &str, name: &str) -> bool {
     let hides = |t: &str| matches!(t, "private" | "protected" | "module_function");
     let mut n = d;
     if let Some(c) = n
-        .parent()
-        .and_then(|a| a.parent())
-        .filter(|c| n.parent().is_some_and(|a| a.kind() == "argument_list") && c.kind() == "call")
+        .up()
+        .and_then(|a| a.up())
+        .filter(|c| n.up().is_some_and(|a| a.kind() == "argument_list") && c.kind() == "call")
     {
         if c.child_by_field_name("method")
             .is_some_and(|m| hides(text(m, src)))
@@ -2560,7 +2561,7 @@ fn is_public(d: Node, src: &str, name: &str) -> bool {
         }
         n = c;
     }
-    let Some(body) = n.parent() else {
+    let Some(body) = n.up() else {
         return true;
     };
     let mut public = true;
@@ -2622,7 +2623,7 @@ fn reflective_sends(cx: &Cx, f: &RFile, of: &dyn Fn(&str, bool) -> bool) -> Vec<
         }
         // The chain on the list (`.sort.each do |m|`): each block's first parameter.
         let mut cur = n;
-        while let Some(p) = cur.parent().filter(|p| {
+        while let Some(p) = cur.up().filter(|p| {
             p.kind() == "call"
                 && p.child_by_field_name("receiver")
                     .is_some_and(|r| r.id() == cur.id())
@@ -2697,7 +2698,7 @@ fn fn_on_line<'t>(f: &'t RFile, line: usize) -> Option<Node<'t>> {
         if starts_here && n.kind() == "call" && n.child_by_field_name("block").is_some() {
             return Some(n);
         }
-        n = n.parent()?;
+        n = n.up()?;
     }
 }
 
@@ -2840,7 +2841,7 @@ impl Spec for RubySpec {
                     return 0;
                 };
                 while n.kind() != "class" {
-                    let Some(up) = n.parent() else {
+                    let Some(up) = n.up() else {
                         return 0;
                     };
                     n = up;
@@ -2880,13 +2881,13 @@ impl Spec for RubySpec {
             .root_node()
             .descendant_for_byte_range(start + col, start + col)?;
         while n.kind() != "method" {
-            n = n.parent()?;
+            n = n.up()?;
         }
         let name = text(n.child_by_field_name("name")?, &f.src);
         if !HOOKS.contains(&name) {
             return None;
         }
-        let cls = enclosing_scope(n.parent()?).filter(|c| c.kind() == "class")?;
+        let cls = enclosing_scope(n.up()?).filter(|c| c.kind() == "class")?;
         let tests = class_tests(cls, &f.src);
         (!tests.is_empty()).then_some(tests)
     }

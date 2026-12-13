@@ -14,6 +14,7 @@ use super::{
     ApiFile, ApiItem, ApiKind, Deprecation, DocComment, Param, SigParts, Visibility, collapse_ws,
     doc,
 };
+use crate::bind::up::ParseIndexed;
 use crate::models::Language;
 use anyhow::{Context, Result};
 use tree_sitter::Node;
@@ -23,14 +24,14 @@ const MAX_SIGNATURE: usize = 600;
 /// Longest `const`/`var` value shown in a signature; longer ones become `…`.
 const MAX_VALUE: usize = 80;
 
-fn parse(source: &str) -> Result<tree_sitter::Tree> {
+fn parse(source: &str) -> Result<crate::bind::up::Indexed> {
     let mut parser = tree_sitter::Parser::new();
     parser
         .set_language(&crate::parsers::ParserFactory::get_language_grammar(
             Language::Go,
         )?)
         .context("loading the Go grammar")?;
-    parser.parse(source, None).context("parsing Go")
+    parser.parse_indexed(source).context("parsing Go")
 }
 
 pub fn extract(source: &str) -> Result<ApiFile> {

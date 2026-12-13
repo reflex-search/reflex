@@ -11,6 +11,7 @@
 //! - Constants (module-level uppercase variables)
 //! - Imports/Exports
 
+use crate::bind::up::{Climb, ParseIndexed};
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result};
 use streaming_iterator::StreamingIterator;
@@ -26,7 +27,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set Python language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse_indexed(source)
         .context("Failed to parse Python source")?;
 
     let root_node = tree.root_node();
@@ -105,7 +106,7 @@ fn extract_methods(
                     );
                     // Find the parent function_definition node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "function_definition" {
                             method_node = Some(parent);
                             break;
@@ -165,7 +166,7 @@ fn extract_constants(
                     name = Some(name_text.to_string());
                     // Get the assignment node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "assignment" {
                             const_node = Some(parent);
                             break;
@@ -221,7 +222,7 @@ fn extract_global_variables(
                     name = Some(name_text.to_string());
                     // Get the assignment node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "assignment" {
                             var_node = Some(parent);
                             break;
@@ -290,7 +291,7 @@ fn extract_local_variables(
             let mut is_in_function = false;
             let mut current = node;
 
-            while let Some(parent) = current.parent() {
+            while let Some(parent) = current.up() {
                 if parent.kind() == "function_definition" {
                     is_in_function = true;
                     break;
@@ -471,7 +472,7 @@ impl DependencyExtractor for PythonDependencyExtractor {
             .context("Failed to set Python language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse Python source")?;
 
         let root_node = tree.root_node();

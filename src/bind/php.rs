@@ -26,8 +26,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use anyhow::{Result, bail};
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::Spec;
 use super::model::*;
@@ -111,7 +112,7 @@ struct NsScope {
 struct PFile {
     path: String,
     src: String,
-    tree: Tree,
+    tree: Indexed,
     line_starts: Vec<usize>,
     scopes: Vec<NsScope>,
     /// Class-likes: (lower-case full name, start, end).
@@ -252,7 +253,7 @@ fn add_use(s: &mut NsScope, u: Node, src: &str) {
     }
 }
 
-fn build_file(path: &str, src: String, tree: Tree) -> PFile {
+fn build_file(path: &str, src: String, tree: Indexed) -> PFile {
     let line_starts = std::iter::once(0)
         .chain(src.match_indices('\n').map(|(i, _)| i + 1))
         .collect();
@@ -362,7 +363,7 @@ fn stamp(full: &Path) -> Option<(u64, u128)> {
     Some((m.len(), t))
 }
 
-fn parse(src: &str) -> Option<Tree> {
+fn parse(src: &str) -> Option<Indexed> {
     PARSER.with(|p| {
         let mut p = p.borrow_mut();
         if p.is_none() {
@@ -371,7 +372,7 @@ fn parse(src: &str) -> Option<Tree> {
                 .ok()?;
             *p = Some(np);
         }
-        p.as_mut()?.parse(src, None)
+        p.as_mut()?.parse_indexed(src)
     })
 }
 
@@ -406,13 +407,13 @@ fn node_of<'t>(f: &'t PFile, start: usize, end: usize, kinds: &[&str]) -> Option
         if n.start_byte() == start && n.end_byte() == end && kinds.contains(&n.kind()) {
             return Some(n);
         }
-        n = n.parent()?;
+        n = n.up()?;
     }
 }
 
 /// The PHPDoc of a declaration: the `/** … */` comment right before it.
 fn doc_node(n: Node, src: &str) -> Option<String> {
-    let p = n.prev_named_sibling()?;
+    let p = n.prev_named_sib()?;
     (p.kind() == "comment" && text(p, src).starts_with("/**")).then(|| text(p, src).to_string())
 }
 
@@ -943,7 +944,7 @@ fn test_path(p: &str) -> bool {
 /// The function `id` is in: (name, line of its name, a test), the named function
 /// around (a closure is part of it).
 fn fn_around(n: Node) -> Option<Node> {
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         if FN_KINDS.contains(&c.kind()) {
             return Some(c);
@@ -951,7 +952,7 @@ fn fn_around(n: Node) -> Option<Node> {
         if CLASS_KINDS.contains(&c.kind()) {
             return None;
         }
-        cur = c.parent();
+        cur = c.up();
     }
     None
 }
@@ -1337,7 +1338,7 @@ impl Cx {
 
     /// The class around a node (None outside one, or in an anonymous class).
     fn class_around(&self, f: &Rc<PFile>, n: Node) -> Option<Cls> {
-        let mut cur = n.parent();
+        let mut cur = n.up();
         while let Some(c) = cur {
             if CLASS_KINDS.contains(&c.kind()) {
                 return self.cls_at(f, c.start_byte(), c.end_byte());
@@ -1345,7 +1346,7 @@ impl Cx {
             if c.kind() == "anonymous_class" {
                 return None;
             }
-            cur = c.parent();
+            cur = c.up();
         }
         None
     }
@@ -2073,10 +2074,10 @@ impl Cx {
             return None;
         }
         let mut cur = e;
-        while let Some(p) = cur.parent() {
+        while let Some(p) = cur.up() {
             match p.kind() {
                 "compound_statement" | "case_statement" | "default_statement" => {
-                    let mut s = cur.prev_named_sibling();
+                    let mut s = cur.prev_named_sib();
                     while let Some(x) = s {
                         if text(x, src).contains(key) {
                             if x.kind() == "expression_statement"
@@ -2101,7 +2102,7 @@ impl Cx {
                                 return Some(t);
                             }
                         }
-                        s = x.prev_named_sibling();
+                        s = x.prev_named_sib();
                     }
                 }
                 "if_statement" | "else_if_clause" | "while_statement" => {
@@ -2358,7 +2359,7 @@ impl Cx {
             _ => {}
         }
         let t = self.assigned_in(f, x, dollar, depth)?;
-        if let Some(c) = x.prev_named_sibling().filter(|c| c.kind() == "comment") {
+        if let Some(c) = x.prev_named_sib().filter(|c| c.kind() == "comment") {
             let ct = text(c, src);
             if ct.starts_with("/**") {
                 let d = parse_doc(ct);
@@ -2395,16 +2396,16 @@ impl Cx {
         let src = &f.src;
         let dollar = format!("${name}");
         let mut cur = at;
-        while let Some(p) = cur.parent() {
+        while let Some(p) = cur.up() {
             match p.kind() {
                 "compound_statement" | "program" | "case_statement" | "default_statement"
                 | "colon_block" => {
-                    let mut s = cur.prev_named_sibling();
+                    let mut s = cur.prev_named_sib();
                     while let Some(x) = s {
                         if let Some(t) = self.stmt_fact(f, x, &dollar, depth) {
                             return t;
                         }
-                        s = x.prev_named_sibling();
+                        s = x.prev_named_sib();
                     }
                 }
                 "if_statement" | "else_if_clause" | "while_statement" => {
@@ -2493,8 +2494,7 @@ impl Cx {
                             .is_some_and(|v| text(v, src) == dollar)
                         };
                         if is(val) {
-                            if let Some(c) =
-                                p.prev_named_sibling().filter(|c| c.kind() == "comment")
+                            if let Some(c) = p.prev_named_sib().filter(|c| c.kind() == "comment")
                                 && text(c, src).starts_with("/**")
                                 && let Some(ty) = parse_doc(text(c, src)).var(Some(name))
                             {
@@ -2800,7 +2800,7 @@ fn static_verdict(cx: &Cx, k: &Ty, t: &Target) -> (Verdict, bool) {
 
 fn occurrence(cx: &Cx, f: &Rc<PFile>, id: Node, t: &Target) -> (Verdict, bool) {
     let src = &f.src;
-    let Some(p) = id.parent() else {
+    let Some(p) = id.up() else {
         return (Verdict::Other, false);
     };
     if id.kind() == "string_content" {
@@ -2843,7 +2843,7 @@ fn occurrence(cx: &Cx, f: &Rc<PFile>, id: Node, t: &Target) -> (Verdict, bool) {
             fn_verdict(cx, f, id, text(id, src), t)
         }
         "qualified_name"
-            if p.parent().is_some_and(|c| {
+            if p.up().is_some_and(|c| {
                 c.kind() == "function_call_expression"
                     && c.child_by_field_name("function") == Some(p)
             }) =>
@@ -2880,15 +2880,15 @@ fn callable_occurrence(cx: &Cx, f: &Rc<PFile>, id: Node, t: &Target) -> (Verdict
         return v;
     }
     let Some(init) = id
-        .parent()
+        .up()
         .filter(|s| s.kind() == "string")
-        .and_then(|s| s.parent())
+        .and_then(|s| s.up())
         .filter(|i| i.kind() == "array_element_initializer")
     else {
         return other;
     };
     let Some(arr) = init
-        .parent()
+        .up()
         .filter(|a| a.kind() == "array_creation_expression")
     else {
         return other;
@@ -2952,9 +2952,9 @@ fn reflected_type(cx: &Cx, f: &Rc<PFile>, x: Node) -> Ty {
 /// function) or in `new ReflectionMethod($x, 'm')`. None: no reflection.
 fn reflected(cx: &Cx, f: &Rc<PFile>, id: Node, t: &Target) -> Option<(Verdict, bool)> {
     let src = &f.src;
-    let arg = id.parent().filter(|s| s.kind() == "string")?.parent()?;
-    let args = arg.parent().filter(|a| a.kind() == "arguments")?;
-    let call = args.parent()?;
+    let arg = id.up().filter(|s| s.kind() == "string")?.up()?;
+    let args = arg.up().filter(|a| a.kind() == "arguments")?;
+    let call = args.up()?;
     let reflection = |n: Node| {
         n.kind() == "object_creation_expression"
             && kids(n).first().is_some_and(|c| {
@@ -3019,7 +3019,7 @@ fn new_occurrences(cx: &Cx, f: &Rc<PFile>, line: usize, t: &Target) -> (Verdict,
             continue;
         };
         while n.kind() != "object_creation_expression" {
-            match n.parent() {
+            match n.up() {
                 Some(p) if p.start_byte() == s => n = p,
                 _ => break,
             }
@@ -3074,7 +3074,7 @@ fn nodes_on_line(f: &PFile, line: usize) -> Vec<Node<'_>> {
 fn called_later(f: &PFile, n: Node) -> bool {
     let src = &f.src;
     let Some(a) = n
-        .parent()
+        .up()
         .filter(|p| p.kind() == "assignment_expression")
         .filter(|p| p.child_by_field_name("right") == Some(n))
     else {
@@ -3118,7 +3118,7 @@ fn invoke_occurrences(cx: &Cx, f: &Rc<PFile>, line: usize, t: &Target) -> (Verdi
                 _ => continue,
             },
             "object_creation_expression"
-                if n.parent().is_some_and(|p| p.kind() == "argument") || called_later(f, n) =>
+                if n.up().is_some_and(|p| p.kind() == "argument") || called_later(f, n) =>
             {
                 match kids(n).into_iter().next() {
                     Some(c) if matches!(c.kind(), "name" | "qualified_name") => {
@@ -3149,7 +3149,7 @@ fn foreach_occurrences(cx: &Cx, f: &Rc<PFile>, line: usize, t: &Target) -> (Verd
             continue;
         };
         while n.kind() != "foreach_statement" {
-            match n.parent() {
+            match n.up() {
                 Some(p) if p.start_byte() == s => n = p,
                 _ => break,
             }
@@ -3322,10 +3322,10 @@ impl Cx {
                     continue;
                 }
                 let mut u = n;
-                if let Some(q) = u.parent().filter(|q| q.kind() == "qualified_name") {
+                if let Some(q) = u.up().filter(|q| q.kind() == "qualified_name") {
                     u = q;
                 }
-                let Some(par) = u.parent() else { continue };
+                let Some(par) = u.up() else { continue };
                 let hit = if is_type {
                     match par.kind() {
                         "object_creation_expression" => true,
@@ -3545,7 +3545,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
     };
     let row = |x: Node| x.start_position().row + 1;
     let mut prev = n;
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         let full = cond.is_some() && outer.len() >= OUTER_GUARDS;
         match c.kind() {
@@ -3600,8 +3600,8 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 let value = c.child_by_field_name("value");
                 if value != Some(prev) {
                     let sw = c
-                        .parent()
-                        .and_then(|b| b.parent())
+                        .up()
+                        .and_then(|b| b.up())
                         .and_then(|s| s.child_by_field_name("condition"))
                         .map(|v| flat(unparen(v), src))
                         .unwrap_or_default();
@@ -3612,8 +3612,8 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
             "match_conditional_expression" | "match_default_expression" if cond.is_none() => {
                 if c.child_by_field_name("return_expression") == Some(prev) {
                     let m = c
-                        .parent()
-                        .and_then(|b| b.parent())
+                        .up()
+                        .and_then(|b| b.up())
                         .and_then(|s| s.child_by_field_name("condition"))
                         .map(|v| flat(unparen(v), src))
                         .unwrap_or_default();
@@ -3642,20 +3642,20 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 }
             }
             "compound_statement" | "case_statement" | "default_statement" | "program" => {
-                let mut s = prev.prev_named_sibling();
+                let mut s = prev.prev_named_sib();
                 while let Some(x) = s
                     && exits_.len() < EXIT_GUARDS
                 {
                     if let Some(g) = exit_guard(x, src) {
                         exits_.push(g);
                     }
-                    s = x.prev_named_sibling();
+                    s = x.prev_named_sib();
                 }
             }
             _ => {}
         }
         prev = c;
-        cur = c.parent();
+        cur = c.up();
     }
     ((cond, exits_), outer)
 }

@@ -25,8 +25,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use anyhow::{Result, bail};
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::Spec;
 use super::model::*;
@@ -78,7 +79,7 @@ type MemberNames = HashMap<String, Vec<usize>>;
 struct JFile {
     path: String,
     src: String,
-    tree: Tree,
+    tree: Indexed,
     /// The `package` clause ("" for none).
     pkg: String,
     /// Simple name → full name, from `import a.b.C;`.
@@ -92,7 +93,7 @@ struct JFile {
     member_names: RefCell<HashMap<usize, Rc<MemberNames>>>,
 }
 
-fn header(path: &str, src: String, tree: Tree) -> JFile {
+fn header(path: &str, src: String, tree: Indexed) -> JFile {
     let mut pkg = String::new();
     let mut imports = HashMap::new();
     let mut stars = Vec::new();
@@ -191,7 +192,7 @@ fn load(root: &Path, path: &str) -> Option<Rc<JFile>> {
             np.set_language(&tree_sitter_java::LANGUAGE.into()).ok()?;
             *p = Some(np);
         }
-        p.as_mut()?.parse(&src, None)
+        p.as_mut()?.parse_indexed(&src)
     })?;
     let f = Rc::new(header(path, src, tree));
     FILES.with(|c| {
@@ -228,7 +229,7 @@ impl std::fmt::Debug for Cls {
 fn is_class(n: Node) -> bool {
     CLASS_KINDS.contains(&n.kind())
         || (n.kind() == "class_body"
-            && n.parent().is_some_and(|p| {
+            && n.up().is_some_and(|p| {
                 matches!(p.kind(), "object_creation_expression" | "enum_constant")
             }))
 }
@@ -274,7 +275,7 @@ impl Cls {
     fn member_at(&self, b: usize) -> Option<Node<'_>> {
         let mut n = self.f.tree.root_node().descendant_for_byte_range(b, b)?;
         loop {
-            let p = n.parent()?;
+            let p = n.up()?;
             if n.start_byte() == b
                 && matches!(
                     p.kind(),
@@ -312,7 +313,7 @@ impl Cls {
             if is_class(n) && n.start_byte() == self.start && n.end_byte() == self.end {
                 return n;
             }
-            match n.parent() {
+            match n.up() {
                 Some(p) => n = p,
                 None => return root,
             }
@@ -384,7 +385,7 @@ fn enclosing_classes(n: Node) -> Vec<Node> {
         if is_class(c) {
             out.push(c);
         }
-        cur = c.parent();
+        cur = c.up();
     }
     out
 }
@@ -760,7 +761,7 @@ impl Cx {
                     };
                 }
             }
-            cur = n.parent();
+            cur = n.up();
         }
         for c in enclosing_classes(at) {
             let cls = Cls::of(f, c);
@@ -827,7 +828,7 @@ impl Cx {
             .map(|t| self.ty_of(f, t, 0))
             .collect();
         if n.kind() == "class_body"
-            && let Some(p) = n.parent().filter(|p| p.kind() == "enum_constant")
+            && let Some(p) = n.up().filter(|p| p.kind() == "enum_constant")
             && let Some(e) = enclosing_classes(p).into_iter().next()
         {
             out.push(Ty::Class(Cls::of(f, e)));
@@ -1289,18 +1290,18 @@ impl Cx {
     /// variable of that name is in scope.
     fn ident_type(&self, f: &Rc<JFile>, id: Node, name: &str, depth: usize) -> Option<Ty> {
         let mut child = id;
-        let mut cur = id.parent();
+        let mut cur = id.up();
         while let Some(a) = cur {
             match a.kind() {
                 "block" | "constructor_body" | "switch_block_statement_group" | "switch_rule" => {
-                    let mut s = child.prev_named_sibling();
+                    let mut s = child.prev_named_sib();
                     while let Some(x) = s {
                         if x.kind() == "local_variable_declaration"
                             && let Some(t) = self.decl_type(f, x, name, depth)
                         {
                             return Some(t);
                         }
-                        s = x.prev_named_sibling();
+                        s = x.prev_named_sib();
                     }
                 }
                 "enhanced_for_statement" if a.child_by_field_name("body") == Some(child) => {
@@ -1423,7 +1424,7 @@ impl Cx {
                 _ => {}
             }
             child = a;
-            cur = a.parent();
+            cur = a.up();
         }
         None
     }
@@ -1491,9 +1492,9 @@ impl Cx {
             return Some(t);
         }
         let call = l
-            .parent()
+            .up()
             .filter(|a| a.kind() == "argument_list")
-            .and_then(|a| a.parent())
+            .and_then(|a| a.up())
             .filter(|c| c.kind() == "method_invocation");
         let Some(call) = call else {
             return Some(Ty::Unknown);
@@ -1545,16 +1546,16 @@ impl Cx {
     fn lambda_target(&self, f: &Rc<JFile>, l: Node, idx: usize, depth: usize) -> Option<Ty> {
         let mut cur = l;
         loop {
-            let p = cur.parent()?;
+            let p = cur.up()?;
             match p.kind() {
                 "variable_declarator" if p.child_by_field_name("value") == Some(cur) => {
-                    let decl = p.parent()?;
+                    let decl = p.up()?;
                     let t = decl.child_by_field_name("type")?;
                     let args = functional_args(&self.ty_of(f, t, depth + 1))?;
                     return args.get(idx).or_else(|| args.last()).cloned();
                 }
                 "argument_list" => {
-                    let call = p.parent().filter(|c| c.kind() == "method_invocation")?;
+                    let call = p.up().filter(|c| c.kind() == "method_invocation")?;
                     // Only through calls outside the project: a project method's own
                     // parameter type says more (`lambda_from_param`).
                     let o = call.child_by_field_name("object")?;
@@ -1866,7 +1867,7 @@ fn super_nodes<'t>(n: Node<'t>) -> Vec<Node<'t>> {
         }
         "class_body" => {
             if let Some(t) = n
-                .parent()
+                .up()
                 .filter(|p| p.kind() == "object_creation_expression")
                 .and_then(|p| p.child_by_field_name("type"))
             {
@@ -1964,8 +1965,7 @@ fn find_target(f: &Rc<JFile>, name: &str, at_line: usize) -> Option<Target> {
             continue;
         }
         let Some(cls_node) = (if kind == "method_declaration" || kind == "constructor_declaration" {
-            n.parent()
-                .and_then(|b| enclosing_classes(b).into_iter().next())
+            n.up().and_then(|b| enclosing_classes(b).into_iter().next())
         } else {
             Some(n)
         }) else {
@@ -2031,7 +2031,7 @@ fn occurrence(
     name: &str,
 ) -> (Verdict, bool, Option<(String, usize)>) {
     let other = (Verdict::Other, false, None);
-    let Some(p) = id.parent() else { return other };
+    let Some(p) = id.up() else { return other };
     if t.method.is_none() {
         return ctor_occurrence(cx, f, id, t).unwrap_or(other);
     }
@@ -2120,7 +2120,7 @@ fn ctor_occurrence(
     id: Node,
     t: &Target,
 ) -> Option<(Verdict, bool, Option<NamedLine>)> {
-    let mut cur = id.parent();
+    let mut cur = id.up();
     let mut child = id;
     while let Some(a) = cur {
         match a.kind() {
@@ -2144,7 +2144,7 @@ fn ctor_occurrence(
                 .then_some((Verdict::This, false, None));
             }
             "superclass" => {
-                let d = a.parent()?;
+                let d = a.up()?;
                 if cx.ty_of(f, child, 0) != Ty::Class(t.cls.clone()) {
                     return None;
                 }
@@ -2163,7 +2163,7 @@ fn ctor_occurrence(
             return None;
         }
         child = a;
-        cur = a.parent();
+        cur = a.up();
     }
     None
 }
@@ -2330,7 +2330,7 @@ impl Spec for JavaSpec {
         if !ann.iter().any(|a| EACH_HOOKS.contains(&a.as_str())) {
             return None;
         }
-        let cls = enclosing_classes(m.parent()?).into_iter().next()?;
+        let cls = enclosing_classes(m.up()?).into_iter().next()?;
         let mut out = Vec::new();
         for x in members(cls) {
             if x.kind() != "method_declaration" {
@@ -2482,12 +2482,12 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
         }
     };
     // A method reference runs only when the value is called.
-    if let Some(r) = n.parent().filter(|p| p.kind() == "method_reference") {
-        let mut up = r.parent();
+    if let Some(r) = n.up().filter(|p| p.kind() == "method_reference") {
+        let mut up = r.up();
         while let Some(u) = up {
             match u.kind() {
                 "argument_list" => {
-                    let call = u.parent().unwrap_or(u);
+                    let call = u.up().unwrap_or(u);
                     cond = Some((
                         u.start_position().row + 1,
                         format!("passed as a value: {}", flat(call, src)),
@@ -2502,12 +2502,12 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                     break;
                 }
                 "block" | "method_declaration" | "constructor_declaration" => break,
-                _ => up = u.parent(),
+                _ => up = u.up(),
             }
         }
     }
     let mut prev = n;
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         let full = cond.is_some() && outer.len() >= OUTER_GUARDS;
         match c.kind() {
@@ -2589,12 +2589,12 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                     .collect();
                 if labels.contains(&prev) {
                     prev = c;
-                    cur = c.parent();
+                    cur = c.up();
                     continue;
                 }
                 let value = c
-                    .parent()
-                    .and_then(|b| b.parent())
+                    .up()
+                    .and_then(|b| b.up())
                     .and_then(|s| s.child_by_field_name("condition"))
                     .map(|v| flat(unparen(v), src))
                     .unwrap_or_default();
@@ -2621,20 +2621,20 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 }
             }
             "block" | "constructor_body" => {
-                let mut s = prev.prev_named_sibling();
+                let mut s = prev.prev_named_sib();
                 while let Some(x) = s
                     && exits.len() < EXIT_GUARDS
                 {
                     if let Some(g) = exit_guard(x, src) {
                         exits.push(g);
                     }
-                    s = x.prev_named_sibling();
+                    s = x.prev_named_sib();
                 }
             }
             _ => {}
         }
         prev = c;
-        cur = c.parent();
+        cur = c.up();
     }
     ((cond, exits), outer)
 }

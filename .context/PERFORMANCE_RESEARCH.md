@@ -416,3 +416,94 @@ shape's first call still parses (14.40 vs 14.22 ms). Budgets pass
 (`REFLEX_LATENCY_BUDGET=1`). What is left of `mcp/find_references` over
 `mcp/symbol_lookup` is the reference search and the JSON; the definition lookup itself
 is the `symbol_lookup` shape (~4 ms).
+
+## Climbs that do not walk from the root (2026-12-13, 2.7.0 + branch `perf/at-deep-input`)
+
+**Cause.** tree-sitter 0.26's `Node::parent` (`ts_node_parent`) walks down from the root
+to the node on every call, and `prev_sibling` / `next_sibling` / `prev_named_sibling`
+start with that walk. A climb of `d` levels costs `d²`, and the binders (`--at`) and the
+tests walk climb and step between siblings everywhere (544 calls in `src/`). PR #103 put
+the caller lookup on one walk down (`bind::up::up`); `--at` was left.
+
+**Mechanism** (`src/bind/up.rs`):
+- `Parser::parse_indexed` (trait `ParseIndexed`) parses and registers the tree by its
+  address (`TREES`, a `RwLock<HashMap>`; each thread keeps the last tree it stepped in,
+  so a climb takes no lock). The tree is an `Indexed` (derefs to `Tree`); its `Drop`
+  unregisters it before the tree is freed, and an entry is trusted only while
+  `alive` (no two live trees share an address).
+- `Climb` (`up`, `prev_sib`, `next_sib`, `prev_named_sib`) on a `Node`: the first steps
+  of a tree walk down from the root as tree-sitter does (`parent_walk`, the same loop
+  as `ts_node_parent`; siblings from the parent's children) and add what they cost
+  (levels + half the children at each) to the tree's `work`. Past 4 × the tree's node
+  count the index is built: one cursor walk, preorder `nodes` (32 B), `starts` (4 B),
+  `[parent, prev, next]` (12 B) = 48 B a node. A node is found by a binary search on
+  its start byte (preorder is document order), then its subtree id (an inline leaf's
+  "pointer" is its data, so two equal tokens share it).
+- tree-sitter quirks the index reproduces: `next_sibling` skips a zero-width node right
+  after the node (Go's empty raw string content); in a tree with an error node its
+  `next_sibling` misses tokens right after some nodes, so `next_sib` there is
+  tree-sitter's call. Checked node by node (4 steps, index and walk) on 3.5 M nodes of
+  the efficacy corpora (13 grammars, 2,120 files) and on `tests/corpus`
+  (`bind::up::tests::steps_match`).
+- **Enforced**: `clippy.toml` refuses `Node::parent`, the four sibling calls and
+  `Parser::parse` crate-wide; the only `#[expect]` are in `bind/up.rs`. Every tree in
+  `src/` (binders and symbol extraction) is parsed through `parse_indexed`.
+
+**Deep input**, `rfx refs target --at F:L --json` (and `--tests`), one file per
+directory, release, median of 3 (s); old at load 21 → 6, new at load 2 (other agents
+building). Answers byte-identical at every depth.
+
+| file | 1,000 at | 1,000 tests | 4,000 at | 4,000 tests | 20,000 at / tests (after) |
+|---|---:|---:|---:|---:|---:|
+| `a.rs` | 3.92 → 0.023 | 5.00 → 0.017 | 65.69 → 0.035 | 79.34 → 0.045 | 0.17 / 0.23 |
+| `blocks.rs` | 2.91 → 0.015 | 3.19 → 0.014 | 23.94 → 0.027 | 30.50 → 0.031 | 0.10 / 0.13 |
+| `a.go` | 0.23 → 0.016 | 0.20 → 0.010 | 0.70 → 0.021 | 1.34 → 0.019 | 0.08 / 0.08 |
+| `a.ts` | 0.11 → 0.015 | 0.22 → 0.011 | 0.89 → 0.025 | 1.76 → 0.024 | 0.11 / 0.09 |
+| `a.js` | 0.33 → 0.020 | 0.51 → 0.016 | 2.55 → 0.042 | 2.39 → 0.037 | 0.17 / 0.20 |
+| `a.py` | 0.47 → 0.013 | 0.64 → 0.012 | 1.89 → 0.025 | 4.25 → 0.026 | 0.13 / 0.10 |
+| `A.java` | 0.12 → 0.013 | 0.19 → 0.010 | 0.93 → 0.022 | 2.04 → 0.017 | 0.09 / 0.06 |
+| `a.kt` | 0.64 → 0.015 | 0.75 → 0.012 | 3.15 → 0.025 | 3.65 → 0.025 | 0.10 / 0.09 |
+| `A.cs` | 1.30 → 0.015 | 1.11 → 0.013 | 4.37 → 0.024 | 8.39 → 0.022 | 0.10 / 0.08 |
+| `a.php` | 0.10 → 0.014 | 0.17 → 0.010 | 0.02 → 0.021 | 1.07 → 0.021 | 0.08 / 0.08 |
+| `a.rb` | 0.70 → 0.021 | 0.32 → 0.014 | 3.58 → 0.032 | 2.92 → 0.034 | 0.16 / 0.14 |
+| `a.c` | 0.13 → 0.013 | 0.15 → 0.009 | 2.22 → 0.020 | 1.33 → 0.015 | 0.08 / 0.06 |
+| `a.cpp` | 0.89 → 0.018 | 2.06 → 0.013 | 12.20 → 0.030 | 16.33 → 0.028 | 0.12 / 0.12 |
+| `a.zig` | 0.28 → 0.015 | 0.24 → 0.010 | 0.89 → 0.022 | 1.71 → 0.016 | 0.10 / 0.06 |
+
+
+**Normal depth** (`benches/efficacy/corpus`, scratch copies): 20 definitions per language
+(8 of the most-named, 12 by hash) in 11 languages, `--at` and `--at --tests`, 440
+answers per binary, min of 2 runs, old then new, load 1.4–2.0. **440/440 answers
+byte-identical** (one shape, ripgrep `is_empty --tests`, answers one of two
+`possible` lists from run to run with the old binary as well: `.context/TODO.md`).
+Sum of the 20 walks per language (s), old → new: Java 94.0 → 66.2 (−30 %), C# 10.4 →
+7.8 (−25 %), Kotlin 16.6 → 13.7 (−18 %), C++ 7.4 → 6.1 (−17 %), Python 12.7 → 12.2,
+Ruby 4.2 → 4.0, TypeScript 3.7 → 3.6, C 3.7 → 3.7, Go 9.4 → 9.4, Zig 4.6 → 4.6, Rust
+144.5 → 145.2 (+0.5 %, within noise); `--at` alone level (Kotlin 5.4 → 4.5). All 440:
+340.0 → 304.4 s. Peak RSS of the biggest walks: jsoup `Token.name` 130 → 157 MiB,
+yamldotnet `Mark` 112 → 126, kotlinpoet `toString` 96 → 108, tokio `test` 105 → 117
+(Java, Kotlin and C# keep parsed files per thread, now with their indexes).
+
+**Budget** (`BUDGET_PER_NODE`). A fixed "index after 64 steps" built indexes for trees
+the Rust binder parses and drops (`parse_items` / `open_expr_macros` reparse each file
+up to 12 times): the Rust tests walk was +2–10 % slower (tokio `test` 24.6 → 25.1 s,
+ripgrep `is_empty` 11.3 → 12.2 s). Work budget per node, release, alternating with the
+old binary, 2 runs each, medians (s):
+
+| walk (`--at … --tests`) | old | ¼/node | 1/node | 4/node | never |
+|---|---:|---:|---:|---:|---:|
+| tokio `test` | 24.72 | 25.08 | 24.72 | 24.69 | 24.80 |
+| tokio `task` | 17.54 | 17.78 | 17.52 | 17.51 | 17.66 |
+| ripgrep `is_empty` | 11.21 | 11.90 | 11.26 | 11.25 | 11.35 |
+| ripgrep `line` | 8.77 | 9.35 | 9.13 | 8.78 | 8.81 |
+| jsoup `Token.name` | 12.35 | 8.80 | 8.77 | 8.83 | 12.62 |
+
+**Memory**: 48 B a node, 6–15 B per byte of source (jsoup `Element.java` 6.4, tokio
+`harness.rs` 8.8, ripgrep `defs.rs` 12.1, fzf `terminal.go` 15.1), against ~34 B per byte
+for the tree itself; only trees climbed past the budget have one. In `rfx mcp`, a kept
+tree (`bind::trees`) keeps its index: the 2 MiB text cap (~70 MiB of trees) can hold up
+to ~30 MiB of indexes more.
+
+`latency_budget` (`REFLEX_LATENCY_BUDGET=1`, release, load 2.5) passes: `find_references`
+median 7.69 ms in process, 6.20 ms over `rfx mcp` (9.61 / 8.28 ms on 2026-12-12 at load
+16–18); the search shapes are untouched by this change.

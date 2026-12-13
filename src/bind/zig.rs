@@ -29,8 +29,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use anyhow::{Result, bail};
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::Spec;
 use super::model::*;
@@ -77,7 +78,7 @@ struct Cont {
 struct ZFile {
     path: Rc<str>,
     src: String,
-    tree: Tree,
+    tree: Indexed,
     stamp: (u64, u128),
     starts: Vec<usize>,
     conts: Vec<Cont>,
@@ -373,7 +374,7 @@ fn members(n: Node, src: &str) -> Cont {
     out
 }
 
-fn build_conts(tree: &Tree, src: &str) -> (Vec<Cont>, HashMap<(usize, usize), usize>) {
+fn build_conts(tree: &Indexed, src: &str) -> (Vec<Cont>, HashMap<(usize, usize), usize>) {
     let root = tree.root_node();
     let mut conts = vec![members(root, src)];
     let mut by_range = HashMap::new();
@@ -446,7 +447,7 @@ impl Cx {
         }
         let seen = self.files.borrow().contains_key(path);
         let f = std::fs::read_to_string(&full).ok().and_then(|src| {
-            let tree = self.parser.borrow_mut().parse(&src, None)?;
+            let tree = self.parser.borrow_mut().parse_indexed(&src)?;
             let starts = std::iter::once(0)
                 .chain(src.match_indices('\n').map(|(i, _)| i + 1))
                 .collect();
@@ -520,14 +521,14 @@ impl Cx {
 
     /// The container index of the innermost container around `n` (the file: 0).
     fn enclosing_cont(f: &ZFile, n: Node) -> usize {
-        let mut cur = n.parent();
+        let mut cur = n.up();
         while let Some(c) = cur {
             if is_container(c.kind())
                 && let Some(&i) = f.by_range.get(&range(c))
             {
                 return i;
             }
-            cur = c.parent();
+            cur = c.up();
         }
         0
     }
@@ -1002,7 +1003,7 @@ impl Cx {
                 }
             }
             "switch_case" => {
-                let Some(sw) = n.parent() else {
+                let Some(sw) = n.up() else {
                     return Ent::Unknown;
                 };
                 let subject = named(sw)
@@ -1187,7 +1188,7 @@ impl Cx {
     /// type, a `return`, a field's default, an assignment, a typed initializer.
     fn expected_type(&self, f: &Rc<ZFile>, call: Node, d: u8) -> Ent {
         let mut n = call;
-        while let Some(p) = n.parent() {
+        while let Some(p) = n.up() {
             match p.kind() {
                 "try_expression" | "parenthesized_expression" | "comptime_expression" => n = p,
                 // `&.{ … }`: a pointer to the literal (`type_ent` reads through pointers).
@@ -1208,14 +1209,14 @@ impl Cx {
                         .map_or(Ent::Unknown, |t| self.type_ent(f, t, d + 1));
                 }
                 "return_expression" => {
-                    let mut up = p.parent();
+                    let mut up = p.up();
                     while let Some(u) = up {
                         if u.kind() == "function_declaration" {
                             return u
                                 .child_by_field_name("type")
                                 .map_or(Ent::Unknown, |t| self.type_ent(f, t, d + 1));
                         }
-                        up = u.parent();
+                        up = u.up();
                     }
                     return Ent::Unknown;
                 }
@@ -1226,9 +1227,9 @@ impl Cx {
                     // `.field = .init(…)` in a typed initializer `T{ … }`.
                     if l.kind() == "field_expression" && l.child_by_field_name("object").is_none() {
                         let init = p
-                            .parent()
+                            .up()
                             .filter(|x| x.kind() == "initializer_list")
-                            .and_then(|x| x.parent());
+                            .and_then(|x| x.up());
                         let Some(si) = init else {
                             return Ent::Unknown;
                         };
@@ -1277,7 +1278,7 @@ fn returns(body: Node) -> Vec<Node> {
 /// The function declaration whose name starts at byte `s`.
 fn fn_decl_at(f: &ZFile, s: usize) -> Option<Node<'_>> {
     let id = f.tree.root_node().descendant_for_byte_range(s, s + 1)?;
-    let fd = id.parent()?;
+    let fd = id.up()?;
     (fd.kind() == "function_declaration" && fd.child_by_field_name("name") == Some(id))
         .then_some(fd)
 }
@@ -1299,7 +1300,7 @@ enum Found<'t> {
 fn lookup<'t>(f: &'t ZFile, at: Node<'t>, name: &str) -> Option<Found<'t>> {
     let pos = at.start_byte();
     let src = &f.src;
-    let mut cur = at.parent();
+    let mut cur = at.up();
     while let Some(n) = cur {
         match n.kind() {
             "block" => {
@@ -1357,7 +1358,7 @@ fn lookup<'t>(f: &'t ZFile, at: Node<'t>, name: &str) -> Option<Found<'t>> {
             }
             _ => {}
         }
-        cur = n.parent();
+        cur = n.up();
     }
     None
 }
@@ -1426,7 +1427,7 @@ impl Cx {
         if id.kind() != "identifier" {
             return other;
         }
-        let Some(p) = id.parent() else {
+        let Some(p) = id.up() else {
             return other;
         };
         let is_name = |field: &str| p.child_by_field_name(field) == Some(id);
@@ -1454,14 +1455,14 @@ impl Cx {
         let mut field_call = None;
         let (use_node, verdict) = if p.kind() == "field_expression" && is_name("member") {
             let fe = p;
-            let in_init = fe.parent().is_some_and(|a| {
+            let in_init = fe.up().is_some_and(|a| {
                 a.kind() == "assignment_expression" && a.child_by_field_name("left") == Some(fe)
             });
             let v = match fe.child_by_field_name("object") {
                 // `.name = v` in an initializer: a field.
                 None if in_init => Verdict::Other,
                 None => {
-                    let call = fe.parent().filter(|c| {
+                    let call = fe.up().filter(|c| {
                         c.kind() == "call_expression"
                             && c.child_by_field_name("function") == Some(fe)
                     });
@@ -1479,7 +1480,7 @@ impl Cx {
                 }
                 Some(o) => {
                     let base = self.expr_ent(f, o, 0);
-                    let called = fe.parent().is_some_and(|c| {
+                    let called = fe.up().is_some_and(|c| {
                         c.kind() == "call_expression"
                             && c.child_by_field_name("function") == Some(fe)
                     });
@@ -1513,10 +1514,10 @@ impl Cx {
             };
             (id, v)
         };
-        let called = use_node.parent().is_some_and(|c| {
+        let called = use_node.up().is_some_and(|c| {
             c.kind() == "call_expression" && c.child_by_field_name("function") == Some(use_node)
         });
-        let store = (!called).then(|| use_node.parent()).flatten().filter(|a| {
+        let store = (!called).then(|| use_node.up()).flatten().filter(|a| {
             a.kind() == "assignment_expression"
                 && a.child_by_field_name("right") == Some(use_node)
                 && a.child_by_field_name("left")
@@ -1525,9 +1526,9 @@ impl Cx {
         // Where it is stored: an initializer's type, or the assigned object's.
         let into = store.map(|a| {
             match a
-                .parent()
+                .up()
                 .filter(|x| x.kind() == "initializer_list")
-                .and_then(|x| x.parent())
+                .and_then(|x| x.up())
             {
                 Some(init) => self.init_type(f, init, 0),
                 None => a
@@ -1711,7 +1712,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
     };
     let row = |x: Node| x.start_position().row + 1;
     let mut prev = n;
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         let full = cond.is_some() && outer.len() >= OUTER_GUARDS;
         match c.kind() {
@@ -1776,7 +1777,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 // The use is in the value, not in a pattern.
                 if parts.last() == Some(&prev) {
                     let on = c
-                        .parent()
+                        .up()
                         .and_then(|sw| {
                             named(sw)
                                 .into_iter()
@@ -1823,18 +1824,18 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
             _ => {}
         }
         if c.kind() == "block" {
-            let mut s = prev.prev_named_sibling();
+            let mut s = prev.prev_named_sib();
             while let Some(x) = s
                 && exits_.len() < EXIT_GUARDS
             {
                 if let Some(g) = exit_guard(x, src) {
                     exits_.push(g);
                 }
-                s = x.prev_named_sibling();
+                s = x.prev_named_sib();
             }
         }
         prev = c;
-        cur = c.parent();
+        cur = c.up();
     }
     ((cond, exits_), outer)
 }
@@ -1879,11 +1880,11 @@ impl Cx {
 /// byte `b` of `f`: its name and the line of its name.
 fn top_var(f: &ZFile, b: usize) -> Option<(String, usize)> {
     let mut cur = f.tree.root_node().descendant_for_byte_range(b, b)?;
-    while let Some(p) = cur.parent() {
+    while let Some(p) = cur.up() {
         match p.kind() {
             "function_declaration" | "test_declaration" => return None,
             "variable_declaration"
-                if p.parent()
+                if p.up()
                     .is_some_and(|c| c.kind() == "source_file" || is_container(c.kind())) =>
             {
                 let (nm, ..) = var_parts(p)?;
@@ -1914,7 +1915,7 @@ fn find_target<'t>(f: &'t ZFile, name: &str, line: usize) -> Option<Node<'t>> {
                 .tree
                 .root_node()
                 .descendant_for_byte_range(b, b + name.len())?;
-            let fd = id.parent()?;
+            let fd = id.up()?;
             match fd.kind() {
                 "function_declaration" => {
                     (fd.child_by_field_name("name") == Some(id)).then_some(fd)
@@ -1923,7 +1924,7 @@ fn find_target<'t>(f: &'t ZFile, name: &str, line: usize) -> Option<Node<'t>> {
                 // through the value that holds a function.
                 "variable_declaration" => (var_parts(fd).is_some_and(|(nm, ..)| nm == id)
                     && fd
-                        .parent()
+                        .up()
                         .is_some_and(|c| c.kind() == "source_file" || is_container(c.kind())))
                 .then_some(fd),
                 _ => None,
@@ -1942,7 +1943,7 @@ fn cont_name(f: &ZFile, c: Option<Node>) -> Option<String> {
         });
     };
     let mut n = c;
-    while let Some(p) = n.parent() {
+    while let Some(p) = n.up() {
         match p.kind() {
             "variable_declaration" => {
                 return var_parts(p).map(|(nm, ..)| text(nm, &f.src).to_string());

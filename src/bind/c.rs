@@ -25,8 +25,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use anyhow::{Result, bail};
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::Spec;
 use super::model::*;
@@ -39,7 +40,7 @@ pub(crate) static C: CSpec = CSpec;
 /// One parsed C file.
 struct CFile {
     src: String,
-    tree: Tree,
+    tree: Indexed,
     stamp: (u64, u128),
     /// The byte where each line starts.
     starts: Vec<usize>,
@@ -108,7 +109,7 @@ impl Cx {
             return Some(f.clone());
         }
         let f = std::fs::read_to_string(&full).ok().and_then(|src| {
-            let tree = self.parser.borrow_mut().parse(&src, None)?;
+            let tree = self.parser.borrow_mut().parse_indexed(&src)?;
             let starts = std::iter::once(0)
                 .chain(src.match_indices('\n').map(|(i, _)| i + 1))
                 .collect();
@@ -155,8 +156,7 @@ fn declares_function(d: Node) -> bool {
     let Some(id) = declarator_name(d) else {
         return false;
     };
-    id.parent()
-        .is_some_and(|p| p.kind() == "function_declarator")
+    id.up().is_some_and(|p| p.kind() == "function_declarator")
 }
 
 fn has_static(n: Node, src: &str) -> bool {
@@ -169,12 +169,10 @@ fn has_static(n: Node, src: &str) -> bool {
 /// declarator `id` is the name of, with whether a function declarator holds `id`
 /// directly. None: `id` is a use.
 fn declared_by(id: Node) -> Option<(Node, bool)> {
-    let func = id
-        .parent()
-        .is_some_and(|p| p.kind() == "function_declarator");
+    let func = id.up().is_some_and(|p| p.kind() == "function_declarator");
     let mut n = id;
     loop {
-        let p = n.parent()?;
+        let p = n.up()?;
         match p.kind() {
             "function_declarator"
             | "pointer_declarator"
@@ -214,7 +212,7 @@ fn declares_var(decl: Node, src: &str, name: &str) -> bool {
 fn shadowed(id: Node, src: &str, name: &str) -> bool {
     let pos = id.start_byte();
     let mut n = id;
-    while let Some(p) = n.parent() {
+    while let Some(p) = n.up() {
         match p.kind() {
             "compound_statement" => {
                 let mut c = p.walk();
@@ -236,7 +234,7 @@ fn shadowed(id: Node, src: &str, name: &str) -> bool {
                 if let Some(fd) = p
                     .child_by_field_name("declarator")
                     .and_then(declarator_name)
-                    .and_then(|x| x.parent())
+                    .and_then(|x| x.up())
                     && let Some(ps) = fd.child_by_field_name("parameters")
                 {
                     let mut c = ps.walk();
@@ -270,7 +268,7 @@ fn named(f: &CFile, name: &str) -> Named {
 }
 
 /// [`named`] for every function name a file defines or declares `static`.
-fn all_named(tree: &Tree, src: &str) -> HashMap<String, Named> {
+fn all_named(tree: &Indexed, src: &str) -> HashMap<String, Named> {
     let mut out: HashMap<String, Named> = HashMap::new();
     let mut stack = vec![tree.root_node()];
     while let Some(n) = stack.pop() {
@@ -356,7 +354,7 @@ fn occurrence(f: &CFile, at: usize, name: &str) -> Occ {
         "preproc_arg" => {
             // A function-like macro whose parameter is `name` uses its argument.
             let params = n
-                .parent()
+                .up()
                 .filter(|p| p.kind() == "preproc_function_def")
                 .and_then(|p| p.child_by_field_name("parameters"));
             if let Some(ps) = params {
@@ -369,7 +367,7 @@ fn occurrence(f: &CFile, at: usize, name: &str) -> Occ {
         }
         _ => return Occ::Other,
     }
-    if let Some(p) = n.parent()
+    if let Some(p) = n.up()
         && (matches!(
             p.kind(),
             "preproc_defined" | "preproc_def" | "preproc_function_def"
@@ -396,7 +394,7 @@ fn occurrence(f: &CFile, at: usize, name: &str) -> Occ {
 /// nothing calls it.
 fn stored_value(id: Node) -> bool {
     let mut n = id;
-    while let Some(p) = n.parent() {
+    while let Some(p) = n.up() {
         match p.kind() {
             "parenthesized_expression" | "cast_expression" => n = p,
             "pointer_expression" => n = p, // `&f`
@@ -502,11 +500,11 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
     };
     let row = |x: Node| x.start_position().row + 1;
     // Not a call: the function is a value (a callback), and runs where it is called.
-    let called = n.parent().is_some_and(|p| {
+    let called = n.up().is_some_and(|p| {
         p.kind() == "call_expression" && p.child_by_field_name("function") == Some(n)
     });
     if !called {
-        let mut up = n.parent();
+        let mut up = n.up();
         while let Some(u) = up {
             match u.kind() {
                 "assignment_expression"
@@ -518,7 +516,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                     break;
                 }
                 "argument_list" => {
-                    let call = u.parent().unwrap_or(u);
+                    let call = u.up().unwrap_or(u);
                     cond = Some((row(u), format!("passed as a value: {}", flat(call, src))));
                     break;
                 }
@@ -526,12 +524,12 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 | "function_definition"
                 | "expression_statement"
                 | "declaration" => break,
-                _ => up = u.parent(),
+                _ => up = u.up(),
             }
         }
     }
     let mut prev = n;
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         let full = cond.is_some() && outer.len() >= OUTER_GUARDS;
         match c.kind() {
@@ -589,8 +587,8 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 // The use is in the label (`case F():`), not under it.
                 if value != Some(prev) {
                     let on = c
-                        .parent()
-                        .and_then(|b| b.parent())
+                        .up()
+                        .and_then(|b| b.up())
                         .filter(|s| s.kind() == "switch_statement")
                         .and_then(|s| s.child_by_field_name("condition"))
                         .map(|v| format!("switch {}", flat(bare_cond(v), src)))
@@ -615,18 +613,18 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
             _ => {}
         }
         if matches!(c.kind(), "compound_statement" | "case_statement") {
-            let mut s = prev.prev_named_sibling();
+            let mut s = prev.prev_named_sib();
             while let Some(x) = s
                 && exits.len() < EXIT_GUARDS
             {
                 if let Some(g) = exit_guard(x, src) {
                     exits.push(g);
                 }
-                s = x.prev_named_sibling();
+                s = x.prev_named_sib();
             }
         }
         prev = c;
-        cur = c.parent();
+        cur = c.up();
     }
     ((cond, exits), outer)
 }

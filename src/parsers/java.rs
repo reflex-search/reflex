@@ -11,6 +11,7 @@
 //! - Annotations
 //! - Local variables (inside method bodies)
 
+use crate::bind::up::{Climb, ParseIndexed};
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result};
 use streaming_iterator::StreamingIterator;
@@ -26,7 +27,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set Java language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse_indexed(source)
         .context("Failed to parse Java source")?;
 
     let root_node = tree.root_node();
@@ -159,7 +160,7 @@ fn extract_class_methods(
                     );
                     // Find the parent method_declaration node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "method_declaration" {
                             method_node = Some(parent);
                             break;
@@ -242,7 +243,7 @@ fn extract_fields(
                     );
                     // Find the parent field_declaration node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "field_declaration" {
                             field_node = Some(parent);
                             break;
@@ -313,7 +314,7 @@ fn extract_constructors(
                     );
                     // Find the parent constructor_declaration node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "constructor_declaration" {
                             constructor_node = Some(parent);
                             break;
@@ -384,7 +385,7 @@ fn extract_interface_methods(
                     );
                     // Find the parent method_declaration node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "method_declaration" {
                             method_node = Some(parent);
                             break;
@@ -1226,7 +1227,7 @@ impl DependencyExtractor for JavaDependencyExtractor {
             .context("Failed to set Java language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse Java source")?;
 
         let root_node = tree.root_node();
@@ -1271,7 +1272,7 @@ fn extract_java_imports(source: &str, root: &tree_sitter::Node) -> Result<Vec<Im
                     .unwrap_or("")
                     .to_string();
                 // `import a.b.*;` keeps its `.*`: the whole package, not a class `b`
-                let wildcard = capture.node.parent().is_some_and(|decl| {
+                let wildcard = capture.node.up().is_some_and(|decl| {
                     let mut walk = decl.walk();
                     decl.children(&mut walk).any(|c| c.kind() == "asterisk")
                 });

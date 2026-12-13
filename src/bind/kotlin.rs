@@ -31,8 +31,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use anyhow::{Result, bail};
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::Spec;
 use super::model::*;
@@ -225,9 +226,9 @@ fn is_prefix(n: Node) -> bool {
 
 /// The parent of `n` that is not a prefix operator on it.
 fn parent_past_prefix(n: Node) -> Option<Node> {
-    let mut p = n.parent()?;
+    let mut p = n.up()?;
     while is_prefix(p) {
-        p = p.parent()?;
+        p = p.up()?;
     }
     Some(p)
 }
@@ -299,7 +300,7 @@ struct Import {
 struct KFile {
     path: String,
     src: String,
-    tree: Tree,
+    tree: Indexed,
     /// The `package` header ("" for none).
     pkg: String,
     imports: Vec<Import>,
@@ -320,7 +321,7 @@ impl KFile {
     }
 }
 
-fn header(path: &str, src: String, tree: Tree) -> KFile {
+fn header(path: &str, src: String, tree: Indexed) -> KFile {
     let mut pkg = String::new();
     let mut imports = Vec::new();
     for n in kids(tree.root_node()) {
@@ -413,7 +414,7 @@ fn load(root: &Path, path: &str) -> Option<Rc<KFile>> {
             *p = Some(np);
         }
         p.as_mut()?
-            .parse(crate::parsers::kotlin::grammar_text(&src).as_ref(), None)
+            .parse_indexed(crate::parsers::kotlin::grammar_text(&src).as_ref())
     })?;
     let f = Rc::new(header(path, src, tree));
     FILES.with(|c| {
@@ -460,7 +461,7 @@ fn enclosing_classes(n: Node) -> Vec<Node> {
         if is_class(c) {
             out.push(c);
         }
-        cur = c.parent();
+        cur = c.up();
     }
     out
 }
@@ -487,7 +488,7 @@ impl Cls {
             if is_class(n) && n.start_byte() == self.start && n.end_byte() == self.end {
                 return n;
             }
-            match n.parent() {
+            match n.up() {
                 Some(p) => n = p,
                 None => return root,
             }
@@ -654,7 +655,7 @@ impl FnRef {
             if n.kind() == "function_declaration" && n.start_byte() == self.start {
                 return Some(n);
             }
-            n = n.parent()?;
+            n = n.up()?;
         }
     }
 
@@ -750,7 +751,7 @@ struct Args<'t> {
 /// The whole call `call` is part of: `f(x) { … }` is a call (the lambda) of a call
 /// (the arguments).
 fn outer_call(call: Node) -> Node {
-    match call.parent() {
+    match call.up() {
         Some(p)
             if p.kind() == "call_expression"
                 && kids(p).first() == Some(&call)
@@ -1299,7 +1300,7 @@ impl Cx {
                     }
                 }
             }
-            cur = n.parent();
+            cur = n.up();
         }
         for c in enclosing_classes(at) {
             let cls = Cls::of(f, c);
@@ -1371,7 +1372,7 @@ impl Cx {
             }
         }
         if n.kind() == "enum_entry"
-            && let Some(e) = n.parent().and_then(|b| b.parent())
+            && let Some(e) = n.up().and_then(|b| b.up())
             && e.kind() == "class_declaration"
         {
             out.push(Ty::Class(Cls::of(f, e), Vec::new()));
@@ -1993,7 +1994,7 @@ impl Cx {
                 .next()
                 .unwrap_or(Ty::Unknown);
         };
-        let mut cur = e.parent();
+        let mut cur = e.up();
         while let Some(n) = cur {
             if is_class(n) && Cls::of(f, n).name() == label {
                 return Cls::of(f, n).this_ty();
@@ -2012,7 +2013,7 @@ impl Cx {
             {
                 return r;
             }
-            cur = n.parent();
+            cur = n.up();
         }
         Ty::Unknown
     }
@@ -2037,7 +2038,7 @@ impl Cx {
     /// extension function's receiver, the classes around and their companions.
     fn receivers(&self, f: &Rc<KFile>, at: Node) -> Vec<Ty> {
         let mut out = Vec::new();
-        let mut cur = at.parent();
+        let mut cur = at.up();
         let mut child = at;
         while let Some(n) = cur {
             match n.kind() {
@@ -2065,7 +2066,7 @@ impl Cx {
                 _ => {}
             }
             child = n;
-            cur = n.parent();
+            cur = n.up();
         }
         out
     }
@@ -2077,7 +2078,7 @@ impl Cx {
         }
         let src = &f.src;
         let mut child = id;
-        let mut cur = id.parent();
+        let mut cur = id.up();
         while let Some(n) = cur {
             match n.kind() {
                 "lambda_literal" => {
@@ -2177,7 +2178,7 @@ impl Cx {
                         && child != c
                     {
                         let subject = n
-                            .parent()
+                            .up()
                             .and_then(|w| kid(w, &["when_subject"]))
                             .and_then(|s| kids(s).last().copied());
                         let t = match subject {
@@ -2211,8 +2212,8 @@ impl Cx {
                     let member = (child.kind() == "class_body")
                         .then(|| {
                             let mut m = id;
-                            while m.parent() != Some(child) {
-                                m = m.parent()?;
+                            while m.up() != Some(child) {
+                                m = m.up()?;
                             }
                             Some(m)
                         })
@@ -2237,7 +2238,7 @@ impl Cx {
                 _ => {}
             }
             child = n;
-            cur = n.parent();
+            cur = n.up();
         }
         // A capitalized project class name is the class (properties are not so named).
         if name.starts_with(|c: char| c.is_uppercase())
@@ -2304,7 +2305,7 @@ impl Cx {
                         if n.kind() == "property_declaration" && n.start_byte() == *start {
                             break Some(n);
                         }
-                        n = n.parent()?;
+                        n = n.up()?;
                     }
                 });
             n.map_or(Ty::Unknown, |n| self.decl_type(file, n, depth))
@@ -2700,7 +2701,7 @@ impl Cx {
     fn unqualified(&self, f: &Rc<KFile>, at: Node, name: &str, sh: &Shape) -> Lookup {
         let call = (at.kind() == "call_expression").then_some(at);
         // Local functions in the blocks around.
-        let mut cur = at.parent();
+        let mut cur = at.up();
         while let Some(n) = cur {
             if matches!(n.kind(), "block" | "statements" | "lambda_literal") {
                 let fs: Vec<FnRef> = kids(n)
@@ -2724,7 +2725,7 @@ impl Cx {
             if is_class(n) {
                 break;
             }
-            cur = n.parent();
+            cur = n.up();
         }
         let mut unsure = false;
         for r in self.receivers(f, at) {
@@ -2953,12 +2954,12 @@ fn smart_cast<'t>(c: Node<'t>, name: &str, src: &str) -> Option<Node<'t>> {
 
 /// The call a lambda is an argument of.
 fn lambda_call(l: Node) -> Option<Node> {
-    let p = l.parent()?;
+    let p = l.up()?;
     match p.kind() {
-        "annotated_lambda" => p.parent().filter(|c| c.kind() == "call_expression"),
+        "annotated_lambda" => p.up().filter(|c| c.kind() == "call_expression"),
         "value_argument" => p
-            .parent()
-            .and_then(|a| a.parent())
+            .up()
+            .and_then(|a| a.up())
             .filter(|c| c.kind() == "call_expression"),
         _ => None,
     }
@@ -3021,7 +3022,7 @@ fn find_target(f: &Rc<KFile>, name: &str, at_line: usize) -> Option<Target> {
             continue;
         }
         let own = if kind == "function_declaration" {
-            n.parent().and_then(|b| {
+            n.up().and_then(|b| {
                 enclosing_classes(b)
                     .into_iter()
                     .next()
@@ -3047,7 +3048,7 @@ fn find_target(f: &Rc<KFile>, name: &str, at_line: usize) -> Option<Target> {
             _ => cls.as_ref().map(|c| c.name()),
         };
         let mut chain: Vec<String> = Vec::new();
-        for c in enclosing_classes(n.parent().unwrap_or(n)) {
+        for c in enclosing_classes(n.up().unwrap_or(n)) {
             let k = Cls::of(f, c);
             chain.push(k.name());
         }
@@ -3184,7 +3185,7 @@ fn resolve(cx: &Cx, f: &Rc<KFile>, id: Node, name: &str) -> Res {
                 return on_receiver(cx, f, p, &lt, None, name, &Shape::Any);
             }
             let Some(call) = p
-                .parent()
+                .up()
                 .filter(|c| c.kind() == "call_expression" && kids(*c).first() == Some(&p))
             else {
                 return Res::Other;
@@ -3272,7 +3273,7 @@ fn ctor_occurrence(cx: &Cx, f: &Rc<KFile>, id: Node, t: &Target, name: &str) -> 
             if right != id || op == "::" {
                 return None;
             }
-            p.parent()
+            p.up()
                 .filter(|c| c.kind() == "call_expression" && kids(*c).first() == Some(&p))?;
             let lt = cx.expr_type(f, left, 0);
             match lt {
@@ -3283,13 +3284,11 @@ fn ctor_occurrence(cx: &Cx, f: &Rc<KFile>, id: Node, t: &Target, name: &str) -> 
             }
         }
         "user_type" => {
-            let ci = p
-                .parent()
-                .filter(|x| x.kind() == "constructor_invocation")?;
+            let ci = p.up().filter(|x| x.kind() == "constructor_invocation")?;
             if !is_it(cx.ty_of(f, p, 0)) {
                 return None;
             }
-            let d = ci.parent()?.parent()?.parent()?;
+            let d = ci.up()?.up()?.up()?;
             if d.kind() == "annotation" {
                 return None;
             }
@@ -3446,7 +3445,7 @@ impl Spec for KotlinSpec {
         };
         match cx.simple_type(&f, f.tree.root_node(), impl_type) {
             Ty::Class(c, _) | Ty::Static(c)
-                if c.node().parent().is_some_and(|p| p.kind() == "source_file") =>
+                if c.node().up().is_some_and(|p| p.kind() == "source_file") =>
             {
                 vec![impl_type.to_string()]
             }
@@ -3473,7 +3472,7 @@ impl Spec for KotlinSpec {
         };
         let Some(c) = decl_at(&f, line)
             .filter(|n| n.kind() == "function_declaration")
-            .and_then(|n| n.parent())
+            .and_then(|n| n.up())
             .and_then(|p| {
                 enclosing_classes(p)
                     .into_iter()
@@ -3571,7 +3570,7 @@ impl Spec for KotlinSpec {
         if !ann.iter().any(|a| EACH_HOOKS.contains(&a.as_str())) {
             return None;
         }
-        let cls = enclosing_classes(m.parent()?).into_iter().next()?;
+        let cls = enclosing_classes(m.up()?).into_iter().next()?;
         let cls = Cls::of(&f, cls);
         let mut out = Vec::new();
         for x in cls.members() {
@@ -3826,11 +3825,11 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
         p.kind() == "callable_reference"
             || (p.kind() == "navigation_expression" && nav(*p).is_some_and(|x| x.1 == "::"))
     }) {
-        let mut up = r.parent();
+        let mut up = r.up();
         while let Some(u) = up {
             match u.kind() {
                 "value_arguments" => {
-                    let call = u.parent().unwrap_or(u);
+                    let call = u.up().unwrap_or(u);
                     cond = Some((
                         u.start_position().row + 1,
                         format!("passed as a value: {}", flat(call, src)),
@@ -3845,12 +3844,12 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                     break;
                 }
                 "block" | "function_declaration" => break,
-                _ => up = u.parent(),
+                _ => up = u.up(),
             }
         }
     }
     let mut prev = n;
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         let full = cond.is_some() && outer.len() >= OUTER_GUARDS;
         match c.kind() {
@@ -3918,7 +3917,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                     .collect();
                 if !conds.contains(&prev) {
                     let subject = c
-                        .parent()
+                        .up()
                         .and_then(|w| kid(w, &["when_subject"]))
                         .map(|s| flat(s, src))
                         .unwrap_or_default();
@@ -3969,7 +3968,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
             | "control_structure_body"
             | "lambda_literal"
             | "source_file" => {
-                let mut s = prev.prev_named_sibling();
+                let mut s = prev.prev_named_sib();
                 while let Some(x) = s
                     && exits.len() < EXIT_GUARDS
                 {
@@ -3978,13 +3977,13 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                     {
                         exits.push(g);
                     }
-                    s = x.prev_named_sibling();
+                    s = x.prev_named_sib();
                 }
             }
             _ => {}
         }
         prev = c;
-        cur = c.parent();
+        cur = c.up();
     }
     ((cond, exits), outer)
 }

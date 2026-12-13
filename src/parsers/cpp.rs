@@ -14,6 +14,7 @@
 //! - Using declarations
 //! - Type aliases
 
+use crate::bind::up::{Climb, ParseIndexed};
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result};
 use streaming_iterator::StreamingIterator;
@@ -205,7 +206,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set C++ language")?;
 
     let tree = parser
-        .parse(grammar_text(source).as_ref(), None)
+        .parse_indexed(grammar_text(source).as_ref())
         .context("Failed to parse C++ source")?;
 
     let root_node = tree.root_node();
@@ -321,7 +322,7 @@ fn extract_methods(
                     );
                     // Find the parent function_definition node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "function_definition" {
                             method_node = Some(parent);
                             break;
@@ -393,7 +394,7 @@ fn extract_local_variables(
             let mut is_local_var = false;
             let mut current = node;
 
-            while let Some(parent) = current.parent() {
+            while let Some(parent) = current.up() {
                 if parent.kind() == "function_definition" {
                     is_local_var = true;
                     break;
@@ -560,7 +561,7 @@ mod tests {
             .unwrap();
         assert!(
             !parser
-                .parse(g.as_ref(), None)
+                .parse_indexed(g.as_ref())
                 .unwrap()
                 .root_node()
                 .has_error()
@@ -1234,7 +1235,7 @@ impl DependencyExtractor for CppDependencyExtractor {
             .context("Failed to set C++ language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse C++ source")?;
 
         let root_node = tree.root_node();

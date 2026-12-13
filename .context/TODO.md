@@ -346,6 +346,12 @@ Working directory (2026-12-09, `cli::PATH_ARGS`):
   (`--target`) is not caught.
 
 Stable output (2026-12-09, `tests/stable_output.rs`):
+- **The tests walk is not deterministic** (found 2026-12-13): ripgrep corpus,
+  `rfx refs is_empty --at crates/printer/src/hyperlink.rs:79 --tests --json` answers
+  one of two `possible` lists from run to run (194 rows with `file_name`
+  `crates/ignore/src/pathutil.rs:120`, or 195 with `parse_low`
+  `crates/core/flags/parse.rs:96`), 2.7.0 as well (3 of 6 runs each way). Probably a
+  cap (`WALK_FUNCTIONS`) reached in an order that depends on rayon's scheduling.
 - The lint sees `for` loops only: `.iter().map(…).collect()` over a HashMap, and a
   `HashMap` field that serde writes, are caught only by the end-to-end test (two such
   fields today, `IndexStats` sorts both with `serialize_with`).
@@ -370,15 +376,19 @@ Deep input (2026-12-12, `tests/deep_input.rs`, `src/bind/up.rs`):
   search, `--symbols`, `--ast`, `deps`, `analyze`, `context` in under 1 s each (debug).
   The two Windows overflows (ef34cbf, 3933c5c) were clap's parser, pinned by
   `tests/cli_stack.rs`. The caller lookup runs on a 2 MiB thread in `deep_input.rs`.
-- `--at` (`bind::bind` and the tests walk) still climbs with `Node::parent`, and
-  sibling calls cost the same (`ts_node__prev_sibling` starts with `ts_node_parent`):
-  time grows with depth² or worse. `rfx refs target --at FILE:LINE`, one file, debug:
-  depth 1,000 0.2–3.1 s, 4,000 1.7–22.6 s (Rust worst: blocks over 30 s). Plain `refs`
-  and `refs --tests` are linear (0.1–0.3 s at 20,000). 544 `.parent()` calls in `src/`,
-  most in the 12 binders; a fix needs a parent lookup that does not walk from the root
-  (a per-tree parent map, or each climb on a `bind::up` path).
 - Python: a call under 1,000 nested `if`s has no caller (none in 2.6.0 either; 50
   nested `if`s do). Not looked at: probably the grammar's error recovery.
+- `--at` and the tests walk step through `bind::up::Climb` (2026-12-13; numbers in
+  PERFORMANCE_RESEARCH.md): linear at 20,000 in every language. Left: a binder reads
+  every file named on a line with its own grammar, and tree-sitter's error recovery
+  can be quadratic on another language's text: `a.cpp` + a JS file of 20,000 nested
+  `() =>` in one directory, `rfx refs target --at a.cpp:1` > 120 s (2.7.0 too);
+  tree-sitter-cpp parses that file in 0.17 / 0.69 / 2.8 s at 1,000 / 2,000 / 4,000.
+  A binder could skip files outside its language (check what the C/C++ header and
+  Vue/Svelte cases need first).
+- `bind::trees` (kept trees in `rfx mcp`) caps the source text, not the memory: a kept
+  tree climbed past its budget keeps its index too (48 B a node, 6–15 B per text byte),
+  so the 2 MiB cap can hold ~30 MiB of indexes beside ~70 MiB of trees.
 
 Release dry run (2026-12-10, `release.yml`, `scripts/release_assets.py`, RELEASE.md):
 - `publish-packages.yml` is not dry-run; `tests/publish_triggers.rs` (2026-12-11)
