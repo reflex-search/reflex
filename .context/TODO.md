@@ -132,7 +132,6 @@ failed Zola build still exits 0.
   only `{status, action_required}`; `rfx query --count --json` returns `{count,
   timing_ms}`; array answers (`get_dependencies`, `get_dependents`, `search_ast`) and
   `get_transitive_deps` (a path-keyed map) have no place for it.
-- **`src/watcher.rs` ignores `.gitignore` and reports only the first path of a rename.**
 
 ---
 

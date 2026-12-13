@@ -1,5 +1,19 @@
 ## [Unreleased]
 
+### Fixed
+
+- **`rfx watch` ignores what the index ignores.** A change under a gitignored directory
+  (`target/`, `node_modules/`), a file an ignore pattern names, a dot-directory, `.git/`
+  or `.reflex/` started an update; Reflex's own writes to `.reflex/` started the next one,
+  so the watcher never went quiet. A changed path now reaches the indexer only when the
+  index walk reaches it (`.gitignore`, `.ignore`, `[index] exclude`, `[index] hidden`),
+  and a deleted one only when the index holds it. An edit to an ignore file or to
+  `.reflex/config.toml` still starts the full run it needs. A steady stream of ignored
+  events no longer holds a pending update back.
+- **`rfx watch` updates both paths of a rename.** It read only the first path of each
+  event, and dropped a directory's new name: after `mv src/sub src/moved` the files under
+  `src/moved/` were left out of the index until the next `rfx index`.
+
 ## [2.7.0] - 2026-12-12
 
 ### Added
