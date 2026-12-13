@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+### Fixed
+
+- **`rfx refs X --at FILE:LINE` on a C++ definition reads only C and C++ files.** The
+  C++ binder parsed every file whose lines name `X` with the C++ grammar, whatever its
+  language. It took lines of other languages for uses (nghttp2's `FieldStore::header`
+  listed 30 lines of its Go integration tests as possible uses), and tree-sitter-cpp's
+  error recovery is quadratic on some text: next to a JavaScript file of 20,000 nested
+  `() =>`, `--at` on the C++ file took over 150 s; it takes 0.2 s. Lines in other
+  languages are now among the ones that name other items. The Python, Go, Zig and C
+  binders read only their own files already; each binder's file loader now refuses the
+  others too. On 120 definitions in C, C++, Python, Go and Zig (`--at` and `--tests`,
+  240 answers), the other 238 answers are byte-identical.
+
 ## [2.8.0] - 2026-12-13
 
 ### Changed

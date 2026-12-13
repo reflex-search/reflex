@@ -99,7 +99,8 @@ fn shared_cx(root: &Path) -> Result<Rc<Cx>> {
 }
 
 impl Cx {
-    /// The parsed file, read again when its size or mtime changed.
+    /// The parsed file, read again when its size or mtime changed. None for a file of
+    /// another language (a C++ header too: [`is_c`]).
     fn file(&self, path: &str) -> Option<Rc<CFile>> {
         let full = self.root.join(path);
         let st = stamp(&full)?;
@@ -108,7 +109,10 @@ impl Cx {
         {
             return Some(f.clone());
         }
-        let f = std::fs::read_to_string(&full).ok().and_then(|src| {
+        let src = is_c(&self.root, path)
+            .then(|| std::fs::read_to_string(&full).ok())
+            .flatten();
+        let f = src.and_then(|src| {
             let tree = self.parser.borrow_mut().parse_indexed(&src)?;
             let starts = std::iter::once(0)
                 .chain(src.match_indices('\n').map(|(i, _)| i + 1))

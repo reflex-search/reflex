@@ -507,3 +507,36 @@ to ~30 MiB of indexes more.
 `latency_budget` (`REFLEX_LATENCY_BUDGET=1`, release, load 2.5) passes: `find_references`
 median 7.69 ms in process, 6.20 ms over `rfx mcp` (9.61 / 8.28 ms on 2026-12-12 at load
 16–18); the search shapes are untouched by this change.
+
+## Binders read only their own language's files (2026-12-13, 2.8.0 + branch `perf/bind-own-language`)
+
+**Binders and other languages.** `find_references` with `at` hands the binder every
+code line that names the pattern, in every language (`mcp::bind_references`; the
+tests walk's searches are already filtered to the target's language). Each binder
+reads the files of those lines through its loader. Java, Kotlin, C#, PHP, Ruby and
+TypeScript/JavaScript (`.ts .tsx .mts .cts .js .jsx .mjs .cjs`; no binder reads Vue or
+Svelte) refused other files in the loader; Rust, Go, Python, Zig and C at each call
+site. The C++ binder read them all with tree-sitter-cpp (`Cx::file`), whose error
+recovery is quadratic on some text. Now every loader refuses other files; C++ reads C
+and C++ by extension (`Language::from_extension`: `.h` headers, `.c` files; a `.pb.cc`
+too, which `from_path` calls generated).
+
+The deep files of `tests/deep_input.rs` in ONE directory, release, `rfx refs target
+--at a.cpp:1 --json` (s): depth 2,000 1.1–1.3 → 0.02; 4,000 23.7 (1.4 without the
+JavaScript file) → 0.03; 20,000 > 150 (killed) → 0.20. The other 12 files: 0.06–0.31 s
+`--at` and `--tests` at 20,000, before and after (no other binder parsed a foreign
+file). The old C++ answer there bound the `target()` calls of the Go, JS, Kotlin, PHP,
+Python, Ruby, Rust, TS and Zig files as uses (12 lines); now only the C and C++ ones.
+
+Corpora (scratch copies, indexed by the old binary, `--no-update`), definitions
+sampled by a regex per language (8 most-named, the rest by hash, only those the old
+binary answers), `--at` and `--at --tests`, old then new: C++ 40 (leveldb 20, nghttp2
+20), C 20 (nghttp2), Python 20 (click, rich), Go 20 (fzf, gin), Zig 20 (zigimg): **238
+of 240 answers byte-identical**. Both others are nghttp2 C++ `--at` with Go files among
+the lines: `FieldStore::header` listed 30 lines of `integration-tests/*.go` as
+`possible` (now `left_out`), `rand` gave one Go `left_out` row a caller (`in`) read by
+the C++ grammar. Sum of times (s), old → new, load 4–9: C++ `--at` 5.69 → 5.45, `--tests`
+16.73 → 16.70; C 2.26 → 2.26, 4.72 → 4.78.
+
+Seen, not changed: the C++ binder binds a call in a `.c` file that defines its own
+`int target()` to a C++ `target()` of the same arity (same before).

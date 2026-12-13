@@ -436,8 +436,12 @@ fn build_modules(src: &str) -> HashMap<String, String> {
 }
 
 impl Cx {
-    /// The parsed file, read again when its size or mtime changed.
+    /// The parsed file, read again when its size or mtime changed. None for a file of
+    /// another language.
     fn file(&self, path: &str) -> Option<Rc<ZFile>> {
+        if !is_zig(path) {
+            return None;
+        }
         let full = self.root.join(path);
         let st = stamp(&full)?;
         if let Some(Some(f)) = self.files.borrow().get(path)

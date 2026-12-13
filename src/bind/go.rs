@@ -408,7 +408,10 @@ impl Cx {
         if let Some(f) = self.files.borrow().get(path) {
             return f.clone();
         }
-        let f = self.load(path).map(Rc::new);
+        let f = path
+            .ends_with(".go")
+            .then(|| self.load(path).map(Rc::new))
+            .flatten();
         self.files.borrow_mut().insert(path.to_string(), f.clone());
         f
     }
