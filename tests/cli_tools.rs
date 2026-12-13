@@ -234,7 +234,7 @@ fn a_subdirectory_uses_the_enclosing_index() {
         stderr(&out)
     );
     let deps = json_out(&src, &["deps", "util.rs", "--reverse", "--json"]);
-    assert_eq!(deps, json!(["src/lib.rs"]));
+    assert_eq!(deps["dependents"], json!(["src/lib.rs"]), "{deps}");
     assert!(
         !src.join(".reflex").exists(),
         "a second index was built in src/"
@@ -340,6 +340,127 @@ fn deps_refuses_reverse_with_depth() {
         stderr(&out).contains("cannot be combined"),
         "{}",
         stderr(&out)
+    );
+}
+
+/// Internal, external and stdlib imports in Rust and Python, and a Go package import
+/// that reaches two files.
+fn imports_fixture() -> TempDir {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    let files = [
+        (
+            "Cargo.toml",
+            "[package]\nname = \"m\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nserde = \"1\"\n",
+        ),
+        (
+            "src/main.rs",
+            "mod util;\n\
+             use std::collections::HashMap;\n\
+             use serde::Serialize;\n\
+             use crate::util::helper;\n\
+             fn main() { let _m: HashMap<u8, u8> = HashMap::new(); helper(); }\n",
+        ),
+        ("src/util.rs", "pub fn helper() {}\n"),
+        (
+            "app.py",
+            "import os\nimport requests\nfrom pkg import tools\n",
+        ),
+        ("pyproject.toml", "[project]\nname = \"pkg\"\n"),
+        ("pkg/__init__.py", ""),
+        ("pkg/tools.py", "def run():\n    pass\n"),
+        ("go.mod", "module example.com/m\n\ngo 1.21\n"),
+        ("util/a.go", "package util\n\nfunc A() {}\n"),
+        ("util/b.go", "package util\n\nfunc B() {}\n"),
+        (
+            "cmd/main.go",
+            "package main\n\nimport \"fmt\"\nimport \"github.com/pkg/errors\"\nimport \"example.com/m/util\"\n\n\
+             func main() { fmt.Println(errors.New(\"x\")); util.A() }\n",
+        ),
+    ];
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    for (path, text) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+    temp
+}
+
+/// `rfx deps --json` runs the MCP tool: the same entries in every form (they differed
+/// until 2026-12-13: the CLI had `import_type` and the import as written, MCP the
+/// resolved path and `resolved_paths`), and the same warnings for a suffix path.
+#[test]
+fn deps_json_is_the_get_dependencies_answer() {
+    let temp = imports_fixture();
+    let root = temp.path();
+    for (cli, mcp) in [
+        (
+            vec!["deps", "src/main.rs", "--json"],
+            json!({"path": "src/main.rs"}),
+        ),
+        (vec!["deps", "app.py", "--json"], json!({"path": "app.py"})),
+        (
+            vec!["deps", "cmd/main.go", "--json"],
+            json!({"path": "cmd/main.go"}),
+        ),
+        (
+            vec!["deps", "util.rs", "--json"],
+            json!({"path": "util.rs"}),
+        ),
+        (
+            vec!["deps", "src/util.rs", "--reverse", "--json"],
+            json!({"path": "src/util.rs", "reverse": true}),
+        ),
+        (
+            vec!["deps", "src/main.rs", "--depth", "2", "--json"],
+            json!({"path": "src/main.rs", "depth": 2}),
+        ),
+    ] {
+        assert_eq!(
+            json_out(root, &cli),
+            call_tool(root, "get_dependencies", mcp),
+            "{cli:?}"
+        );
+    }
+}
+
+/// Each direct import says what it is (the MCP description promises
+/// internal/external/stdlib), where it goes when it is the project's, and leaves out
+/// what it does not have.
+#[test]
+fn deps_entries_carry_import_type_and_resolved_paths() {
+    let temp = imports_fixture();
+    let root = temp.path();
+    let deps = |path: &str| json_out(root, &["deps", path, "--json"])["dependencies"].clone();
+    assert_eq!(
+        deps("src/main.rs"),
+        json!([
+            {"path": "util", "line": 1, "import_type": "mod_decl", "resolved_paths": ["src/util.rs"]},
+            {"path": "std::collections::HashMap", "line": 2, "import_type": "stdlib"},
+            {"path": "serde::Serialize", "line": 3, "import_type": "external"},
+            {"path": "crate::util::helper", "line": 4, "import_type": "internal", "resolved_paths": ["src/util.rs"]},
+        ])
+    );
+    assert_eq!(
+        deps("app.py"),
+        json!([
+            {"path": "os", "line": 1, "import_type": "stdlib"},
+            {"path": "requests", "line": 2, "import_type": "external"},
+            {"path": "pkg", "line": 3, "import_type": "internal", "symbols": ["tools"],
+             "resolved_paths": ["pkg/__init__.py", "pkg/tools.py"]},
+        ])
+    );
+    assert_eq!(
+        deps("cmd/main.go"),
+        json!([
+            {"path": "fmt", "line": 3, "import_type": "stdlib"},
+            {"path": "github.com/pkg/errors", "line": 4, "import_type": "external"},
+            {"path": "example.com/m/util", "line": 5, "import_type": "internal",
+             "resolved_paths": ["util/a.go", "util/b.go"]},
+        ])
     );
 }
 

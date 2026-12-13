@@ -5,7 +5,9 @@
 //! tree-sitter's `Node::parent` walks down from the root on every call, so a climb of
 //! `d` levels with it cost `d²`: a call nested 20,000 deep took `rfx refs` over 5
 //! minutes (2.6.0, 2026-12-12), and `rfx mcp` answers one call at a time. The climbs
-//! now walk a path found in one walk down (`bind::up`).
+//! now walk a path found in one walk down (`bind::up::up`). `--at` and its tests walk
+//! climb and step between siblings everywhere in the binders: those steps read an index
+//! of the tree (`bind::up::Climb`).
 //!
 //! The same input also holds the stack: the caller lookup runs on a test thread
 //! (2 MiB), far below the 16 MiB command thread of `main.rs`. Code that recursed once
@@ -215,5 +217,45 @@ fn a_deep_use_is_named_by_its_caller_in_linear_time() {
     let found = callers(dir.path(), Duration::from_secs(30));
     for ((p, _, line, want), got) in files().iter().zip(found) {
         assert_eq!(got.as_deref(), Some(*want), "{p}:{line}");
+    }
+}
+
+/// `rfx refs target --at` its definition, and the tests walk from it, on each deep
+/// file. Both climbed with tree-sitter's `Node::parent` and sibling calls: depth 4,000
+/// took up to 66 s per file in a release build (Rust; C++ 12 s; 2.7.0, 2026-12-13), so
+/// 20,000 deep took hours. Each step now reads the tree's index (`bind::up::Climb`).
+///
+/// One file per directory: a binder reads every file named on a line with its own
+/// grammar, and tree-sitter-cpp takes quadratic time to parse the deep JavaScript file
+/// (error recovery; `.context/TODO.md`).
+#[test]
+fn at_and_its_tests_walk_answer_on_deep_input_in_linear_time() {
+    // Linear: well under a second per call in a debug build. Quadratic: hours.
+    let limit = Duration::from_secs(90);
+    for (p, text, line, want) in files() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(p), &text).unwrap();
+        let (ok, _, err) = rfx(dir.path(), &["index", "--quiet"], limit);
+        assert!(ok, "{p}: {err}");
+        // `target` is defined on the first line that names it.
+        let def = 1 + text.lines().position(|l| l.contains("target")).unwrap();
+        let at = format!("{p}:{def}");
+        let args = ["refs", "target", "--at", &at, "--json", "--no-update"];
+        let (ok, out, err) = rfx(dir.path(), &args, limit);
+        assert!(ok, "{at}: {err}");
+        let answer: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        let rows = answer["references"].as_array().unwrap();
+        let row = rows
+            .iter()
+            .find(|r| r["path"] == p && r["line"] == line)
+            .unwrap_or_else(|| panic!("--at {at}: no reference at {p}:{line}: {answer}"));
+        assert_eq!(row["in"], want, "{p}:{line}");
+
+        let (ok, out, err) = rfx(dir.path(), &[&args[..], &["--tests"]].concat(), limit);
+        assert!(ok, "{at} --tests: {err}");
+        let walk: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        if p.ends_with(".rs") {
+            assert_eq!(walk["tests"][p][0][1], "f", "{at} --tests: {walk}");
+        }
     }
 }

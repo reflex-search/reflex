@@ -309,6 +309,12 @@ Other tools use their own shapes. `list_locations` returns
 `dependencies: {path: [import, ...]}` for the matching files that have imports). `find_references` returns
 `{definition, references, total_references, returned_count, filtered_out, pagination, status, can_trust_results}`.
 `search_code` with `mode: "count"` returns `{count, files, pattern, status, can_trust_results}`.
+`get_dependencies` returns `{dependencies: [{path, line, import_type, resolved_paths, symbols}], status, can_trust_results}`
+(`path` as written; `import_type` internal / external / stdlib / mod_decl; `resolved_paths` the project
+files it reaches, left out when none; `rfx deps --json` is the same answer);
+with `reverse: true`, `{dependents: [path, ...], ...}`; with `depth: N`, `{dependencies: [{path, depth}], ...}`.
+`search_ast` returns `{results: [{path, kind, symbol, span, preview}], status, can_trust_results}`.
+These two answered bare arrays, with no freshness fields, until 2026-12-12.
 
 ---
 
@@ -325,12 +331,11 @@ content does not make it stale. Inside a git repository, candidates come from
 
 | Response | Freshness fields |
 |----------|------------------|
-| `search_code` (list, `paths` and `count` modes), `list_locations`, `find_references`, `analyze` | `status`, `can_trust_results`, and `warning` when stale |
+| `search_code` (list, `paths` and `count` modes), `list_locations`, `find_references`, `analyze`, `get_dependencies` (every form), `search_ast` | `status`, `can_trust_results`, and `warning` when stale |
 | `check_index_status` | `status`, `can_trust_results`, `details`, and the stale fields at the top level |
-| `get_dependencies` (every form), `search_ast` | none (they answer bare arrays) |
 
 `status` is `fresh` or `stale`. `check_index_status` also returns
-`{"status": "missing", "action_required": "index_project"}` when there is no index. A stale index always has `can_trust_results: false`, even when a search finds
+`{"status": "missing", "can_trust_results": false, "action_required": "index_project"}` when there is no index. A stale index always has `can_trust_results: false`, even when a search finds
 nothing. Every tool builds a missing index first; under `rfx mcp --no-update`, a search
 tool with no index fails with `Index not found. Call the index_project tool, then retry.`
 
@@ -509,6 +514,9 @@ CLI results are grouped by file. This is a real response to
   and the exit code is 1.
 - `--count --json` returns `{"count": N, "status": …, "can_trust_results": …}`, plus
   `warnings` / `hint` when they apply and `timings` with `--timing`.
+- The other commands that read the index (`rfx deps`, `rfx analyze`, `rfx list-files`,
+  `rfx stats`, `rfx context`) add `status`, `can_trust_results` and, when stale,
+  `warning` to their `--json` object.
 - A one-line summary such as `Found 2 results in 17ms` goes to stderr. Stdout holds
   only the JSON.
 

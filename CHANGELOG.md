@@ -1,5 +1,79 @@
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-13
+
+### Changed
+
+- **Every answer that reads the index now says whether to trust it
+  (`can_trust_results`).** The list answers were bare arrays with no place for it, so a
+  stale import list read the same as a fresh one. They are now objects with `status`,
+  `can_trust_results` (and `warning` when stale):
+  - MCP `get_dependencies`: `[{path, line, ...}]` → `{dependencies: [...]}`; with
+    `reverse: true`, `[path, ...]` → `{dependents: [...]}`; with `depth: N`,
+    `[{path, depth}]` → `{dependencies: [...]}`. The old names `get_dependents` and
+    `get_transitive_deps` answer the same, with their deprecation warning in
+    `warnings` (it was a second content block).
+  - MCP `search_ast`: `[{path, kind, symbol, span, preview}]` → `{results: [...]}`.
+  - `rfx deps --json` (every form): the same `{dependencies}` / `{dependents}` objects.
+  - `rfx query --paths --json`: `[path, ...]` → `{paths, total_files}` (+ `has_more`),
+    the MCP `search_code` `paths: true` answer; the pattern rewrite warning and the
+    zero-result hint move from stderr into `warnings` / `hint`.
+- **`rfx deps --json` and MCP `get_dependencies` answer the same entries.** For direct
+  imports they differed, and the MCP answer lacked the internal/external/stdlib its
+  description promised. Both now give, per import, the import as written, its line,
+  `import_type`, and the project files it reaches; a field with nothing to say is left
+  out:
+  - CLI before: `{path: <as written>, import_type, line, symbols: null}` (no target file).
+  - MCP before: `{path: <the resolved file, else as written>, line, symbols?,
+    resolved_paths?}` (`resolved_paths` only for package imports, no `import_type`).
+  - Both now: `{path: <as written>, line, import_type, resolved_paths?, symbols?}`,
+    e.g. `{"path": "crate::util::helper", "line": 4, "import_type": "internal",
+    "resolved_paths": ["src/util.rs"]}`; a Go package import lists every file of the
+    package; external and stdlib imports have no `resolved_paths`.
+  - `rfx deps --json` (every form) now runs the MCP tool itself, so it also carries the
+    tool's `warnings` (a suffix-path note, low import resolution). The text formats are
+    unchanged.
+  - The search `dependencies` attachments (`list_locations` / `search_code` with
+    `dependencies: true`, `rfx query --dependencies --json`) use the same entries.
+
+### Performance
+
+- **`rfx refs X --at FILE:LINE` (and `--tests`) no longer slows down on deeply nested
+  code.** Every step to a parent or a sibling in the syntax tree walked down from the
+  root (tree-sitter's `Node::parent`), so the time grew with the depth squared: a call
+  nested 4,000 deep took up to 66 s per file (release; Rust 66 s, C++ 12 s, C# 4 s). A
+  tree that is climbed a lot now gets an index of its parents and siblings, built once
+  (48 bytes a node), and each step reads it: 15–45 ms at depth 4,000, 0.06–0.23 s at
+  20,000, in every language. The answers are the same. On real code the tests walk is
+  as fast as before in Rust, Go, Python, TypeScript, C, Ruby and Zig, and 17–30 %
+  faster in Java, C#, Kotlin and C++ (jsoup, 20 walks: 94 → 66 s); the biggest walks
+  peak 12–27 MiB higher. `clippy.toml` now refuses `Node::parent`, the sibling calls and
+  `Parser::parse` outside `src/bind/up.rs`, so a new climb cannot bring the slow call
+  back.
+
+### Fixed
+
+- **The remaining JSON answers without `can_trust_results` carry it.**
+  `check_index_status` with no index answered `{status: "missing", action_required}`;
+  it now adds `can_trust_results: false`. `rfx query --ast --count --json` answered
+  `{count}` and `rfx analyze --circular|--hotspots|--unused|--islands --count --json`
+  answered `{count}`; both now add `status` and `can_trust_results`. `rfx list-files
+  --json` (`{files, total}`), `rfx stats --json` (`{total_files, index_size_bytes, ...}`)
+  and `rfx context --json` (`{project_type, structure, ...}`) add `status`,
+  `can_trust_results` and, when stale, `warning`; so do `rfx deps --json` and
+  `rfx analyze --json`, which had no `warning`.
+- **`rfx watch` ignores what the index ignores.** A change under a gitignored directory
+  (`target/`, `node_modules/`), a file an ignore pattern names, a dot-directory, `.git/`
+  or `.reflex/` started an update; Reflex's own writes to `.reflex/` started the next one,
+  so the watcher never went quiet. A changed path now reaches the indexer only when the
+  index walk reaches it (`.gitignore`, `.ignore`, `[index] exclude`, `[index] hidden`),
+  and a deleted one only when the index holds it. An edit to an ignore file or to
+  `.reflex/config.toml` still starts the full run it needs. A steady stream of ignored
+  events no longer holds a pending update back.
+- **`rfx watch` updates both paths of a rename.** It read only the first path of each
+  event, and dropped a directory's new name: after `mv src/sub src/moved` the files under
+  `src/moved/` were left out of the index until the next `rfx index`.
+
 ## [2.7.0] - 2026-12-12
 
 ### Added

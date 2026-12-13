@@ -58,12 +58,7 @@ pub(super) fn handle_stats(as_json: bool, pretty_json: bool) -> Result<()> {
     };
 
     if as_json {
-        let json_output = if pretty_json {
-            serde_json::to_string_pretty(&stats)?
-        } else {
-            serde_json::to_string(&stats)?
-        };
-        println!("{}", json_output);
+        super::print_json_with_status(serde_json::to_value(&stats)?, pretty_json)?;
     } else {
         println!("Reflex Index Statistics");
         println!("=======================");
@@ -261,12 +256,7 @@ pub(super) fn handle_list_files(
     if as_json {
         let total = files.len();
         let envelope = serde_json::json!({ "files": files, "total": total });
-        let json_output = if pretty_json {
-            serde_json::to_string_pretty(&envelope)?
-        } else {
-            serde_json::to_string(&envelope)?
-        };
-        println!("{}", json_output);
+        super::print_json_with_status(envelope, pretty_json)?;
     } else if files.is_empty() {
         println!("No files indexed yet.");
     } else {
@@ -332,8 +322,14 @@ pub(super) fn handle_context(
     let context_output = crate::context::generate_context(&cache, &opts)
         .context("Failed to generate codebase context")?;
 
-    // Print output
-    println!("{}", context_output);
+    // Print output. The JSON answer says whether to trust it, like every other one.
+    if json {
+        let value: serde_json::Value = serde_json::from_str(&context_output)
+            .context("Failed to read the generated context JSON")?;
+        super::print_json_with_status(value, true)?;
+    } else {
+        println!("{}", context_output);
+    }
 
     Ok(())
 }

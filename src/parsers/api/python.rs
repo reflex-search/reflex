@@ -31,6 +31,7 @@
 use super::collapse_ws;
 use super::pydoc::{self, Entry, PyDoc};
 use super::{ApiFile, ApiItem, ApiKind, Deprecation, Param, ReExport, SigParts, Visibility};
+use crate::bind::up::ParseIndexed;
 use crate::models::Language;
 use anyhow::{Context, Result};
 use regex::Regex;
@@ -69,7 +70,7 @@ pub fn extract(source: &str) -> Result<ApiFile> {
             Language::Python,
         )?)
         .context("loading the Python grammar")?;
-    let tree = parser.parse(source, None).context("parsing Python")?;
+    let tree = parser.parse_indexed(source).context("parsing Python")?;
     let root = tree.root_node();
 
     let mut w = Walker {
@@ -1169,7 +1170,7 @@ def add(x, y=0):
             .set_language(&tree_sitter_python::LANGUAGE.into())
             .unwrap();
         for src in &sources {
-            parser.parse(src, None);
+            parser.parse_indexed(src);
         }
         println!("parse only: {:?}", parse_start.elapsed());
         let start = std::time::Instant::now();

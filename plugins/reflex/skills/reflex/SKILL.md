@@ -72,7 +72,9 @@ Filters (all search commands): a path argument as in grep (`rfx locations X src/
   checked. `total` is null and `approx_total` is an estimate. Use `--count` for the
   exact number.
 - `can_trust_results: false`: the automatic update could not run; `warnings` says why.
-  Run `rfx index`, then search again.
+  Run `rfx index`, then search again. Every `--json` answer carries it: `--paths` is
+  `{paths, total_files}`, `rfx deps` is `{dependencies}` (`--reverse`: `{dependents}`); each
+  import is `{path, line, import_type, resolved_paths}` (the files it reaches, if any).
 
 ## Coverage
 

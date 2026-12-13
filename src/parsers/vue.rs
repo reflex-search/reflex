@@ -13,6 +13,7 @@
 //! Note: This parser uses regex-based extraction for script blocks since
 //! tree-sitter-vue is not compatible with tree-sitter 0.24+.
 
+use crate::bind::up::{Climb, ParseIndexed};
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use crate::parsers::typescript::TypeScriptDependencyExtractor;
 use crate::parsers::{DependencyExtractor, ImportInfo};
@@ -146,7 +147,7 @@ fn parse_script_block(
         .context("Failed to set TypeScript language for script block")?;
 
     let tree = parser
-        .parse(script_source, None)
+        .parse_indexed(script_source)
         .context("Failed to parse script block")?;
 
     let root_node = tree.root_node();
@@ -213,7 +214,7 @@ fn extract_variables(
                             .unwrap_or("")
                             .to_string(),
                     );
-                    if let Some(parent) = capture.node.parent()
+                    if let Some(parent) = capture.node.up()
                         && parent.kind() == "variable_declarator"
                     {
                         declarator_node = Some(parent);

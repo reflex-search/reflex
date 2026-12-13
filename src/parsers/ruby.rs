@@ -12,6 +12,7 @@
 //! - Attr readers/writers/accessors (attr_reader, attr_writer, attr_accessor)
 //! - Blocks (lambda, proc)
 
+use crate::bind::up::{Climb, ParseIndexed};
 use crate::models::{ImportType, Language, SearchResult, Span, SymbolKind};
 use crate::parsers::{DependencyExtractor, ImportInfo};
 use anyhow::{Context, Result};
@@ -89,7 +90,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set Ruby language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse_indexed(source)
         .context("Failed to parse Ruby source")?;
 
     let root_node = tree.root_node();
@@ -189,7 +190,7 @@ fn extract_methods(
                     );
                     // Find the parent method node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "method" {
                             method_node = Some(parent);
                             break;
@@ -334,7 +335,7 @@ fn extract_local_variables(
             let mut is_in_method = false;
             let mut current = node;
 
-            while let Some(parent) = current.parent() {
+            while let Some(parent) = current.up() {
                 if parent.kind() == "method" || parent.kind() == "singleton_method" {
                     is_in_method = true;
                     break;
@@ -477,7 +478,7 @@ fn extract_attr_accessors(
 
                     // Find the parent call node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "call" {
                             call_node = Some(parent);
                             break;
@@ -593,7 +594,7 @@ impl DependencyExtractor for RubyDependencyExtractor {
             .context("Failed to set Ruby language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse Ruby source")?;
 
         let root_node = tree.root_node();

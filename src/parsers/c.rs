@@ -9,6 +9,7 @@
 //! - Variables (global, local, static, extern)
 //! - Macros (#define for function-like and constant macros)
 
+use crate::bind::up::ParseIndexed;
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result};
 use streaming_iterator::StreamingIterator;
@@ -24,7 +25,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set C language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse_indexed(source)
         .context("Failed to parse C source")?;
 
     let root_node = tree.root_node();
@@ -569,7 +570,7 @@ impl DependencyExtractor for CDependencyExtractor {
             .context("Failed to set C language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse C source")?;
 
         let root_node = tree.root_node();

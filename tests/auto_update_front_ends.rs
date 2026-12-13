@@ -339,6 +339,169 @@ fn mcp_object_answers_carry_can_trust_results() {
     }
 }
 
+/// The list answers (`get_dependencies` in every form, `search_ast`) wrap their list in
+/// an object, so they carry `can_trust_results` too: before, a bare array had no place
+/// for it, and a stale import list read as trusted.
+#[test]
+fn mcp_list_answers_carry_can_trust_results() {
+    let temp = repo();
+    let root = temp.path();
+    mcp(
+        root,
+        "search_code",
+        json!({ "pattern": "front_a_token" }),
+        true,
+    );
+    let ast = json!({ "pattern": "(function_item) @fn", "lang": "rust", "glob": ["src/**/*.rs"] });
+    let calls = [
+        (
+            "get_dependencies",
+            json!({ "path": "src/lib.rs" }),
+            "dependencies",
+        ),
+        (
+            "get_dependencies",
+            json!({ "path": "src/a.rs", "reverse": true }),
+            "dependents",
+        ),
+        (
+            "get_dependencies",
+            json!({ "path": "src/lib.rs", "depth": 2 }),
+            "dependencies",
+        ),
+        (
+            "get_dependents",
+            json!({ "path": "src/a.rs" }),
+            "dependents",
+        ),
+        (
+            "get_transitive_deps",
+            json!({ "path": "src/lib.rs", "depth": 2 }),
+            "dependencies",
+        ),
+        ("search_ast", ast, "results"),
+    ];
+    for (tool, args, key) in &calls {
+        let v = mcp(root, tool, args.clone(), true);
+        assert_eq!(v["status"], "fresh", "{tool}: {v}");
+        assert_eq!(v["can_trust_results"], true, "{tool}: {v}");
+        assert!(
+            v[key].as_array().is_some_and(|l| !l.is_empty()),
+            "{tool}: {key}: {v}"
+        );
+    }
+    assert!(
+        mcp(
+            root,
+            "get_dependencies",
+            json!({ "path": "src/a.rs", "reverse": true }),
+            true
+        )["dependents"]
+            .to_string()
+            .contains("src/lib.rs")
+    );
+    write(
+        root,
+        "src/a.rs",
+        "pub fn front_a_token() { let _changed = 1; }\n",
+    );
+    reflex::query::invalidate_caches(root);
+    for (tool, args, key) in &calls {
+        let v = mcp(root, tool, args.clone(), false);
+        assert_eq!(v["status"], "stale", "{tool}: {v}");
+        assert_eq!(v["can_trust_results"], false, "{tool}: {v}");
+        assert!(v[key].is_array(), "{tool}: {key}: {v}");
+    }
+}
+
+/// `check_index_status` with no index: `missing` is not to be trusted either.
+#[test]
+fn mcp_status_with_no_index_is_not_trusted() {
+    let temp = repo();
+    for update in [false, true] {
+        let v = mcp(temp.path(), "check_index_status", json!({}), update);
+        assert_eq!(v["status"], "missing", "{v}");
+        assert_eq!(v["can_trust_results"], false, "{v}");
+        assert!(v["action_required"].is_string(), "{v}");
+    }
+}
+
+/// Every CLI `--json` answer that reads the index carries `status` and
+/// `can_trust_results`: true when fresh, false over a stale index with `--no-update`.
+#[test]
+fn cli_json_answers_carry_can_trust_results() {
+    let temp = repo();
+    let root = temp.path();
+    let (ok, _, err) = rfx(root, &["index", "--quiet"]);
+    assert!(ok, "{err}");
+    let ast = "(function_item) @fn";
+    let commands: [&[&str]; 12] = [
+        &["query", "front_a_token", "--count", "--json"],
+        &[
+            "query",
+            ast,
+            "--ast",
+            "--lang",
+            "rust",
+            "--glob",
+            "src/**/*.rs",
+            "--count",
+            "--json",
+        ],
+        &["query", "front_a_token", "--paths", "--json"],
+        &["deps", "src/lib.rs", "--json"],
+        &["deps", "src/a.rs", "--reverse", "--json"],
+        &["deps", "src/lib.rs", "--depth", "2", "--json"],
+        &["analyze", "--circular", "--count", "--json"],
+        &["analyze", "--hotspots", "--count", "--json"],
+        &["analyze", "--json"],
+        &["list-files", "--json"],
+        &["stats", "--json"],
+        &["context", "--json"],
+    ];
+    let run = |args: &[&str], extra: &[&str]| -> Value {
+        let mut all = args.to_vec();
+        all.extend_from_slice(extra);
+        let (ok, out, err) = rfx(root, &all);
+        assert!(ok, "{all:?}: {err}");
+        serde_json::from_str(&out).unwrap_or_else(|e| panic!("{all:?}: {e}: {out}"))
+    };
+    for args in commands {
+        let v = run(args, &[]);
+        assert_eq!(v["status"], "fresh", "{args:?}: {v}");
+        assert_eq!(v["can_trust_results"], true, "{args:?}: {v}");
+    }
+    let paths = run(commands[2], &[]);
+    assert_eq!(paths["paths"], json!(["src/a.rs"]), "{paths}");
+    assert_eq!(paths["total_files"], 1, "{paths}");
+    let reverse = run(commands[4], &[]);
+    assert_eq!(reverse["dependents"], json!(["src/lib.rs"]), "{reverse}");
+    let transitive = run(commands[5], &[]);
+    assert!(transitive["dependencies"].is_array(), "{transitive}");
+    let files = run(commands[9], &[]);
+    assert_eq!(files["total"], 2, "{files}");
+    assert!(files["files"].to_string().contains("src/a.rs"), "{files}");
+    let stats = run(commands[10], &[]);
+    assert_eq!(stats["total_files"], 2, "{stats}");
+    let context = run(commands[11], &[]);
+    assert!(context["file_distribution"].is_array(), "{context}");
+
+    write(
+        root,
+        "src/a.rs",
+        "pub fn front_a_token() { let _changed = 1; }\n",
+    );
+    for (i, args) in commands.iter().enumerate() {
+        let v = run(args, &["--no-update"]);
+        assert_eq!(v["status"], "stale", "{args:?}: {v}");
+        assert_eq!(v["can_trust_results"], false, "{args:?}: {v}");
+        // `rfx deps`, `analyze`, `list-files`, `stats`, `context`: the reason too.
+        if i >= 3 {
+            assert!(v["warning"]["reason"].is_string(), "{args:?}: {v}");
+        }
+    }
+}
+
 /// The server no longer sends agents to the status probe or a manual reindex.
 #[test]
 fn mcp_text_does_not_ask_for_manual_reindexing() {

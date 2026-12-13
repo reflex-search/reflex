@@ -27,7 +27,19 @@
 # Every environment variable Reflex reads is a row of `src/env_vars.rs` (its kind and
 # what it does; `docs/environment.md` is generated from it): read it with
 # `env_vars::NAME.get()`. Test knobs are Rust APIs, never variables.
+#
+# tree-sitter's `Node::parent` walks down from the root on every call, and so do the
+# four sibling steps (they start with it): a climb of `d` levels costs `d²`, and
+# `rfx refs --at` on a file 4,000 deep took over 30 s. Step with `bind::up::Climb`
+# (`up`, `prev_sib`, `next_sib`, `prev_named_sib`) on a tree parsed
+# by `bind::up::ParseIndexed::parse_indexed`, which indexes the tree once its climbs add up.
 disallowed-methods = [
+  { path = "tree_sitter::Node::parent", reason = "walks down from the root on every call: use bind::up::Climb::up (clippy.toml)" },
+  { path = "tree_sitter::Node::prev_sibling", reason = "starts with Node::parent: use bind::up::Climb::prev_sib (clippy.toml)" },
+  { path = "tree_sitter::Node::next_sibling", reason = "starts with Node::parent: use bind::up::Climb::next_sib (clippy.toml)" },
+  { path = "tree_sitter::Node::prev_named_sibling", reason = "starts with Node::parent: use bind::up::Climb::prev_named_sib (clippy.toml)" },
+  { path = "tree_sitter::Node::next_named_sibling", reason = "starts with Node::parent: step with bind::up::Climb::next_sib, test is_named (clippy.toml)" },
+  { path = "tree_sitter::Parser::parse", reason = "an unregistered tree climbs from the root: use bind::up::ParseIndexed::parse_indexed (clippy.toml)" },
   { path = "std::env::var", reason = "read a variable through its row in src/env_vars.rs (the one list; docs/environment.md)" },
   { path = "std::env::var_os", reason = "read a variable through its row in src/env_vars.rs (the one list; docs/environment.md)" },
   { path = "std::io::stdout", reason = "stdout is the MCP protocol: return data, let the CLI front end print (clippy.toml)" },

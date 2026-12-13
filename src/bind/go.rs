@@ -25,8 +25,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use anyhow::{Result, bail};
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::Spec;
 use super::model::*;
@@ -180,7 +181,7 @@ struct GoFile {
     /// Its package directory, relative to the root ("" at the root).
     dir: String,
     src: String,
-    tree: Tree,
+    tree: Indexed,
     pkg: String,
     /// Import name → package directory (or `ext:<path>`).
     imports: HashMap<String, String>,
@@ -238,13 +239,13 @@ fn join(dir: &str, rest: &str) -> String {
 }
 
 /// The node of kind `kind` that spans exactly `start..end`.
-fn node_at<'t>(tree: &'t Tree, start: usize, end: usize, kind: &str) -> Option<Node<'t>> {
+fn node_at<'t>(tree: &'t Indexed, start: usize, end: usize, kind: &str) -> Option<Node<'t>> {
     let mut n = tree.root_node().descendant_for_byte_range(start, end)?;
     loop {
         if n.kind() == kind && n.start_byte() == start && n.end_byte() == end {
             return Some(n);
         }
-        n = n.parent()?;
+        n = n.up()?;
     }
 }
 
@@ -415,7 +416,7 @@ impl Cx {
     fn load(&self, path: &str) -> Option<GoFile> {
         self.touch(&parent_dir(path));
         let src = std::fs::read_to_string(self.root.join(path)).ok()?;
-        let tree = self.parser.borrow_mut().parse(&src, None)?;
+        let tree = self.parser.borrow_mut().parse_indexed(&src)?;
         let dir = parent_dir(path);
         let mut pkg = String::new();
         let mut raw_imports: Vec<(Option<String>, String)> = Vec::new();
@@ -1291,7 +1292,7 @@ enum Decl<'t> {
 /// declared before `at` in a block around it. The nearest one wins.
 fn local_decl<'t>(f: &'t GoFile, at: Node<'t>, name: &str) -> Option<Decl<'t>> {
     let mut top = at;
-    while let Some(p) = top.parent() {
+    while let Some(p) = top.up() {
         if p.kind() == "source_file" {
             break;
         }
@@ -1320,7 +1321,7 @@ fn local_decl<'t>(f: &'t GoFile, at: Node<'t>, name: &str) -> Option<Decl<'t>> {
                 let named = n
                     .children_by_field_name("name", &mut c)
                     .any(|x| text(x, &f.src) == name);
-                let scope = n.parent().and_then(|l| l.parent());
+                let scope = n.up().and_then(|l| l.up());
                 if named && scope.is_some_and(contains) {
                     let d = n
                         .child_by_field_name("type")
@@ -1337,9 +1338,9 @@ fn local_decl<'t>(f: &'t GoFile, at: Node<'t>, name: &str) -> Option<Decl<'t>> {
                 });
                 // `x := …` inside an `if` / `for` / `switch` header is scoped to that
                 // statement; else to its block.
-                let scope = n.parent().map(|p| {
+                let scope = n.up().map(|p| {
                     if p.kind() == "for_clause" {
-                        p.parent().unwrap_or(p)
+                        p.up().unwrap_or(p)
                     } else {
                         p
                     }
@@ -1374,7 +1375,7 @@ fn local_decl<'t>(f: &'t GoFile, at: Node<'t>, name: &str) -> Option<Decl<'t>> {
                     .children_by_field_name("name", &mut c)
                     .position(|x| text(x, &f.src) == name);
                 let scope = {
-                    let mut s = n.parent();
+                    let mut s = n.up();
                     while let Some(p) = s {
                         if !matches!(
                             p.kind(),
@@ -1382,7 +1383,7 @@ fn local_decl<'t>(f: &'t GoFile, at: Node<'t>, name: &str) -> Option<Decl<'t>> {
                         ) {
                             break;
                         }
-                        s = p.parent();
+                        s = p.up();
                     }
                     s
                 };
@@ -1552,7 +1553,7 @@ fn occurrence(
     name: &str,
     dispatch: &mut bool,
 ) -> Verdict {
-    let Some(parent) = id.parent() else {
+    let Some(parent) = id.up() else {
         return Verdict::Other;
     };
     match parent.kind() {
@@ -1567,7 +1568,7 @@ fn occurrence(
         }
         "literal_element" => {
             // `M: v` in a composite literal: a field key.
-            if let Some(ke) = parent.parent()
+            if let Some(ke) = parent.up()
                 && ke.kind() == "keyed_element"
                 && ke.child_by_field_name("key") == Some(parent)
             {
@@ -1576,7 +1577,7 @@ fn occurrence(
         }
         "expression_list" => {
             // The left side of `x := …` declares a local.
-            if let Some(d) = parent.parent()
+            if let Some(d) = parent.up()
                 && matches!(d.kind(), "short_var_declaration" | "range_clause")
                 && d.child_by_field_name("left") == Some(parent)
             {
@@ -1798,14 +1799,14 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
     // `BuildPattern`: every test that builds a pattern looked like a caller; live
     // round 1, 2026-11-24).
     let expr = n
-        .parent()
+        .up()
         .filter(|p| p.kind() == "selector_expression" && p.child_by_field_name("field") == Some(n))
         .unwrap_or(n);
-    let called = expr.parent().is_some_and(|p| {
+    let called = expr.up().is_some_and(|p| {
         p.kind() == "call_expression" && p.child_by_field_name("function") == Some(expr)
     });
     if !called {
-        let mut up = expr.parent();
+        let mut up = expr.up();
         while let Some(u) = up {
             match u.kind() {
                 "assignment_statement"
@@ -1820,7 +1821,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                     break;
                 }
                 "argument_list" => {
-                    let call = u.parent().unwrap_or(u);
+                    let call = u.up().unwrap_or(u);
                     cond = Some((
                         u.start_position().row + 1,
                         format!("passed as a value: {}", flat(call, src)),
@@ -1828,12 +1829,12 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                     break;
                 }
                 "block" | "function_declaration" | "method_declaration" | "func_literal" => break,
-                _ => up = u.parent(),
+                _ => up = u.up(),
             }
         }
     }
     let mut prev = n;
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         let full = cond.is_some() && outer.len() >= OUTER_GUARDS;
         match c.kind() {
@@ -1883,7 +1884,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 }
             }
             "expression_case" | "type_case" | "default_case" if cond.is_none() => {
-                let sw = c.parent();
+                let sw = c.up();
                 let value = sw
                     .and_then(|s| s.child_by_field_name("value"))
                     .map(|v| flat(v, src))
@@ -1904,7 +1905,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                         // The use is in the case itself (`case F():`), not under it.
                         if ps.contains(&prev) {
                             prev = c;
-                            cur = c.parent();
+                            cur = c.up();
                             continue;
                         }
                         ps.iter()
@@ -1933,20 +1934,20 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 }
             }
             "block" | "statement_list" => {
-                let mut s = prev.prev_named_sibling();
+                let mut s = prev.prev_named_sib();
                 while let Some(x) = s
                     && exits.len() < EXIT_GUARDS
                 {
                     if let Some(g) = exit_guard(x, src) {
                         exits.push(g);
                     }
-                    s = x.prev_named_sibling();
+                    s = x.prev_named_sib();
                 }
             }
             _ => {}
         }
         prev = c;
-        cur = c.parent();
+        cur = c.up();
     }
     ((cond, exits), outer)
 }
@@ -2023,7 +2024,7 @@ fn bound_names(f: &GoFile, line: usize) -> HashSet<String> {
             Some(n) if matches!(n.kind(), "function_declaration" | "method_declaration") => {
                 break n;
             }
-            Some(n) => cur = n.parent(),
+            Some(n) => cur = n.up(),
             None => return out,
         }
     };
@@ -2077,13 +2078,13 @@ fn bound_names(f: &GoFile, line: usize) -> HashSet<String> {
 /// `x.f = F`, `m[k] = F`, `x.f, y = F, 0`. Not a call, an argument, a return, a local.
 fn stored_value(id: Node) -> bool {
     let expr = id
-        .parent()
+        .up()
         .filter(|p| p.kind() == "selector_expression" && p.child_by_field_name("field") == Some(id))
         .unwrap_or(id);
-    let Some(list) = expr.parent().filter(|p| p.kind() == "expression_list") else {
+    let Some(list) = expr.up().filter(|p| p.kind() == "expression_list") else {
         return false;
     };
-    let Some(asg) = list.parent().filter(|a| a.kind() == "assignment_statement") else {
+    let Some(asg) = list.up().filter(|a| a.kind() == "assignment_statement") else {
         return false;
     };
     if asg.child_by_field_name("right") != Some(list) {

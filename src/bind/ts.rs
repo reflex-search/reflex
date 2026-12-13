@@ -25,8 +25,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use anyhow::{Result, bail};
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::Spec;
 use super::model::*;
@@ -83,7 +84,7 @@ fn text<'s>(n: Node, src: &'s str) -> &'s str {
 struct TsFile {
     path: String,
     src: String,
-    tree: Tree,
+    tree: Indexed,
 }
 
 /// What a name refers to across files: a top-level binding `(file, name)` that is not
@@ -149,7 +150,7 @@ fn load(root: &Path, path: &str) -> Option<Rc<TsFile>> {
     let tree = PARSER.with(|p| {
         let mut p = p.borrow_mut();
         p.set_language(&grammar(path)).ok()?;
-        p.parse(&src, None)
+        p.parse_indexed(&src)
     })?;
     let f = Rc::new(TsFile {
         path: path.to_string(),
@@ -413,12 +414,12 @@ fn import_locals<'t>(stmt: Node<'t>, src: &str) -> Vec<Node<'t>> {
 }
 
 fn ancestor<'t>(n: Node<'t>, kind: &str) -> Option<Node<'t>> {
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         if c.kind() == kind {
             return Some(c);
         }
-        cur = c.parent();
+        cur = c.up();
     }
     None
 }
@@ -658,7 +659,7 @@ impl Cx {
     /// What identifier `at` (text `name`) of `f` refers to.
     fn resolve(&self, f: &TsFile, at: Node, name: &str) -> Res {
         let mut prev = at;
-        let mut cur = at.parent();
+        let mut cur = at.up();
         while let Some(s) = cur {
             if s.kind() == "program" {
                 break;
@@ -667,7 +668,7 @@ impl Cx {
                 return Res::Local(d.start_byte());
             }
             prev = s;
-            cur = s.parent();
+            cur = s.up();
         }
         match top_decl(f, name) {
             Some(TopDecl::Local(_)) => Res::Sym(Sym::Top(f.path.clone(), name.to_string())),
@@ -679,7 +680,7 @@ impl Cx {
     /// The class declaration node of a top-level class symbol.
     fn class_node<'t>(&self, f: &'t TsFile, name: &str) -> Option<Node<'t>> {
         match top_decl(f, name)? {
-            TopDecl::Local(n) => n.parent().filter(|p| CLASS_KINDS.contains(&p.kind())),
+            TopDecl::Local(n) => n.up().filter(|p| CLASS_KINDS.contains(&p.kind())),
             TopDecl::Import(_) => None,
         }
     }
@@ -789,7 +790,7 @@ impl Cx {
     /// The class of the value a declaring identifier holds: its written type, or the
     /// class it is `new`ed from.
     fn decl_class(&self, f: &TsFile, id: Node) -> Option<Sym> {
-        let p = id.parent()?;
+        let p = id.up()?;
         match p.kind() {
             "variable_declarator" if p.child_by_field_name("name") == Some(id) => {
                 if let Some(t) = p.child_by_field_name("type") {
@@ -800,7 +801,7 @@ impl Cx {
             "required_parameter" | "optional_parameter" => match p.child_by_field_name("type") {
                 Some(t) => self.type_class(f, t),
                 None => {
-                    let func = p.parent()?.parent()?;
+                    let func = p.up()?.up()?;
                     self.callback_param_class(f, func, p)
                 }
             },
@@ -826,8 +827,8 @@ impl Cx {
             }
             None => 0,
         };
-        let args = func.parent().filter(|a| a.kind() == "arguments")?;
-        let call = args.parent().filter(|c| c.kind() == "call_expression")?;
+        let args = func.up().filter(|a| a.kind() == "arguments")?;
+        let call = args.up().filter(|c| c.kind() == "call_expression")?;
         let i = {
             let mut c = args.walk();
             args.named_children(&mut c).position(|x| x == func)?
@@ -839,7 +840,7 @@ impl Cx {
         let TopDecl::Local(gid) = top_decl(&g, &gn)? else {
             return None;
         };
-        let gfn = match gid.parent()? {
+        let gfn = match gid.up()? {
             d if d.kind() == "variable_declarator" => d.child_by_field_name("value")?,
             d => d,
         };
@@ -877,7 +878,7 @@ impl Cx {
 
     /// The class `this` is in at `n` (an arrow function keeps the outer `this`).
     fn this_class(&self, f: &TsFile, n: Node) -> Option<Sym> {
-        let mut cur = n.parent();
+        let mut cur = n.up();
         while let Some(c) = cur {
             match c.kind() {
                 "function_declaration"
@@ -886,14 +887,14 @@ impl Cx {
                 | "generator_function" => return None,
                 k if CLASS_KINDS.contains(&k) => {
                     let name = c.child_by_field_name("name")?;
-                    let top = c.parent().is_some_and(|p| {
+                    let top = c.up().is_some_and(|p| {
                         p.kind() == "program"
                             || (p.kind() == "export_statement"
-                                && p.parent().is_some_and(|g| g.kind() == "program"))
+                                && p.up().is_some_and(|g| g.kind() == "program"))
                     });
                     return top.then(|| Sym::Top(f.path.clone(), text(name, &f.src).to_string()));
                 }
-                _ => cur = c.parent(),
+                _ => cur = c.up(),
             }
         }
         None
@@ -1064,7 +1065,7 @@ fn narrowed<'t>(f: &'t TsFile, obj: Node<'t>) -> Option<Node<'t>> {
         None
     };
     let mut prev = obj;
-    let mut cur = obj.parent();
+    let mut cur = obj.up();
     while let Some(c) = cur {
         match c.kind() {
             k if FN_KINDS.contains(&k) => return None,
@@ -1090,7 +1091,7 @@ fn narrowed<'t>(f: &'t TsFile, obj: Node<'t>) -> Option<Node<'t>> {
             _ => {}
         }
         prev = c;
-        cur = c.parent();
+        cur = c.up();
     }
     None
 }
@@ -1113,7 +1114,7 @@ fn aliases(cx: &Cx, f: &TsFile, t: &Target) -> Vec<String> {
             if l == own || out.iter().any(|o| o == l) {
                 continue;
             }
-            let renamed = local.parent().is_some_and(|p| {
+            let renamed = local.up().is_some_and(|p| {
                 p.kind() == "import_specifier" && p.child_by_field_name("alias") == Some(local)
             });
             if renamed && cx.import_sym(f, top, l, 0) == Res::Sym(sym.clone()) {
@@ -1142,11 +1143,11 @@ struct Target {
 }
 
 fn is_top(n: Node) -> bool {
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         match c.kind() {
             "program" => return true,
-            "export_statement" | "lexical_declaration" | "variable_declaration" => cur = c.parent(),
+            "export_statement" | "lexical_declaration" | "variable_declaration" => cur = c.up(),
             _ => return false,
         }
     }
@@ -1173,7 +1174,7 @@ fn find_target(f: &TsFile, name: &str, at_line: usize) -> Option<Target> {
                 let fnv = n
                     .child_by_field_name("value")
                     .is_some_and(|v| FN_VALUES.contains(&v.kind()));
-                let stmt = n.parent().unwrap_or(n);
+                let stmt = n.up().unwrap_or(n);
                 (n.child_by_field_name("name"), stmt, fnv)
             }
             "method_definition" => (n.child_by_field_name("name"), n, true),
@@ -1197,20 +1198,20 @@ fn find_target(f: &TsFile, name: &str, at_line: usize) -> Option<Target> {
             "method_definition" | "public_field_definition" | "pair"
         );
         let owner = member
-            .then(|| n.parent())
+            .then(|| n.up())
             .flatten()
             .filter(|b| b.kind() == "class_body")
-            .and_then(|b| b.parent());
+            .and_then(|b| b.up());
         let class = owner.and_then(|cl| {
             let cn = cl.child_by_field_name("name")?;
             is_top(cl).then(|| Sym::Top(f.path.clone(), text(cn, src).to_string()))
         });
         // A method of a top-level object literal: `export const websocket = { message() {} }`.
         let object = member
-            .then(|| n.parent())
+            .then(|| n.up())
             .flatten()
             .filter(|o| o.kind() == "object")
-            .and_then(|o| o.parent())
+            .and_then(|o| o.up())
             .filter(|d| d.kind() == "variable_declarator" && is_top(*d))
             .and_then(|d| d.child_by_field_name("name"))
             .filter(|x| x.kind() == "identifier")
@@ -1296,7 +1297,7 @@ const DECL_PARENTS: &[&str] = &[
 /// an import or export specifier.
 fn occurrence(cx: &Cx, f: &TsFile, id: Node, t: &Target, name: &str) -> (Verdict, bool) {
     let src = &f.src;
-    let Some(parent) = id.parent() else {
+    let Some(parent) = id.up() else {
         return (Verdict::Other, false);
     };
     if DECL_PARENTS.contains(&parent.kind()) && parent.child_by_field_name("name") == Some(id) {
@@ -1441,12 +1442,12 @@ fn ids_on_line<'t>(f: &'t TsFile, line: usize, name: &str) -> Vec<Node<'t>> {
 /// a local.
 fn stored_value(id: Node) -> bool {
     let mut expr = id
-        .parent()
+        .up()
         .filter(|p| {
             p.kind() == "member_expression" && p.child_by_field_name("property") == Some(id)
         })
         .unwrap_or(id);
-    while let Some(p) = expr.parent() {
+    while let Some(p) = expr.up() {
         let op = p.child_by_field_name("operator").map(|o| o.kind());
         match p.kind() {
             "parenthesized_expression" => expr = p,
@@ -1456,7 +1457,7 @@ fn stored_value(id: Node) -> bool {
             _ => break,
         }
     }
-    match expr.parent() {
+    match expr.up() {
         Some(a) if a.kind() == "assignment_expression" => {
             a.child_by_field_name("right") == Some(expr)
                 && a.child_by_field_name("left").is_some_and(|l| {
@@ -1710,23 +1711,23 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
         }
     };
     let expr = n
-        .parent()
+        .up()
         .filter(|p| p.kind() == "member_expression" && p.child_by_field_name("property") == Some(n))
         .unwrap_or(n);
-    let called = expr.parent().is_some_and(|p| {
+    let called = expr.up().is_some_and(|p| {
         (p.kind() == "call_expression" && p.child_by_field_name("function") == Some(expr))
             || (p.kind() == "new_expression" && p.child_by_field_name("constructor") == Some(expr))
             || (matches!(p.kind(), "jsx_opening_element" | "jsx_self_closing_element")
                 && p.child_by_field_name("name") == Some(expr))
     });
-    let in_import = expr.parent().is_some_and(|p| {
+    let in_import = expr.up().is_some_and(|p| {
         matches!(
             p.kind(),
             "import_specifier" | "export_specifier" | "import_clause"
         )
     });
     if !called && !in_import {
-        let mut up = expr.parent();
+        let mut up = expr.up();
         while let Some(u) = up {
             match u.kind() {
                 "assignment_expression"
@@ -1741,7 +1742,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                     break;
                 }
                 "arguments" => {
-                    let call = u.parent().unwrap_or(u);
+                    let call = u.up().unwrap_or(u);
                     cond = Some((
                         u.start_position().row + 1,
                         format!("passed as a value: {}", flat(call, src)),
@@ -1750,12 +1751,12 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 }
                 "statement_block" | "program" => break,
                 k if FN_KINDS.contains(&k) => break,
-                _ => up = u.parent(),
+                _ => up = u.up(),
             }
         }
     }
     let mut prev = n;
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         let full = cond.is_some() && outer.len() >= OUTER_GUARDS;
         match c.kind() {
@@ -1829,15 +1830,15 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
             }
             "switch_case" | "switch_default" if cond.is_none() => {
                 let value = c
-                    .parent()
-                    .and_then(|b| b.parent())
+                    .up()
+                    .and_then(|b| b.up())
                     .and_then(|s| s.child_by_field_name("value"))
                     .map(|v| flat(bare(v), src))
                     .unwrap_or_default();
                 let pat = match c.child_by_field_name("value") {
                     Some(v) if v == prev => {
                         prev = c;
-                        cur = c.parent();
+                        cur = c.up();
                         continue;
                     }
                     Some(v) => flat(v, src),
@@ -1861,20 +1862,20 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 }
             }
             "statement_block" | "switch_case" | "switch_default" => {
-                let mut s = prev.prev_named_sibling();
+                let mut s = prev.prev_named_sib();
                 while let Some(x) = s
                     && exits.len() < EXIT_GUARDS
                 {
                     if let Some(g) = exit_guard(x, src) {
                         exits.push(g);
                     }
-                    s = x.prev_named_sibling();
+                    s = x.prev_named_sib();
                 }
             }
             _ => {}
         }
         prev = c;
-        cur = c.parent();
+        cur = c.up();
     }
     ((cond, exits), outer)
 }

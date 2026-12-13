@@ -197,17 +197,20 @@ fn get_dependencies_covers_reverse_and_depth() {
         "get_dependencies",
         json!({"path": "src/b.rs", "reverse": true}),
     );
-    assert!(reverse.to_string().contains("src/lib.rs"), "{reverse}");
+    assert!(
+        reverse["dependents"].to_string().contains("src/lib.rs"),
+        "{reverse}"
+    );
     assert_eq!(
-        reverse,
-        call(temp.path(), "get_dependents", json!({"path": "src/b.rs"}))
+        reverse["dependents"],
+        call(temp.path(), "get_dependents", json!({"path": "src/b.rs"}))["dependents"]
     );
     let deep = call(
         temp.path(),
         "get_dependencies",
         json!({"path": "src/lib.rs", "depth": 2}),
     );
-    assert!(deep.is_array(), "{deep}");
+    assert!(deep["dependencies"].is_array(), "{deep}");
     let both = rpc(
         temp.path(),
         "tools/call",
@@ -241,6 +244,16 @@ fn removed_names_still_work_with_a_deprecation_warning() {
         ("find_unused", json!({}), "analyze with kind"),
         ("find_islands", json!({}), "analyze with kind"),
         ("analyze_summary", json!({}), "analyze with kind"),
+        (
+            "get_dependents",
+            json!({"path": "src/b.rs"}),
+            "get_dependencies with reverse:true",
+        ),
+        (
+            "get_transitive_deps",
+            json!({"path": "src/lib.rs"}),
+            "get_dependencies with depth:N",
+        ),
     ];
     for (name, args, hint) in cases {
         let req = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -258,16 +271,15 @@ fn removed_names_still_work_with_a_deprecation_warning() {
         assert!(text.contains("is deprecated"), "{name}: {text}");
         assert!(text.contains(hint), "{name} should name {hint}: {text}");
     }
-    // `get_dependents` and `get_transitive_deps` answer bare arrays: they work, but
-    // have no place for the warning.
+    // `get_dependents` and `get_transitive_deps` answer the `get_dependencies` objects.
     let dependents = call(temp.path(), "get_dependents", json!({"path": "src/b.rs"}));
-    assert!(dependents.is_array(), "{dependents}");
+    assert!(dependents["dependents"].is_array(), "{dependents}");
     let deep = call(
         temp.path(),
         "get_transitive_deps",
         json!({"path": "src/lib.rs"}),
     );
-    assert!(deep.is_array(), "{deep}");
+    assert!(deep["dependencies"].is_array(), "{deep}");
 
     let count = call(
         temp.path(),
@@ -433,7 +445,7 @@ fn list_locations_attaches_imports_on_request() {
         "get_dependencies",
         json!({"path": "src/lib.rs"}),
     );
-    assert_eq!(deps["src/lib.rs"], own, "{v}");
+    assert_eq!(deps["src/lib.rs"], own["dependencies"], "{v}");
     // A matching file with no imports is left out.
     assert!(!deps.contains_key("src/b.rs"), "{v}");
 }
@@ -659,7 +671,7 @@ fn analyze_warns_on_low_resolution() {
 }
 
 #[test]
-fn get_dependencies_warning_is_second_content_item() {
+fn get_dependencies_warning_is_in_warnings() {
     let temp = unresolved_go();
     let v = rpc(
         temp.path(),
@@ -667,12 +679,12 @@ fn get_dependencies_warning_is_second_content_item() {
         json!({"name": "get_dependencies", "arguments": {"path": "pkg/p0/p.go"}}),
     );
     let content = v["result"]["content"].as_array().unwrap();
-    // The array answer keeps its shape.
+    // One object: the list, the freshness fields and the warnings.
+    assert_eq!(content.len(), 1, "{v}");
     let first: Value = serde_json::from_str(content[0]["text"].as_str().unwrap()).unwrap();
-    assert!(first.is_array(), "{first}");
-    assert_eq!(content.len(), 2, "{v}");
-    let text = content[1]["text"].as_str().unwrap();
-    assert!(text.starts_with("warnings: Go: 0 of 120"), "{text}");
+    assert!(first["dependencies"].is_array(), "{first}");
+    assert_eq!(first["can_trust_results"], true, "{first}");
+    assert!(warnings(&first).contains("Go: 0 of 120"), "{first}");
 }
 
 #[test]
@@ -702,18 +714,14 @@ fn vendored_file_warns_and_summary_counts_vendored() {
         .index(root, false)
         .unwrap();
 
-    let v = rpc(
+    let v = call(
         root,
-        "tools/call",
-        json!({"name": "get_dependencies",
-               "arguments": {"path": "vendor/golang.org/x/sys/unix/u.go", "reverse": true}}),
+        "get_dependencies",
+        json!({"path": "vendor/golang.org/x/sys/unix/u.go", "reverse": true}),
     );
-    let content = v["result"]["content"].as_array().unwrap();
-    assert_eq!(content.len(), 2, "{v}");
-    let text = content[1]["text"].as_str().unwrap();
     assert!(
-        text.contains("vendor/golang.org/x/sys/unix/u.go is vendored"),
-        "{text}"
+        warnings(&v).contains("vendor/golang.org/x/sys/unix/u.go is vendored"),
+        "{v}"
     );
 
     let v = call(root, "analyze", json!({"kind": "summary"}));

@@ -20,10 +20,11 @@
 //!
 //! `defines` stays None: the symbol cache already lists these languages' definitions.
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use crate::bind::cut::Cut;
 use std::collections::HashMap;
 use std::path::Path;
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::model::LineFn;
 use super::trees::Parsed;
@@ -134,7 +135,7 @@ fn php_test(f: Node, _above: &[Node], src: &str, name: &str, _path: &str) -> boo
         return false;
     }
     let doc = f
-        .prev_named_sibling()
+        .prev_named_sib()
         .filter(|p| p.kind() == "comment")
         .is_some_and(|p| src.cut(p.byte_range()).contains("@test"));
     name.starts_with("test")
@@ -340,7 +341,7 @@ fn gtest_name(nm: Node, src: &str) -> Option<String> {
     ) {
         return None;
     }
-    let params = nm.parent()?.child_by_field_name("parameters")?;
+    let params = nm.up()?.child_by_field_name("parameters")?;
     let text = src
         .cut(params.byte_range())
         .trim_start_matches('(')
@@ -559,11 +560,11 @@ impl Table {
         super::trees::parsed(super::trees::Kind::Table(self.lang as u8), p, src, |src| {
             parser.set_language(&(self.grammar)(p)).ok()?;
             let tree = if self.lang == Language::Kotlin {
-                parser.parse(crate::parsers::kotlin::grammar_text(&src).as_ref(), None)?
+                parser.parse_indexed(crate::parsers::kotlin::grammar_text(&src).as_ref())?
             } else if self.lang == Language::Cpp {
-                parser.parse(crate::parsers::cpp::grammar_text(&src).as_ref(), None)?
+                parser.parse_indexed(crate::parsers::cpp::grammar_text(&src).as_ref())?
             } else {
-                parser.parse(&src, None)?
+                parser.parse_indexed(&src)?
             };
             Some((src, tree))
         })
@@ -572,7 +573,7 @@ impl Table {
     /// The function a byte is in: (its node, its name, the line of its name, a test).
     fn function_at<'t>(
         &self,
-        tree: &'t Tree,
+        tree: &'t Indexed,
         src: &str,
         path: &str,
         a: usize,
@@ -640,7 +641,7 @@ impl Table {
         &self,
         p: &str,
         src: &str,
-        tree: &Tree,
+        tree: &Indexed,
         name: &str,
         line: usize,
     ) -> LineFn {
@@ -690,7 +691,7 @@ impl Table {
         root: &Path,
         lines: &[(String, usize)],
         default: T,
-        mut f: impl FnMut(&str, &str, &Tree, usize) -> T,
+        mut f: impl FnMut(&str, &str, &Indexed, usize) -> T,
     ) -> Vec<T> {
         let mut parser = Parser::new();
         let mut parsed: HashMap<String, Option<Parsed>> = HashMap::new();
@@ -767,7 +768,7 @@ impl super::Spec for Table {
 
 impl Table {
     /// The text of the function named on 1-based `line`.
-    fn body_on<'s>(&self, p: &str, src: &'s str, tree: &Tree, line: usize) -> Option<&'s str> {
+    fn body_on<'s>(&self, p: &str, src: &'s str, tree: &Indexed, line: usize) -> Option<&'s str> {
         let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
         let row = src.split('\n').nth(line - 1).unwrap_or("");
         let a = start + (row.len() - row.trim_start().len());

@@ -81,9 +81,9 @@ before using it. CLI: `rfx refs X --at path:line --tests`.
 
 | Goal | Tool | Why |
 |------|------|-----|
-| What does this file import? | `get_dependencies` | Returns all static imports with type (internal/external/stdlib) |
+| What does this file import? | `get_dependencies` | Every static import: `{path, line, import_type, resolved_paths}` (as written; internal/external/stdlib; the files it reaches) |
 | What files import this file? | `get_dependencies` with `reverse: true` | Reverse lookup — impact of changes |
-| Full import tree (deps of deps) | `get_dependencies` with `depth: N` | Follows imports N levels; returns `[{path, depth}]` |
+| Full import tree (deps of deps) | `get_dependencies` with `depth: N` | Follows imports N levels; returns `{dependencies: [{path, depth}]}` |
 
 ```
 "What does src/query/mod.rs depend on?"
@@ -152,7 +152,7 @@ and builds it when there is none; after an edit, a checkout or a rebase, just se
 | `search_code` with `regex: true` | 🟡 Medium | Full results with previews | `pattern` |
 | `find_references` | 🟡 Medium | Definition + every usage, each with its caller; with `at`, one definition's uses; with `at` + `tests: true`, the tests that run it | `pattern` |
 | `gather_context` | 🟡 Medium | Project structure summary | — |
-| `get_dependencies` | 🟡 Medium | Imports of one file; with `reverse: true`, files importing it; with `depth: N`, `[{path, depth}]` | `path` |
+| `get_dependencies` | 🟡 Medium | Imports of one file; with `reverse: true`, files importing it; with `depth: N`, `{dependencies: [{path, depth}]}` | `path` |
 | `analyze` | 🟡 Medium | `summary` counts, `hotspots`, `circular` cycles, `unused` files or `islands` | `kind` |
 | `index_project` | 🔴 Slow (write) | Status + stats | — |
 | `search_ast` | 🔴 Slowest | Structural matches | `pattern`, `lang` + glob |
@@ -178,8 +178,7 @@ update they are the only way to refresh the index. When `index_project` is not l
 ### Removed tool names
 
 These names are no longer listed but still answer. Each call carries a `warnings` entry
-naming the replacement, except `get_dependents` and `get_transitive_deps`, which answer
-bare arrays.
+naming the replacement.
 
 | Old name | Use instead |
 |----------|-------------|
