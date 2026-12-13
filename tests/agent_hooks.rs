@@ -327,9 +327,19 @@ fn wait_for_never_gives_up_before_the_deadline() {
 
 #[test]
 fn wait_for_ends_when_the_condition_holds() {
-    let (code, out, _) = sh("scripts/wait-for.sh 5 --every 1 -- sh -c 'test -d scripts'");
+    let (code, out, secs) = sh("scripts/wait-for.sh 5 --every 1 -- sh -c 'test -d scripts'");
     assert_eq!(code, 0, "{out}");
-    assert!(out.contains("wait-for: done after 0 s"), "{out}");
+    // `$SECONDS` counts whole seconds of the clock: a first check that crosses a second
+    // boundary prints 1 s (macOS CI, 2026-12-13). Under 1 s of wall time means no
+    // `--every 1` pause ran, so the first check ended the wait.
+    assert!(
+        out.contains("wait-for: done after 0 s") || out.contains("wait-for: done after 1 s"),
+        "{out}"
+    );
+    assert!(
+        secs < 1.0,
+        "took {secs} s: the wait did not end at the first check"
+    );
 }
 
 #[test]
