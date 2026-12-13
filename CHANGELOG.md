@@ -1,5 +1,38 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Each import of a grouped Go `import ( ... )` has its own line.** All of a block's
+  imports had the line of `import (`, in `rfx deps --json`, MCP `get_dependencies` and
+  the search `dependencies` attachments; each now has the line of its path (`import f
+  "fmt"`, `_ "x"` and `. "x"` included). A Python `import os, \` continued on the next
+  line gave the second module the line of `import` too.
+- **An index built by other parser code is updated by the next command.** The freshness
+  check compared only files, so a parser fix such as the one above reached an existing
+  index only once a file changed or `rfx index` ran: until then the old rows were
+  answered as `fresh`. An index whose import, export and symbol rows other parser code
+  wrote is now `stale` ("The index was built by other parser code …"), and the
+  automatic update rebuilds it. The first command after upgrading rebuilds the index
+  once.
+- **Python code indented to column 256 or more is read.** tree-sitter-python's scanner
+  saves each indentation width in one byte, so a block that deep read as unindented and
+  the whole file parsed as one error: a use in it had no caller (`in`), `--at` did not
+  find it, and its function was no symbol. 4-space code gets there 64 blocks deep,
+  tab-indented code 32 (CPython accepts 99). Reflex now hands the grammar the file with
+  each indentation width renumbered in the same bytes (form feeds, then tabs and
+  spaces), so every byte offset, line and column stays the file's own. A file with
+  more than 256 indentation widths is still read as one error.
+- **`rfx refs X --at FILE:LINE` on a C++ definition reads only C and C++ files.** The
+  C++ binder parsed every file whose lines name `X` with the C++ grammar, whatever its
+  language. It took lines of other languages for uses (nghttp2's `FieldStore::header`
+  listed 30 lines of its Go integration tests as possible uses), and tree-sitter-cpp's
+  error recovery is quadratic on some text: next to a JavaScript file of 20,000 nested
+  `() =>`, `--at` on the C++ file took over 150 s; it takes 0.2 s. Lines in other
+  languages are now among the ones that name other items. The Python, Go, Zig and C
+  binders read only their own files already; each binder's file loader now refuses the
+  others too. On 120 definitions in C, C++, Python, Go and Zig (`--at` and `--tests`,
+  240 answers), the other 238 answers are byte-identical.
+
 ### Performance
 
 - **`rfx mcp` counts the indexes of the parsed files it keeps.** The cache of parsed
@@ -12,17 +45,6 @@
   same files as before, and memory stays under the cap whatever gets indexed. Peak RSS
   and the speed of repeated calls are unchanged (tokio, 800 calls on 40 names: 113 MiB,
   0.52–0.55 s per 40 calls).
-
-- **`rfx refs X --at FILE:LINE` on a C++ definition reads only C and C++ files.** The
-  C++ binder parsed every file whose lines name `X` with the C++ grammar, whatever its
-  language. It took lines of other languages for uses (nghttp2's `FieldStore::header`
-  listed 30 lines of its Go integration tests as possible uses), and tree-sitter-cpp's
-  error recovery is quadratic on some text: next to a JavaScript file of 20,000 nested
-  `() =>`, `--at` on the C++ file took over 150 s; it takes 0.2 s. Lines in other
-  languages are now among the ones that name other items. The Python, Go, Zig and C
-  binders read only their own files already; each binder's file loader now refuses the
-  others too. On 120 definitions in C, C++, Python, Go and Zig (`--at` and `--tests`,
-  240 answers), the other 238 answers are byte-identical.
 
 ## [2.8.0] - 2026-12-13
 

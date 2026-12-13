@@ -117,6 +117,19 @@ failed Zola build still exits 0.
 
 ## 🐛 Open bugs
 
+- **Imports the extractors miss or misread** (found 2026-12-13 on
+  `fix/go-import-block-lines`, which gave grouped Go imports their own lines):
+  - Python `import numpy as np` / `import os.path as osp`: no import row at all.
+    `extract_import_statements` matches `name: (dotted_name)` only, not
+    `(aliased_import name: (dotted_name))`.
+  - Rust `use crate::{a::b, c::d};` (one line or several): one row `crate`, symbols
+    `["a::b", "c::d"]`, classified External and resolved to nothing, so neither
+    `a.rs` nor `c.rs` gets the edge (`parse_rust_use_declaration` splits at the first
+    `{`; `classify_rust_import` wants `crate::`). `use crate::a::b;` resolves.
+  - Zig `@import(` with its argument on the next line (`zig fmt` with a trailing
+    comma): not found (`zig.rs` reads line by line).
+  - Go ``import `fmt` `` (a raw string path; legal, unused in practice): not found.
+
 - **C# usings that do not resolve: 11.4 % of dotnet/runtime's** (2026-10-01, after
   aliases and `using static` were fixed). Mostly NuGet namespaces whose root a repo file
   also declares (`Microsoft.CodeAnalysis.Testing`, `Xunit.Abstractions`), so the NuGet
@@ -376,8 +389,13 @@ Deep input (2026-12-12, `tests/deep_input.rs`, `src/bind/up.rs`):
   search, `--symbols`, `--ast`, `deps`, `analyze`, `context` in under 1 s each (debug).
   The two Windows overflows (ef34cbf, 3933c5c) were clap's parser, pinned by
   `tests/cli_stack.rs`. The caller lookup runs on a 2 MiB thread in `deep_input.rs`.
-- Python: a call under 1,000 nested `if`s has no caller (none in 2.6.0 either; 50
-  nested `if`s do). Not looked at: probably the grammar's error recovery.
+- Python (2026-12-13, `parsers::python::grammar_text`): tree-sitter-python 0.23.6's
+  scanner saves each indentation width in one byte, so a block at column 256 or more
+  (4 spaces: 64 deep, tabs: 32) made the whole file one ERROR node: no caller, no
+  symbol. Each width is now renumbered in the same bytes before parsing. Left: a file
+  with more than 256 widths (1,000 nested `if`s) is still one ERROR; it is not Python
+  (CPython stops at 100 levels: "too many levels of indentation"). The 12 other
+  grammars name the caller of a call under 1,000 nested `if`s.
 - The C++ binder reads `.c` files (a C file can call an `extern "C"` function), and
   binds a call in a `.c` file that defines its own `int target()` to a C++ `target()`
   of the same arity (2026-12-13, the deep files in one directory; 2.8.0 too).

@@ -8,8 +8,8 @@ filtered/examples/advanced.rs | std::error::Error | - | stdlib | 2 | -
 filtered/src/parser.rs | std::collections::HashMap | - | stdlib | 1 | -
 filtered/src/utils.rs | super::* | - | internal | 15 | -
 filtered/tests/parser_test.rs | corpus_filtered::Parser | - | external | 1 | -
-go/functions.go | fmt | - | stdlib | 27 | -
-go/functions.go | time | - | stdlib | 27 | -
+go/functions.go | fmt | - | stdlib | 28 | -
+go/functions.go | time | - | stdlib | 29 | -
 go/structs.go | encoding/json | - | stdlib | 22 | -
 java/classes.java | java.util.ArrayList | - | stdlib | 28 | -
 java/classes.java | java.util.List | - | stdlib | 29 | -

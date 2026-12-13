@@ -753,6 +753,49 @@ func main() {
         );
     }
 
+    /// Each import of a grouped `import ( ... )` is on its own line; they all had the
+    /// line of `import (`.
+    #[test]
+    fn each_import_has_the_line_of_its_path() {
+        let source = r#"package main
+
+import "os"
+import f "fmt"
+
+import (
+	"strings"
+	// a comment line
+	j "encoding/json"
+	_ "time/tzdata"
+	. "math"
+
+	"github.com/x/y/internal/util"
+)
+
+import ("bytes"; "errors")
+"#;
+
+        let deps = GoDependencyExtractor::extract_dependencies(source).unwrap();
+        let lines: Vec<(&str, usize)> = deps
+            .iter()
+            .map(|d| (d.imported_path.as_str(), d.line_number))
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                ("os", 3),
+                ("fmt", 4),
+                ("strings", 7),
+                ("encoding/json", 9),
+                ("time/tzdata", 10),
+                ("math", 11),
+                ("github.com/x/y/internal/util", 13),
+                ("bytes", 16),
+                ("errors", 16),
+            ]
+        );
+    }
+
     #[test]
     fn test_find_all_go_mods() {
         use std::fs;
@@ -1012,16 +1055,12 @@ impl DependencyExtractor for GoDependencyExtractor {
 fn extract_go_imports(source: &str, root: &tree_sitter::Node) -> Result<Vec<ImportInfo>> {
     let language = tree_sitter_go::LANGUAGE;
 
-    // Go imports can be single or in groups
+    // One spec per import, alone (`import "fmt"`) or in a group (`import ( ... )`).
+    // The line is the path's: in a group, the line of `import (` is not any
+    // import's line.
     let query_str = r#"
-        (import_declaration
-            (import_spec
-                path: (interpreted_string_literal) @import_path)) @import
-
-        (import_declaration
-            (import_spec_list
-                (import_spec
-                    path: (interpreted_string_literal) @import_path))) @import
+        (import_spec
+            path: (interpreted_string_literal) @import_path)
     "#;
 
     static QUERY_1: crate::parsers::CachedQuery = crate::parsers::CachedQuery::new();
@@ -1034,32 +1073,15 @@ fn extract_go_imports(source: &str, root: &tree_sitter::Node) -> Result<Vec<Impo
     let mut imports = Vec::new();
 
     while let Some(match_) = matches.next() {
-        let mut import_path = None;
-        let mut import_node = None;
-
         for capture in match_.captures {
-            let capture_name: &str = query.capture_names()[capture.index as usize];
-            match capture_name {
-                "import_path" => {
-                    // Remove quotes from string literal
-                    let raw_path = capture.node.utf8_text(source.as_bytes()).unwrap_or("");
-                    import_path = Some(raw_path.trim_matches('"').to_string());
-                }
-                "import" => {
-                    import_node = Some(capture.node);
-                }
-                _ => {}
-            }
-        }
-
-        if let (Some(path), Some(node)) = (import_path, import_node) {
-            let import_type = classify_go_import(&path);
-            let line_number = node.start_position().row + 1;
-
+            let node = capture.node;
+            // Remove quotes from string literal
+            let raw_path = node.utf8_text(source.as_bytes()).unwrap_or("");
+            let path = raw_path.trim_matches('"').to_string();
             imports.push(ImportInfo {
+                import_type: classify_go_import(&path),
                 imported_path: path,
-                import_type,
-                line_number,
+                line_number: node.start_position().row + 1,
                 imported_symbols: None, // Go imports entire packages, not selective symbols
             });
         }

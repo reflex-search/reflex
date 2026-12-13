@@ -559,13 +559,9 @@ impl Table {
         let src = std::fs::read_to_string(root.join(p)).ok()?;
         super::trees::parsed(super::trees::Kind::Table(self.lang as u8), p, src, |src| {
             parser.set_language(&(self.grammar)(p)).ok()?;
-            let tree = if self.lang == Language::Kotlin {
-                parser.parse_indexed(crate::parsers::kotlin::grammar_text(&src).as_ref())?
-            } else if self.lang == Language::Cpp {
-                parser.parse_indexed(crate::parsers::cpp::grammar_text(&src).as_ref())?
-            } else {
-                parser.parse_indexed(&src)?
-            };
+            let tree = parser.parse_indexed(
+                crate::parsers::ParserFactory::grammar_text(self.lang, &src).as_ref(),
+            )?;
             Some((src, tree))
         })
     }
