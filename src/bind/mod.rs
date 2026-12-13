@@ -43,6 +43,7 @@ mod rust;
 mod table;
 mod trees;
 mod ts;
+mod up;
 pub(crate) mod walk;
 mod zig;
 

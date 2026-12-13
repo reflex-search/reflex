@@ -1,14 +1,5 @@
 ## [Unreleased]
 
-### Added
-
-- **`docs/environment.md` lists every environment variable Reflex reads**, with what
-  each does: settings, `rfx ask` keys, benchmark arms, diagnostics and the standard
-  variables. Five settings were in no doc before: `REFLEX_ALLOW_SCHEMA_REBUILD`,
-  `REFLEX_SQLITE_JOURNAL`, `REFLEX_LLM_TIMEOUT_SECONDS`, `REFLEX_HOME` and
-  `REFLEX_BIND_DEBUG`. The page is generated from the one table the code reads them
-  through.
-
 ### Changed
 
 - **Every answer that reads the index now says whether to trust it
@@ -25,6 +16,27 @@
   - `rfx query --paths --json`: `[path, ...]` → `{paths, total_files}` (+ `has_more`),
     the MCP `search_code` `paths: true` answer; the pattern rewrite warning and the
     zero-result hint move from stderr into `warnings` / `hint`.
+
+### Fixed
+
+- **The remaining JSON answers without `can_trust_results` carry it.**
+  `check_index_status` with no index answered `{status: "missing", action_required}`;
+  it now adds `can_trust_results: false`. `rfx query --ast --count --json` answered
+  `{count}` and `rfx analyze --circular|--hotspots|--unused|--islands --count --json`
+  answered `{count}`; both now add `status` and `can_trust_results`.
+
+## [2.7.0] - 2026-12-12
+
+### Added
+
+- **`docs/environment.md` lists every environment variable Reflex reads**, with what
+  each does: settings, `rfx ask` keys, benchmark arms, diagnostics and the standard
+  variables. Five settings were in no doc before: `REFLEX_ALLOW_SCHEMA_REBUILD`,
+  `REFLEX_SQLITE_JOURNAL`, `REFLEX_LLM_TIMEOUT_SECONDS`, `REFLEX_HOME` and
+  `REFLEX_BIND_DEBUG`. The page is generated from the one table the code reads them
+  through.
+
+### Changed
 
 - **A bad value in a Reflex environment variable stops the command, with the valid
   values.** `REFLEX_SYMBOL_THREADS=abc`, `REFLEX_MCP_GROUPED=flase` or
@@ -58,11 +70,12 @@
 
 ### Fixed
 
-- **The remaining JSON answers without `can_trust_results` carry it.**
-  `check_index_status` with no index answered `{status: "missing", action_required}`;
-  it now adds `can_trust_results: false`. `rfx query --ast --count --json` answered
-  `{count}` and `rfx analyze --circular|--hotspots|--unused|--islands --count --json`
-  answered `{count}`; both now add `status` and `can_trust_results`.
+- **`rfx refs` no longer hangs on deeply nested code.** Naming each use's caller
+  climbed the syntax tree one parent at a time, and tree-sitter finds a parent by
+  walking down from the root, so the time grew with the depth squared: a call nested
+  20,000 deep took over 5 minutes, and `rfx mcp` answers one call at a time. It now
+  takes 0.1–0.3 s at that depth in every language (debug build). `--at` still slows
+  down on such input (debug build: up to 3 s at depth 1,000; see `.context/TODO.md`).
 - **`rfx serve`: `glob` and `exclude` work.** Every value returned `400 … expected a
   sequence`. Give one pattern per parameter and repeat it for more
   (`glob=src/**&glob=docs/*.md`).
@@ -89,7 +102,6 @@
   function (`BackgroundIndexer::start`), which starts nothing outside the `rfx` binary.
   `POST /index` with `force` also keeps the languages the last `rfx index --languages`
   saved (it read them after clearing the cache), as `index_project` does.
-
 - **`rfx refs --at … --tests` reads NUnit and MSTest setup hooks.** A function called
   only from a C# `[SetUp]` / `[TearDown]` (NUnit) or `[TestInitialize]` /
   `[TestCleanup]` (MSTest) method listed 0 tests; only xUnit's constructor was read. It
