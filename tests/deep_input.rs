@@ -220,23 +220,36 @@ fn a_deep_use_is_named_by_its_caller_in_linear_time() {
     }
 }
 
+/// The languages a file's functions can be called from, by its extension: C and C++
+/// call each other, TypeScript and JavaScript too.
+fn family(p: &str) -> &str {
+    match p.rsplit('.').next().unwrap() {
+        "c" | "cpp" => "c",
+        "ts" | "js" => "js",
+        e => e,
+    }
+}
+
 /// `rfx refs target --at` its definition, and the tests walk from it, on each deep
 /// file. Both climbed with tree-sitter's `Node::parent` and sibling calls: depth 4,000
 /// took up to 66 s per file in a release build (Rust; C++ 12 s; 2.7.0, 2026-12-13), so
 /// 20,000 deep took hours. Each step now reads the tree's index (`bind::up::Climb`).
 ///
-/// One file per directory: a binder reads every file named on a line with its own
-/// grammar, and tree-sitter-cpp takes quadratic time to parse the deep JavaScript file
-/// (error recovery; `.context/TODO.md`).
+/// One directory for every file: the deep files of the other languages are lines of
+/// each call. The C++ binder parsed them with its own grammar, whose error recovery
+/// is quadratic on the deep JavaScript file (`a.cpp` at 4,000 deep: 19 s in a debug
+/// build, 2.8.0), and it took them as uses.
 #[test]
 fn at_and_its_tests_walk_answer_on_deep_input_in_linear_time() {
     // Linear: well under a second per call in a debug build. Quadratic: hours.
     let limit = Duration::from_secs(90);
+    let dir = tempfile::tempdir().unwrap();
+    for (p, text, ..) in files() {
+        std::fs::write(dir.path().join(p), text).unwrap();
+    }
+    let (ok, _, err) = rfx(dir.path(), &["index", "--quiet"], limit);
+    assert!(ok, "{err}");
     for (p, text, line, want) in files() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(p), &text).unwrap();
-        let (ok, _, err) = rfx(dir.path(), &["index", "--quiet"], limit);
-        assert!(ok, "{p}: {err}");
         // `target` is defined on the first line that names it.
         let def = 1 + text.lines().position(|l| l.contains("target")).unwrap();
         let at = format!("{p}:{def}");
@@ -250,6 +263,10 @@ fn at_and_its_tests_walk_answer_on_deep_input_in_linear_time() {
             .find(|r| r["path"] == p && r["line"] == line)
             .unwrap_or_else(|| panic!("--at {at}: no reference at {p}:{line}: {answer}"));
         assert_eq!(row["in"], want, "{p}:{line}");
+        for r in rows {
+            let q = r["path"].as_str().unwrap();
+            assert_eq!(family(q), family(p), "--at {at}: a use in {q}: {answer}");
+        }
 
         let (ok, out, err) = rfx(dir.path(), &[&args[..], &["--tests"]].concat(), limit);
         assert!(ok, "{at} --tests: {err}");

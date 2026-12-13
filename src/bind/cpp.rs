@@ -308,8 +308,16 @@ fn shared_cx(root: &Path) -> Result<Rc<Cx>> {
 }
 
 impl Cx {
-    /// The parsed file, read again when its size or mtime changed.
+    /// The parsed file, read again when its size or mtime changed. None for a file
+    /// that is not C or C++: its text is no C++ use, and tree-sitter-cpp's error
+    /// recovery on it can be quadratic (a JS file of 4,000 nested `() =>`: 19 s).
     fn file(&self, path: &str) -> Option<Rc<PFile>> {
+        if !matches!(
+            crate::bind::lang_of(&self.root, path),
+            Language::C | Language::Cpp
+        ) {
+            return None;
+        }
         let full = self.root.join(path);
         let st = stamp(&full)?;
         if let Some(Some(f)) = self.files.borrow().get(path)
@@ -3644,6 +3652,28 @@ mod tests {
 
     fn at(p: &str, l: usize) -> (String, usize) {
         (p.to_string(), l)
+    }
+
+    /// A C file can call a C++ function (`extern "C"`); a JavaScript or Rust file
+    /// cannot, and its text is not parsed as C++ (`Cx::file`). Every line used to be:
+    /// the JS line was a sure use.
+    #[test]
+    fn only_c_and_cpp_lines_are_uses() {
+        let v = bind_in(
+            &[
+                (
+                    "a.cpp",
+                    "int target() { return 1; }\nint f() { return target(); }\n",
+                ),
+                ("b.c", "int g(void) { return target(); }\n"),
+                ("c.js", "function h() { return target(); }\n"),
+                ("d.rs", "fn k() -> i32 { target() }\n"),
+            ],
+            "a.cpp:1",
+            "target",
+        );
+        assert_eq!(of(&v, Verdict::This), vec![at("a.cpp", 2), at("b.c", 1)]);
+        assert_eq!(of(&v, Verdict::Possible), Vec::<(String, usize)>::new());
     }
 
     const STATUS_H: &str = r#"namespace leveldb {

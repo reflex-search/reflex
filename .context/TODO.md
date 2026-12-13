@@ -379,13 +379,10 @@ Deep input (2026-12-12, `tests/deep_input.rs`, `src/bind/up.rs`):
 - Python: a call under 1,000 nested `if`s has no caller (none in 2.6.0 either; 50
   nested `if`s do). Not looked at: probably the grammar's error recovery.
 - `--at` and the tests walk step through `bind::up::Climb` (2026-12-13; numbers in
-  PERFORMANCE_RESEARCH.md): linear at 20,000 in every language. Left: a binder reads
-  every file named on a line with its own grammar, and tree-sitter's error recovery
-  can be quadratic on another language's text: `a.cpp` + a JS file of 20,000 nested
-  `() =>` in one directory, `rfx refs target --at a.cpp:1` > 120 s (2.7.0 too);
-  tree-sitter-cpp parses that file in 0.17 / 0.69 / 2.8 s at 1,000 / 2,000 / 4,000.
-  A binder could skip files outside its language (check what the C/C++ header and
-  Vue/Svelte cases need first).
+  PERFORMANCE_RESEARCH.md): linear at 20,000 in every language, all 13 deep files in
+  one directory. Only the C++ binder parsed other languages' files (2026-12-13: it
+  took a JS file's `target()` as a use, and 4,000 nested `() =>` took 19 s); it now
+  reads only C and C++ files (`cpp::Cx::file`). The other binders read none.
 - `bind::trees` (kept trees in `rfx mcp`) caps the source text, not the memory: a kept
   tree climbed past its budget keeps its index too (48 B a node, 6–15 B per text byte),
   so the 2 MiB cap can hold ~30 MiB of indexes beside ~70 MiB of trees.

@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Fixed
+
+- **`--at` on a C++ function no longer takes other languages' lines as its uses.** The
+  C++ binder parsed every file that named the function as C++: a JavaScript, Rust or
+  Python call of a same-name function was a sure use (`references`), and a deeply
+  nested file of another language made it slow (a JavaScript file of 4,000 nested
+  `() =>` beside `a.cpp`: 19 s in a debug build). It now reads only C and C++ files;
+  a C call of a C++ function is still a use. `rfx refs X --at`, MCP `find_references`
+  with `at`, and the `tests` walk.
+
 ## [2.8.0] - 2026-12-13
 
 ### Changed
