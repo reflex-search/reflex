@@ -51,6 +51,17 @@ const EXTRACTION_FILES: &[&str] = &["src/line_filter.rs", "src/dependency_resolv
 const EXTRACTION_DIRS: &[&str] = &["src/parsers"];
 
 fn main() {
+    // The checkout this script ran in. Checkouts that share a target folder share this
+    // script's output, and cargo reruns it only when a watched file is newer than its
+    // last run: a checkout with older files gets another checkout's output.
+    // `build_checkout::tests` compares this with the checkout that runs the tests.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a build script reads Cargo's CARGO_MANIFEST_DIR"
+    )]
+    let root = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
+    println!("cargo:rustc-env=REFLEX_BUILD_SCRIPT_ROOT={root}");
+
     // Compute schema hash from all cache-critical files
     let schema_hash = compute_schema_hash();
 
@@ -175,11 +186,11 @@ fn embed_pulse_template() {
             sha2::Digest::update(&mut deps, rel.as_bytes());
             sha2::Digest::update(&mut deps, &bytes);
         }
-        let abs = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+        // From the checkout being compiled, not an absolute path: the output can be
+        // another checkout's (see `main`), and that checkout may be gone.
         table.push_str(&format!(
-            "    ({:?}, include_bytes!({:?})),\n",
-            rel,
-            abs.display().to_string()
+            "    ({rel:?}, include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), {:?}))),\n",
+            format!("/pulse-template/{rel}")
         ));
     }
     table.push_str("];\n");

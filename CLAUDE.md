@@ -762,6 +762,13 @@ Wait with `scripts/wait-for.sh DEADLINE [--every N] -- CMD…` (or `--pid PID`, 
 at the deadline. A background task needs no wait: Claude Code reports when it exits.
 `REFLEX_WAIT_GUARD=0` turns the guard off. Tests: `tests/agent_hooks.rs`.
 
+**Checkouts that share a target folder** (one `CARGO_TARGET_DIR` for every worktree)
+share their builds. Cargo rebuilds only what is older than a watched file, so a
+checkout whose files are older than another checkout's last build runs that build's
+code and `build.rs` values, with no warning. `build_checkout::tests` (in `cargo test
+--lib`, so the agent check runs it) fails when the code or `build.rs` came from another
+checkout; the fix is `touch build.rs src/lib.rs`, or one target folder per checkout.
+
 ### Refresh Index
     rfx index
 
