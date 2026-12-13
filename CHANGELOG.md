@@ -11,6 +11,21 @@
 
 ### Changed
 
+- **Every answer that reads the index now says whether to trust it
+  (`can_trust_results`).** The list answers were bare arrays with no place for it, so a
+  stale import list read the same as a fresh one. They are now objects with `status`,
+  `can_trust_results` (and `warning` when stale):
+  - MCP `get_dependencies`: `[{path, line, ...}]` → `{dependencies: [...]}`; with
+    `reverse: true`, `[path, ...]` → `{dependents: [...]}`; with `depth: N`,
+    `[{path, depth}]` → `{dependencies: [...]}`. The old names `get_dependents` and
+    `get_transitive_deps` answer the same, with their deprecation warning in
+    `warnings` (it was a second content block).
+  - MCP `search_ast`: `[{path, kind, symbol, span, preview}]` → `{results: [...]}`.
+  - `rfx deps --json` (every form): the same `{dependencies}` / `{dependents}` objects.
+  - `rfx query --paths --json`: `[path, ...]` → `{paths, total_files}` (+ `has_more`),
+    the MCP `search_code` `paths: true` answer; the pattern rewrite warning and the
+    zero-result hint move from stderr into `warnings` / `hint`.
+
 - **A bad value in a Reflex environment variable stops the command, with the valid
   values.** `REFLEX_SYMBOL_THREADS=abc`, `REFLEX_MCP_GROUPED=flase` or
   `REFLEX_SQLITE_JOURNAL=wall` used to fall back to the default without a word (the
@@ -43,6 +58,11 @@
 
 ### Fixed
 
+- **The remaining JSON answers without `can_trust_results` carry it.**
+  `check_index_status` with no index answered `{status: "missing", action_required}`;
+  it now adds `can_trust_results: false`. `rfx query --ast --count --json` answered
+  `{count}` and `rfx analyze --circular|--hotspots|--unused|--islands --count --json`
+  answered `{count}`; both now add `status` and `can_trust_results`.
 - **`rfx serve`: `glob` and `exclude` work.** Every value returned `400 … expected a
   sequence`. Give one pattern per parameter and repeat it for more
   (`glob=src/**&glob=docs/*.md`).

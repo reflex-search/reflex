@@ -127,11 +127,6 @@ failed Zola build still exits 0.
   include-path search (`-I`, `target_include_directories`, compile_commands.json). PHP
   (98.9 % on laravel) and Ruby (97.1 % on rails) were fixed on
   `fix/package-import-resolution`.
-- **Stale index, but no `can_trust_results: false`** — MCP fixed on `feature/auto-update`
-  (every JSON-object answer carries it). Left: `check_index_status` with no index returns
-  only `{status, action_required}`; `rfx query --count --json` returns `{count,
-  timing_ms}`; array answers (`get_dependencies`, `get_dependents`, `search_ast`) and
-  `get_transitive_deps` (a path-keyed map) have no place for it.
 - **`src/watcher.rs` ignores `.gitignore` and reports only the first path of a rename.**
 
 ---

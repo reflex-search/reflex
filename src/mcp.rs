@@ -682,9 +682,9 @@ fn make_tool_result(data: Value) -> Value {
 ///
 /// JSON-object data gets a top-level `warnings` array. Prose data
 /// (`Value::String`, e.g. `gather_context`) is emitted verbatim as
-/// `content[text]`, with the warnings appended as trailing lines. Array data
-/// (`get_dependencies`) keeps its shape; the warnings follow as a second
-/// `content[text]` item.
+/// `content[text]`, with the warnings appended as trailing lines. No tool answers a
+/// bare array any more (the list answers are wrapped so they carry the freshness
+/// fields); one would keep its shape, with the warnings in a second `content[text]`.
 fn finish_tool_result(data: Value, warnings: Vec<String>) -> Value {
     match data {
         Value::String(text) => {
@@ -1553,10 +1553,15 @@ const NO_UPDATE_TOOLS: [&str; 2] = ["index_project", "check_index_status"];
 
 /// Tools whose JSON-object answer carries `status` and `can_trust_results`, added
 /// here when the tool's own answer lacks them (count mode, `list_locations`,
-/// `find_references`, `analyze`). Array answers (`get_dependencies` in every form,
-/// `search_ast`) have no place for them.
-const FRESHNESS_FIELD_TOOLS: [&str; 11] = [
+/// `find_references`, `analyze`, `get_dependencies`, `search_ast`). Every tool that
+/// answers from the index answers an object, so the fields have a place: the list
+/// answers wrap their list (`{dependencies}`, `{dependents}`, `{results}`).
+const FRESHNESS_FIELD_TOOLS: [&str; 15] = [
     "analyze",
+    "get_dependencies",
+    "get_dependents",
+    "get_transitive_deps",
+    "search_ast",
     "search_code",
     "search_regex",
     "list_locations",
@@ -2338,7 +2343,8 @@ fn dispatch_tool(
                     crate::cli::truncate_preview(&result.preview, DEFAULT_MCP_PREVIEW_LENGTH);
             }
 
-            Ok(serde_json::to_value(&results)?)
+            // An object, so the freshness fields have a place (`call_tool_inner`).
+            Ok(json!({ "results": results }))
         }
         "index_project" => {
             let force = arguments["force"].as_bool().unwrap_or(false);
@@ -2373,7 +2379,7 @@ fn dispatch_tool(
 
             let dependencies = deps_index.get_dependencies_info(file_id)?;
 
-            Ok(serde_json::to_value(&dependencies)?)
+            Ok(json!({ "dependencies": dependencies }))
         }
         "get_dependents" => {
             let path = arguments["path"]
@@ -2399,7 +2405,7 @@ fn dispatch_tool(
                 .filter_map(|id| paths.get(id).cloned())
                 .collect();
 
-            Ok(serde_json::to_value(&path_list)?)
+            Ok(json!({ "dependents": path_list }))
         }
         "get_transitive_deps" => {
             let path = arguments["path"]
@@ -2437,7 +2443,7 @@ fn dispatch_tool(
                 })
                 .collect();
 
-            Ok(serde_json::to_value(&result)?)
+            Ok(json!({ "dependencies": result }))
         }
         "find_hotspots" => {
             let limit = arguments["limit"].as_u64().map(|n| n as usize);
@@ -2826,6 +2832,7 @@ fn dispatch_tool(
             if !cache.exists() {
                 let result = json!({
                     "status": "missing",
+                    "can_trust_results": false,
                     "action_required": "index_project"
                 });
                 return Ok(result);
