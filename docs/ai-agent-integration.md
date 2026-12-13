@@ -512,6 +512,9 @@ CLI results are grouped by file. This is a real response to
   and the exit code is 1.
 - `--count --json` returns `{"count": N, "status": …, "can_trust_results": …}`, plus
   `warnings` / `hint` when they apply and `timings` with `--timing`.
+- The other commands that read the index (`rfx deps`, `rfx analyze`, `rfx list-files`,
+  `rfx stats`, `rfx context`) add `status`, `can_trust_results` and, when stale,
+  `warning` to their `--json` object.
 - A one-line summary such as `Found 2 results in 17ms` goes to stderr. Stdout holds
   only the JSON.
 

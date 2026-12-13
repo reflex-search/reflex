@@ -252,7 +252,8 @@ Every MCP answer that reads the index (search, count mode, `list_locations`, `fi
 `missing`, `false`) carry `status` and `can_trust_results`. The list answers wrap their list:
 `get_dependencies` → `{dependencies}` (with `reverse` → `{dependents}`), `search_ast` →
 `{results}` (bare arrays until 2026-12-12). The CLI's `--json` answers do too (`rfx query --count`
-/ `--paths`, `rfx deps`, `rfx analyze`). The index is updated before every call (see
+/ `--paths`, `rfx deps`, `rfx analyze`, `rfx list-files`, `rfx stats`, `rfx context`; all but
+`rfx query` through `cli::print_json_with_status`, which adds `warning` when stale). The index is updated before every call (see
 Auto-update), so `check_index_status` and `index_project` are not listed (see below). Freshness is judged by
 **file content, not by commit**: every indexed file has a recorded fingerprint (size,
 mtime, blake3 hash), and the index is stale only when a file on disk differs from it —

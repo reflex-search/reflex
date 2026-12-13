@@ -435,7 +435,7 @@ fn cli_json_answers_carry_can_trust_results() {
     let (ok, _, err) = rfx(root, &["index", "--quiet"]);
     assert!(ok, "{err}");
     let ast = "(function_item) @fn";
-    let commands: [&[&str]; 9] = [
+    let commands: [&[&str]; 12] = [
         &["query", "front_a_token", "--count", "--json"],
         &[
             "query",
@@ -455,6 +455,9 @@ fn cli_json_answers_carry_can_trust_results() {
         &["analyze", "--circular", "--count", "--json"],
         &["analyze", "--hotspots", "--count", "--json"],
         &["analyze", "--json"],
+        &["list-files", "--json"],
+        &["stats", "--json"],
+        &["context", "--json"],
     ];
     let run = |args: &[&str], extra: &[&str]| -> Value {
         let mut all = args.to_vec();
@@ -475,16 +478,27 @@ fn cli_json_answers_carry_can_trust_results() {
     assert_eq!(reverse["dependents"], json!(["src/lib.rs"]), "{reverse}");
     let transitive = run(commands[5], &[]);
     assert!(transitive["dependencies"].is_array(), "{transitive}");
+    let files = run(commands[9], &[]);
+    assert_eq!(files["total"], 2, "{files}");
+    assert!(files["files"].to_string().contains("src/a.rs"), "{files}");
+    let stats = run(commands[10], &[]);
+    assert_eq!(stats["total_files"], 2, "{stats}");
+    let context = run(commands[11], &[]);
+    assert!(context["file_distribution"].is_array(), "{context}");
 
     write(
         root,
         "src/a.rs",
         "pub fn front_a_token() { let _changed = 1; }\n",
     );
-    for args in commands {
+    for (i, args) in commands.iter().enumerate() {
         let v = run(args, &["--no-update"]);
         assert_eq!(v["status"], "stale", "{args:?}: {v}");
         assert_eq!(v["can_trust_results"], false, "{args:?}: {v}");
+        // `rfx deps`, `analyze`, `list-files`, `stats`, `context`: the reason too.
+        if i >= 3 {
+            assert!(v["warning"]["reason"].is_string(), "{args:?}: {v}");
+        }
     }
 }
 
