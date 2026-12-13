@@ -40,7 +40,11 @@
   `check_index_status` with no index answered `{status: "missing", action_required}`;
   it now adds `can_trust_results: false`. `rfx query --ast --count --json` answered
   `{count}` and `rfx analyze --circular|--hotspots|--unused|--islands --count --json`
-  answered `{count}`; both now add `status` and `can_trust_results`.
+  answered `{count}`; both now add `status` and `can_trust_results`. `rfx list-files
+  --json` (`{files, total}`), `rfx stats --json` (`{total_files, index_size_bytes, ...}`)
+  and `rfx context --json` (`{project_type, structure, ...}`) add `status`,
+  `can_trust_results` and, when stale, `warning`; so do `rfx deps --json` and
+  `rfx analyze --json`, which had no `warning`.
 - **`rfx watch` ignores what the index ignores.** A change under a gitignored directory
   (`target/`, `node_modules/`), a file an ignore pattern names, a dot-directory, `.git/`
   or `.reflex/` started an update; Reflex's own writes to `.reflex/` started the next one,

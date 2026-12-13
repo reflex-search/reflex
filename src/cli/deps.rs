@@ -169,7 +169,7 @@ fn handle_analyze_summary(
             "warnings": deps_index.low_resolution_warnings().unwrap_or_default(),
         });
 
-        print_graph_json(summary, pretty_json)?;
+        super::print_json_with_status(summary, pretty_json)?;
     } else if count_only {
         // Just show counts without any extra formatting
         println!("{} circular dependencies", cycles.len());
@@ -456,7 +456,7 @@ fn handle_deps_circular(
 
     if count_only {
         if as_json {
-            print_graph_json(serde_json::json!({"count": total_count}), pretty_json)?;
+            super::print_json_with_status(serde_json::json!({"count": total_count}), pretty_json)?;
         } else {
             println!("Found {} circular dependencies", total_count);
         }
@@ -465,7 +465,7 @@ fn handle_deps_circular(
 
     if all_cycles.is_empty() {
         if as_json {
-            print_graph_json(
+            super::print_json_with_status(
                 serde_json::json!({"pagination": {"total": 0, "count": 0, "offset": 0, "has_more": false}, "results": []}),
                 pretty_json,
             )?;
@@ -486,7 +486,7 @@ fn handle_deps_circular(
 
     if cycles.is_empty() {
         if as_json {
-            print_graph_json(
+            super::print_json_with_status(
                 serde_json::json!({"pagination": {"total": total_count, "count": 0, "offset": offset_val, "has_more": false}, "results": []}),
                 pretty_json,
             )?;
@@ -528,7 +528,7 @@ fn handle_deps_circular(
                 "results": results,
             });
 
-            print_graph_json(output, pretty_json)?;
+            super::print_json_with_status(output, pretty_json)?;
         }
         "tree" => {
             println!("Circular Dependencies Found:");
@@ -626,7 +626,7 @@ fn handle_deps_hotspots(
 
     if count_only {
         if as_json {
-            print_graph_json(serde_json::json!({"count": total_count}), pretty_json)?;
+            super::print_json_with_status(serde_json::json!({"count": total_count}), pretty_json)?;
         } else {
             println!(
                 "Found {} hotspots with {}+ dependents",
@@ -638,7 +638,7 @@ fn handle_deps_hotspots(
 
     if all_hotspots.is_empty() {
         if as_json {
-            print_graph_json(
+            super::print_json_with_status(
                 serde_json::json!({"pagination": {"total": 0, "count": 0, "offset": 0, "has_more": false}, "results": []}),
                 pretty_json,
             )?;
@@ -659,7 +659,7 @@ fn handle_deps_hotspots(
 
     if hotspots.is_empty() {
         if as_json {
-            print_graph_json(
+            super::print_json_with_status(
                 serde_json::json!({"pagination": {"total": total_count, "count": 0, "offset": offset_val, "has_more": false}, "results": []}),
                 pretty_json,
             )?;
@@ -700,7 +700,7 @@ fn handle_deps_hotspots(
                 "results": results,
             });
 
-            print_graph_json(output, pretty_json)?;
+            super::print_json_with_status(output, pretty_json)?;
         }
         "tree" => {
             println!("Hotspots (Most-Imported Files):");
@@ -759,7 +759,7 @@ fn handle_deps_unused(
 
     if count_only {
         if as_json {
-            print_graph_json(serde_json::json!({"count": total_count}), pretty_json)?;
+            super::print_json_with_status(serde_json::json!({"count": total_count}), pretty_json)?;
         } else {
             println!("Found {} unused files", total_count);
         }
@@ -768,7 +768,7 @@ fn handle_deps_unused(
 
     if all_unused.is_empty() {
         if as_json {
-            print_graph_json(
+            super::print_json_with_status(
                 serde_json::json!({"pagination": {"total": 0, "count": 0, "offset": 0, "has_more": false}, "results": []}),
                 pretty_json,
             )?;
@@ -784,7 +784,7 @@ fn handle_deps_unused(
 
     if unused.is_empty() {
         if as_json {
-            print_graph_json(
+            super::print_json_with_status(
                 serde_json::json!({"pagination": {"total": total_count, "count": 0, "offset": offset_val, "has_more": false}, "results": []}),
                 pretty_json,
             )?;
@@ -823,7 +823,7 @@ fn handle_deps_unused(
                 "results": results,
             });
 
-            print_graph_json(output, pretty_json)?;
+            super::print_json_with_status(output, pretty_json)?;
         }
         "tree" => {
             println!("Unused Files (No Incoming Dependencies):");
@@ -933,7 +933,10 @@ fn handle_deps_islands(
 
     if count_only {
         if as_json {
-            print_graph_json(serde_json::json!({"count": islands.len()}), pretty_json)?;
+            super::print_json_with_status(
+                serde_json::json!({"count": islands.len()}),
+                pretty_json,
+            )?;
         } else if filtered_count > 0 {
             println!("Found {} islands{}", islands.len(), filter_note);
         } else {
@@ -948,7 +951,7 @@ fn handle_deps_islands(
         islands = islands.into_iter().skip(offset_val).collect();
     } else if offset_val >= islands.len() {
         if as_json {
-            print_graph_json(
+            super::print_json_with_status(
                 serde_json::json!({"pagination": {"total": islands.len(), "count": 0, "offset": offset_val, "has_more": false}, "results": []}),
                 pretty_json,
             )?;
@@ -967,7 +970,7 @@ fn handle_deps_islands(
 
     if islands.is_empty() {
         if as_json {
-            print_graph_json(
+            super::print_json_with_status(
                 serde_json::json!({"pagination": {"total": 0, "count": 0, "offset": offset_val, "has_more": false}, "results": []}),
                 pretty_json,
             )?;
@@ -1030,7 +1033,7 @@ fn handle_deps_islands(
                 });
             }
 
-            print_graph_json(output, pretty_json)?;
+            super::print_json_with_status(output, pretty_json)?;
         }
         "tree" => {
             println!("Islands (Disconnected Components):");
@@ -1091,26 +1094,5 @@ fn handle_deps_islands(
         }
     }
 
-    Ok(())
-}
-
-/// Print an `rfx analyze --json` / `rfx deps --json` answer with the freshness fields
-/// the MCP `analyze` / `get_dependencies` answer carries (`status`,
-/// `can_trust_results`): the freshness contract. A list goes in under a key
-/// (`{dependencies}`, `{dependents}`), as in the MCP answer.
-fn print_graph_json(mut output: serde_json::Value, pretty_json: bool) -> Result<()> {
-    if let Some(obj) = output.as_object_mut()
-        && let Ok((status, trusted, _)) =
-            super::engine(CacheManager::new("."), true).get_index_status()
-    {
-        obj.insert("status".to_string(), serde_json::json!(status));
-        obj.insert("can_trust_results".to_string(), serde_json::json!(trusted));
-    }
-    let json_str = if pretty_json {
-        serde_json::to_string_pretty(&output)?
-    } else {
-        serde_json::to_string(&output)?
-    };
-    println!("{}", json_str);
     Ok(())
 }
