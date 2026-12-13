@@ -488,7 +488,7 @@ fn tool_list() -> Vec<Value> {
         }),
         json!({
             "name": "get_dependencies",
-            "description": "The imports of a file: path, line, internal/external/stdlib. reverse:true lists the files that import it instead; depth:N follows imports N levels (a list of {path, depth}). Static imports only; path may be a fragment or file name.",
+            "description": "The imports of a file: path as written, line, import_type (internal/external/stdlib), resolved_paths (the project files it reaches). reverse:true lists the files that import it instead; depth:N follows imports N levels (a list of {path, depth}). Static imports only; path may be a fragment or file name.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

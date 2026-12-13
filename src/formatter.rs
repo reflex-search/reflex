@@ -263,15 +263,20 @@ impl OutputFormatter {
         Ok(())
     }
 
-    /// Format dependencies for display
-    /// Returns None if no dependencies exist
-    /// Note: Database only contains internal dependencies (external/stdlib filtered during indexing)
+    /// Format dependencies for display: the file an import reaches when it reaches
+    /// one, else the import as written. Returns None if no dependencies exist
     fn format_internal_dependencies(
         &self,
         dependencies: &Option<Vec<DependencyInfo>>,
     ) -> Option<Vec<String>> {
         dependencies.as_ref().and_then(|deps| {
-            let dep_paths: Vec<String> = deps.iter().map(|dep| dep.path.clone()).collect();
+            let dep_paths: Vec<String> = deps
+                .iter()
+                .map(|dep| match dep.resolved_paths.as_deref() {
+                    Some([one]) => one.clone(),
+                    _ => dep.path.clone(),
+                })
+                .collect();
 
             if dep_paths.is_empty() {
                 None

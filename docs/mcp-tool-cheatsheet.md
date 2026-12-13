@@ -81,7 +81,7 @@ before using it. CLI: `rfx refs X --at path:line --tests`.
 
 | Goal | Tool | Why |
 |------|------|-----|
-| What does this file import? | `get_dependencies` | Returns all static imports with type (internal/external/stdlib) |
+| What does this file import? | `get_dependencies` | Every static import: `{path, line, import_type, resolved_paths}` (as written; internal/external/stdlib; the files it reaches) |
 | What files import this file? | `get_dependencies` with `reverse: true` | Reverse lookup — impact of changes |
 | Full import tree (deps of deps) | `get_dependencies` with `depth: N` | Follows imports N levels; returns `{dependencies: [{path, depth}]}` |
 
