@@ -10,6 +10,7 @@
 //! - Companion objects
 //! - Extensions
 
+use crate::bind::up::{Climb, ParseIndexed};
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result};
 use tree_sitter::Parser;
@@ -55,7 +56,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set Kotlin language")?;
 
     let tree = parser
-        .parse(grammar_text(source).as_ref(), None)
+        .parse_indexed(grammar_text(source).as_ref())
         .context("Failed to parse Kotlin source")?;
 
     let root_node = tree.root_node();
@@ -271,7 +272,7 @@ fn extract_functions(
                     );
                     // Find the parent function_declaration node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "function_declaration" {
                             method_node = Some(parent);
                             break;
@@ -354,7 +355,7 @@ fn extract_properties(
                     );
                     // Find the parent property_declaration node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "property_declaration" {
                             property_node = Some(parent);
                             break;
@@ -428,7 +429,7 @@ fn extract_local_variables(
             let mut is_class_property = false;
             let mut current = node;
 
-            while let Some(parent) = current.parent() {
+            while let Some(parent) = current.up() {
                 // If we find a function_declaration, it's a local variable
                 if parent.kind() == "function_declaration" {
                     is_local_var = true;
@@ -628,7 +629,7 @@ impl DependencyExtractor for KotlinDependencyExtractor {
             .context("Failed to set Kotlin language")?;
 
         let tree = parser
-            .parse(grammar_text(source).as_ref(), None)
+            .parse_indexed(grammar_text(source).as_ref())
             .context("Failed to parse Kotlin source")?;
 
         let root_node = tree.root_node();
@@ -1313,6 +1314,7 @@ class MyViewModel {
 #[cfg(test)]
 mod grammar_text_tests {
     use super::grammar_text;
+    use crate::bind::up::ParseIndexed;
 
     /// kotlinpoet's `Builder` shape: without the rewrite the whole class is one ERROR.
     const NESTED: &str = "class A {\n  fun f() = 1\n\n  public class Builder\n  internal constructor(internal val name: String) :\n    B.Builder<Builder> {\n    fun g() = 2\n  }\n}\n";
@@ -1321,7 +1323,7 @@ mod grammar_text_tests {
         let mut p = tree_sitter::Parser::new();
         p.set_language(&tree_sitter_kotlin_ng::LANGUAGE.into())
             .unwrap();
-        p.parse(src, None).unwrap().root_node().has_error()
+        p.parse_indexed(src).unwrap().root_node().has_error()
     }
 
     #[test]

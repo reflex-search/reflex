@@ -19,13 +19,14 @@
 //! binds to the target only when the target is the only method with that name.
 //! Rust only. Measured on compiler answer keys: `.context/AGENT_EDGE_RESEARCH.md`.
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use crate::bind::cut::Cut;
 use anyhow::{Result, bail};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::model::*;
 use super::up;
@@ -88,7 +89,7 @@ struct File {
     /// The path relative to the root.
     rel: String,
     src: String,
-    tree: Tree,
+    tree: Indexed,
     krate: String,
     module: Vec<String>,
     /// The crate's root directory (the one with `lib.rs` or `main.rs`).
@@ -379,15 +380,15 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
 /// tokens, not items, for tree-sitter, and tokio wraps most of its code in such
 /// blocks. `name! {` and its `}` become spaces (same byte offsets and lines), so the
 /// items sit in the enclosing module or impl, where the cfg macro puts them.
-fn parse_flat(parser: &mut Parser, src: String) -> Option<(String, Tree)> {
+fn parse_flat(parser: &mut Parser, src: String) -> Option<(String, Indexed)> {
     let (src, tree) = parse_items(parser, src)?;
     open_expr_macros(parser, src, tree)
 }
 
 /// `parse_flat`'s first step: item-level brace macros opened up.
-fn parse_items(parser: &mut Parser, mut src: String) -> Option<(String, Tree)> {
+fn parse_items(parser: &mut Parser, mut src: String) -> Option<(String, Indexed)> {
     for _ in 0..8 {
-        let tree = parser.parse(&src, None)?;
+        let tree = parser.parse_indexed(&src)?;
         let mut spans = Vec::new();
         let mut stack = vec![tree.root_node()];
         while let Some(n) = stack.pop() {
@@ -430,7 +431,7 @@ fn parse_items(parser: &mut Parser, mut src: String) -> Option<(String, Tree)> {
         }
         src = String::from_utf8(bytes).ok()?;
     }
-    let tree = parser.parse(&src, None)?;
+    let tree = parser.parse_indexed(&src)?;
     Some((src, tree))
 }
 
@@ -451,8 +452,8 @@ const PATTERN_MACROS: &[&str] = &[
 fn open_expr_macros(
     parser: &mut Parser,
     mut src: String,
-    mut tree: Tree,
-) -> Option<(String, Tree)> {
+    mut tree: Indexed,
+) -> Option<(String, Indexed)> {
     let mut tried = HashSet::new();
     // Each round opens the macros the last one exposed (`assert_eq!(ready!(x), y)`).
     for _ in 0..4 {
@@ -468,7 +469,7 @@ fn open_expr_macros(
             bytes[i] = b'_';
         }
         src = String::from_utf8(bytes).ok()?;
-        tree = parser.parse(&src, None)?;
+        tree = parser.parse_indexed(&src)?;
         // Put back each macro whose arguments did not parse.
         let bad: Vec<usize> = bangs
             .iter()
@@ -491,21 +492,21 @@ fn open_expr_macros(
                 bytes[i] = b'!';
             }
             src = String::from_utf8(bytes).ok()?;
-            tree = parser.parse(&src, None)?;
+            tree = parser.parse_indexed(&src)?;
         }
     }
     Some((src, tree))
 }
 
 /// The `!` of each expression macro `name!(..)` in a fn body (`open_expr_macros`).
-fn expr_macro_bangs(tree: &Tree, src: &str) -> Vec<usize> {
+fn expr_macro_bangs(tree: &Indexed, src: &str) -> Vec<usize> {
     let mut bangs = Vec::new();
     let mut stack = vec![tree.root_node()];
     while let Some(n) = stack.pop() {
         let mut c = n.walk();
         stack.extend(n.named_children(&mut c));
         if n.kind() != "macro_invocation"
-            || n.parent().is_none_or(|p| {
+            || n.up().is_none_or(|p| {
                 matches!(p.kind(), "source_file" | "declaration_list" | "token_tree")
             })
         {
@@ -719,7 +720,7 @@ fn fn_named_at<'t>(f: &'t File, name: &str, line: usize) -> Option<Node<'t>> {
             .tree
             .root_node()
             .descendant_for_byte_range(a, a + name.len())?;
-        let p = n.parent()?;
+        let p = n.up()?;
         (p.kind() == "function_item" && p.child_by_field_name("name") == Some(n)).then_some(p)
     })
 }
@@ -728,7 +729,7 @@ fn fn_named_at<'t>(f: &'t File, name: &str, line: usize) -> Option<Node<'t>> {
 /// `#[tokio::test(flavor = "multi_thread")]`, `#[crate::test]`), among the attributes
 /// and comments written right above it. `#[test_case]` and `#[rstest]` do not count.
 pub(crate) fn is_test_fn(func: Node, src: &str) -> bool {
-    let mut cur = func.prev_named_sibling();
+    let mut cur = func.prev_named_sib();
     while let Some(n) = cur {
         match n.kind() {
             "attribute_item" => {
@@ -745,7 +746,7 @@ pub(crate) fn is_test_fn(func: Node, src: &str) -> bool {
             "line_comment" | "block_comment" => {}
             _ => return false,
         }
-        cur = n.prev_named_sibling();
+        cur = n.prev_named_sib();
     }
     false
 }
@@ -776,7 +777,7 @@ pub fn in_test_code(root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
                 "tests" | "test" | "testutil" | "test_util" | "test_utils"
             )
     };
-    let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
+    let mut parsed: HashMap<String, Option<(String, Indexed)>> = HashMap::new();
     lines
         .iter()
         .map(|(p, line)| {
@@ -797,7 +798,7 @@ pub fn in_test_code(root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
             let Some(mut n) = tree.root_node().descendant_for_byte_range(start, start) else {
                 return false;
             };
-            while let Some(up) = n.parent() {
+            while let Some(up) = n.up() {
                 n = up;
                 if n.kind() == "mod_item" && cfg_test(n, src) {
                     return true;
@@ -1326,7 +1327,7 @@ pub fn fn_params(root: &Path, path: &str, line: usize) -> Option<(bool, Vec<Stri
     let func = loop {
         match cur {
             Some(n) if n.kind() == "function_item" => break n,
-            Some(n) => cur = n.parent(),
+            Some(n) => cur = n.up(),
             None => return None,
         }
     };
@@ -1373,7 +1374,7 @@ pub fn impl_of(root: &Path, path: &str, line: usize) -> Option<String> {
             let t = text(ty, &src);
             return Some(t.split('<').next().unwrap_or(t).trim().to_string());
         }
-        cur = n.parent();
+        cur = n.up();
     }
     None
 }
@@ -1441,7 +1442,7 @@ fn with_bodies<T: Clone>(
     {
         return vec![default; lines.len()];
     }
-    let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
+    let mut parsed: HashMap<String, Option<(String, Indexed)>> = HashMap::new();
     lines
         .iter()
         .map(|(p, line)| {
@@ -1460,7 +1461,7 @@ fn with_bodies<T: Clone>(
                     if n.kind() == "function_item" {
                         return Some((text(n, src), n.start_position().row + 1));
                     }
-                    cur = n.parent();
+                    cur = n.up();
                 }
                 None
             });
@@ -1505,7 +1506,7 @@ pub fn bound_names(root: &Path, path: &str, line: usize) -> HashSet<String> {
     let func = loop {
         match cur {
             Some(n) if n.kind() == "function_item" => break n,
-            Some(n) => cur = n.parent(),
+            Some(n) => cur = n.up(),
             None => return out,
         }
     };
@@ -1514,7 +1515,7 @@ pub fn bound_names(root: &Path, path: &str, line: usize) -> HashSet<String> {
     fn names(p: Node, src: &str, out: &mut HashSet<String>) {
         match p.kind() {
             "identifier" | "shorthand_field_identifier" => {
-                let skip = p.parent().is_some_and(|q| {
+                let skip = p.up().is_some_and(|q| {
                     q.kind().starts_with("scoped_")
                         || (q.kind() == "tuple_struct_pattern"
                             && q.child_by_field_name("type") == Some(p))
@@ -1554,7 +1555,7 @@ pub fn bound_names(root: &Path, path: &str, line: usize) -> HashSet<String> {
 
 /// A `#[cfg(…)]` attribute before `item` that turns it on for tests (`not(test)` does not).
 fn cfg_test(item: Node, src: &str) -> bool {
-    let mut cur = item.prev_named_sibling();
+    let mut cur = item.prev_named_sib();
     while let Some(n) = cur {
         match n.kind() {
             "attribute_item" => {
@@ -1569,7 +1570,7 @@ fn cfg_test(item: Node, src: &str) -> bool {
             "line_comment" | "block_comment" => {}
             _ => return false,
         }
-        cur = n.prev_named_sibling();
+        cur = n.prev_named_sib();
     }
     false
 }
@@ -1616,7 +1617,7 @@ pub fn guard_parts_outer(
     {
         return vec![Default::default(); lines.len()];
     }
-    let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
+    let mut parsed: HashMap<String, Option<(String, Indexed)>> = HashMap::new();
     lines
         .iter()
         .map(|(p, line)| {
@@ -1627,7 +1628,7 @@ pub fn guard_parts_outer(
                 let src = std::fs::read_to_string(root.join(p)).ok()?;
                 parse_flat(&mut parser, src)
             });
-            let at = |entry: &Option<(String, Tree)>| -> Option<(GuardParts, Vec<Guard>)> {
+            let at = |entry: &Option<(String, Indexed)>| -> Option<(GuardParts, Vec<Guard>)> {
                 let (src, tree) = entry.as_ref()?;
                 let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
                 let row = src.split('\n').nth(line - 1)?;
@@ -1659,7 +1660,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
     let mut exits: Vec<Guard> = Vec::new();
     let mut outer: Vec<Guard> = Vec::new();
     let mut prev = n;
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         let row = c.start_position().row + 1;
         match c.kind() {
@@ -1717,20 +1718,20 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 }
             }
             "block" => {
-                let mut s = prev.prev_named_sibling();
+                let mut s = prev.prev_named_sib();
                 while let Some(x) = s
                     && exits.len() < EXIT_GUARDS
                 {
                     if let Some(g) = exit_guard(x, src, &flat) {
                         exits.push(g);
                     }
-                    s = x.prev_named_sibling();
+                    s = x.prev_named_sib();
                 }
             }
             _ => {}
         }
         prev = c;
-        cur = c.parent();
+        cur = c.up();
     }
     ((cond, exits), outer)
 }
@@ -1809,12 +1810,12 @@ fn text<'a>(n: Node, src: &'a str) -> &'a str {
 }
 
 fn ancestor<'t>(n: Node<'t>, kinds: &[&str]) -> Option<Node<'t>> {
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         if kinds.contains(&c.kind()) {
             return Some(c);
         }
-        cur = c.parent();
+        cur = c.up();
     }
     None
 }
@@ -2110,14 +2111,14 @@ fn collect_defs(path: &str, f: &File, name: &str, out: &mut Vec<Def>) {
 /// The module a node is in: the file's module plus inline `mod name { }` blocks.
 fn module_of(f: &File, n: Node) -> Vec<String> {
     let mut inline = Vec::new();
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         if c.kind() == "mod_item"
             && let Some(nm) = c.child_by_field_name("name")
         {
             inline.push(text(nm, &f.src).to_string());
         }
-        cur = c.parent();
+        cur = c.up();
     }
     inline.reverse();
     let mut m = f.module.clone();
@@ -2130,7 +2131,7 @@ type Caller = (String, Option<usize>);
 
 /// The function (or `macro_rules!` body) `n` is in, with the line of its name.
 fn caller(f: &File, n: Node) -> Option<Caller> {
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         if let Some(m) = macro_name(c, &f.src) {
             return Some((m, None));
@@ -2144,7 +2145,7 @@ fn caller(f: &File, n: Node) -> Option<Caller> {
                 Some(nm.start_position().row + 1),
             ));
         }
-        cur = c.parent();
+        cur = c.up();
     }
     None
 }
@@ -2350,7 +2351,7 @@ impl Cx<'_> {
     }
 
     fn occurrence(&self, path: &str, f: &File, n: Node) -> Verdict {
-        let Some(p) = n.parent() else {
+        let Some(p) = n.up() else {
             return Verdict::Other;
         };
         if matches!(p.kind(), "function_item" | "function_signature_item")
@@ -2399,7 +2400,7 @@ impl Cx<'_> {
         {
             return true;
         }
-        if n.parent().is_some_and(|p| {
+        if n.up().is_some_and(|p| {
             matches!(
                 p.kind(),
                 "shorthand_field_initializer" | "match_pattern" | "tuple_pattern"
@@ -2454,7 +2455,7 @@ impl Cx<'_> {
         // The innermost closure parameter or `match` / `if let` pattern that binds
         // `var`: (its start, the type).
         let mut closure: Option<(usize, String)> = None;
-        let mut cur = n.parent();
+        let mut cur = n.up();
         while let Some(c) = cur {
             if c.kind() == "function_item" {
                 break;
@@ -2483,7 +2484,7 @@ impl Cx<'_> {
                         .unwrap_or_default(),
                 );
             }
-            cur = c.parent();
+            cur = c.up();
         }
         let func = ancestor(n, &["function_item"])?;
         let mut found = None;
@@ -2642,7 +2643,7 @@ impl Cx<'_> {
                 if !inside(c.child_by_field_name("value")) {
                     return None;
                 }
-                let scrut = c.parent()?.parent()?.child_by_field_name("value")?;
+                let scrut = c.up()?.up()?.child_by_field_name("value")?;
                 (c.child_by_field_name("pattern")?, scrut)
             }
             "if_expression" | "while_expression" => {
@@ -2837,8 +2838,8 @@ impl Cx<'_> {
     /// to: that argument's `impl FnMut(A, ..)`, or its generic `F: FnMut(A, ..)`.
     /// The function is looked up by name in this file, then in the files read.
     fn closure_arg_type(&self, f: &File, c: Node, i: usize) -> Option<String> {
-        let args = c.parent().filter(|a| a.kind() == "arguments")?;
-        let call = args.parent().filter(|x| x.kind() == "call_expression")?;
+        let args = c.up().filter(|a| a.kind() == "arguments")?;
+        let call = args.up().filter(|x| x.kind() == "call_expression")?;
         let mut w = args.walk();
         let k = args.named_children(&mut w).position(|a| a == c)?;
         let func = call.child_by_field_name("function")?;
@@ -3540,7 +3541,7 @@ impl Cx<'_> {
 
     /// The name inside `use …;`.
     fn import(&self, f: &File, n: Node) -> Verdict {
-        let p = n.parent();
+        let p = n.up();
         let mut segs: Vec<String> = Vec::new();
         if let Some(p) = p
             && p.kind() == "scoped_identifier"
@@ -3552,7 +3553,7 @@ impl Cx<'_> {
                 segs = path_segments(text(q, &f.src));
             }
         }
-        let mut cur = n.parent();
+        let mut cur = n.up();
         while let Some(c) = cur {
             if c.kind() == "use_declaration" {
                 break;
@@ -3564,7 +3565,7 @@ impl Cx<'_> {
                 s.extend(segs);
                 segs = s;
             }
-            cur = c.parent();
+            cur = c.up();
         }
         if segs.is_empty() {
             return Verdict::Possible;
@@ -3622,7 +3623,7 @@ impl Cx<'_> {
                     if x.kind() == "identifier" && text(x, &f.src) == self.name {
                         let v = self.import(f, x);
                         if !(v == Verdict::Other
-                            && x.parent().is_some_and(|p| {
+                            && x.up().is_some_and(|p| {
                                 p.kind() == "scoped_identifier"
                                     && p.child_by_field_name("name") != Some(x)
                             }))
@@ -3643,12 +3644,12 @@ impl Cx<'_> {
 
     /// The name inside a macro call's tokens: read the tokens before it.
     fn in_macro(&self, path: &str, f: &File, n: Node) -> Verdict {
-        let prev = n.prev_sibling();
+        let prev = n.prev_sib();
         match prev.map(|p| p.kind()) {
             Some(".") => {
                 // A call: `.name(…)` or `.name::<T>(…)`. `if self.a.name { … }` reads
                 // a field; the `{ … }` is the `if` block.
-                let next = n.next_sibling();
+                let next = n.next_sib();
                 let called = next.is_some_and(|x| {
                     x.kind() == "::"
                         || (x.kind() == "token_tree" && text(x, &f.src).starts_with('('))
@@ -3656,7 +3657,7 @@ impl Cx<'_> {
                 if !called {
                     return Verdict::Other; // `self.name` without a call: a field
                 }
-                let recv = prev.and_then(|p| p.prev_sibling());
+                let recv = prev.and_then(|p| p.prev_sib());
                 if recv.is_some_and(|r| text(r, &f.src) == "self") {
                     match self.impl_tag(f, n) {
                         Some(t) if self.target.has_self => self.of_type(&t),
@@ -3666,7 +3667,7 @@ impl Cx<'_> {
                     // `assert_eq!(x.name(), 1)`: a local `x` (not `a.x`) has the
                     // type its `let` or parameter gives it.
                     let local = recv.filter(|r| {
-                        r.kind() == "identifier" && r.prev_sibling().is_none_or(|p| p.kind() != ".")
+                        r.kind() == "identifier" && r.prev_sib().is_none_or(|p| p.kind() != ".")
                     });
                     match local.and_then(|r| {
                         self.local_type_of(f, n, text(r, &f.src))
@@ -3681,7 +3682,7 @@ impl Cx<'_> {
             }
             Some("::") => {
                 let q = prev
-                    .and_then(|p| p.prev_sibling())
+                    .and_then(|p| p.prev_sib())
                     .map(|q| text(q, &f.src).to_string())
                     .unwrap_or_default();
                 self.qualified(f, n, &[q])
@@ -3703,14 +3704,14 @@ fn here_is(here: &[String], module: &[String]) -> bool {
 
 /// `recv.name(…)` or `recv.name::<T>(…)`.
 fn is_called(field_expr: Node) -> bool {
-    let Some(gp) = field_expr.parent() else {
+    let Some(gp) = field_expr.up() else {
         return false;
     };
     if gp.kind() == "call_expression" {
         return gp.child_by_field_name("function") == Some(field_expr);
     }
     gp.kind() == "generic_function"
-        && gp.parent().is_some_and(|c| {
+        && gp.up().is_some_and(|c| {
             c.kind() == "call_expression" && c.child_by_field_name("function") == Some(gp)
         })
 }
@@ -3737,10 +3738,10 @@ fn pattern_binds(p: Node, src: &str, name: &str) -> bool {
 /// The path of `use a::X as Y`: the use binds `Y`, not `X`.
 fn renamed(x: Node) -> bool {
     let mut node = x;
-    if let Some(p) = x.parent().filter(|p| p.kind() == "scoped_identifier") {
+    if let Some(p) = x.up().filter(|p| p.kind() == "scoped_identifier") {
         node = p;
     }
-    node.parent()
+    node.up()
         .is_some_and(|p| p.kind() == "use_as_clause" && p.child_by_field_name("path") == Some(node))
 }
 
@@ -3752,7 +3753,7 @@ fn imported_root(f: &File, name: &str) -> Option<String> {
             while let Some(x) = inner.pop() {
                 let leaf = x.kind() == "identifier"
                     && text(x, &f.src) == name
-                    && x.parent().is_none_or(|p| {
+                    && x.up().is_none_or(|p| {
                         p.kind() != "scoped_identifier" || p.child_by_field_name("name") == Some(x)
                     })
                     && !renamed(x);
@@ -3760,7 +3761,7 @@ fn imported_root(f: &File, name: &str) -> Option<String> {
                     // The highest node above the name that is not a `{…}` list: its
                     // leftmost identifier is the path's first segment.
                     let mut top = x;
-                    let mut cur = x.parent();
+                    let mut cur = x.up();
                     while let Some(p) = cur {
                         if p.kind() == "use_declaration" {
                             break;
@@ -3768,7 +3769,7 @@ fn imported_root(f: &File, name: &str) -> Option<String> {
                         if p.kind() != "use_list" {
                             top = p;
                         }
-                        cur = p.parent();
+                        cur = p.up();
                     }
                     let mut first = top;
                     while let Some(ch) = first.named_child(0) {
@@ -4377,7 +4378,7 @@ impl Cx<'_> {
                 let row = g.tree.root_node().descendant_for_point_range(at, at)?;
                 let mut stack = vec![row];
                 let mut n = row;
-                while let Some(p) = n.parent() {
+                while let Some(p) = n.up() {
                     stack.push(p);
                     n = p;
                 }
@@ -4695,7 +4696,7 @@ impl Cx<'_> {
                         imp = Some(c);
                         break;
                     }
-                    cur = c.parent();
+                    cur = c.up();
                 }
                 let imp = imp.or_else(|| {
                     let mut stack = vec![f.tree.root_node()];

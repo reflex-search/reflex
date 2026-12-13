@@ -31,8 +31,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use super::up::{Climb, Indexed, ParseIndexed};
 use anyhow::{Result, bail};
-use tree_sitter::{Node, Parser, Tree};
+use tree_sitter::{Node, Parser};
 
 use super::Spec;
 use super::model::*;
@@ -158,7 +159,7 @@ fn squash(s: &str) -> String {
 struct CFile {
     path: String,
     src: String,
-    tree: Tree,
+    tree: Indexed,
     line_starts: Vec<usize>,
 }
 
@@ -203,7 +204,7 @@ fn stamp(full: &Path) -> Option<(u64, u128)> {
     Some((m.len(), t))
 }
 
-fn parse(src: &str) -> Option<Tree> {
+fn parse(src: &str) -> Option<Indexed> {
     PARSER.with(|p| {
         let mut p = p.borrow_mut();
         if p.is_none() {
@@ -212,7 +213,7 @@ fn parse(src: &str) -> Option<Tree> {
                 .ok()?;
             *p = Some(np);
         }
-        p.as_mut()?.parse(src, None)
+        p.as_mut()?.parse_indexed(src)
     })
 }
 
@@ -252,7 +253,7 @@ fn load(root: &Path, path: &str) -> Option<Rc<CFile>> {
 /// local function.
 fn node_at(f: &CFile, b: usize) -> Option<Node<'_>> {
     let mut n = f.tree.root_node().descendant_for_byte_range(b, b)?;
-    while let Some(p) = n.parent() {
+    while let Some(p) = n.up() {
         if p.start_byte() != b || p.kind() == "compilation_unit" {
             break;
         }
@@ -324,14 +325,14 @@ fn type_params(n: Node, src: &str) -> Vec<String> {
 /// file-scoped `namespace A.B;`).
 fn namespace_of(f: &CFile, n: Node) -> String {
     let mut parts: Vec<String> = Vec::new();
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(a) = cur {
         if a.kind() == "namespace_declaration"
             && let Some(nm) = name_node(a)
         {
             parts.insert(0, squash(text(nm, &f.src)));
         }
-        cur = a.parent();
+        cur = a.up();
     }
     let root = f.tree.root_node();
     if let Some(fs) = kids(root).into_iter().find(|x| {
@@ -351,7 +352,7 @@ fn enclosing_types(n: Node) -> Vec<Node> {
         if is_type(c) {
             out.push(c);
         }
-        cur = c.parent();
+        cur = c.up();
     }
     out
 }
@@ -422,7 +423,7 @@ fn scope_of(f: &CFile, at: Node) -> Scope {
             }
         }
     };
-    let mut cur = at.parent();
+    let mut cur = at.up();
     while let Some(a) = cur {
         if a.kind() == "namespace_declaration"
             && let Some(b) = a.child_by_field_name("body")
@@ -432,7 +433,7 @@ fn scope_of(f: &CFile, at: Node) -> Scope {
         if a.kind() == "compilation_unit" {
             add(a);
         }
-        cur = a.parent();
+        cur = a.up();
     }
     s
 }
@@ -1006,7 +1007,7 @@ impl Cx {
         let arity = type_params(n, &f.src).len();
         let ns = namespace_of(f, n);
         let outer = n
-            .parent()
+            .up()
             .and_then(|p| enclosing_types(p).into_iter().next())
             .map(|o| self.decl_key(f, o).0);
         let key = match &outer {
@@ -1153,7 +1154,7 @@ impl Cx {
                 if n.kind() != "identifier" {
                     continue;
                 }
-                let mut cur = n.parent();
+                let mut cur = n.up();
                 let mut member = None;
                 while let Some(c) = cur {
                     if matches!(
@@ -1166,7 +1167,7 @@ impl Cx {
                         member = Some(c);
                         break;
                     }
-                    cur = c.parent();
+                    cur = c.up();
                 }
                 let Some(member) = member else { continue };
                 // The declaration's own name.
@@ -1343,7 +1344,7 @@ impl Cx {
                 };
                 return Ty::Param(name.to_string(), b);
             }
-            cur = n.parent();
+            cur = n.up();
         }
         for t in enclosing_types(at) {
             let Some(cls) = self.cls_for(f, t) else {
@@ -2490,11 +2491,11 @@ impl Cx {
     /// The type `new(…)` creates: the declared type it initializes or is assigned to.
     fn target_type(&self, f: &CFile, e: Node, depth: usize) -> Ty {
         let mut cur = e;
-        while let Some(p) = cur.parent() {
+        while let Some(p) = cur.up() {
             match p.kind() {
                 "parenthesized_expression" => cur = p,
                 "variable_declarator" => {
-                    let Some(d) = p.parent().filter(|d| d.kind() == "variable_declaration") else {
+                    let Some(d) = p.up().filter(|d| d.kind() == "variable_declaration") else {
                         return Ty::Unknown;
                     };
                     return d
@@ -2508,7 +2509,7 @@ impl Cx {
                         .map_or(Ty::Unknown, |t| self.ty_of(f, t, depth + 1));
                 }
                 "arrow_expression_clause" => {
-                    let Some(m) = p.parent() else {
+                    let Some(m) = p.up() else {
                         return Ty::Unknown;
                     };
                     let t = m
@@ -2522,7 +2523,7 @@ impl Cx {
                         .map_or(Ty::Unknown, |l| self.expr_type(f, l, depth + 1));
                 }
                 "return_statement" => {
-                    let m = std::iter::successors(p.parent(), |x| x.parent())
+                    let m = std::iter::successors(p.up(), |x| x.up())
                         .find(|x| FN_KINDS.contains(&x.kind()) || x.kind() == "lambda_expression");
                     return m
                         .filter(|m| m.kind() != "lambda_expression")
@@ -2533,7 +2534,7 @@ impl Cx {
                         .map_or(Ty::Unknown, |t| self.ty_of(f, t, depth + 1));
                 }
                 "argument" => {
-                    let Some(call) = p.parent().and_then(|al| al.parent()) else {
+                    let Some(call) = p.up().and_then(|al| al.up()) else {
                         return Ty::Unknown;
                     };
                     let Some(args) = call_args(call, &f.src) else {
@@ -2600,7 +2601,7 @@ impl Cx {
     /// The type of the local, parameter, pattern variable, field or property `name`
     /// seen from `id`; None when no variable of that name is in scope.
     fn ident_type(&self, f: &CFile, id: Node, name: &str, depth: usize) -> Option<Ty> {
-        let mut cur = id.parent();
+        let mut cur = id.up();
         while let Some(a) = cur {
             match a.kind() {
                 "lambda_expression" | "anonymous_method_expression" => {
@@ -2614,7 +2615,7 @@ impl Cx {
                     }
                 }
                 "accessor_declaration" if name == "value" => {
-                    let m = a.parent().and_then(|l| l.parent());
+                    let m = a.up().and_then(|l| l.up());
                     if let Some(t) = m.and_then(|m| m.child_by_field_name("type")) {
                         return Some(self.ty_of(f, t, depth + 1));
                     }
@@ -2631,7 +2632,7 @@ impl Cx {
                 k if TYPE_KINDS.contains(&k) => break,
                 _ => {}
             }
-            cur = a.parent();
+            cur = a.up();
         }
         for t in enclosing_types(id) {
             let Some(cls) = self.cls_for(f, t) else {
@@ -2701,7 +2702,7 @@ impl Cx {
         let (_, n) = best?;
         Some(match n.kind() {
             "variable_declarator" => {
-                let decl = n.parent().filter(|d| d.kind() == "variable_declaration");
+                let decl = n.up().filter(|d| d.kind() == "variable_declaration");
                 match decl.and_then(|d| d.child_by_field_name("type")) {
                     Some(t) if t.kind() != "implicit_type" => self.ty_of(f, t, depth + 1),
                     _ => {
@@ -2736,12 +2737,12 @@ impl Cx {
     /// The type of `out var x`: the parameter's, or a dictionary's value for
     /// `TryGetValue`.
     fn out_type(&self, f: &CFile, d: Node, depth: usize) -> Ty {
-        let Some(arg) = d.parent().filter(|a| a.kind() == "argument") else {
+        let Some(arg) = d.up().filter(|a| a.kind() == "argument") else {
             return Ty::Unknown;
         };
         let Some(call) = arg
-            .parent()
-            .and_then(|al| al.parent())
+            .up()
+            .and_then(|al| al.up())
             .filter(|c| c.kind() == "invocation_expression")
         else {
             return Ty::Unknown;
@@ -2813,12 +2814,12 @@ impl Cx {
             return Some(Ty::Unknown);
         }
         let mut cur = l;
-        while let Some(p) = cur.parent() {
+        while let Some(p) = cur.up() {
             match p.kind() {
                 "parenthesized_expression" | "cast_expression" => cur = p,
                 "variable_declarator" => {
                     let t = p
-                        .parent()
+                        .up()
                         .and_then(|d| d.child_by_field_name("type"))
                         .filter(|t| t.kind() != "implicit_type")
                         .map_or(Ty::Unknown, |t| self.ty_of(f, t, depth + 1));
@@ -2832,8 +2833,8 @@ impl Cx {
                 }
                 "argument" => {
                     let Some(call) = p
-                        .parent()
-                        .and_then(|al| al.parent())
+                        .up()
+                        .and_then(|al| al.up())
                         .filter(|c| c.kind() == "invocation_expression")
                     else {
                         return Some(Ty::Unknown);
@@ -2934,7 +2935,7 @@ impl Cx {
     ) -> Lookup {
         let argc = args.map(<[_]>::len);
         // Local functions: visible in the whole block they are declared in.
-        let mut cur = at.parent();
+        let mut cur = at.up();
         while let Some(a) = cur {
             if MEMBER_KINDS.contains(&a.kind()) || is_type(a) {
                 break;
@@ -2967,7 +2968,7 @@ impl Cx {
                     return Lookup::Found(self.fit(f, args, ms, 0), None);
                 }
             }
-            cur = a.parent();
+            cur = a.up();
         }
         // A base type outside the project may declare it: the call reaches the target
         // only if the target has that base too (`TagDirectiveCollection`, a
@@ -3208,7 +3209,7 @@ impl Cx {
                                     && matches!(self.ty_of(&f, t, 0), Ty::Class(ref k, _) if *k == c)
                             })
                         });
-                        if names_c && let Some(d) = n.parent().and_then(|d| self.cls_for(&f, d)) {
+                        if names_c && let Some(d) = n.up().and_then(|d| self.cls_for(&f, d)) {
                             todo.push(d);
                         }
                         continue;
@@ -3351,10 +3352,10 @@ fn targs_ok(m: Node, src: &str, k: usize) -> bool {
 
 /// `n` is inside the argument of `nameof(…)`.
 fn in_nameof(n: Node, src: &str) -> bool {
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(a) = cur {
         if a.kind() == "argument_list"
-            && let Some(call) = a.parent().filter(|c| c.kind() == "invocation_expression")
+            && let Some(call) = a.up().filter(|c| c.kind() == "invocation_expression")
             && call
                 .child_by_field_name("function")
                 .is_some_and(|f| f.kind() == "identifier" && text(f, src) == "nameof")
@@ -3364,7 +3365,7 @@ fn in_nameof(n: Node, src: &str) -> bool {
         if a.kind().ends_with("_statement") || MEMBER_KINDS.contains(&a.kind()) {
             return false;
         }
-        cur = a.parent();
+        cur = a.up();
     }
     false
 }
@@ -3415,8 +3416,7 @@ fn find_target(cx: &Cx, f: &Rc<CFile>, name: &str, at_line: usize) -> Option<Tar
         let cls_node = if is_type(n) {
             Some(n)
         } else {
-            n.parent()
-                .and_then(|p| enclosing_types(p).into_iter().next())
+            n.up().and_then(|p| enclosing_types(p).into_iter().next())
         };
         let Some(cls) = cls_node.and_then(|c| cx.cls_for(f, c)) else {
             continue;
@@ -3561,7 +3561,7 @@ fn found_verdict(
 
 /// The node a member name is in: `M` itself, or `M<T>`.
 fn name_unit(id: Node) -> Node {
-    match id.parent() {
+    match id.up() {
         Some(p) if p.kind() == "generic_name" && p.named_child(0) == Some(id) => p,
         _ => id,
     }
@@ -3589,7 +3589,7 @@ fn occurrence(cx: &Cx, f: &Rc<CFile>, id: Node, t: &Target, name: &str) -> Verdi
 
 /// The call whose function is `x`.
 fn call_of(x: Node) -> Option<Node> {
-    x.parent().filter(|c| {
+    x.up().filter(|c| {
         c.kind() == "invocation_expression" && c.child_by_field_name("function") == Some(x)
     })
 }
@@ -3597,7 +3597,7 @@ fn call_of(x: Node) -> Option<Node> {
 fn method_occurrence(cx: &Cx, f: &Rc<CFile>, id: Node, t: &Target, name: &str) -> (Verdict, bool) {
     let other = (Verdict::Other, false);
     let nn = name_unit(id);
-    let Some(p) = nn.parent() else { return other };
+    let Some(p) = nn.up() else { return other };
     let src = &f.src;
     match p.kind() {
         "invocation_expression" if p.child_by_field_name("function") == Some(nn) => {
@@ -3635,7 +3635,7 @@ fn method_occurrence(cx: &Cx, f: &Rc<CFile>, id: Node, t: &Target, name: &str) -
         }
         "member_binding_expression" if p.child_by_field_name("name") == Some(nn) => {
             let Some(ca) = p
-                .parent()
+                .up()
                 .filter(|x| x.kind() == "conditional_access_expression")
             else {
                 return other;
@@ -3679,7 +3679,7 @@ fn method_occurrence(cx: &Cx, f: &Rc<CFile>, id: Node, t: &Target, name: &str) -
 
 fn prop_occurrence(cx: &Cx, f: &Rc<CFile>, id: Node, t: &Target, name: &str) -> (Verdict, bool) {
     let other = (Verdict::Other, false);
-    let Some(p) = id.parent() else { return other };
+    let Some(p) = id.up() else { return other };
     let on = |recv: Ty| -> (Verdict, bool) {
         match recv.recv() {
             Ty::Class(k, _) => match cx.value_member(&k, name) {
@@ -3698,17 +3698,16 @@ fn prop_occurrence(cx: &Cx, f: &Rc<CFile>, id: Node, t: &Target, name: &str) -> 
         }
         "member_binding_expression" if p.child_by_field_name("name") == Some(id) => {
             let recv = p
-                .parent()
+                .up()
                 .and_then(|ca| ca.child_by_field_name("condition"))
                 .map_or(Ty::Unknown, |c| cx.expr_type(f, c, 0));
             on(recv)
         }
         "assignment_expression"
             if p.child_by_field_name("left") == Some(id)
-                && p.parent()
-                    .is_some_and(|i| i.kind() == "initializer_expression") =>
+                && p.up().is_some_and(|i| i.kind() == "initializer_expression") =>
         {
-            let created = p.parent().and_then(|i| i.parent()).filter(|c| {
+            let created = p.up().and_then(|i| i.up()).filter(|c| {
                 matches!(
                     c.kind(),
                     "object_creation_expression" | "implicit_object_creation_expression"
@@ -3723,7 +3722,7 @@ fn prop_occurrence(cx: &Cx, f: &Rc<CFile>, id: Node, t: &Target, name: &str) -> 
                 return other;
             }
             // A bare name: a local or parameter hides the property.
-            let mut cur = id.parent();
+            let mut cur = id.up();
             while let Some(a) = cur {
                 if MEMBER_KINDS.contains(&a.kind())
                     || a.kind() == "local_function_statement"
@@ -3743,7 +3742,7 @@ fn prop_occurrence(cx: &Cx, f: &Rc<CFile>, id: Node, t: &Target, name: &str) -> 
                 if is_type(a) {
                     break;
                 }
-                cur = a.parent();
+                cur = a.up();
             }
             for ty in enclosing_types(id) {
                 let Some(cls) = cx.cls_for(f, ty) else {
@@ -3764,14 +3763,14 @@ fn prop_occurrence(cx: &Cx, f: &Rc<CFile>, id: Node, t: &Target, name: &str) -> 
 
 fn ctor_occurrence(cx: &Cx, f: &Rc<CFile>, id: Node, t: &Target) -> Option<Verdict3> {
     let mut tn = id;
-    while let Some(p) = tn.parent() {
+    while let Some(p) = tn.up() {
         match p.kind() {
             "generic_name" if p.named_child(0) == Some(tn) => tn = p,
             "qualified_name" if p.child_by_field_name("name") == Some(tn) => tn = p,
             _ => break,
         }
     }
-    let a = tn.parent()?;
+    let a = tn.up()?;
     let is_target = |x: Node| matches!(cx.ty_of(f, x, 0), Ty::Class(ref c, _) if *c == t.cls);
     match a.kind() {
         "object_creation_expression" if a.child_by_field_name("type") == Some(tn) => {
@@ -3880,7 +3879,7 @@ fn initializer_adds(cx: &Cx, f: &Rc<CFile>, line: usize, t: &Target) -> Vec<(Ver
             .tree
             .root_node()
             .descendant_for_byte_range(start + s, start + e)
-            .and_then(|n| n.parent())
+            .and_then(|n| n.up())
             .filter(|c| {
                 c.start_byte() == start + s
                     && matches!(
@@ -4005,7 +4004,7 @@ fn enclosing_one(f: &CFile, name: &str, line: usize) -> LineFn {
         .iter()
         .copied()
         .find(|n| {
-            n.parent().is_none_or(|p| {
+            n.up().is_none_or(|p| {
                 name_node(p) != Some(*n)
                     || p.kind() == "member_access_expression"
                     || p.kind() == "member_binding_expression"
@@ -4127,7 +4126,7 @@ fn dispatch_needs(cx: &Cx, callee_at: &str) -> Option<Vec<String>> {
     }
     let name = text(name_node(m)?, &f.src).to_string();
     let ar = arity(m);
-    let x = cx.cls_for(&f, enclosing_types(m.parent()?).into_iter().next()?)?;
+    let x = cx.cls_for(&f, enclosing_types(m.up()?).into_iter().next()?)?;
     if x.0.is_static {
         return None;
     }
@@ -4281,7 +4280,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
     };
     let row = |x: Node| x.start_position().row + 1;
     let mut prev = n;
-    let mut cur = n.parent();
+    let mut cur = n.up();
     while let Some(c) = cur {
         let full = cond.is_some() && outer.len() >= OUTER_GUARDS;
         match c.kind() {
@@ -4334,8 +4333,8 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 let labels: Vec<Node> = kids(c).into_iter().filter(|x| !is_statement(*x)).collect();
                 if !labels.contains(&prev) {
                     let value = c
-                        .parent()
-                        .and_then(|b| b.parent())
+                        .up()
+                        .and_then(|b| b.up())
                         .and_then(|s| s.child_by_field_name("value"))
                         .map(|v| flat(unparen(v), src))
                         .unwrap_or_default();
@@ -4355,7 +4354,7 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 let ks = kids(c);
                 if ks.last() == Some(&prev) && ks.len() > 1 {
                     let value = c
-                        .parent()
+                        .up()
                         .and_then(|s| s.named_child(0))
                         .map(|v| flat(unparen(v), src))
                         .unwrap_or_default();
@@ -4384,20 +4383,20 @@ fn guard_of(n: Node, src: &str) -> (GuardParts, Vec<Guard>) {
                 }
             }
             "block" | "switch_section" => {
-                let mut s = prev.prev_named_sibling();
+                let mut s = prev.prev_named_sib();
                 while let Some(x) = s
                     && exits.len() < EXIT_GUARDS
                 {
                     if let Some(g) = exit_guard(x, src) {
                         exits.push(g);
                     }
-                    s = x.prev_named_sibling();
+                    s = x.prev_named_sib();
                 }
             }
             _ => {}
         }
         prev = c;
-        cur = c.parent();
+        cur = c.up();
     }
     ((cond, exits), outer)
 }
@@ -4539,7 +4538,7 @@ impl Spec for CSharpSpec {
             .map(|(p, line)| {
                 let Some(f) = cx.file(p) else { return 0 };
                 let Some(cls) = decl_at(&f, *line)
-                    .and_then(|m| enclosing_types(m.parent()?).into_iter().next())
+                    .and_then(|m| enclosing_types(m.up()?).into_iter().next())
                     .and_then(|n| cx.cls_for(&f, n))
                 else {
                     return 0;
@@ -4681,7 +4680,7 @@ impl Spec for CSharpSpec {
         let m = decl_at(&f, line)?;
         let cls_node = match m.kind() {
             "constructor_declaration" if !has_modifier(m, &f.src, "static") => {
-                enclosing_types(m.parent()?).into_iter().next()?
+                enclosing_types(m.up()?).into_iter().next()?
             }
             "class_declaration" | "record_declaration" => m,
             "method_declaration" => {
@@ -4692,7 +4691,7 @@ impl Spec for CSharpSpec {
                 if !attrs.iter().any(|a| EACH_HOOKS.contains(&a.as_str())) {
                     return None;
                 }
-                enclosing_types(m.parent()?).into_iter().next()?
+                enclosing_types(m.up()?).into_iter().next()?
             }
             _ => return None,
         };

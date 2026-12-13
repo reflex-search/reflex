@@ -8,6 +8,7 @@
 //! - Variables (var declarations and short declarations with :=)
 //! - Packages/Imports
 
+use crate::bind::up::ParseIndexed;
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result};
 use streaming_iterator::StreamingIterator;
@@ -23,7 +24,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set Go language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse_indexed(source)
         .context("Failed to parse Go source")?;
 
     let root_node = tree.root_node();
@@ -993,7 +994,7 @@ impl DependencyExtractor for GoDependencyExtractor {
             .context("Failed to set Go language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse Go source")?;
 
         let root_node = tree.root_node();

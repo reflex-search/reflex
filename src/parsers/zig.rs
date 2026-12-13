@@ -11,6 +11,7 @@
 //! - Error sets
 
 use crate::ImportType;
+use crate::bind::up::ParseIndexed;
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use crate::parsers::{DependencyExtractor, ImportInfo};
 use anyhow::{Context, Result};
@@ -60,7 +61,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set Zig language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse_indexed(source)
         .context("Failed to parse Zig source")?;
 
     let root_node = tree.root_node();

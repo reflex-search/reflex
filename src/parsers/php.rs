@@ -12,6 +12,7 @@
 //! - Namespaces
 //! - Enums (PHP 8.1+)
 
+use crate::bind::up::{Climb, ParseIndexed};
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
@@ -28,7 +29,7 @@ pub fn parse(path: &str, source: &str) -> Result<Vec<SearchResult>> {
         .context("Failed to set PHP language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse_indexed(source)
         .context("Failed to parse PHP source")?;
 
     let root_node = tree.root_node();
@@ -221,7 +222,7 @@ fn extract_methods(
                     );
                     // Find the parent method_declaration node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "method_declaration" {
                             method_node = Some(parent);
                             break;
@@ -304,7 +305,7 @@ fn extract_properties(
                     );
                     // Find the parent property_declaration node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "property_declaration" {
                             prop_node = Some(parent);
                             break;
@@ -1264,7 +1265,7 @@ impl DependencyExtractor for PhpDependencyExtractor {
             .context("Failed to set PHP language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse PHP source")?;
 
         let root_node = tree.root_node();
@@ -1307,16 +1308,16 @@ fn extract_php_uses(source: &str, root: &tree_sitter::Node) -> Result<Vec<Import
             let capture_name: &str = query.capture_names()[capture.index as usize];
             if capture_name == "use_path" {
                 let node = capture.node;
-                let clause = node.parent();
+                let clause = node.up();
                 // `use A\B as C`: `C` is the alias, not an import
                 if clause.and_then(|c| c.child_by_field_name("alias")) == Some(node) {
                     continue;
                 }
                 let mut path = node.utf8_text(source.as_bytes()).unwrap_or("").to_string();
                 // `use A\B\{C, D}`: the group's clauses are relative to `A\B`
-                if let Some(group) = clause.and_then(|c| c.parent())
+                if let Some(group) = clause.and_then(|c| c.up())
                     && group.kind() == "namespace_use_group"
-                    && let Some(decl) = group.parent()
+                    && let Some(decl) = group.up()
                 {
                     let mut cursor = decl.walk();
                     let prefix = decl

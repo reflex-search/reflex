@@ -34,6 +34,21 @@
   - The search `dependencies` attachments (`list_locations` / `search_code` with
     `dependencies: true`, `rfx query --dependencies --json`) use the same entries.
 
+### Performance
+
+- **`rfx refs X --at FILE:LINE` (and `--tests`) no longer slows down on deeply nested
+  code.** Every step to a parent or a sibling in the syntax tree walked down from the
+  root (tree-sitter's `Node::parent`), so the time grew with the depth squared: a call
+  nested 4,000 deep took up to 66 s per file (release; Rust 66 s, C++ 12 s, C# 4 s). A
+  tree that is climbed a lot now gets an index of its parents and siblings, built once
+  (48 bytes a node), and each step reads it: 15–45 ms at depth 4,000, 0.06–0.23 s at
+  20,000, in every language. The answers are the same. On real code the tests walk is
+  as fast as before in Rust, Go, Python, TypeScript, C, Ruby and Zig, and 17–30 %
+  faster in Java, C#, Kotlin and C++ (jsoup, 20 walks: 94 → 66 s); the biggest walks
+  peak 12–27 MiB higher. `clippy.toml` now refuses `Node::parent`, the sibling calls and
+  `Parser::parse` outside `src/bind/up.rs`, so a new climb cannot bring the slow call
+  back.
+
 ### Fixed
 
 - **The remaining JSON answers without `can_trust_results` carry it.**

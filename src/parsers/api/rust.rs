@@ -8,6 +8,7 @@ use super::{
     ApiFile, ApiItem, ApiKind, Deprecation, ModDecl, Param, ReExport, SigParts, Visibility,
     collapse_ws, doc,
 };
+use crate::bind::up::ParseIndexed;
 use anyhow::{Context, Result};
 use std::sync::LazyLock;
 use tree_sitter::Node;
@@ -20,7 +21,7 @@ pub fn extract(source: &str) -> Result<ApiFile> {
     parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
         .context("loading the Rust grammar")?;
-    let tree = parser.parse(source, None).context("parsing Rust")?;
+    let tree = parser.parse_indexed(source).context("parsing Rust")?;
     let root = tree.root_node();
 
     let mut file = ApiFile {

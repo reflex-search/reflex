@@ -46,6 +46,7 @@
 //! # }
 //! ```
 
+use crate::bind::up::ParseIndexed;
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result, anyhow};
 use std::collections::HashMap;
@@ -127,7 +128,7 @@ pub fn execute_ast_query(
         } else {
             std::borrow::Cow::Borrowed(content.as_str())
         };
-        let tree = match parser.parse(parsed.as_ref(), None) {
+        let tree = match parser.parse_indexed(parsed.as_ref()) {
             Some(t) => t,
             None => {
                 log::warn!("Failed to parse file: {}", file_path);

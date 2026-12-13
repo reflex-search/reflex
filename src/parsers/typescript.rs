@@ -13,6 +13,7 @@
 //! This parser handles both TypeScript (.ts, .tsx) and JavaScript (.js, .jsx)
 //! files using the tree-sitter-typescript grammar.
 
+use crate::bind::up::{Climb, ParseIndexed};
 use crate::models::{Language, SearchResult, Span, SymbolKind};
 use anyhow::{Context, Result};
 use streaming_iterator::StreamingIterator;
@@ -38,7 +39,7 @@ pub fn parse(path: &str, source: &str, language: Language) -> Result<Vec<SearchR
         .context("Failed to set TypeScript/JavaScript language")?;
 
     let tree = parser
-        .parse(source, None)
+        .parse_indexed(source)
         .context("Failed to parse TypeScript/JavaScript source")?;
 
     let root_node = tree.root_node();
@@ -141,7 +142,7 @@ fn extract_variables(
                         .to_string(),
                 );
                 // Get the variable_declarator node
-                if let Some(parent) = capture.node.parent()
+                if let Some(parent) = capture.node.up()
                     && parent.kind() == "variable_declarator"
                 {
                     declarator_node = Some(parent);
@@ -162,7 +163,7 @@ fn extract_variables(
             }
 
             // Only add if it's NOT an arrow function
-            if !is_arrow_function && let Some(decl_node) = declarator.parent() {
+            if !is_arrow_function && let Some(decl_node) = declarator.up() {
                 let span = node_to_span(&decl_node);
                 let preview = extract_preview(source, &decl_node);
 
@@ -227,7 +228,7 @@ fn extract_methods(
                     );
                     // Find the parent method_definition node
                     let mut current = capture.node;
-                    while let Some(parent) = current.parent() {
+                    while let Some(parent) = current.up() {
                         if parent.kind() == "method_definition" {
                             method_node = Some(parent);
                             break;
@@ -883,7 +884,7 @@ impl TypeScriptDependencyExtractor {
             .context("Failed to set TypeScript/JavaScript language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse TypeScript/JavaScript source")?;
 
         let root_node = tree.root_node();
@@ -916,7 +917,7 @@ impl TypeScriptDependencyExtractor {
             .context("Failed to set TypeScript/JavaScript language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse TypeScript/JavaScript source")?;
 
         let root_node = tree.root_node();
@@ -1314,7 +1315,7 @@ impl TypeScriptDependencyExtractor {
             .context("Failed to set TypeScript/JavaScript language")?;
 
         let tree = parser
-            .parse(source, None)
+            .parse_indexed(source)
             .context("Failed to parse TypeScript/JavaScript source for export extraction")?;
 
         let root_node = tree.root_node();
