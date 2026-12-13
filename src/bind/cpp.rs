@@ -307,9 +307,23 @@ fn shared_cx(root: &Path) -> Result<Rc<Cx>> {
     Ok(cx)
 }
 
+/// A file the C++ grammar reads: C++ or C by its extension (a `.h` header, a `.c` file
+/// that calls an `extern "C"` function). The lines of a search name files of every
+/// language, and tree-sitter-cpp's error recovery is quadratic on some of them: a
+/// JavaScript file of 20,000 nested `() =>` next to the target took `--at` over 150 s
+/// (2.8.0, 2026-12-13).
+fn is_c_family(path: &str) -> bool {
+    path.rsplit_once('.')
+        .is_some_and(|(_, e)| matches!(Language::from_extension(e), Language::C | Language::Cpp))
+}
+
 impl Cx {
-    /// The parsed file, read again when its size or mtime changed.
+    /// The parsed file, read again when its size or mtime changed. None for a file of
+    /// another language ([`is_c_family`]).
     fn file(&self, path: &str) -> Option<Rc<PFile>> {
+        if !is_c_family(path) {
+            return None;
+        }
         let full = self.root.join(path);
         let st = stamp(&full)?;
         if let Some(Some(f)) = self.files.borrow().get(path)

@@ -170,7 +170,7 @@ fn rfx(dir: &Path, args: &[&str], limit: Duration) -> (bool, Vec<u8>, String) {
         }
         if start.elapsed() > limit {
             let _ = child.kill();
-            panic!("rfx {args:?} took over {limit:?} on {DEPTH}-deep input");
+            panic!("rfx {args:?} took over {limit:?} on deep input");
         }
         std::thread::sleep(Duration::from_millis(20));
     };
@@ -225,18 +225,22 @@ fn a_deep_use_is_named_by_its_caller_in_linear_time() {
 /// took up to 66 s per file in a release build (Rust; C++ 12 s; 2.7.0, 2026-12-13), so
 /// 20,000 deep took hours. Each step now reads the tree's index (`bind::up::Climb`).
 ///
-/// One file per directory: a binder reads every file named on a line with its own
-/// grammar, and tree-sitter-cpp takes quadratic time to parse the deep JavaScript file
-/// (error recovery; `.context/TODO.md`).
+/// Every file in one directory: the search names `target` in each, and a binder that
+/// parsed another language's file with its own grammar met tree-sitter's error
+/// recovery, quadratic on some text: the C++ binder took over 150 s on the JavaScript
+/// file of nested `() =>` (release, 2.8.0). Each binder now reads only its own
+/// language's files.
 #[test]
 fn at_and_its_tests_walk_answer_on_deep_input_in_linear_time() {
     // Linear: well under a second per call in a debug build. Quadratic: hours.
     let limit = Duration::from_secs(90);
+    let dir = tempfile::tempdir().unwrap();
+    for (p, text, ..) in files() {
+        std::fs::write(dir.path().join(p), text).unwrap();
+    }
+    let (ok, _, err) = rfx(dir.path(), &["index", "--quiet"], limit);
+    assert!(ok, "{err}");
     for (p, text, line, want) in files() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(p), &text).unwrap();
-        let (ok, _, err) = rfx(dir.path(), &["index", "--quiet"], limit);
-        assert!(ok, "{p}: {err}");
         // `target` is defined on the first line that names it.
         let def = 1 + text.lines().position(|l| l.contains("target")).unwrap();
         let at = format!("{p}:{def}");
@@ -250,6 +254,15 @@ fn at_and_its_tests_walk_answer_on_deep_input_in_linear_time() {
             .find(|r| r["path"] == p && r["line"] == line)
             .unwrap_or_else(|| panic!("--at {at}: no reference at {p}:{line}: {answer}"));
         assert_eq!(row["in"], want, "{p}:{line}");
+        // A use is in a file of the definition's language (C++ also reads C, TypeScript
+        // JavaScript): the C++ binder took the `target()` of the Go, Rust, Python, …
+        // files for uses of its own.
+        let ext = |f: &str| f.rsplit('.').next().unwrap_or("").to_string();
+        for r in rows {
+            let (a, b) = (ext(p), ext(r["path"].as_str().unwrap()));
+            let reads = a == b || matches!((&*a, &*b), ("ts", "js") | ("js", "ts") | ("cpp", "c"));
+            assert!(reads, "--at {at}: a use in {}: {answer}", r["path"]);
+        }
 
         let (ok, out, err) = rfx(dir.path(), &[&args[..], &["--tests"]].concat(), limit);
         assert!(ok, "{at} --tests: {err}");
@@ -257,5 +270,67 @@ fn at_and_its_tests_walk_answer_on_deep_input_in_linear_time() {
         if p.ends_with(".rs") {
             assert_eq!(walk["tests"][p][0][1], "f", "{at} --tests: {walk}");
         }
+    }
+}
+
+/// A Python call indented to column 256 or more had no caller, and its function no
+/// symbol: tree-sitter-python's scanner saves each indentation width in one byte, so
+/// the file parsed as one ERROR node (2.8.0; `parsers::python::grammar_text`). 4-space
+/// code gets there 64 blocks deep, tabs 32; 98 nested `if`s is the deepest CPython
+/// accepts ("too many levels of indentation" at 100 levels): column 396, or 792.
+#[test]
+fn a_python_call_indented_past_column_255_is_named_by_its_caller() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut lines = Vec::new();
+    for (p, unit) in [("spaces.py", "    "), ("tabs.py", "\t")] {
+        let mut text = String::from("def target():\n    return 1\n\ndef f():\n");
+        for k in 1..=98 {
+            text += &format!("{}if x:\n", unit.repeat(k));
+        }
+        text += &format!("{}target()\n", unit.repeat(99));
+        std::fs::write(dir.path().join(p), text).unwrap();
+        lines.push((p.to_string(), 103));
+    }
+    let found = reflex::bind::enclosing_fns(dir.path(), "target", &lines);
+    for ((p, line), lf) in lines.iter().zip(found) {
+        assert_eq!(lf.caller.as_deref(), Some("f"), "{p}:{line}");
+        assert_eq!(lf.caller_line, Some(4), "{p}:{line}");
+    }
+    // The binary: `f` is a symbol, and `--at` (its own parse, `bind::py`) names it too.
+    let limit = Duration::from_secs(60);
+    let (ok, _, err) = rfx(dir.path(), &["index", "--quiet"], limit);
+    assert!(ok, "{err}");
+    let args = [
+        "query",
+        "f",
+        "--symbols",
+        "--force",
+        "--json",
+        "--no-update",
+    ];
+    let (ok, out, err) = rfx(dir.path(), &args, limit);
+    assert!(ok, "{err}");
+    let answer: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    let mut paths: Vec<&str> = answer["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["path"].as_str().unwrap())
+        .collect();
+    paths.sort();
+    assert_eq!(paths, ["spaces.py", "tabs.py"], "{answer}");
+    for (p, line) in &lines {
+        let at = format!("{p}:1");
+        let args = ["refs", "target", "--at", &at, "--json", "--no-update"];
+        let (ok, out, err) = rfx(dir.path(), &args, limit);
+        assert!(ok, "{at}: {err}");
+        let answer: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        let row = answer["references"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["path"] == p.as_str() && r["line"] == *line)
+            .unwrap_or_else(|| panic!("--at {at}: no reference at {p}:{line}: {answer}"));
+        assert_eq!(row["in"], "f", "--at {at}");
     }
 }

@@ -121,13 +121,7 @@ pub fn execute_ast_query(
         };
 
         // Parse file with Tree-sitter
-        let parsed = if language == Language::Kotlin {
-            crate::parsers::kotlin::grammar_text(content)
-        } else if language == Language::Cpp {
-            crate::parsers::cpp::grammar_text(content)
-        } else {
-            std::borrow::Cow::Borrowed(content.as_str())
-        };
+        let parsed = crate::parsers::ParserFactory::grammar_text(language, content);
         let tree = match parser.parse_indexed(parsed.as_ref()) {
             Some(t) => t,
             None => {
