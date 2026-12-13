@@ -293,6 +293,51 @@ resolves to the root package's target.
 - **SwiftPM's other default source directories** (`Source/`, `src/`, `srcs/`) are not
   tried; `path:` covers them.
 
+## `analyze`: the graph read once (2026-12-12, 2.6.0+5e4296f → `perf/analyze-edges-once`)
+
+Kubernetes (`ef274e86`, 27,386 files, 419,697 `import_edges` rows, 8,515 imported files).
+What the summary cost, read with Python's `sqlite3` on the same meta.db:
+
+| step | time |
+|---|---|
+| `SELECT src, dst FROM import_edges` (the view alone) | 0.54–0.61 s |
+| cycles' `load_edges` (view + 2 `files` joins + sort) | 0.93 s |
+| islands' `load_edges` (sorted by walk position) | 1.23 s |
+| hotspots' `GROUP BY dst, COUNT(DISTINCT src)` | 1.06 s |
+| unused's `SELECT DISTINCT dst` | 0.62 s |
+| unused's barrel walk: one connection per imported file (8,515) | 1.45 s |
+| `package_members` sibling groups, `files` lists | 0.01 s each |
+
+So the summary read the view four times and opened 8,515 connections. Now
+`DependencyIndex::import_graph()` (`ImportGraph`) reads the view once, with `dep_id`
+and the cycle filter as a column, takes walk positions from one `files` scan
+(27k rows) instead of joins, and loads `file_exports` once for the barrel walk. Cycles,
+hotspots, unused and islands sort and filter that list in memory, in the order their
+SQL used. The single-analysis methods build the same graph for one answer.
+
+Tried, not kept: `CROSS JOIN` in the view to stop SQLite from building an automatic
+index on the subquery (0.70 → 0.53 s per read). It would make a point lookup
+(`WHERE dst = ?`, `get_dependents`) scan the whole view.
+
+Median of 5 alternating runs, `--no-update`, load average 7.5–8.2 on 12 cores (other
+builds running):
+
+| command | before | after |
+|---|---|---|
+| `rfx analyze --json` | 4.46 s | 0.73 s |
+| `rfx analyze` | 5.59 s | 0.71 s |
+| `--circular --json --all` | 0.68 s | 0.62 s |
+| `--hotspots --json --all` | 1.00 s | 0.64 s |
+| `--unused --json --all` | 1.77 s | 0.57 s |
+| `--islands --json --all` | 1.25 s | 0.74 s |
+| MCP `analyze` summary (one call) | 4.23 s | 0.71 s |
+
+`rfx analyze --json` with the freshness check: 0.76 s. About 0.55 s of what is left is
+the view itself. Output: 15 `rfx analyze` shapes (summary in 4 formats, each kind in
+JSON and text, `--min-dependents`, island-size bounds) byte-identical on Kubernetes and
+on this repo, each binary on an index it built; the MCP `analyze` kinds identical apart
+from the stale-index warning.
+
 ## Open (see TODO.md)
 
 - **C#:** 18 % of dotnet's internal usings do not resolve. Causes: `using static A.B.C`
@@ -300,7 +345,5 @@ resolves to the root package's target.
   (untested).
 - **Other file-based languages:** PHP 58 %, Ruby 67 % and C/C++ 64 % were not
   investigated.
-- **`analyze` speed:** the summary takes 2.2 s on Kubernetes. Each analysis loads
-  `import_edges` on its own.
 - **`rfx snapshot diff`:** hotspots and islands have been empty since stable ids. This is
   unrelated to this change, and found during it.

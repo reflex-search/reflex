@@ -45,6 +45,23 @@ const HEARTBEAT_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(60
 /// `rfx index` re-spawns it when it finishes, so no work is lost.
 const CANCEL_FILE: &str = "indexing.cancel";
 
+/// Set by the `rfx` binary's `main` ([`BackgroundIndexer::allow_spawn`]): only then
+/// is the current executable `rfx`, which the pass is started as. In a test harness
+/// or an embedding program it stays false and [`BackgroundIndexer::start`] starts
+/// nothing.
+static SPAWN_ALLOWED: AtomicBool = AtomicBool::new(false);
+
+/// What [`BackgroundIndexer::start`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SymbolPassStart {
+    /// A pass was started.
+    Started,
+    /// A pass already holds `indexing.lock`; it was left alone.
+    AlreadyRunning,
+    /// This process is not the `rfx` binary, so it cannot start one.
+    NotRfx,
+}
+
 /// Who holds `indexing.lock`.
 ///
 /// 1.7.1 and earlier wrote a bare pid. This is read back as JSON, falling back to
@@ -376,13 +393,30 @@ impl BackgroundIndexer {
         Self::lock_holder(cache_dir).is_some()
     }
 
+    /// Let this process start symbol passes. Called once, by the `rfx` binary's
+    /// `main`: the pass is started as `<current executable> index-symbols-internal`.
+    pub fn allow_spawn() {
+        SPAWN_ALLOWED.store(true, Ordering::Relaxed);
+    }
+
+    /// Start the symbol pass for `workspace_root` unless one is running: every
+    /// index run that should be followed by a pass (`rfx index`, `index_project`,
+    /// `POST /index`, an automatic update) starts it here. Starts nothing outside
+    /// the `rfx` binary ([`BackgroundIndexer::allow_spawn`]).
+    pub fn start(workspace_root: &Path) -> Result<SymbolPassStart> {
+        if !SPAWN_ALLOWED.load(Ordering::Relaxed) {
+            return Ok(SymbolPassStart::NotRfx);
+        }
+        if Self::is_running(CacheManager::new(workspace_root).path()) {
+            return Ok(SymbolPassStart::AlreadyRunning);
+        }
+        Self::spawn_detached(workspace_root)?;
+        Ok(SymbolPassStart::Started)
+    }
+
     /// Start the symbol pass for `workspace_root` as a detached
     /// `<this executable> index-symbols-internal <root>` process with null stdio.
-    ///
-    /// Only the `rfx` binary may call this: in a test harness or an embedding
-    /// program, the current executable is not `rfx`. The caller checks
-    /// [`BackgroundIndexer::is_running`] first.
-    pub fn spawn_detached(workspace_root: &Path) -> Result<()> {
+    fn spawn_detached(workspace_root: &Path) -> Result<()> {
         let current_exe =
             std::env::current_exe().context("Failed to get current executable path")?;
         let mut command = std::process::Command::new(&current_exe);

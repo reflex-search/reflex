@@ -12,7 +12,6 @@ use std::path::Path;
 use crate::auto_update::{UpdateOptions, Updated, update_if_stale};
 use crate::cache::CacheManager;
 use crate::dependency::DependencyIndex;
-use crate::indexer::Indexer;
 use crate::line_filter;
 use crate::models::{IndexStatus, Language, SymbolKind};
 use crate::query::{QueryEngine, QueryFilter};
@@ -1144,23 +1143,14 @@ fn normalize_arguments(tool: &str, spec: &ToolSpec, args: Value) -> Result<(Valu
 // Cache corruption auto-recovery (1.7.0)
 // ---------------------------------------------------------------------------
 
-/// Build (or force-rebuild) the index for `root`. Shared by the
-/// `index_project` tool and the corruption auto-recovery path.
+/// Build (or force-rebuild) the index for `root`, then start the symbol pass.
+/// Shared by the `index_project` tool and the corruption auto-recovery path.
 fn rebuild_index(
     root: &Path,
     force: bool,
     languages: Vec<Language>,
 ) -> Result<crate::models::IndexStats> {
-    let cache = CacheManager::new(root);
-    // Read before a forced clear: the saved `--languages` lives in meta.db.
-    let mut config = cache.effective_index_config(&languages)?;
-    config.lock_wait_secs = crate::models::LOCK_WAIT_FOREVER;
-    if force {
-        log::info!("Force rebuild requested, clearing existing cache");
-        cache.clear()?;
-    }
-    let indexer = Indexer::new(cache, config);
-    indexer.index(root, false)
+    crate::auto_update::index_on_request(root, force, &languages)
 }
 
 fn is_cache_corrupted(e: &anyhow::Error) -> bool {
@@ -2759,10 +2749,11 @@ fn dispatch_tool(
             let cache = CacheManager::new(root);
             let deps_index = DependencyIndex::new(cache);
 
-            let cycles = deps_index.detect_circular_dependencies()?;
-            let hotspots = deps_index.find_hotspots(None, min_dependents)?;
-            let unused = deps_index.find_unused_files()?;
-            let all_islands = deps_index.find_islands()?;
+            let graph = deps_index.import_graph()?;
+            let cycles = graph.cycles();
+            let hotspots = graph.hotspots(None, min_dependents);
+            let unused = graph.unused();
+            let all_islands = graph.islands();
 
             let mut summary = json!({
                 "circular_dependencies": cycles.len(),
@@ -3608,6 +3599,8 @@ pub fn run_mcp_server(no_update: bool) -> Result<()> {
     // A bad `[mcp]` setting stops the server before the handshake, with the
     // reason on stderr (the MCP client's log).
     let listing = ToolListing::from_config(&load_mcp_config()?, !no_update)?;
+    // Agents ask about the same files call after call: keep their syntax trees.
+    crate::bind::keep_parsed_files(true);
     run_mcp_server_io_impl(
         stdin.lock(),
         stdout.lock(),

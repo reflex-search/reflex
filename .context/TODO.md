@@ -61,13 +61,11 @@ Sonnet and Opus; impact met on Haiku and Opus, parity on Sonnet.
   `stop`: 333–369 tests each), monkeypatched functions, untyped helper parameters
   (`_exit_code(cli, …)`). Java: precision through `Evaluator.matches` (27 tests →
   1,000+ listed); overrides of JDK calls (`AbstractMap.entrySet`).
-- [ ] **`find_references` latency: one use in one file** (2.6.0). Naming the caller
-  of every use costs one tree-sitter parse per file that holds a use. Since 2.5.0
-  (PR #73) those files parse in parallel (`bind::by_file_parallel`) and Rust parses once
-  for them: tokio `poll_read` 173 → 41 ms, `block_on` 80 → 31 ms (2026-12-04). Left: one
-  file is one parse, so the synthetic shape `mcp/find_references` stays about 2 ms over
-  2.3.1 (9.34 ms vs 6.16 ms, 2026-12-04, load 6–8; budget 30 ms). Next step if needed:
-  keep parsed trees in `rfx mcp` by (path, size, mtime).
+- [ ] **`find_references` latency: the definition lookup** (2.6.0). `rfx mcp` keeps
+  parsed trees since 2026-12-12 (`bind::trees`): `mcp/find_references` 10.15 → 8.28 ms
+  (load 16–18). What is left is the `symbols: true` lookup of the definition, ~4–5 ms
+  for one file (`rfx query get_1234 --symbols --timing` on the synthetic corpus:
+  verify 5.7 ms), the whole `mcp/symbol_lookup` shape. A first call still parses.
 - [ ] **Arm L (LSP):** agents made 0 LSP calls in every round, nudged or not (L ≈ A).
   Unmeasured: Opus, more than 1 trial.
 - [ ] **Later phases** (AGENT_EDGE_PLAN.md, items still unchecked there): 2.1 code /
@@ -129,31 +127,12 @@ failed Zola build still exits 0.
   include-path search (`-I`, `target_include_directories`, compile_commands.json). PHP
   (98.9 % on laravel) and Ruby (97.1 % on rails) were fixed on
   `fix/package-import-resolution`.
-- **`rfx analyze` (summary) takes 2.2 s on Kubernetes** since Go imports resolve (was 0.0 s
-  on an almost empty graph). Each of cycles, hotspots, unused and islands loads
-  `import_edges` (~420k package-expanded edges) on its own connection; load once.
 - **Stale index, but no `can_trust_results: false`** — MCP fixed on `feature/auto-update`
   (every JSON-object answer carries it). Left: `check_index_status` with no index returns
   only `{status, action_required}`; `rfx query --count --json` returns `{count,
   timing_ms}`; array answers (`get_dependencies`, `get_dependents`, `search_ast`) and
   `get_transitive_deps` (a path-keyed map) have no place for it.
-- **MCP `index_project` never spawns the symbol pass** (`rebuild_index`, `src/mcp.rs`
-  ~L903); only `rfx index` and auto-update do. Symbol queries then parse on demand.
 - **`src/watcher.rs` ignores `.gitignore` and reports only the first path of a rename.**
-- **`rfx serve` defects** (found 2026-09-28 while rewriting `docs/API.md`; listed there
-  under "Known limitations"):
-  1. `glob` / `exclude` are unusable: declared as lists, the query-string parser cannot
-     fill a list, so any value returns 400 "expected a sequence".
-  2. Unknown query parameters are ignored silently, so `include_locks`,
-     `include_generated`, `exclude_text` do nothing over HTTP (the lock-file zero `hint`
-     still tells callers to pass `include_locks:true`).
-  4. `POST /index` knows only 11 language names; `csharp`, `ruby`, `kotlin`, `zig` are
-     dropped silently (and an all-unknown list indexes everything).
-  5. Invalid regex and too-broad queries return 500 `IoError` instead of 400; the
-     too-broad message says `--force` instead of `force=true`.
-  6. Missing `q` / bad integer / bad boolean → 400 `text/plain`, not JSON.
-  7. `kind=bogus` → zero results with a misleading `contains:true` hint.
-  8. `/stats` language keys are capitalized, unlike the lowercase `language` field.
 
 ---
 

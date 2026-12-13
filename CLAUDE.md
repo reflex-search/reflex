@@ -26,7 +26,7 @@ Reflex uses **trigram-based indexing** to enable instant full-text search across
 | **Content Store** | Stores full file contents (memory-mapped); enables context extraction around matches |
 | **Query Engine** | Intersects trigram posting lists; verifies matches; returns line-by-line results with context |
 | **Runtime Symbol Parser** | Uses Tree-sitter to parse candidate files that miss the symbol cache, at query time |
-| **Background Symbol Indexer** | `rfx index-symbols-internal`, spawned by `rfx index`; parses every file with a grammar and fills the symbol cache |
+| **Background Symbol Indexer** | `rfx index-symbols-internal`, started after `rfx index`, `index_project`, `POST /index` and automatic updates (`BackgroundIndexer::start`, only from the `rfx` binary); parses every file with a grammar and fills the symbol cache |
 | **Symbol Cache** | zstd-compressed symbol blobs in `meta.db` (`src/symbol_cache.rs`); symbol queries read it first |
 | **Language parity table** | `src/parity.rs`: what each language supports (symbols, imports, `find_references`, each construct the tests walk reads); tests hold it to the code and the docs |
 | **Routing rules** | `src/routing.rs`: the text that sends an agent to Reflex, one row per rule with its MCP, `routing.md` and `SKILL.md` wording; the MCP instructions are built from it, tests hold the two files to it |
@@ -404,7 +404,10 @@ indexed path (or whose excludes leave out every one) carries a `hint` with the a
 - `find_references` names each use's caller (`bind::enclosing_fns`): one tree-sitter
   parse per file that holds a use, on rayon's global pool (not `parallel_threads`).
   Java, Kotlin, C# and PHP parse on the calling thread: their parsed files live in
-  per-thread caches (`Spec::keeps_files_per_thread`).
+  per-thread caches (`Spec::keeps_files_per_thread`). `rfx mcp` keeps the trees of the
+  other languages across calls (`bind::trees`): keyed by the file's bytes (blake3), so
+  an edit is parsed again; least recently used out past 2 MiB of text (~70 MiB). The
+  CLI does not keep them (`bind::keep_parsed_files`).
 - The background symbol pass (`rfx index-symbols-internal`, spawned by `rfx index`) runs
   on `[performance] symbol_threads` (`0` = 50% of cores, up to 32; `REFLEX_SYMBOL_THREADS`
   overrides). It is a streaming pipeline: workers parse files from `content.bin`, run

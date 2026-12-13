@@ -26,6 +26,7 @@ use std::path::Path;
 use tree_sitter::{Node, Parser, Tree};
 
 use super::model::LineFn;
+use super::trees::Parsed;
 use super::up;
 use crate::models::Language;
 
@@ -553,17 +554,19 @@ impl Table {
         out
     }
 
-    fn parse(&self, parser: &mut Parser, root: &Path, p: &str) -> Option<(String, Tree)> {
-        parser.set_language(&(self.grammar)(p)).ok()?;
+    fn parse(&self, parser: &mut Parser, root: &Path, p: &str) -> Option<Parsed> {
         let src = std::fs::read_to_string(root.join(p)).ok()?;
-        let tree = if self.lang == Language::Kotlin {
-            parser.parse(crate::parsers::kotlin::grammar_text(&src).as_ref(), None)?
-        } else if self.lang == Language::Cpp {
-            parser.parse(crate::parsers::cpp::grammar_text(&src).as_ref(), None)?
-        } else {
-            parser.parse(&src, None)?
-        };
-        Some((src, tree))
+        super::trees::parsed(super::trees::Kind::Table(self.lang as u8), p, src, |src| {
+            parser.set_language(&(self.grammar)(p)).ok()?;
+            let tree = if self.lang == Language::Kotlin {
+                parser.parse(crate::parsers::kotlin::grammar_text(&src).as_ref(), None)?
+            } else if self.lang == Language::Cpp {
+                parser.parse(crate::parsers::cpp::grammar_text(&src).as_ref(), None)?
+            } else {
+                parser.parse(&src, None)?
+            };
+            Some((src, tree))
+        })
     }
 
     /// The function a byte is in: (its node, its name, the line of its name, a test).
@@ -690,14 +693,14 @@ impl Table {
         mut f: impl FnMut(&str, &str, &Tree, usize) -> T,
     ) -> Vec<T> {
         let mut parser = Parser::new();
-        let mut parsed: HashMap<String, Option<(String, Tree)>> = HashMap::new();
+        let mut parsed: HashMap<String, Option<Parsed>> = HashMap::new();
         lines
             .iter()
             .map(|(p, line)| {
                 let entry = parsed
                     .entry(p.clone())
                     .or_insert_with(|| self.parse(&mut parser, root, p));
-                match entry.as_ref() {
+                match entry.as_deref() {
                     Some((src, tree)) if *line > 0 => f(p, src, tree, *line),
                     _ => default.clone(),
                 }

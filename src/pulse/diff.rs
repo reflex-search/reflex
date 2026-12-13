@@ -218,12 +218,15 @@ pub fn compute_diff(
 
     // Errors propagate: an empty list here reads as "no hotspots", which is a
     // wrong answer, not a missing one (through 2.2.0 every one of these failed).
-    let baseline_hotspots = baseline_deps
-        .find_hotspots(None, 1)
-        .context("Failed to find baseline hotspots")?;
-    let current_hotspots = current_deps
-        .find_hotspots(None, 1)
-        .context("Failed to find current hotspots")?;
+    // Each snapshot's graph is read once for hotspots, cycles and islands.
+    let baseline_graph = baseline_deps
+        .import_graph()
+        .context("Failed to read the baseline import graph")?;
+    let current_graph = current_deps
+        .import_graph()
+        .context("Failed to read the current import graph")?;
+    let baseline_hotspots = baseline_graph.hotspots(None, 1);
+    let current_hotspots = current_graph.hotspots(None, 1);
 
     let hotspot_changes = compute_hotspot_changes(
         &baseline_deps,
@@ -233,12 +236,8 @@ pub fn compute_diff(
     );
 
     // Cycle analysis
-    let baseline_cycles = baseline_deps
-        .detect_circular_dependencies()
-        .context("Failed to find baseline cycles")?;
-    let current_cycles = current_deps
-        .detect_circular_dependencies()
-        .context("Failed to find current cycles")?;
+    let baseline_cycles = baseline_graph.cycles();
+    let current_cycles = current_graph.cycles();
 
     let (new_cycles, resolved_cycles) = compute_cycle_changes(
         &baseline_deps,
@@ -248,12 +247,8 @@ pub fn compute_diff(
     );
 
     // Island analysis
-    let baseline_islands = baseline_deps
-        .find_islands()
-        .context("Failed to find baseline islands")?;
-    let current_islands = current_deps
-        .find_islands()
-        .context("Failed to find current islands")?;
+    let baseline_islands = baseline_graph.islands();
+    let current_islands = current_graph.islands();
 
     let island_changes = IslandDelta {
         old_count: baseline_islands.len(),
