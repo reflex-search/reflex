@@ -225,18 +225,22 @@ fn a_deep_use_is_named_by_its_caller_in_linear_time() {
 /// took up to 66 s per file in a release build (Rust; C++ 12 s; 2.7.0, 2026-12-13), so
 /// 20,000 deep took hours. Each step now reads the tree's index (`bind::up::Climb`).
 ///
-/// One file per directory: a binder reads every file named on a line with its own
-/// grammar, and tree-sitter-cpp takes quadratic time to parse the deep JavaScript file
-/// (error recovery; `.context/TODO.md`).
+/// Every file in one directory: the search names `target` in each, and a binder that
+/// parsed another language's file with its own grammar met tree-sitter's error
+/// recovery, quadratic on some text: the C++ binder took over 150 s on the JavaScript
+/// file of nested `() =>` (release, 2.8.0). Each binder now reads only its own
+/// language's files.
 #[test]
 fn at_and_its_tests_walk_answer_on_deep_input_in_linear_time() {
     // Linear: well under a second per call in a debug build. Quadratic: hours.
     let limit = Duration::from_secs(90);
+    let dir = tempfile::tempdir().unwrap();
+    for (p, text, ..) in files() {
+        std::fs::write(dir.path().join(p), text).unwrap();
+    }
+    let (ok, _, err) = rfx(dir.path(), &["index", "--quiet"], limit);
+    assert!(ok, "{err}");
     for (p, text, line, want) in files() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(p), &text).unwrap();
-        let (ok, _, err) = rfx(dir.path(), &["index", "--quiet"], limit);
-        assert!(ok, "{p}: {err}");
         // `target` is defined on the first line that names it.
         let def = 1 + text.lines().position(|l| l.contains("target")).unwrap();
         let at = format!("{p}:{def}");
@@ -250,6 +254,15 @@ fn at_and_its_tests_walk_answer_on_deep_input_in_linear_time() {
             .find(|r| r["path"] == p && r["line"] == line)
             .unwrap_or_else(|| panic!("--at {at}: no reference at {p}:{line}: {answer}"));
         assert_eq!(row["in"], want, "{p}:{line}");
+        // A use is in a file of the definition's language (C++ also reads C, TypeScript
+        // JavaScript): the C++ binder took the `target()` of the Go, Rust, Python, …
+        // files for uses of its own.
+        let ext = |f: &str| f.rsplit('.').next().unwrap_or("").to_string();
+        for r in rows {
+            let (a, b) = (ext(p), ext(r["path"].as_str().unwrap()));
+            let reads = a == b || matches!((&*a, &*b), ("ts", "js") | ("js", "ts") | ("cpp", "c"));
+            assert!(reads, "--at {at}: a use in {}: {answer}", r["path"]);
+        }
 
         let (ok, out, err) = rfx(dir.path(), &[&args[..], &["--tests"]].concat(), limit);
         assert!(ok, "{at} --tests: {err}");

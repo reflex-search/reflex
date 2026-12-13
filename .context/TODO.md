@@ -396,17 +396,13 @@ Deep input (2026-12-12, `tests/deep_input.rs`, `src/bind/up.rs`):
   with more than 256 widths (1,000 nested `if`s) is still one ERROR; it is not Python
   (CPython stops at 100 levels: "too many levels of indentation"). The 12 other
   grammars name the caller of a call under 1,000 nested `if`s.
-- `--at` and the tests walk step through `bind::up::Climb` (2026-12-13; numbers in
-  PERFORMANCE_RESEARCH.md): linear at 20,000 in every language. Left: a binder reads
-  every file named on a line with its own grammar, and tree-sitter's error recovery
-  can be quadratic on another language's text: `a.cpp` + a JS file of 20,000 nested
-  `() =>` in one directory, `rfx refs target --at a.cpp:1` > 120 s (2.7.0 too);
-  tree-sitter-cpp parses that file in 0.17 / 0.69 / 2.8 s at 1,000 / 2,000 / 4,000.
-  A binder could skip files outside its language (check what the C/C++ header and
-  Vue/Svelte cases need first).
-- `bind::trees` (kept trees in `rfx mcp`) caps the source text, not the memory: a kept
-  tree climbed past its budget keeps its index too (48 B a node, 6–15 B per text byte),
-  so the 2 MiB cap can hold ~30 MiB of indexes beside ~70 MiB of trees.
+- The C++ binder reads `.c` files (a C file can call an `extern "C"` function), and
+  binds a call in a `.c` file that defines its own `int target()` to a C++ `target()`
+  of the same arity (2026-12-13, the deep files in one directory; 2.8.0 too).
+- An index outlives its tree on another thread: each thread keeps the entry of the
+  last tree it stepped in (`bind::up`, `LAST`), and a tree dropped elsewhere frees its
+  index only when that thread steps in another tree. At most one index per thread
+  (48 B a node); not measured.
 
 Release dry run (2026-12-10, `release.yml`, `scripts/release_assets.py`, RELEASE.md):
 - `publish-packages.yml` is not dry-run; `tests/publish_triggers.rs` (2026-12-11)

@@ -410,8 +410,9 @@ indexed path (or whose excludes leave out every one) carries a `hint` with the a
   Java, Kotlin, C# and PHP parse on the calling thread: their parsed files live in
   per-thread caches (`Spec::keeps_files_per_thread`). `rfx mcp` keeps the trees of the
   other languages across calls (`bind::trees`): keyed by the file's bytes (blake3), so
-  an edit is parsed again; least recently used out past 2 MiB of text (~70 MiB). The
-  CLI does not keep them (`bind::keep_parsed_files`).
+  an edit is parsed again; least recently used out past 92 MiB, estimated: 34 B a byte
+  of text for a tree, 48 B a node for the index its climbs may build (`bind::up`),
+  counted before it is built. The CLI does not keep them (`bind::keep_parsed_files`).
 - The background symbol pass (`rfx index-symbols-internal`, spawned by `rfx index`) runs
   on `[performance] symbol_threads` (`0` = 50% of cores, up to 32; `REFLEX_SYMBOL_THREADS`
   overrides). It is a streaming pipeline: workers parse files from `content.bin`, run

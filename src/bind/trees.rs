@@ -7,8 +7,9 @@
 //! other bytes and is parsed again, so the answer is the one a fresh parse gives.
 //!
 //! Off unless [`keep_parsed_files`] turns it on: the one-shot CLI would hold trees
-//! it never reads again. Bounded by the source text it holds ([`CAP_BYTES`]), least
-//! recently used out first. Shared by every thread (rayon parses files in parallel).
+//! it never reads again. Bounded by the memory its trees and their indexes can take,
+//! estimated ([`CAP_BYTES`]), least recently used out first. Shared by every thread
+//! (rayon parses files in parallel).
 
 use super::up::Indexed;
 use std::collections::{BTreeMap, HashMap};
@@ -29,9 +30,24 @@ pub(crate) enum Kind {
     Table(u8),
 }
 
-/// The most source text kept. A tree takes about 34× its text in memory (300 Rust
-/// files of 16 KB: +157 MiB RSS, 2026-12-12), so about 70 MiB in all: 128 such files.
-const CAP_BYTES: usize = 2 << 20;
+/// The bytes a tree takes per byte of its text, near the most measured: 22–35 on the
+/// files of 7 efficacy corpora (RSS, 2026-12-13).
+const TREE_PER_BYTE: usize = 34;
+
+/// The most memory kept, estimated: 92 MiB, the trees of 2 MiB of text (what the cap
+/// on the text alone kept, 128 Rust files of 16 KB) and their indexes at 12 B a byte,
+/// the median measured (8–16).
+const CAP_BYTES: usize = (TREE_PER_BYTE + 12) * (2 << 20);
+
+/// What a kept file can take: its tree, and the index of the tree that climbs build
+/// once they add up (`up::Indexed::index_bytes`, 48 B a node), counted before it is
+/// built. Counting the text alone held up to ~30 MiB of indexes beyond the cap.
+/// Counting an index once built (tried 2026-12-13) let trees go to make room for it,
+/// and a session that asked about the same files again parsed them again: RSS
+/// 113 → 137 MiB over 800 `find_references` calls on tokio, each round 15 % slower.
+fn cost(p: &Parsed) -> usize {
+    p.0.len() * TREE_PER_BYTE + p.1.index_bytes()
+}
 
 static ON: AtomicBool = AtomicBool::new(false);
 static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(Mutex::default);
@@ -81,12 +97,25 @@ struct Key {
 }
 
 /// Trees by key, with the tick of their last use; `order` is the same entries by tick.
-#[derive(Default)]
 struct Cache {
     files: HashMap<Key, (u64, Parsed)>,
     order: BTreeMap<u64, Key>,
     tick: u64,
+    /// The [`cost`] of the files kept.
     bytes: usize,
+    cap: usize,
+}
+
+impl Default for Cache {
+    fn default() -> Self {
+        Cache {
+            files: HashMap::new(),
+            order: BTreeMap::new(),
+            tick: 0,
+            bytes: 0,
+            cap: CAP_BYTES,
+        }
+    }
 }
 
 impl Cache {
@@ -102,22 +131,22 @@ impl Cache {
     }
 
     fn put(&mut self, key: Key, p: Parsed) {
-        let size = p.0.len();
-        if size > CAP_BYTES {
+        let size = cost(&p);
+        if size > self.cap {
             return;
         }
         self.tick += 1;
         if let Some((old, prev)) = self.files.insert(key.clone(), (self.tick, p)) {
             self.order.remove(&old);
-            self.bytes -= prev.0.len();
+            self.bytes -= cost(&prev);
         }
         self.order.insert(self.tick, key);
         self.bytes += size;
-        while self.bytes > CAP_BYTES
+        while self.bytes > self.cap
             && let Some((_, k)) = self.order.pop_first()
         {
             if let Some((_, p)) = self.files.remove(&k) {
-                self.bytes -= p.0.len();
+                self.bytes -= cost(&p);
             }
         }
     }
@@ -177,16 +206,33 @@ mod tests {
 
     #[test]
     fn the_least_recently_used_tree_goes_first_past_the_cap() {
-        let mut c = Cache::default();
-        let big = "x".repeat(CAP_BYTES / 2 - 1);
-        c.put(key("a", 1), Arc::new(tree(&big)));
-        c.put(key("b", 2), Arc::new(tree(&big)));
+        let src = "fn f() { g(1) }\n".repeat(20);
+        let one = cost(&Arc::new(tree(&src)));
+        let mut c = Cache {
+            cap: 2 * one + one / 2,
+            ..Cache::default()
+        };
+        c.put(key("a", 1), Arc::new(tree(&src)));
+        c.put(key("b", 2), Arc::new(tree(&src)));
         assert!(c.get(&key("a", 1)).is_some());
-        c.put(key("c", 3), Arc::new(tree(&big)));
+        c.put(key("c", 3), Arc::new(tree(&src)));
         assert!(c.get(&key("b", 2)).is_none(), "b was used least recently");
         assert!(c.get(&key("a", 1)).is_some());
         assert!(c.get(&key("c", 3)).is_some());
-        assert_eq!(c.bytes, 2 * big.len());
+        assert_eq!(c.bytes, 2 * one);
         assert_eq!(c.files.len(), c.order.len());
+    }
+
+    /// A tree is counted with the index its climbs may build, before it has one, so
+    /// the cap still holds once they build it.
+    #[test]
+    fn a_tree_counts_its_index_before_it_is_built() {
+        let src = "fn f() { g(1) }\n".repeat(20);
+        let p = Arc::new(tree(&src));
+        let mut c = Cache::default();
+        c.put(key("a", 1), p.clone());
+        let index = crate::bind::up::build_index(&p.1);
+        assert!(index > 0);
+        assert_eq!(c.bytes, src.len() * TREE_PER_BYTE + index);
     }
 }

@@ -22,6 +22,29 @@
   each indentation width renumbered in the same bytes (form feeds, then tabs and
   spaces), so every byte offset, line and column stays the file's own. A file with
   more than 256 indentation widths is still read as one error.
+- **`rfx refs X --at FILE:LINE` on a C++ definition reads only C and C++ files.** The
+  C++ binder parsed every file whose lines name `X` with the C++ grammar, whatever its
+  language. It took lines of other languages for uses (nghttp2's `FieldStore::header`
+  listed 30 lines of its Go integration tests as possible uses), and tree-sitter-cpp's
+  error recovery is quadratic on some text: next to a JavaScript file of 20,000 nested
+  `() =>`, `--at` on the C++ file took over 150 s; it takes 0.2 s. Lines in other
+  languages are now among the ones that name other items. The Python, Go, Zig and C
+  binders read only their own files already; each binder's file loader now refuses the
+  others too. On 120 definitions in C, C++, Python, Go and Zig (`--at` and `--tests`,
+  240 answers), the other 238 answers are byte-identical.
+
+### Performance
+
+- **`rfx mcp` counts the indexes of the parsed files it keeps.** The cache of parsed
+  files (`find_references` names each use's caller from them) was capped at 2 MiB of
+  source text, about 68 MiB of trees, but a kept tree that later calls climb a lot gets
+  an index of its parents and siblings (2.8.0, 48 bytes a node) that the cap did not
+  count: 4–7 MiB more in measured sessions on tokio, up to ~32 MiB if every kept tree
+  got one. Each kept file now counts its tree (34 bytes a byte of text) and the index it
+  may get from the moment it is kept, under a 92 MiB cap: a session keeps about the
+  same files as before, and memory stays under the cap whatever gets indexed. Peak RSS
+  and the speed of repeated calls are unchanged (tokio, 800 calls on 40 names: 113 MiB,
+  0.52–0.55 s per 40 calls).
 
 ## [2.8.0] - 2026-12-13
 

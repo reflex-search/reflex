@@ -652,7 +652,7 @@ impl Cx {
         if let Some(f) = self.files.borrow().get(path) {
             return f.clone();
         }
-        let f = load(&self.root, path);
+        let f = is_py(path).then(|| load(&self.root, path)).flatten();
         self.files.borrow_mut().insert(path.to_string(), f.clone());
         f
     }
