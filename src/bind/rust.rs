@@ -190,6 +190,15 @@ pub fn bind(
 
     let _own = OwnWrapper::set(target.impl_type.as_deref());
     let (returns, ret_decls) = method_returns(&files);
+    let mut by_path: Vec<&File> = order.iter().filter_map(|p| files.get(p)).collect();
+    by_path.sort_by(|a, b| a.rel.cmp(&b.rel));
+    let mut bases: HashMap<String, Vec<PathBuf>> = HashMap::new();
+    for f in &by_path {
+        let b = bases.entry(f.krate.clone()).or_default();
+        if let Err(i) = b.binary_search(&f.base) {
+            b.insert(i, f.base.clone());
+        }
+    }
     let mut cx = Cx {
         name,
         target: &target,
@@ -199,6 +208,8 @@ pub fn bind(
         more_returns: RefCell::new(HashMap::new()),
         ret_decls,
         files: &files,
+        by_path,
+        bases,
         root,
         loaded: RefCell::new(HashMap::new()),
         uses: RefCell::new(HashMap::new()),
@@ -2281,6 +2292,11 @@ struct Cx<'a> {
     ret_decls: RetDecls,
     /// Every parsed file, for a struct declared in another file than the use.
     files: &'a HashMap<String, File>,
+    /// `files` in path order.
+    by_path: Vec<&'a File>,
+    /// The roots (`File::base`) of each crate among `files`, in path order: the targets
+    /// of a package are crates with one name and their own roots (`module_file`).
+    bases: HashMap<String, Vec<PathBuf>>,
     root: &'a Path,
     /// Module files read from disk to follow re-exports, by relative path.
     loaded: RefCell<HashMap<String, Option<Rc<File>>>>,
@@ -2590,9 +2606,11 @@ impl Cx<'_> {
             let rel = self.module_file(k, &m)?;
             self.with_file(&rel, field_in).flatten()
         });
+        // Else any file, in path order (it was hash order: of two structs of that name,
+        // either one from run to run).
         homed
             .or_else(|| field_in(f))
-            .or_else(|| self.files.values().find_map(field_in))
+            .or_else(|| self.by_path.iter().find_map(|g| field_in(g)))
     }
 
     /// The type of `var` bound by a parameter of the closure `c`: a typed parameter
@@ -4419,36 +4437,49 @@ impl Cx<'_> {
         x
     }
 
+    /// The file of module `m` of crate `k`: the deepest module file under any of the
+    /// crate's roots, roots in path order. A package name is the crate of each of its
+    /// targets, and they can have different roots: ripgrep's `build.rs` and `tests/`
+    /// have `src/`, its `rg` binary `crates/core/`. The root of the first file in hash
+    /// order changed the tests walk from run to run (`crate::flags::config::args()`
+    /// found or not; 2026-12-13).
     fn module_file(&self, k: &str, m: &[String]) -> Option<String> {
-        let base = self
-            .files
-            .values()
-            .find(|f| f.krate == k)
-            .map(|f| f.base.clone())
-            .or_else(|| {
-                self.loaded
+        let read: Vec<PathBuf>;
+        let bases = match self.bases.get(k) {
+            Some(b) => b.as_slice(),
+            None => {
+                let mut b: Vec<PathBuf> = self
+                    .loaded
                     .borrow()
                     .values()
                     .flatten()
-                    .find(|f| f.krate == k)
+                    .filter(|f| f.krate == k)
                     .map(|f| f.base.clone())
-            })?;
+                    .collect();
+                b.sort();
+                b.dedup();
+                read = b;
+                &read
+            }
+        };
         for end in (0..=m.len()).rev() {
             let part = &m[..end];
-            let cands: Vec<PathBuf> = if part.is_empty() {
-                vec![base.join("lib.rs"), base.join("main.rs")]
-            } else {
-                let mut d = base.clone();
-                for x in &part[..part.len() - 1] {
-                    d.push(x);
-                }
-                let last = &part[part.len() - 1];
-                vec![d.join(format!("{last}.rs")), d.join(last).join("mod.rs")]
-            };
-            for c in cands {
-                if c.is_file() {
-                    return crate::index_path::IndexPath::under(self.root, &c)
-                        .map(crate::index_path::IndexPath::into_string);
+            for base in bases {
+                let cands: Vec<PathBuf> = if part.is_empty() {
+                    vec![base.join("lib.rs"), base.join("main.rs")]
+                } else {
+                    let mut d = base.clone();
+                    for x in &part[..part.len() - 1] {
+                        d.push(x);
+                    }
+                    let last = &part[part.len() - 1];
+                    vec![d.join(format!("{last}.rs")), d.join(last).join("mod.rs")]
+                };
+                for c in cands {
+                    if c.is_file() {
+                        return crate::index_path::IndexPath::under(self.root, &c)
+                            .map(crate::index_path::IndexPath::into_string);
+                    }
                 }
             }
         }
@@ -5415,6 +5446,54 @@ fn a(c: Option<u8>, d: bool, e: bool) {\n\
             Some(Verdict::Other),
             "the other module"
         );
+    }
+
+    /// Each target of a package is a crate with its own root: `crate::` in the binary
+    /// (`cli/main.rs`) is under `cli/`, not the `src/` of the library and `build.rs`.
+    /// The root was the first file's in hash order, so `a.is_empty()` on the `Vec`
+    /// that `crate::config::args()` returns was a possible use in some runs (ripgrep's
+    /// `parse_low`, 2026-12-13).
+    #[test]
+    fn a_crate_path_in_a_binary_target_reads_the_binary_root() {
+        let files = [
+            CARGO,
+            (
+                "build.rs",
+                "fn main() {\n    let v: Vec<u8> = Vec::new();\n    v.is_empty();\n}\n",
+            ),
+            (
+                "src/lib.rs",
+                "pub struct Format {\n    parts: Vec<u8>,\n}\nimpl Format {\n    pub fn is_empty(&self) -> bool {\n        self.parts.is_empty()\n    }\n}\n",
+            ),
+            ("cli/main.rs", "mod config;\nmod parse;\nfn main() {}\n"),
+            (
+                "cli/config.rs",
+                "pub fn args() -> Vec<String> {\n    Vec::new()\n}\n",
+            ),
+            (
+                "cli/parse.rs",
+                "pub fn parse() {\n    let a = crate::config::args();\n    if a.is_empty() {}\n}\n",
+            ),
+        ];
+        let dir = tree(&files);
+        let lines = lines_naming(dir.path(), &files, "is_empty");
+        // Each `bind` builds its maps with new hash keys: 32 binds see both orders.
+        for run in 0..32 {
+            let b = bind(
+                dir.path(),
+                "src/lib.rs:5",
+                "is_empty",
+                &lines,
+                &|t: &str| type_defs_in(&files, t),
+            )
+            .unwrap();
+            let v = b
+                .lines
+                .iter()
+                .find(|l| l.path == "cli/parse.rs" && l.line == 3)
+                .map(|l| l.verdict);
+            assert_eq!(v, Some(Verdict::Other), "run {run}: a Vec<String>");
+        }
     }
 
     #[test]

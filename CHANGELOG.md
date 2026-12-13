@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Fixed
+
+- **`rfx refs X --at FILE:LINE --tests` gives the same answer on every run.** Each
+  target of a Rust package is a crate with its own root (ripgrep: `src/` for `build.rs`
+  and `tests/`, `crates/core/` for the `rg` binary), and a `crate::` path was read under
+  the root of whichever of the package's files came first in hash order. So a call could
+  be placed in one run and not in the next: ripgrep's `is_empty --tests` listed
+  `parse_low`'s `config_args.is_empty()` among the possible uses in 4 of 10 runs (2.7.0
+  as well), since `crate::flags::config::args()` was looked for under `src/`. The
+  module is now looked for under each root of the crate, in path order. Three more
+  choices followed hash order and now go by path: the struct a field is read from when
+  no file is known to declare it (Rust), the method whose variants a guard such as
+  `kind.requires_stats()` needs (the `unset` check), and the cut functions tried when a
+  call through an interface or base type is judged (C#, PHP, Ruby). MCP
+  `find_references` with `at` and `tests` runs the same walk.
+
 ## [2.8.0] - 2026-12-13
 
 ### Changed

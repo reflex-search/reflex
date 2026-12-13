@@ -54,6 +54,30 @@ const FILES: &[(&str, &str)] = &[
         "fn main() {\n    println!(\"{}\", demo::alpha());\n}\n",
     ),
     (
+        "src/fmt.rs",
+        "pub struct Format {\n    parts: Vec<u8>,\n}\n\nimpl Format {\n    \
+         pub fn is_empty(&self) -> bool {\n        self.parts.is_empty()\n    }\n}\n\n\
+         #[cfg(test)]\nmod tests {\n    #[test]\n    fn empty_format() {\n        \
+         let f = super::Format { parts: Vec::new() };\n        assert!(f.is_empty());\n    \
+         }\n}\n",
+    ),
+    // A second crate root in the package, as ripgrep's `rg` binary in `crates/core/`:
+    // the tests walk on `Format::is_empty` read `crate::config` under the root of the
+    // first file in hash order, `src/` or `cli/`, and listed `a.is_empty()` as possible
+    // in 4 of 10 runs (2026-12-13). Five runs show one answer with odds of 1 in 16.
+    (
+        "cli/main.rs",
+        "mod config;\nmod run;\n\nfn main() {\n    run::run();\n}\n",
+    ),
+    (
+        "cli/config.rs",
+        "pub fn args() -> Vec<String> {\n    Vec::new()\n}\n",
+    ),
+    (
+        "cli/run.rs",
+        "pub fn run() -> bool {\n    let a = crate::config::args();\n    a.is_empty()\n}\n",
+    ),
+    (
         "py/app.py",
         "from . import helpers\nfrom .models import Model\nfrom .util import alpha\n\n\n\
          def run():\n    return alpha() + helpers.go(Model())\n",
@@ -182,6 +206,14 @@ const CASES: &[&[&str]] = &[
     &["refs", "alpha", "--at", "src/lib.rs:5", "--json"],
     &["refs", "alpha", "--at", "src/lib.rs:5", "--tests", "--json"],
     &["refs", "helper", "--at", "src/a.rs:3", "--tests"],
+    &[
+        "refs",
+        "is_empty",
+        "--at",
+        "src/fmt.rs:6",
+        "--tests",
+        "--json",
+    ],
     &["refs", "alpha"],
     &["deps", "src/a.rs", "--json"],
     &["deps", "src/a.rs", "--reverse", "--json"],
