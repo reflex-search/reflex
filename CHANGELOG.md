@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-13
+
 ### Changed
 
 - **Every answer that reads the index now says whether to trust it
