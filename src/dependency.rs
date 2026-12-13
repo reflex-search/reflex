@@ -614,38 +614,25 @@ impl DependencyIndex {
         Ok(out)
     }
 
-    /// Get dependencies as DependencyInfo (for API output)
-    ///
-    /// Converts internal Dependency records to simplified DependencyInfo
-    /// suitable for JSON output.
+    /// The imports of `file_id` in the one entry shape every front end answers
+    /// (`rfx deps --json`, MCP `get_dependencies`, search `dependencies`): the import
+    /// as written, its line and type, and the files it reaches.
     pub fn get_dependencies_info(&self, file_id: i64) -> Result<Vec<DependencyInfo>> {
         let deps = self.get_dependencies(file_id)?;
 
-        let mut packages = self.package_targets(file_id)?;
+        let mut reached = self.package_targets(file_id)?;
         let dep_infos = deps
             .into_iter()
             .map(|dep| {
-                // A package import, or one that reaches several files (a Python
-                // package and its submodules), lists the files it reaches
-                let reached = packages.remove(&(dep.line_number, dep.imported_path.clone()));
-                let resolved_paths = if dep.resolved_package.is_some() {
-                    Some(reached.unwrap_or_default())
-                } else {
-                    reached.filter(|paths| paths.len() > 1)
-                };
-                // Try to get the resolved path (all deps are internal now)
-                let path = if let Some(resolved_id) = dep.resolved_file_id {
-                    // Try to get the actual file path
-                    self.get_file_path(resolved_id).unwrap_or(dep.imported_path)
-                } else {
-                    dep.imported_path
-                };
-
+                let resolved_paths = reached
+                    .remove(&(dep.line_number, dep.imported_path.clone()))
+                    .filter(|paths| !paths.is_empty());
                 DependencyInfo {
-                    path,
+                    path: dep.imported_path,
                     line: Some(dep.line_number),
-                    symbols: dep.imported_symbols,
+                    import_type: dep.import_type,
                     resolved_paths,
+                    symbols: dep.imported_symbols.filter(|s| !s.is_empty()),
                 }
             })
             .collect();
@@ -769,17 +756,6 @@ impl DependencyIndex {
             }
         }
         Ok(ranks)
-    }
-
-    /// Get file path for a single file ID
-    fn get_file_path(&self, file_id: i64) -> Result<String> {
-        let conn = self.open_conn()?;
-
-        let path = conn.query_row("SELECT path FROM files WHERE id = ?", [file_id], |row| {
-            row.get::<_, String>(0)
-        })?;
-
-        Ok(path)
     }
 
     /// Find hotspots (most imported files)

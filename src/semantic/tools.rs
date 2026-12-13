@@ -838,7 +838,12 @@ fn format_dependencies(file_path: &str, deps: &[crate::models::DependencyInfo]) 
             .line
             .map(|l| format!(" (line {})", l))
             .unwrap_or_default();
-        output.push(format!("{}. {}{}", idx + 1, dep.path, line_info));
+        let reaches = dep
+            .resolved_paths
+            .as_ref()
+            .map(|paths| format!(" -> {}", paths.join(", ")))
+            .unwrap_or_default();
+        output.push(format!("{}. {}{}{}", idx + 1, dep.path, reaches, line_info));
 
         // Show imported symbols if available
         if let Some(symbols) = &dep.symbols

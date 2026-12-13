@@ -1163,6 +1163,38 @@ pub(crate) fn engine(cache: CacheManager, no_update: bool) -> crate::query::Quer
     }
 }
 
+/// Print a `--json` answer that reads the index (`rfx deps`, `analyze`, `stats`,
+/// `list-files`, `context`) with the freshness fields the MCP answers carry
+/// (`status`, `can_trust_results`, and `warning` when stale): the freshness contract.
+/// A list goes in under a key (`{dependencies}`, `{files}`), as in the MCP answer.
+/// The index was updated before the command ran (unless `--no-update`), so the
+/// verdict is read without a second update.
+pub(super) fn print_json_with_status(
+    mut output: serde_json::Value,
+    pretty_json: bool,
+) -> Result<()> {
+    if let Some(obj) = output.as_object_mut()
+        && let Ok((status, trusted, warning)) =
+            engine(CacheManager::new("."), true).get_index_status()
+    {
+        obj.insert("status".to_string(), serde_json::json!(status));
+        obj.insert("can_trust_results".to_string(), serde_json::json!(trusted));
+        if let Some(w) = warning
+            && !obj.contains_key("warning")
+            && let Ok(w) = serde_json::to_value(w)
+        {
+            obj.insert("warning".to_string(), w);
+        }
+    }
+    let json_str = if pretty_json {
+        serde_json::to_string_pretty(&output)?
+    } else {
+        serde_json::to_string(&output)?
+    };
+    println!("{}", json_str);
+    Ok(())
+}
+
 /// Commands that answer from an index found in a parent directory when the current
 /// one has none ([`enclosing_index_root`]). Not `index`, `watch` or the servers: they
 /// work on the directory they are given.

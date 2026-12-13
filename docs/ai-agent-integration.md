@@ -309,7 +309,9 @@ Other tools use their own shapes. `list_locations` returns
 `dependencies: {path: [import, ...]}` for the matching files that have imports). `find_references` returns
 `{definition, references, total_references, returned_count, filtered_out, pagination, status, can_trust_results}`.
 `search_code` with `mode: "count"` returns `{count, files, pattern, status, can_trust_results}`.
-`get_dependencies` returns `{dependencies: [{path, line, symbols, resolved_paths}], status, can_trust_results}`;
+`get_dependencies` returns `{dependencies: [{path, line, import_type, resolved_paths, symbols}], status, can_trust_results}`
+(`path` as written; `import_type` internal / external / stdlib / mod_decl; `resolved_paths` the project
+files it reaches, left out when none; `rfx deps --json` is the same answer);
 with `reverse: true`, `{dependents: [path, ...], ...}`; with `depth: N`, `{dependencies: [{path, depth}], ...}`.
 `search_ast` returns `{results: [{path, kind, symbol, span, preview}], status, can_trust_results}`.
 These two answered bare arrays, with no freshness fields, until 2026-12-12.
@@ -512,6 +514,9 @@ CLI results are grouped by file. This is a real response to
   and the exit code is 1.
 - `--count --json` returns `{"count": N, "status": …, "can_trust_results": …}`, plus
   `warnings` / `hint` when they apply and `timings` with `--timing`.
+- The other commands that read the index (`rfx deps`, `rfx analyze`, `rfx list-files`,
+  `rfx stats`, `rfx context`) add `status`, `can_trust_results` and, when stale,
+  `warning` to their `--json` object.
 - A one-line summary such as `Found 2 results in 17ms` goes to stderr. Stdout holds
   only the JSON.
 
