@@ -824,6 +824,9 @@ struct Targets {
     exact: std::collections::HashSet<String>,
     /// Every proper ancestor directory of a named path.
     ancestors: std::collections::HashSet<String>,
+    /// The walk stops at a named directory instead of entering it
+    /// ([`Indexer::reached_among`] asks only whether the walk gets there).
+    stop_at_named: bool,
 }
 
 impl Targets {
@@ -844,6 +847,9 @@ impl Targets {
     fn covers(&self, rel: &str) -> bool {
         if self.exact.contains(rel) {
             return true;
+        }
+        if self.stop_at_named {
+            return false;
         }
         let mut end = rel.len();
         while let Some(slash) = rel[..end].rfind('/') {
@@ -3857,6 +3863,52 @@ impl Indexer {
             .map(|e| normalize_rel(root, e.path()))
             .filter(|rel| targets.exact.contains(rel))
             .collect()
+    }
+
+    /// Which of `rels` (relative, `/`-separated; files or directories that exist)
+    /// and of their ancestor directories the walk reaches, under this indexer's
+    /// config: the ignore files, dot-directories and `[index] include/exclude`
+    /// applied exactly as an index run applies them. A named directory is reached,
+    /// not entered. For the watcher, which must drop a change the walk would never
+    /// see (`target/`, `node_modules/`) before it costs an update.
+    pub(crate) fn reached_among(
+        &self,
+        root: &Path,
+        rels: &[String],
+    ) -> std::collections::HashSet<String> {
+        let mut targets = Targets::new(rels);
+        targets.stop_at_named = true;
+        let targets = Arc::new(targets);
+        let policy = self.path_policy(root);
+        let walker =
+            Self::targeted_walk_builder(root, &self.config, &policy, Some(Arc::clone(&targets)))
+                .build();
+        walker
+            .flatten()
+            .map(|e| normalize_rel(root, e.path()))
+            .filter(|rel| targets.exact.contains(rel) || targets.ancestors.contains(rel))
+            .collect()
+    }
+
+    /// Which of `rels` (relative, `/`-separated) the index holds a file at or
+    /// under: a path that is gone matters to the index only then. Every one of
+    /// them when there is no `meta.db` to ask (the update then builds the index).
+    pub(crate) fn indexed_among(
+        &self,
+        rels: &[String],
+    ) -> Result<std::collections::HashSet<String>> {
+        let db = self.cache.path().join(crate::cache::META_DB);
+        if !db.exists() {
+            return Ok(rels.iter().cloned().collect());
+        }
+        let conn = crate::cache::open_meta_db(db)?;
+        let mut out = std::collections::HashSet::new();
+        for rel in rels {
+            if crate::meta_update::has_rows_under(&conn, rel)? {
+                out.insert(rel.clone());
+            }
+        }
+        Ok(out)
     }
 
     pub fn walk_builder(root: &Path, config: &IndexConfig, policy: &PathPolicy) -> WalkBuilder {

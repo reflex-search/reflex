@@ -127,7 +127,6 @@ failed Zola build still exits 0.
   include-path search (`-I`, `target_include_directories`, compile_commands.json). PHP
   (98.9 % on laravel) and Ruby (97.1 % on rails) were fixed on
   `fix/package-import-resolution`.
-- **`src/watcher.rs` ignores `.gitignore` and reports only the first path of a rename.**
 
 ---
 

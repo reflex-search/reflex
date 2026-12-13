@@ -85,6 +85,18 @@ pub fn load_rows_under(conn: &Connection, paths: &[String]) -> Result<HashMap<St
     Ok(out)
 }
 
+/// Whether `files` has a row at `path` or under it (a directory).
+pub fn has_rows_under(conn: &Connection, path: &str) -> Result<bool> {
+    // `p/` < every path under `p` < `p0` ('0' follows '/'), as in `load_rows_under`.
+    let mut stmt = conn.prepare_cached(
+        "SELECT EXISTS (SELECT 1 FROM files WHERE path = ?1 OR (path > ?2 AND path < ?3))",
+    )?;
+    let found: i64 = stmt.query_row([path, &format!("{path}/"), &format!("{path}0")], |r| {
+        r.get(0)
+    })?;
+    Ok(found != 0)
+}
+
 /// Number of `files` rows.
 pub fn count_files(conn: &Connection) -> Result<usize> {
     Ok(conn.query_row("SELECT COUNT(*) FROM files", [], |r| r.get::<_, i64>(0))? as usize)
