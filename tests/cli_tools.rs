@@ -377,6 +377,20 @@ fn imports_fixture() -> TempDir {
             "package main\n\nimport \"fmt\"\nimport \"github.com/pkg/errors\"\nimport \"example.com/m/util\"\n\n\
              func main() { fmt.Println(errors.New(\"x\")); util.A() }\n",
         ),
+        (
+            "cmd/grouped/main.go",
+            "package main\n\
+             \n\
+             import (\n\
+             \t\"fmt\"\n\
+             \t// the project's own package\n\
+             \tu \"example.com/m/util\"\n\
+             \n\
+             \t_ \"github.com/pkg/errors\"\n\
+             )\n\
+             \n\
+             func main() { fmt.Println(u.A) }\n",
+        ),
     ];
     std::fs::create_dir_all(root.join(".git")).unwrap();
     for (path, text) in files {
@@ -462,6 +476,60 @@ fn deps_entries_carry_import_type_and_resolved_paths() {
              "resolved_paths": ["util/a.go", "util/b.go"]},
         ])
     );
+}
+
+/// Each import of a grouped Go `import ( ... )` has its own line. Every one had the
+/// line of `import (` until 2026-12-13.
+#[test]
+fn grouped_go_imports_have_their_own_lines() {
+    let temp = imports_fixture();
+    let root = temp.path();
+    assert_eq!(
+        json_out(root, &["deps", "cmd/grouped/main.go", "--json"])["dependencies"],
+        json!([
+            {"path": "fmt", "line": 4, "import_type": "stdlib"},
+            {"path": "example.com/m/util", "line": 6, "import_type": "internal",
+             "resolved_paths": ["util/a.go", "util/b.go"]},
+            {"path": "github.com/pkg/errors", "line": 8, "import_type": "external"},
+        ])
+    );
+}
+
+/// An index whose import rows other parser code wrote is stale, though no file
+/// changed, and the next command extracts them again. A parser fix (the line of a
+/// grouped Go import) reached an existing index only once a file changed.
+#[test]
+fn rows_from_other_parser_code_are_extracted_again() {
+    let temp = imports_fixture();
+    let root = temp.path();
+    let conn = reflex::cache::open_meta_db(root.join(".reflex/meta.db")).unwrap();
+    conn.execute_batch(
+        "UPDATE statistics SET value = '0000000000000000' WHERE key = 'extraction_hash';
+         UPDATE file_dependencies SET line_number = 3;",
+    )
+    .unwrap();
+    drop(conn);
+
+    let args = ["deps", "cmd/grouped/main.go", "--json"];
+    let stale = json_out(root, &[&["--no-update"], &args[..]].concat());
+    assert_eq!(stale["status"], "stale", "{stale}");
+    assert_eq!(stale["can_trust_results"], false, "{stale}");
+    assert!(
+        stale["warning"]["reason"]
+            .as_str()
+            .is_some_and(|r| r.contains("other parser code")),
+        "{stale}"
+    );
+
+    let updated = json_out(root, &args);
+    assert_eq!(updated["status"], "fresh", "{updated}");
+    let lines: Vec<u64> = updated["dependencies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["line"].as_u64().unwrap())
+        .collect();
+    assert_eq!(lines, [4, 6, 8], "{updated}");
 }
 
 /// Agents pass paths the way grep takes them (`rfx locations X src/`): seen twice in

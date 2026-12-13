@@ -495,7 +495,7 @@ fn extract_import_statements(source: &str, root: &tree_sitter::Node) -> Result<V
 
     let query_str = r#"
         (import_statement
-            name: (dotted_name) @import_path) @import
+            name: (dotted_name) @import_path)
     "#;
 
     static QUERY_1: crate::parsers::CachedQuery = crate::parsers::CachedQuery::new();
@@ -509,30 +509,20 @@ fn extract_import_statements(source: &str, root: &tree_sitter::Node) -> Result<V
 
     while let Some(match_) = matches.next() {
         let mut import_path = None;
-        let mut import_node = None;
 
         for capture in match_.captures {
             let capture_name: &str = query.capture_names()[capture.index as usize];
-            match capture_name {
-                "import_path" => {
-                    import_path = Some(
-                        capture
-                            .node
-                            .utf8_text(source.as_bytes())
-                            .unwrap_or("")
-                            .to_string(),
-                    );
-                }
-                "import" => {
-                    import_node = Some(capture.node);
-                }
-                _ => {}
+            if capture_name == "import_path" {
+                import_path = Some(capture.node);
             }
         }
 
-        if let (Some(path), Some(node)) = (import_path, import_node) {
+        // `import a, b`: one import per name, on the name's line (a `\` continuation
+        // puts `b` on the next line).
+        if let Some(name) = import_path {
+            let path = name.utf8_text(source.as_bytes()).unwrap_or("").to_string();
             let import_type = classify_python_import(&path);
-            let line_number = node.start_position().row + 1;
+            let line_number = name.start_position().row + 1;
 
             imports.push(ImportInfo {
                 imported_path: path,
@@ -1801,6 +1791,21 @@ exec("import dynamic")
             python_import_candidates(".", &[], Some("acme/views.py")),
             ["acme/__init__.py"]
         );
+    }
+
+    /// `import a, b` gives one import per module, each with the line of its name:
+    /// after a `\` continuation that is not the line of `import`.
+    #[test]
+    fn each_module_of_an_import_has_the_line_of_its_name() {
+        let deps = PythonDependencyExtractor::extract_dependencies(
+            "import os, \\\n    sys\nimport json\n",
+        )
+        .unwrap();
+        let lines: Vec<(&str, usize)> = deps
+            .iter()
+            .map(|d| (d.imported_path.as_str(), d.line_number))
+            .collect();
+        assert_eq!(lines, [("os", 1), ("sys", 2), ("json", 3)]);
     }
 
     #[test]
