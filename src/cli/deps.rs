@@ -275,8 +275,9 @@ pub(super) fn handle_deps(
     // A path outside the root (absolute, or climbing above it with `..`) is refused;
     // a suffix match (`mcp.rs` → `src/mcp.rs`) is named. Output uses the indexed path.
     let given = crate::index_path::slash(&file);
+    let root = super::command_root()?;
     let named = deps_index
-        .find_named_file(&super::command_root()?, &given)?
+        .find_named_file(&root, &given)?
         .ok_or_else(|| anyhow::anyhow!("File '{}' not found in index", given))?;
     if let Some(note) = named.note(&given) {
         eprintln!("Note: {note}");
@@ -287,17 +288,31 @@ pub(super) fn handle_deps(
         eprintln!("Warning: {warning}");
     }
 
+    // `--json` is the MCP `get_dependencies` answer for the same path, from the same
+    // handler, so the two cannot drift apart. `update_before` already ran.
+    if format == "json" {
+        let mut args = serde_json::json!({ "path": given });
+        if reverse {
+            args["reverse"] = serde_json::json!(true);
+        } else if depth != 1 {
+            args["depth"] = serde_json::json!(depth);
+        }
+        let data = crate::mcp::call_tool_data("get_dependencies", args, &root, None)?;
+        let text = if pretty_json {
+            serde_json::to_string_pretty(&data)?
+        } else {
+            serde_json::to_string(&data)?
+        };
+        println!("{text}");
+        return Ok(());
+    }
+
     if reverse {
         // Show dependents (who imports this file)
         let dependents = deps_index.get_dependents(file_id)?;
         let paths = deps_index.get_file_paths(&dependents)?;
 
         match format {
-            "json" => {
-                // Expose only paths (file_id is an internal detail)
-                let output: Vec<_> = dependents.iter().filter_map(|id| paths.get(id)).collect();
-                print_graph_json(serde_json::json!({ "dependents": output }), pretty_json)?;
-            }
             "tree" => {
                 println!("Files that import {}:", file_str);
                 // `dependents` is in walk order; `paths` is a HashMap.
@@ -327,25 +342,6 @@ pub(super) fn handle_deps(
             let deps = deps_index.get_dependencies(file_id)?;
 
             match format {
-                "json" => {
-                    let output: Vec<_> = deps
-                        .iter()
-                        .map(|dep| {
-                            serde_json::json!({
-                                "path": dep.imported_path,
-                                "import_type": match dep.import_type {
-                                    crate::models::ImportType::Internal => "internal",
-                                    crate::models::ImportType::External => "external",
-                                    crate::models::ImportType::Stdlib => "stdlib",
-                                    crate::models::ImportType::ModDecl => "mod_decl",
-                                },
-                                "line": dep.line_number,
-                                "symbols": dep.imported_symbols,
-                            })
-                        })
-                        .collect();
-                    print_graph_json(serde_json::json!({ "dependencies": output }), pretty_json)?;
-                }
                 "tree" => {
                     println!("Dependencies of {}:", file_str);
                     for dep in &deps {
@@ -391,20 +387,6 @@ pub(super) fn handle_deps(
             let paths = deps_index.get_file_paths(&file_ids)?;
 
             match format {
-                "json" => {
-                    let output: Vec<_> = transitive
-                        .iter()
-                        .filter_map(|(id, d)| {
-                            paths.get(id).map(|path| {
-                                serde_json::json!({
-                                    "path": path,
-                                    "depth": d,
-                                })
-                            })
-                        })
-                        .collect();
-                    print_graph_json(serde_json::json!({ "dependencies": output }), pretty_json)?;
-                }
                 "tree" => {
                     println!("Dependencies of {} (depth {}):", file_str, depth);
                     // Skip depth 0 (the file itself)

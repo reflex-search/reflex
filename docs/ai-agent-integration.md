@@ -309,7 +309,9 @@ Other tools use their own shapes. `list_locations` returns
 `dependencies: {path: [import, ...]}` for the matching files that have imports). `find_references` returns
 `{definition, references, total_references, returned_count, filtered_out, pagination, status, can_trust_results}`.
 `search_code` with `mode: "count"` returns `{count, files, pattern, status, can_trust_results}`.
-`get_dependencies` returns `{dependencies: [{path, line, symbols, resolved_paths}], status, can_trust_results}`;
+`get_dependencies` returns `{dependencies: [{path, line, import_type, resolved_paths, symbols}], status, can_trust_results}`
+(`path` as written; `import_type` internal / external / stdlib / mod_decl; `resolved_paths` the project
+files it reaches, left out when none; `rfx deps --json` is the same answer);
 with `reverse: true`, `{dependents: [path, ...], ...}`; with `depth: N`, `{dependencies: [{path, depth}], ...}`.
 `search_ast` returns `{results: [{path, kind, symbol, span, preview}], status, can_trust_results}`.
 These two answered bare arrays, with no freshness fields, until 2026-12-12.

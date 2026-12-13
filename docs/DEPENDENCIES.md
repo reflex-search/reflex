@@ -164,6 +164,24 @@ rfx deps src/main.rs --format table   # formats: tree (default), table
 rfx deps src/main.rs --json --pretty
 ```
 
+`--json` is the MCP `get_dependencies` answer for the same call. Each direct import is
+one entry: the import as written, its line, `import_type` (`internal`, `external`,
+`stdlib`, or `mod_decl` for a Rust `mod foo;`), the project files it reaches
+(`resolved_paths`: one file, or every file of a package) and the names it imports
+(`symbols`). A field with nothing to say is left out:
+
+```json
+{"dependencies": [
+   {"path": "std::collections::HashMap", "line": 2, "import_type": "stdlib"},
+   {"path": "crate::util::helper", "line": 4, "import_type": "internal",
+    "resolved_paths": ["src/util.rs"]},
+   {"path": "example.com/m/util", "line": 5, "import_type": "internal",
+    "resolved_paths": ["util/a.go", "util/b.go"]}],
+ "status": "fresh", "can_trust_results": true}
+```
+
+`--reverse` answers `{dependents: [path, ...]}`, `--depth N` `{dependencies: [{path, depth}]}`.
+
 ### `rfx analyze` (whole graph)
 
 ```bash
@@ -429,9 +447,9 @@ rfx query "authenticateUser" --dependencies --json
 {
   "symbol": "authenticateUser",
   "dependencies": [
-    {"path": "jsonwebtoken", "type": "external"},
-    {"path": "src/models/user.ts", "type": "internal"},
-    {"path": "src/cache/redis.ts", "type": "internal"}
+    {"path": "jsonwebtoken", "import_type": "external"},
+    {"path": "./models/user", "import_type": "internal", "resolved_paths": ["src/models/user.ts"]},
+    {"path": "./cache/redis", "import_type": "internal", "resolved_paths": ["src/cache/redis.ts"]}
   ]
 }
 # "Ah, JWT tokens stored in Redis with User model"

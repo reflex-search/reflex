@@ -546,21 +546,27 @@ pub enum ImportType {
     ModDecl,
 }
 
-/// Dependency information for API output (simplified, path-based)
+/// One import of a file, as every front end answers it: `rfx deps --json`, the MCP
+/// `get_dependencies`, and the `dependencies` attached to search results. A field
+/// with nothing to say is left out.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DependencyInfo {
-    /// Import path as written in source (or resolved path for internal deps)
+    /// The import as written in source (`crate::util::helper`, `example.com/m/pkg`)
     pub path: String,
     /// Line number where import appears (optional)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line: Option<usize>,
+    /// internal / external / stdlib, or `mod_decl` for a Rust `mod foo;`
+    pub import_type: ImportType,
+    /// The project files the import reaches (the `import_edges` view): one file, or
+    /// every file of a package (a Go package, a C# namespace, a JVM wildcard, a
+    /// Python package and its imported submodules), the import's own target first.
+    /// Left out when it reaches none (external, stdlib, unresolved, vendored).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resolved_paths: Option<Vec<String>>,
     /// Imported symbols (for selective imports like `from x import a, b`)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub symbols: Option<Vec<String>>,
-    /// Every file a package import resolved to (a Go package, a C# namespace, a
-    /// JVM wildcard), in walk order; `path` is then the import as written.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub resolved_paths: Option<Vec<String>>,
 }
 
 /// Full dependency record (internal representation with file IDs)

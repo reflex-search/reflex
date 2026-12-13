@@ -16,6 +16,23 @@
   - `rfx query --paths --json`: `[path, ...]` → `{paths, total_files}` (+ `has_more`),
     the MCP `search_code` `paths: true` answer; the pattern rewrite warning and the
     zero-result hint move from stderr into `warnings` / `hint`.
+- **`rfx deps --json` and MCP `get_dependencies` answer the same entries.** For direct
+  imports they differed, and the MCP answer lacked the internal/external/stdlib its
+  description promised. Both now give, per import, the import as written, its line,
+  `import_type`, and the project files it reaches; a field with nothing to say is left
+  out:
+  - CLI before: `{path: <as written>, import_type, line, symbols: null}` (no target file).
+  - MCP before: `{path: <the resolved file, else as written>, line, symbols?,
+    resolved_paths?}` (`resolved_paths` only for package imports, no `import_type`).
+  - Both now: `{path: <as written>, line, import_type, resolved_paths?, symbols?}`,
+    e.g. `{"path": "crate::util::helper", "line": 4, "import_type": "internal",
+    "resolved_paths": ["src/util.rs"]}`; a Go package import lists every file of the
+    package; external and stdlib imports have no `resolved_paths`.
+  - `rfx deps --json` (every form) now runs the MCP tool itself, so it also carries the
+    tool's `warnings` (a suffix-path note, low import resolution). The text formats are
+    unchanged.
+  - The search `dependencies` attachments (`list_locations` / `search_code` with
+    `dependencies: true`, `rfx query --dependencies --json`) use the same entries.
 
 ### Fixed
 
