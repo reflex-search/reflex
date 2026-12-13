@@ -30,6 +30,7 @@ pub mod atomic_write;
 pub mod auto_update;
 pub mod background_indexer;
 pub mod bind;
+mod build_checkout;
 pub mod cache;
 #[expect(clippy::print_stdout, reason = "the CLI front end prints its answers")]
 pub mod cli;
