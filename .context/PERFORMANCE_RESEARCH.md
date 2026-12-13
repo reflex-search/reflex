@@ -590,3 +590,58 @@ alternating, load 3–4:
 |---|---:|---:|---:|---:|
 | 40 names × 20 rounds (round 20) | 113.0, 112.7 | 112.8, 112.7 | 0.52, 0.52 | 0.55, 0.53 |
 | 300 names × 3 rounds (round 3) | 174.4, 177.7 | 174.7, 177.3 | 4.25, 4.32 | 4.24, 4.21 |
+
+## A tests walk that answered two ways (2026-12-13, 2.8.0 + branch `fix/walk-deterministic`)
+
+**Symptom.** ripgrep, `rfx refs is_empty --at crates/printer/src/hyperlink.rs:79 --tests
+--json`: two answers in 10 runs (6 / 4), the same on 2.7.0. Only `possible` differed:
+`possible_count` 194 / 195, and in the second answer `crates/core/flags/parse.rs:96`
+(`parse_low`) took row 29 and pushed `pathutil.rs:120` past the 40-row cap. `functions`
+and `tests` were the same. Not a cap and not rayon: the walk fills its caps
+(`walk_functions`, `WALK_SHADOW_FUNCTIONS`, `WALK_POSSIBLE_ROWS`, `WALK_FREE_HOPS`,
+`HUB_USES`) in frontier order, which is the binder's line order (search rows by path,
+line), and `bind::by_file_parallel` collects in input order.
+
+**Cause** (`Cx::module_file`, `src/bind/rust.rs`). It took the crate root
+(`File::base`) of the first file of the crate in `files`, a `HashMap`. ripgrep's
+package `ripgrep` has two roots: `src/` (no `lib.rs` above `build.rs` and `tests/`) and
+`crates/core/` (the `rg` binary, `[[bin]] path = "crates/core/main.rs"`). Instrumented
+(6 runs): the 194-row answer came with `crate::flags::config` read under
+`crates/core/` (4 runs), the 195-row one under `src/` (2 runs), where `config_args =
+crate::flags::config::args()` has no type and `config_args.is_empty()` is a possible
+use. The same walk read `flags/parse` and `flags/hiargs` under `src/` in some runs,
+with no change to the answer.
+
+**Fix.** Each crate's roots among the bound files are collected once per `bind`, in
+path order; `module_file` returns the deepest module file under any of them. An audit
+of `src/bind/` (every HashMap / HashSet iteration, rayon collect and per-thread cache)
+found three more first-in-hash-order picks, now in path order: `field_type_as`'s
+any-file fallback (Rust), the variant method `local_need` reads (`unset_tests`'
+`files` is a `BTreeSet`), and the cut starts of `dispatch_left_out` (C#, PHP, Ruby;
+`needs_reach` marks a node on a cycle as reaching nothing while it explores it, so
+the start order reached the answer). Left open: `.context/TODO.md` "Stable output".
+
+**After**, release, `--no-update`:
+- `is_empty`: 10 of 10 runs one answer (the 194-row one, byte-identical to the old
+  binary's majority answer).
+- 52 ripgrep walks of the benchmark keys (every other key): old binary 3 runs each,
+  all deterministic; new binary 2 runs each, all deterministic and byte-identical to the old answers
+  (sweep times not compared: other runs shared the machine).
+- Time, 5 walks, old and new alternating, median / min of 4 runs (s), load 3.4–9.6:
+
+| walk (`--at … --tests`) | old | new |
+|---|---:|---:|
+| ripgrep `is_empty` | 14.92 / 12.31 | 15.12 / 11.43 |
+| ripgrep `build_global` | 38.05 / 28.15 | 33.55 / 25.82 |
+| ripgrep `write_colored_line` | 8.95 / 6.99 | 8.29 / 7.11 |
+| tokio `bytes` | 18.04 / 13.50 | 18.49 / 13.67 |
+| tokio `about_to_park` | 28.40 / 17.13 | 22.33 / 18.38 |
+
+  Sum of minimums 78.1 → 76.4 s (an earlier 3-run round at load 4–5.6, before the
+  roots were collected once per bind: 79.6 → 80.9 s): the same within the noise.
+  The new answers are the old bytes on all five (`is_empty`: its 194-row answer).
+
+**Tests.** `bind::rust::tests::a_crate_path_in_a_binary_target_reads_the_binary_root`
+binds 32 times in one process (each `HashMap` gets new keys); on the old code it failed
+in 9 of 9 runs, by the 1st to 3rd bind. `tests/stable_output.rs` has the same shape
+(`src/fmt.rs` + a `cli/` binary root): the old code failed it in 2 of 3 runs.

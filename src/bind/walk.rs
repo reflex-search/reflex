@@ -1109,6 +1109,10 @@ fn dispatch_left_out(
         .collect();
     let mut memo: NeedsMemo = std::collections::HashMap::new();
     let mut out = std::collections::HashMap::new();
+    // Sorted: `needs_reach` marks a function on a cycle as reaching nothing while it is
+    // explored, and the memo keeps that, so the order of the starts reaches the answer.
+    let mut cut: Vec<&String> = cut.iter().collect();
+    cut.sort();
     for t in &test_list {
         let mask = test_mask.get(t).copied().unwrap_or(0);
         let mut blocked = 0u64;
@@ -1134,7 +1138,7 @@ fn dispatch_left_out(
         }
         if !ok {
             // A cut function may have unseen callers in this test.
-            ok = cut.iter().any(|c| {
+            ok = cut.iter().copied().any(|c| {
                 let m = mask | fn_mask.get(c.as_str()).copied().unwrap_or(0);
                 needs_reach(c, m, target, calls_of, &fn_mask, &mut memo).0
             });
@@ -1426,8 +1430,9 @@ fn unset_tests(
         Some(out)
     };
     let mut variants: HashMap<String, Option<Vec<String>>> = HashMap::new();
-    // The files of the walk: setters and fillers in other files are not followed.
-    let files: HashSet<&str> = fn_at
+    // The files of the walk: setters and fillers in other files are not followed. In
+    // path order: `local_need` takes the first file that reads a method's variants.
+    let files: BTreeSet<&str> = fn_at
         .values()
         .map(|(_, p, _)| p.as_str())
         .chain(test_calls.keys().map(|(p, _)| p.as_str()))
@@ -1825,7 +1830,7 @@ fn fill_need(
     root: &Path,
     w: &str,
     rows: &dyn Fn(&str) -> Vec<(String, usize)>,
-    files: &std::collections::HashSet<&str>,
+    files: &std::collections::BTreeSet<&str>,
 ) -> Option<Vec<Vec<String>>> {
     let fills = [".push(", ".extend(", ".insert("].map(|f| format!("{w}{f}"));
     let lines: Vec<(String, usize)> = rows(w)
@@ -1906,7 +1911,7 @@ fn local_need(
     w: &str,
     here: &str,
     rows: &dyn Fn(&str) -> Vec<(String, usize)>,
-    files: &std::collections::HashSet<&str>,
+    files: &std::collections::BTreeSet<&str>,
 ) -> Option<Vec<Vec<String>>> {
     let off = |b: &str| {
         let b = b.trim().trim_start_matches('{').trim();
@@ -2042,7 +2047,7 @@ fn setters_of(
     root: &Path,
     w: &str,
     rows: &dyn Fn(&str) -> Vec<(String, usize)>,
-    files: &std::collections::HashSet<&str>,
+    files: &std::collections::BTreeSet<&str>,
 ) -> Vec<crate::bind::Setter> {
     let mut out: Vec<crate::bind::Setter> = Vec::new();
     let mut texts: std::collections::HashMap<String, Vec<String>> = Default::default();

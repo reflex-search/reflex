@@ -359,12 +359,20 @@ Working directory (2026-12-09, `cli::PATH_ARGS`):
   (`--target`) is not caught.
 
 Stable output (2026-12-09, `tests/stable_output.rs`):
-- **The tests walk is not deterministic** (found 2026-12-13): ripgrep corpus,
-  `rfx refs is_empty --at crates/printer/src/hyperlink.rs:79 --tests --json` answers
-  one of two `possible` lists from run to run (194 rows with `file_name`
-  `crates/ignore/src/pathutil.rs:120`, or 195 with `parse_low`
-  `crates/core/flags/parse.rs:96`), 2.7.0 as well (3 of 6 runs each way). Probably a
-  cap (`WALK_FUNCTIONS`) reached in an order that depends on rayon's scheduling.
+- The tests walk answered two ways from run to run (fixed 2026-12-13: a crate root
+  taken in hash order; CHANGELOG, PERFORMANCE_RESEARCH.md). Left, found by reading
+  `src/bind/`, not reproduced:
+  - Per-thread binder state kept across calls (`SHARED` / `*_CX` in Kotlin, PHP, Ruby,
+    C#, Zig) memoises with a cycle placeholder (`Ty::Unknown` while a declaration is
+    read) or a depth cut that the key does not hold: in `rfx mcp` an answer may depend
+    on the calls before it on that thread (kotlin `decl_type`, php `exprs`, ruby
+    `ret_of`, csharp `exprs`, zig `expr_ent`). One CLI run binds in one fixed order.
+  - `needs_reach` (`dispatch_left_out`) stores a function on a cycle as reaching
+    nothing while it is explored, so a later test can be judged on that (now in one
+    order; the answer can still be wrong).
+  - Rust crates are keyed by package name (`Home`): a `crate::` path is looked for
+    under every root of the package, and when two roots have the module the first in
+    path order wins, not the root of the file the path is written in.
 - The lint sees `for` loops only: `.iter().map(…).collect()` over a HashMap, and a
   `HashMap` field that serde writes, are caught only by the end-to-end test (two such
   fields today, `IndexStats` sorts both with `serialize_with`).
