@@ -988,6 +988,12 @@ performance rounds, symbol detection). Rules:
 
 ### AI Assistant Workflow
 
+**Organic architecture** is the standing goal (since 2026-12-08): each repeated
+correction becomes a check the code is held to. When you choose the next item, and
+when you resume after a compaction, read the 🌱 section of `.context/TODO.md` and take
+the next item from it; follow-up bugs come after. Evidence and the mining method:
+`.context/ORGANIC_ARCHITECTURE_RESEARCH.md`.
+
 When working on Reflex, AI assistants should:
 
 1. **Start Every Session:**

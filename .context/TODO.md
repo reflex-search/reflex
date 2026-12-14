@@ -1,6 +1,6 @@
 # Reflex TODO
 
-**Last Updated:** 2026-12-08 (Reflex 2.4.0; language parity table; stored-path type; routing table)
+**Last Updated:** 2026-12-14 (Reflex 2.8.1; organic architecture round 2)
 
 > **⚠️ AI Assistants:** Read the "Context Management & AI Workflow" section in `CLAUDE.md`.
 > Update this file as you work. Keep it to LIVE work: open tasks, current policy, open
@@ -9,6 +9,33 @@
 > **History:** the pre-2026-09 roadmap (MVP plan, per-module task lists, 2025 status
 > summaries, old benchmarks) was removed on 2026-09-28 because it described an
 > architecture that no longer exists. Read it with `git show fc8da6b:.context/TODO.md`.
+
+---
+
+## 🌱 Organic architecture (2026-12-08): each repeated correction becomes a check
+
+Build the structure; the code grows around it. Evidence, method and the score of each
+check: `.context/ORGANIC_ARCHITECTURE_RESEARCH.md`. Pick the next item from this list
+before follow-up bugs, and mine again (the method there) after every two or three items.
+Round 1 (2026-12-08): 8 code classes and 2 process classes, all checked (#76 – #94).
+Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
+
+- [ ] **C. Keep the goal across sessions** (in progress, branch `docs/organic-plan`):
+  the research file, this section, and a pointer in `CLAUDE.md`.
+- [ ] **A. Front ends answer the same request differently** (5 PRs: #99, #100, #106,
+  #108, #109). One table of operations × front ends (CLI `--json`, MCP, `rfx serve`),
+  one function per row, a test that compares the answers. Also closes class 4's
+  return in `rfx serve`.
+- [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
+  starts: open PRs and recent merges that touch its files; mark it here as in progress
+  with its branch.
+- [ ] **Class 7 hole:** `iter_over_hash_type` sees `for` loops only (#117; "Determinism"
+  below).
+- [ ] **A PR that conflicts gets no CI** (#103): a wait counts runs, so it waits on
+  nothing. Only a memory note covers it; check `mergeable` in the wait itself.
+- [ ] **Round 1 gaps, no new evidence:** `clippy::string_slice` outside `bind/` (137
+  slices), no real fuzzer, the `bind` → `mcp` import (`bind/walk.rs`), the `unwrap`
+  ban, misread requests (no check found).
 
 ---
 
