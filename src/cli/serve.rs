@@ -122,7 +122,9 @@ fn router(cache_path: PathBuf, update: Option<crate::auto_update::UpdateOptions>
 pub(crate) fn routes() -> Vec<(&'static str, String)> {
     let source = include_str!("serve.rs");
     let start = source.find("\nfn router(").expect("fn router");
-    let end = start + source[start..].find("\n}\n").expect("end of fn router");
+    // Its body is indented, so the first `}` at a line start ends it. No `\n` after
+    // the `}`: a Windows checkout has `\r\n` line ends.
+    let end = start + source[start..].find("\n}").expect("end of fn router");
     let re = regex::Regex::new(r#"\.route\(\s*"([^"]+)",\s*(get|post)\("#).unwrap();
     re.captures_iter(&source[start..end])
         .map(|c| {
