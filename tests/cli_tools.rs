@@ -495,6 +495,121 @@ fn grouped_go_imports_have_their_own_lines() {
     );
 }
 
+/// The import forms the extractors missed or misread until 2026-12-14: a Rust group
+/// of paths, Python aliased modules, Go raw-string paths and a Zig `@import(` whose
+/// path is on the next line.
+fn import_forms_fixture() -> TempDir {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    let files = [
+        (
+            "Cargo.toml",
+            "[package]\nname = \"m\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        ),
+        ("src/main.rs", "mod a;\nmod c;\nmod user;\nfn main() {}\n"),
+        ("src/a.rs", "pub fn b() {}\npub struct B;\n"),
+        ("src/c.rs", "pub fn d() {}\npub struct D;\n"),
+        (
+            "src/user.rs",
+            "use crate::{a::b, c::d};\n\
+             use crate::{\n    \
+                 a::B,\n    \
+                 c::{self as cc, D},\n\
+             };\n",
+        ),
+        (
+            "app.py",
+            "import numpy as np\nimport pkg.tools as t, json\n",
+        ),
+        ("pyproject.toml", "[project]\nname = \"pkg\"\n"),
+        ("pkg/__init__.py", ""),
+        ("pkg/tools.py", "def run():\n    pass\n"),
+        ("go.mod", "module example.com/m\n\ngo 1.21\n"),
+        ("util/a.go", "package util\n\nfunc A() {}\n"),
+        (
+            "cmd/main.go",
+            "package main\n\nimport `fmt`\nimport (\n\tu `example.com/m/util`\n)\n\n\
+             func main() { fmt.Println(u.A) }\n",
+        ),
+        (
+            "zig/main.zig",
+            "const util = @import(\n    \"util.zig\",\n);\n\npub fn main() void {\n    util.run();\n}\n",
+        ),
+        ("zig/util.zig", "pub fn run() void {}\n"),
+    ];
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    for (path, text) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+    temp
+}
+
+/// `use crate::{a::b, c::d};` reaches `a.rs` and `c.rs`, as `use crate::a::b;` does:
+/// it was one external row `crate` that reached no file.
+#[test]
+fn grouped_rust_paths_reach_their_files() {
+    let temp = import_forms_fixture();
+    let root = temp.path();
+    assert_eq!(
+        json_out(root, &["deps", "src/user.rs", "--json"])["dependencies"],
+        json!([
+            {"path": "crate::a::b", "line": 1, "import_type": "internal",
+             "resolved_paths": ["src/a.rs"]},
+            {"path": "crate::c::d", "line": 1, "import_type": "internal",
+             "resolved_paths": ["src/c.rs"]},
+            {"path": "crate::a::B", "line": 3, "import_type": "internal",
+             "resolved_paths": ["src/a.rs"]},
+            {"path": "crate::c", "line": 4, "import_type": "internal",
+             "symbols": ["self", "D"], "resolved_paths": ["src/c.rs"]},
+        ])
+    );
+    let importers = json_out(root, &["deps", "src/c.rs", "--reverse", "--json"]);
+    assert!(importers.to_string().contains("src/user.rs"), "{importers}");
+}
+
+/// `import numpy as np` is an import of `numpy`: aliased modules had no row.
+#[test]
+fn aliased_python_modules_have_their_rows() {
+    let temp = import_forms_fixture();
+    let root = temp.path();
+    assert_eq!(
+        json_out(root, &["deps", "app.py", "--json"])["dependencies"],
+        json!([
+            {"path": "numpy", "line": 1, "import_type": "external"},
+            {"path": "pkg.tools", "line": 2, "import_type": "internal",
+             "resolved_paths": ["pkg/tools.py"]},
+            {"path": "json", "line": 2, "import_type": "stdlib"},
+        ])
+    );
+}
+
+/// A Go path in backquotes and a Zig `@import(` with its path on the next line are
+/// imports: neither had a row.
+#[test]
+fn raw_go_paths_and_split_zig_imports_have_their_rows() {
+    let temp = import_forms_fixture();
+    let root = temp.path();
+    assert_eq!(
+        json_out(root, &["deps", "cmd/main.go", "--json"])["dependencies"],
+        json!([
+            {"path": "fmt", "line": 3, "import_type": "stdlib"},
+            {"path": "example.com/m/util", "line": 5, "import_type": "internal",
+             "resolved_paths": ["util/a.go"]},
+        ])
+    );
+    assert_eq!(
+        json_out(root, &["deps", "zig/main.zig", "--json"])["dependencies"],
+        json!([
+            {"path": "util.zig", "line": 2, "import_type": "internal",
+             "resolved_paths": ["zig/util.zig"]},
+        ])
+    );
+}
+
 /// An index whose import rows other parser code wrote is stale, though no file
 /// changed, and the next command extracts them again. A parser fix (the line of a
 /// grouped Go import) reached an existing index only once a file changed.

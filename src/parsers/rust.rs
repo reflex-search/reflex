@@ -535,19 +535,13 @@ fn extract_use_declarations(source: &str, root: &tree_sitter::Node) -> Result<Ve
 
     while let Some(match_) = matches.next() {
         for capture in match_.captures {
-            let node = capture.node;
-            let text = node.utf8_text(source.as_bytes()).unwrap_or("");
-            let line_number = node.start_position().row + 1;
-
-            // Parse the use declaration text
-            let path_info = parse_rust_use_declaration(text);
-
-            for (path, symbols) in path_info {
-                let import_type = classify_rust_import(&path);
-
+            let Some(argument) = capture.node.child_by_field_name("argument") else {
+                continue;
+            };
+            for (path, symbols, line_number) in use_rows(source, argument) {
                 imports.push(ImportInfo {
+                    import_type: classify_rust_import(&path),
                     imported_path: path,
-                    import_type,
                     line_number,
                     imported_symbols: symbols,
                 });
@@ -556,6 +550,85 @@ fn extract_use_declarations(source: &str, root: &tree_sitter::Node) -> Result<Ve
     }
 
     Ok(imports)
+}
+
+/// The import rows `(path, symbols, line)` of a use declaration's `argument`, each
+/// with the line of its path.
+///
+/// A group gives the rows of the `use` lines it stands for: `use crate::{a::b,
+/// c::{d, e}};` is `use crate::a::b; use crate::c::{d, e};`. The names a group lists
+/// are the symbols of one row for its path (`use std::collections::{HashMap,
+/// HashSet};`: `std::collections`), unless that path names no module (`crate`,
+/// `self`, `super`, or none): then each name is a row, as `use crate::a;` is.
+/// An alias imports its path (`HashMap as Map`: `HashMap`). A stack, not recursion:
+/// groups nest as deep as the file has them.
+fn use_rows(
+    source: &str,
+    argument: tree_sitter::Node,
+) -> Vec<(String, Option<Vec<String>>, usize)> {
+    let text = |n: tree_sitter::Node| -> String {
+        let text = n.utf8_text(source.as_bytes()).unwrap_or("");
+        text.split_whitespace().collect()
+    };
+    let line = |n: tree_sitter::Node| n.start_position().row + 1;
+    let join = |prefix: &str, path: String| match (prefix, path.as_str()) {
+        ("", _) => path,
+        (_, "") => prefix.to_string(),
+        _ => format!("{prefix}::{path}"),
+    };
+    let mut rows = Vec::new();
+    // Each clause with the path of the groups around it; popped in source order
+    let mut stack = vec![(argument, String::new())];
+    while let Some((clause, prefix)) = stack.pop() {
+        match clause.kind() {
+            "scoped_use_list" | "use_list" => {
+                let (group, list) = match clause.child_by_field_name("list") {
+                    Some(list) => {
+                        let path = clause.child_by_field_name("path").map(text);
+                        (join(&prefix, path.unwrap_or_default()), list)
+                    }
+                    None => (prefix, clause),
+                };
+                let names_a_module = !group
+                    .split("::")
+                    .all(|s| matches!(s, "" | "crate" | "self" | "super"));
+                let mut symbols = Vec::new();
+                let mut nested = Vec::new();
+                let mut cursor = list.walk();
+                for item in list.named_children(&mut cursor) {
+                    // The one name of a one-segment item (`HashMap`, `self`, `a as b`)
+                    let name = match item.kind() {
+                        "use_as_clause" => item
+                            .child_by_field_name("path")
+                            .filter(|p| p.kind() != "scoped_identifier"),
+                        "identifier" | "self" | "super" | "crate" | "metavariable" => Some(item),
+                        _ => None,
+                    };
+                    match name {
+                        Some(name) if names_a_module => symbols.push(text(name)),
+                        Some(name) => nested.push(name),
+                        None => nested.push(item),
+                    }
+                }
+                if !symbols.is_empty() {
+                    rows.push((group.clone(), Some(symbols), line(clause)));
+                }
+                stack.extend(nested.into_iter().rev().map(|n| (n, group.clone())));
+            }
+            "use_as_clause" => {
+                if let Some(path) = clause.child_by_field_name("path") {
+                    stack.push((path, prefix));
+                }
+            }
+            // `use a::*;` is the row `a::*`; a `*` in a group adds nothing
+            "use_wildcard" if text(clause) != "*" => {
+                rows.push((join(&prefix, text(clause)), None, line(clause)));
+            }
+            "use_wildcard" | "line_comment" | "block_comment" | "ERROR" => {}
+            _ => rows.push((join(&prefix, text(clause)), None, line(clause))),
+        }
+    }
+    rows
 }
 
 /// Extract mod items (mod parser;)
@@ -676,88 +749,17 @@ fn extract_extern_crates(source: &str, root: &tree_sitter::Node) -> Result<Vec<I
     Ok(imports)
 }
 
-/// Classify a Rust import path as Internal, External, or Stdlib
+/// Classify a Rust import path as Internal, External, or Stdlib by its first
+/// segment: `std::io` and `std` alone (`use std::{io, fs};`) are Stdlib.
 fn classify_rust_import(path: &str) -> crate::models::ImportType {
     use crate::models::ImportType;
 
-    if path.starts_with("std::") || path.starts_with("core::") || path.starts_with("alloc::") {
-        ImportType::Stdlib
-    } else if path.starts_with("crate::")
-        || path.starts_with("super::")
-        || path.starts_with("self::")
-    {
-        ImportType::Internal
-    } else {
+    match path.split("::").next() {
+        Some("std" | "core" | "alloc") => ImportType::Stdlib,
+        Some("crate" | "super" | "self") => ImportType::Internal,
         // External crate
-        ImportType::External
+        _ => ImportType::External,
     }
-}
-
-/// Parse a Rust use declaration and extract path(s) and symbols
-///
-/// Handles:
-/// - Simple: use std::collections::HashMap;
-/// - With symbols: use std::collections::{HashMap, HashSet};
-/// - Nested: use std::{io, fs};
-/// - With aliases: use std::io::Result as IoResult;
-/// - Glob: use std::collections::*;
-fn parse_rust_use_declaration(text: &str) -> Vec<(String, Option<Vec<String>>)> {
-    // Remove visibility modifiers and keywords
-    let text = text
-        .trim()
-        .strip_prefix("pub(crate)")
-        .unwrap_or(text)
-        .trim()
-        .strip_prefix("pub(super)")
-        .unwrap_or(text)
-        .trim()
-        .strip_prefix("pub")
-        .unwrap_or(text)
-        .trim()
-        .strip_prefix("use")
-        .unwrap_or(text)
-        .trim()
-        .strip_suffix(";")
-        .unwrap_or(text)
-        .trim();
-
-    // Handle different patterns
-    if text.contains('{') {
-        // Has braces - extract base path and symbols
-        if let Some(idx) = text.find('{') {
-            let base_path = text[..idx].trim_end_matches("::").to_string();
-
-            if let Some(end) = text.find('}') {
-                let symbols_str = &text[idx + 1..end];
-                let symbols: Vec<String> = symbols_str
-                    .split(',')
-                    .map(|s| {
-                        // Handle aliases like "HashMap as Map" - extract the imported name
-                        let trimmed = s.trim();
-                        if let Some(as_idx) = trimmed.find(" as ") {
-                            trimmed[..as_idx].trim().to_string()
-                        } else {
-                            trimmed.to_string()
-                        }
-                    })
-                    .filter(|s| !s.is_empty() && s != "*")
-                    .collect();
-
-                if !symbols.is_empty() {
-                    return vec![(base_path, Some(symbols))];
-                }
-            }
-        }
-    }
-
-    // Simple path (possibly with alias)
-    let path = if let Some(as_idx) = text.find(" as ") {
-        text[..as_idx].trim().to_string()
-    } else {
-        text.to_string()
-    };
-
-    vec![(path, None)]
 }
 
 #[cfg(test)]
@@ -1274,6 +1276,116 @@ mod tests {
         assert!(symbols.contains(&"HashSet".to_string()));
     }
 
+    /// `(path, symbols, line)` of each import row of `source`.
+    fn import_rows(source: &str) -> Vec<(String, Option<Vec<String>>, usize)> {
+        RustDependencyExtractor::extract_dependencies(source)
+            .unwrap()
+            .into_iter()
+            .map(|d| (d.imported_path, d.imported_symbols, d.line_number))
+            .collect()
+    }
+
+    fn row(path: &str, symbols: &[&str], line: usize) -> (String, Option<Vec<String>>, usize) {
+        let symbols =
+            (!symbols.is_empty()).then(|| symbols.iter().map(|s| s.to_string()).collect());
+        (path.to_string(), symbols, line)
+    }
+
+    /// A group of paths gives the rows of the `use` lines it stands for:
+    /// `use crate::{a::b, c::d};` is `use crate::a::b; use crate::c::d;`. It was one
+    /// row `crate` with symbols `["a::b", "c::d"]`, external, reaching no file
+    /// (until 2026-12-14). Each row has the line of its path. A `pub(crate)` or
+    /// `pub(super)` use had the whole declaration as its path.
+    #[test]
+    fn grouped_paths_have_the_rows_of_their_own_use_lines() {
+        let source = "use crate::{a::b, c::d};\n\
+                      use crate::{\n    \
+                          e::f, // a comment\n    \
+                          g::{h, i},\n    \
+                          j,\n\
+                      };\n\
+                      use super::{k::l, m};\n\
+                      pub(crate) use self::{n::*, o::P as Q};\n\
+                      use std::{io::{self, Read}, fs, env::var};\n\
+                      use {r::s, t};\n\
+                      pub(super) use crate::x::Y;\n";
+        assert_eq!(
+            import_rows(source),
+            [
+                row("crate::a::b", &[], 1),
+                row("crate::c::d", &[], 1),
+                row("crate::e::f", &[], 3),
+                row("crate::g", &["h", "i"], 4),
+                row("crate::j", &[], 5),
+                row("super::k::l", &[], 7),
+                row("super::m", &[], 7),
+                row("self::n::*", &[], 8),
+                row("self::o::P", &[], 8),
+                row("std", &["fs"], 9),
+                row("std::io", &["self", "Read"], 9),
+                row("std::env::var", &[], 9),
+                row("r::s", &[], 10),
+                row("t", &[], 10),
+                row("crate::x::Y", &[], 11),
+            ]
+        );
+        let types: Vec<_> = RustDependencyExtractor::extract_dependencies(source)
+            .unwrap()
+            .into_iter()
+            .map(|d| d.import_type)
+            .collect();
+        use crate::models::ImportType::{External, Internal, Stdlib};
+        assert_eq!(
+            types,
+            [
+                Internal, Internal, Internal, Internal, Internal, Internal, Internal, Internal,
+                Internal, Stdlib, Stdlib, Stdlib, External, External, Internal,
+            ]
+        );
+    }
+
+    /// Groups 20,000 deep are read without a stack per group (`tests/deep_input.rs`).
+    #[test]
+    fn deeply_nested_groups_are_read() {
+        let depth = 20_000;
+        let source = format!(
+            "use a::{}x{};\n",
+            (0..depth).map(|i| format!("m{i}::{{")).collect::<String>(),
+            "}".repeat(depth)
+        );
+        let rows = import_rows(&source);
+        let path: Vec<String> = std::iter::once("a".to_string())
+            .chain((0..depth).map(|i| format!("m{i}")))
+            .collect();
+        assert_eq!(rows, [row(&path.join("::"), &["x"], 1)]);
+    }
+
+    /// The forms that had their rows before groups of paths did keep them.
+    #[test]
+    fn single_and_flat_group_uses_keep_their_rows() {
+        let source = "use std::collections::HashMap;\n\
+                      pub use crate::models::{Language, SearchResult};\n\
+                      use std::collections::{\n    HashMap as Map,\n    HashSet,\n};\n\
+                      use std::io::Result as IoResult;\n\
+                      use crate::a::*;\n\
+                      use ::serde::Serialize;\n\
+                      use serde::{Deserialize, Serialize};\n\
+                      use std::io::{self, Read};\n";
+        assert_eq!(
+            import_rows(source),
+            [
+                row("std::collections::HashMap", &[], 1),
+                row("crate::models", &["Language", "SearchResult"], 2),
+                row("std::collections", &["HashMap", "HashSet"], 3),
+                row("std::io::Result", &[], 7),
+                row("crate::a::*", &[], 8),
+                row("::serde::Serialize", &[], 9),
+                row("serde", &["Deserialize", "Serialize"], 10),
+                row("std::io", &["self", "Read"], 11),
+            ]
+        );
+    }
+
     #[test]
     fn test_classify_rust_imports() {
         use crate::models::ImportType;
@@ -1319,6 +1431,20 @@ mod tests {
             classify_rust_import("tokio::runtime"),
             ImportType::External
         ));
+
+        // A root alone (`use std::{io, fs}` has the row `std`, `extern crate alloc`)
+        for (path, expected) in [
+            ("std", ImportType::Stdlib),
+            ("core", ImportType::Stdlib),
+            ("alloc", ImportType::Stdlib),
+            ("crate", ImportType::Internal),
+            ("super", ImportType::Internal),
+            ("self", ImportType::Internal),
+            ("stdx", ImportType::External),
+            ("crate_a", ImportType::External),
+        ] {
+            assert_eq!(classify_rust_import(path), expected, "{path}");
+        }
     }
 }
 

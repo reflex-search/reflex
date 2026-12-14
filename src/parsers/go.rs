@@ -796,6 +796,32 @@ import ("bytes"; "errors")
         );
     }
 
+    /// A path in backquotes (a raw string) is a path like a quoted one: it had no row
+    /// until 2026-12-14.
+    #[test]
+    fn raw_string_paths_are_imports() {
+        let source = "package main\n\
+                      \n\
+                      import `fmt`\n\
+                      import (\n\
+                      \t\"os\"\n\
+                      \tu `github.com/x/y/util`\n\
+                      )\n";
+        let deps = GoDependencyExtractor::extract_dependencies(source).unwrap();
+        let rows: Vec<(&str, usize, &ImportType)> = deps
+            .iter()
+            .map(|d| (d.imported_path.as_str(), d.line_number, &d.import_type))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                ("fmt", 3, &ImportType::Stdlib),
+                ("os", 5, &ImportType::Stdlib),
+                ("github.com/x/y/util", 6, &ImportType::External),
+            ]
+        );
+    }
+
     #[test]
     fn test_find_all_go_mods() {
         use std::fs;
@@ -1057,10 +1083,10 @@ fn extract_go_imports(source: &str, root: &tree_sitter::Node) -> Result<Vec<Impo
 
     // One spec per import, alone (`import "fmt"`) or in a group (`import ( ... )`).
     // The line is the path's: in a group, the line of `import (` is not any
-    // import's line.
+    // import's line. A path is a quoted or a raw (backquoted) string.
     let query_str = r#"
         (import_spec
-            path: (interpreted_string_literal) @import_path)
+            path: [(interpreted_string_literal) (raw_string_literal)] @import_path)
     "#;
 
     static QUERY_1: crate::parsers::CachedQuery = crate::parsers::CachedQuery::new();
@@ -1075,9 +1101,9 @@ fn extract_go_imports(source: &str, root: &tree_sitter::Node) -> Result<Vec<Impo
     while let Some(match_) = matches.next() {
         for capture in match_.captures {
             let node = capture.node;
-            // Remove quotes from string literal
+            // Remove the quotes or backquotes of the string literal
             let raw_path = node.utf8_text(source.as_bytes()).unwrap_or("");
-            let path = raw_path.trim_matches('"').to_string();
+            let path = raw_path.trim_matches(['"', '`']).to_string();
             imports.push(ImportInfo {
                 import_type: classify_go_import(&path),
                 imported_path: path,

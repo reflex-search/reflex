@@ -211,47 +211,45 @@ pub struct ZigDependencyExtractor;
 
 impl DependencyExtractor for ZigDependencyExtractor {
     fn extract_dependencies(source: &str) -> Result<Vec<ImportInfo>> {
-        // Zig uses @import("path") builtin for imports
-        // Use simple text-based extraction as fallback since tree-sitter query might not work
+        // Zig uses the @import("path") builtin for imports, read from the text:
+        // each `@import(` and the string after it, on the same line or a later one
+        // (`zig fmt` puts it on the next line when the call ends with a comma). The
+        // line is the string's, as Go and Python imports have the line of their path.
+        const CALL: &str = "@import(";
         let mut imports = Vec::new();
+        let (mut counted, mut line_number) = (0, 1);
 
-        for (line_idx, line) in source.lines().enumerate() {
-            // Look for @import("...") or @import('...')
-            if let Some(import_path) = extract_zig_import_from_line(line) {
-                let import_type = classify_zig_import(&import_path);
-                let line_number = line_idx + 1;
+        for (at, _) in source.match_indices(CALL) {
+            let after = at + CALL.len();
+            let Some((offset, import_path)) = zig_import_argument(&source[after..]) else {
+                continue;
+            };
+            let start = after + offset;
+            line_number += source[counted..start].matches('\n').count();
+            counted = start;
 
-                imports.push(ImportInfo {
-                    imported_path: import_path,
-                    line_number,
-                    import_type,
-                    imported_symbols: None,
-                });
-            }
+            imports.push(ImportInfo {
+                import_type: classify_zig_import(&import_path),
+                imported_path: import_path,
+                line_number,
+                imported_symbols: None,
+            });
         }
 
         Ok(imports)
     }
 }
 
-/// Extract import path from a line containing @import("...")
-fn extract_zig_import_from_line(line: &str) -> Option<String> {
-    // Find @import( in the line
-    let import_start = line.find("@import(")?;
-    let after_import = &line[import_start + 8..]; // Skip "@import("
-
-    // Find the string content (either "..." or '...')
-    let first_char = after_import.trim_start().chars().next()?;
-    if first_char != '"' && first_char != '\'' {
-        return None;
-    }
-
-    let quote_char = first_char;
-    let after_quote = &after_import[after_import.find(quote_char)? + 1..];
-    let end_quote = after_quote.find(quote_char)?;
-    let path = &after_quote[..end_quote];
-
-    Some(path.to_string())
+/// The string `"..."` (or `'...'`) that starts `args`, the text after `@import(`,
+/// once whitespace (line breaks included) is skipped: its offset in `args`, and its
+/// text.
+fn zig_import_argument(args: &str) -> Option<(usize, String)> {
+    let string = args.trim_start();
+    let quote = string.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+    // A string ends on its own line
+    let text = string[1..].lines().next()?;
+    let path = &text[..text.find(quote)?];
+    Some((args.len() - string.len(), path.to_string()))
 }
 
 /// Classify Zig import as Internal, External, or Stdlib
@@ -755,6 +753,33 @@ pub fn main() !void {
         assert!(
             deps.iter()
                 .any(|d| d.imported_path == "zap" && matches!(d.import_type, ImportType::External))
+        );
+    }
+
+    /// `zig fmt` puts the argument of `@import(` on the next line when it ends with a
+    /// comma: the import has the line of its path, as in Go and Python. It had no row
+    /// until 2026-12-14, nor did a second `@import` on one line.
+    #[test]
+    fn imports_split_over_lines_have_the_line_of_their_path() {
+        let source = "const std = @import(\"std\");\n\
+                      const util = @import(\n    \"util.zig\",\n);\n\
+                      const a = @import(\"a.zig\"); const b = @import( \"b.zig\" );\n\
+                      const c = @import(\n\n    \"../c.zig\"\n);\n\
+                      const not_one = @import(name);\n";
+        let deps = ZigDependencyExtractor::extract_dependencies(source).unwrap();
+        let rows: Vec<(&str, usize)> = deps
+            .iter()
+            .map(|d| (d.imported_path.as_str(), d.line_number))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                ("std", 1),
+                ("util.zig", 3),
+                ("a.zig", 5),
+                ("b.zig", 5),
+                ("../c.zig", 8),
+            ]
         );
     }
 
