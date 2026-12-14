@@ -199,8 +199,6 @@ const CLI_ONLY: &str = "a CLI workflow";
 
 const COLUMNAR: &str = "MCP answers in columns: repeated JSON keys cost an agent tokens";
 const ONE_QUERY_SHAPE: &str = "`rfx query --json` keeps one shape, grouped by file, in every mode";
-const EMPTY_PAGE: &str =
-    "on an empty page the CLI leaves out `pagination.limit` (every analyze kind)";
 
 const fn cli(args: &'static [&'static str]) -> Cli {
     Cli(args)
@@ -351,10 +349,7 @@ pub fn row(op: Op) -> Row {
             NotOffered(SERVE_HAS),
         ),
         Op::Hotspots => row(
-            Held(
-                cli(&["analyze", "--hotspots", "--json"]),
-                ShapeGap(EMPTY_PAGE),
-            ),
+            Held(cli(&["analyze", "--hotspots", "--json"]), Identical),
             Primary(mcp("analyze", r#"{"kind":"hotspots"}"#)),
             NotOffered(SERVE_HAS),
         ),
@@ -482,7 +477,7 @@ mod tests {
 
     /// The gaps: held cells whose answer differs for no reason yet. Close one, and
     /// `tests/front_ends.rs` fails until the cell says `Identical`; then lower this.
-    const GAPS: usize = 8;
+    const GAPS: usize = 7;
 
     #[test]
     fn the_gap_count_is_pinned() {

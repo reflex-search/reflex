@@ -339,3 +339,65 @@ fn each_front_end_gives_the_primary_answer() {
     assert!(checked >= 20, "only {checked} held cells were checked");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
+
+/// The table's analyze rows ask for a full page; an empty page takes other branches
+/// (no result at all, an offset past the end, `limit` 0). The CLI answers each as MCP.
+#[test]
+fn an_empty_analyze_page_is_identical() {
+    const PAGES: [(&[&str], &str); 8] = [
+        (
+            &["analyze", "--hotspots", "--offset", "9", "--json"],
+            r#"{"kind":"hotspots","offset":9}"#,
+        ),
+        (
+            &["analyze", "--circular", "--offset", "9", "--json"],
+            r#"{"kind":"circular","offset":9}"#,
+        ),
+        (
+            &["analyze", "--unused", "--offset", "9", "--json"],
+            r#"{"kind":"unused","offset":9}"#,
+        ),
+        (
+            &["analyze", "--islands", "--offset", "9", "--json"],
+            r#"{"kind":"islands","offset":9}"#,
+        ),
+        (
+            &["analyze", "--hotspots", "--limit", "0", "--json"],
+            r#"{"kind":"hotspots","limit":0}"#,
+        ),
+        (
+            &["analyze", "--circular", "--limit", "0", "--json"],
+            r#"{"kind":"circular","limit":0}"#,
+        ),
+        (
+            &["analyze", "--unused", "--limit", "0", "--json"],
+            r#"{"kind":"unused","limit":0}"#,
+        ),
+        (
+            &["analyze", "--islands", "--limit", "0", "--json"],
+            r#"{"kind":"islands","limit":0}"#,
+        ),
+    ];
+    let temp = fixture();
+    let root = temp.path();
+    let mut failures = Vec::new();
+    for (args, mcp_args) in PAGES {
+        let cli = run_cli(root, Cli(args));
+        let mcp = run_mcp(
+            root,
+            Mcp {
+                tool: "analyze",
+                args: mcp_args,
+            },
+        );
+        assert_eq!(
+            cli["results"],
+            json!([]),
+            "rfx {args:?} must be an empty page: {cli}"
+        );
+        if cli != mcp {
+            failures.push(format!("rfx {args:?}\n  cli: {cli}\n  mcp: {mcp}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
