@@ -2142,9 +2142,28 @@ struct Bound<'a> {
     frees: Vec<(String, FreeDecl)>,
     target_free: Option<FreeDecl>,
     usings: RefCell<HashMap<String, Rc<Usings>>>,
+    /// By path: a C file that has a function of the target's name of its own.
+    c_owns: RefCell<HashMap<String, bool>>,
 }
 
 impl Bound<'_> {
+    /// `f` is a C file that defines a function named like the target, or declares
+    /// one `static`: each of its `name`s is that function. C has one name per
+    /// function, and a C++ function reaches C only by `extern "C"`, whose name would
+    /// clash with this one. The C++ rule (same namespace and arity: one function)
+    /// took a C file's call of its own `target()` as a call of the C++ `target()`.
+    fn c_owns(&self, f: &PFile) -> bool {
+        if let Some(&o) = self.c_owns.borrow().get(&f.path) {
+            return o;
+        }
+        let o = crate::bind::lang_of(&self.r.cx.root, &f.path) == Language::C
+            && free_decls(f, &self.name)
+                .iter()
+                .any(|(d, _, is_def)| *is_def || d.internal.is_some());
+        self.c_owns.borrow_mut().insert(f.path.clone(), o);
+        o
+    }
+
     /// The target among the same-name members of its class, by the arguments.
     fn method_fit(&self, ms: &[Member], argc: Option<usize>) -> Verdict {
         let methods: Vec<&Member> = ms.iter().filter(|m| m.kind == MemKind::Method).collect();
@@ -2541,10 +2560,11 @@ impl Bound<'_> {
     /// The verdict, `dispatch`, `import` and `stored` of one whole-word `name`.
     fn verdict(&self, f: &Rc<PFile>, b: usize) -> (Verdict, bool, bool, bool) {
         let name = self.name.as_str();
-        if f.tree
-            .root_node()
-            .descendant_for_byte_range(b, b + name.len())
-            .is_some_and(|n| disabled(n, &f.src))
+        if self.c_owns(f)
+            || f.tree
+                .root_node()
+                .descendant_for_byte_range(b, b + name.len())
+                .is_some_and(|n| disabled(n, &f.src))
         {
             return (Verdict::Other, false, false, false);
         }
@@ -3519,6 +3539,7 @@ impl Spec for CppSpec {
             frees,
             target_free,
             usings: RefCell::new(HashMap::new()),
+            c_owns: RefCell::new(HashMap::new()),
         };
         let mut out = Vec::new();
         for (p, line) in lines {
@@ -3654,6 +3675,52 @@ mod tests {
 
     fn at(p: &str, l: usize) -> (String, usize) {
         (p.to_string(), l)
+    }
+
+    /// A C file that has its own `target` calls it, not the C++ one: the C++ rule
+    /// (same namespace and arity: one function) took `b.c:2` as a use, `c.c:2` as a
+    /// possible one. A C file that only declares or calls it may reach an `extern "C"`
+    /// C++ function.
+    #[test]
+    fn a_c_file_with_its_own_function_calls_it() {
+        let v = bind_in(
+            &[
+                (
+                    "a.cpp",
+                    "int target() { return 1; }\nint f() { return target(); }\n",
+                ),
+                (
+                    "b.c",
+                    "int target(void) { return 2; }\nint g(void) { return target(); }\n",
+                ),
+                (
+                    "c.c",
+                    "static int target(void) { return 3; }\nint h(void) { return target(); }\n",
+                ),
+                (
+                    "d.c",
+                    "int target(void);\nint k(void) { return target(); }\n",
+                ),
+                ("e.c", "int m(void) { return target(); }\n"),
+            ],
+            "a.cpp:1",
+            "target",
+        );
+        assert_eq!(
+            of(&v, Verdict::This),
+            vec![at("a.cpp", 2), at("d.c", 2), at("e.c", 1)]
+        );
+        assert_eq!(of(&v, Verdict::Possible), Vec::<(String, usize)>::new());
+        let imports: Vec<(String, usize)> = v
+            .iter()
+            .filter(|(_, _, x, imp)| *x == Verdict::This && *imp)
+            .map(|(p, l, _, _)| (p.clone(), *l))
+            .collect();
+        assert_eq!(
+            imports,
+            vec![at("d.c", 1)],
+            "a prototype declares, it calls nothing"
+        );
     }
 
     const STATUS_H: &str = r#"namespace leveldb {

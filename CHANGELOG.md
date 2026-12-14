@@ -2,6 +2,14 @@
 
 ### Fixed
 
+- **`--at` on a C++ function no longer takes a C file's call of its own function.** A
+  `.c` file that defines `target()` (or declares it `static`) calls that one, but the
+  C++ binder judged it by the C++ rule (same namespace and arity: one function): the
+  call was a sure use of the C++ `target()`, or a possible one when `static`. Now it is
+  left out. A C file that only declares or calls `target` is still a use (an
+  `extern "C"` C++ function). `rfx refs X --at`, MCP `find_references` with `at`, and
+  the `tests` walk.
+
 - **A wide letter next to a name is part of the name in `--at` and the tests walk.**
   The binders read the char next to a match by byte, so every byte of `中` or `é` was
   an edge: C and C++ `--at` took `中target()` and `target中()` as calls of `target`

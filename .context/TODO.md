@@ -398,9 +398,11 @@ Deep input (2026-12-12, `tests/deep_input.rs`, `src/bind/up.rs`):
   with more than 256 widths (1,000 nested `if`s) is still one ERROR; it is not Python
   (CPython stops at 100 levels: "too many levels of indentation"). The 12 other
   grammars name the caller of a call under 1,000 nested `if`s.
-- The C++ binder reads `.c` files (a C file can call an `extern "C"` function), and
-  binds a call in a `.c` file that defines its own `int target()` to a C++ `target()`
-  of the same arity (2026-12-13, the deep files in one directory; 2.8.0 too).
+- The C++ binder reads `.c` files (a C file can call an `extern "C"` function). A C
+  file that defines its own `target` (or declares it `static`) is no use of a C++
+  `target` (`cpp::Bound::c_owns`, 2026-12-13). Left: a C call of a C++ function with
+  no C linkage is still a sure use, though it cannot link; the linkage often comes
+  from a header's `extern "C" {` around the declaration, not the definition's file.
 - An index outlives its tree on another thread: each thread keeps the entry of the
   last tree it stepped in (`bind::up`, `LAST`), and a tree dropped elsewhere frees its
   index only when that thread steps in another tree. At most one index per thread
