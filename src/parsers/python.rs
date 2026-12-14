@@ -577,13 +577,18 @@ impl DependencyExtractor for PythonDependencyExtractor {
     }
 }
 
-/// Extract regular import statements: import os, import sys
+/// Extract regular import statements: import os, import sys, import numpy as np
 fn extract_import_statements(source: &str, root: &tree_sitter::Node) -> Result<Vec<ImportInfo>> {
     let language = tree_sitter_python::LANGUAGE;
 
+    // `import numpy as np` imports `numpy`: its name is inside an `aliased_import`
     let query_str = r#"
         (import_statement
             name: (dotted_name) @import_path)
+
+        (import_statement
+            name: (aliased_import
+                name: (dotted_name) @import_path))
     "#;
 
     static QUERY_1: crate::parsers::CachedQuery = crate::parsers::CachedQuery::new();
@@ -593,33 +598,33 @@ fn extract_import_statements(source: &str, root: &tree_sitter::Node) -> Result<V
     let mut cursor = QueryCursor::new();
     let mut matches = cursor.matches(query, *root, source.as_bytes());
 
-    let mut imports = Vec::new();
+    let mut names = Vec::new();
 
     while let Some(match_) = matches.next() {
-        let mut import_path = None;
-
         for capture in match_.captures {
             let capture_name: &str = query.capture_names()[capture.index as usize];
             if capture_name == "import_path" {
-                import_path = Some(capture.node);
+                names.push(capture.node);
             }
         }
-
-        // `import a, b`: one import per name, on the name's line (a `\` continuation
-        // puts `b` on the next line).
-        if let Some(name) = import_path {
-            let path = name.utf8_text(source.as_bytes()).unwrap_or("").to_string();
-            let import_type = classify_python_import(&path);
-            let line_number = name.start_position().row + 1;
-
-            imports.push(ImportInfo {
-                imported_path: path,
-                import_type,
-                line_number,
-                imported_symbols: None,
-            });
-        }
     }
+    // In source order: `import a as b, c` matches each pattern once, `c` maybe first
+    names.sort_by_key(|name| name.start_byte());
+
+    // `import a, b`: one import per name, on the name's line (a `\` continuation
+    // puts `b` on the next line).
+    let imports = names
+        .into_iter()
+        .map(|name| {
+            let path = name.utf8_text(source.as_bytes()).unwrap_or("").to_string();
+            ImportInfo {
+                import_type: classify_python_import(&path),
+                imported_path: path,
+                line_number: name.start_position().row + 1,
+                imported_symbols: None,
+            }
+        })
+        .collect();
 
     Ok(imports)
 }
@@ -1894,6 +1899,45 @@ exec("import dynamic")
             .map(|d| (d.imported_path.as_str(), d.line_number))
             .collect();
         assert_eq!(lines, [("os", 1), ("sys", 2), ("json", 3)]);
+    }
+
+    /// `import numpy as np` is an import of `numpy`: an aliased module has its row and
+    /// the line of its name, beside plain ones (it had no row until 2026-12-14).
+    #[test]
+    fn aliased_modules_of_an_import_have_their_rows() {
+        let deps = PythonDependencyExtractor::extract_dependencies(
+            "import numpy as np\n\
+             import os.path as osp\n\
+             import a as b, c\n\
+             import d, \\\n    e.f as g\n\
+             from x import y as z\n",
+        )
+        .unwrap();
+        let rows: Vec<(&str, usize, Option<&[String]>)> = deps
+            .iter()
+            .map(|d| {
+                (
+                    d.imported_path.as_str(),
+                    d.line_number,
+                    d.imported_symbols.as_deref(),
+                )
+            })
+            .collect();
+        let y = ["y".to_string()];
+        assert_eq!(
+            rows,
+            [
+                ("numpy", 1, None),
+                ("os.path", 2, None),
+                ("a", 3, None),
+                ("c", 3, None),
+                ("d", 4, None),
+                ("e.f", 5, None),
+                ("x", 6, Some(&y[..])),
+            ]
+        );
+        assert!(matches!(deps[0].import_type, ImportType::External));
+        assert!(matches!(deps[1].import_type, ImportType::Stdlib));
     }
 
     #[test]
