@@ -2,6 +2,14 @@
 
 ### Fixed
 
+- **A wide letter next to a name is part of the name in `--at` and the tests walk.**
+  The binders read the char next to a match by byte, so every byte of `中` or `é` was
+  an edge: C and C++ `--at` took `中target()` and `target中()` as calls of `target`
+  (with `contains`, which hands them those lines), and a C# `class 中X` declared `X`.
+  Every binder now reads the edge by char (`bind::word`), as a whole-identifier search
+  does; Zig (ASCII names), PHP and Ruby (every byte past 0x7F is a name byte) keep
+  their own rule.
+
 - **Each import of a grouped Go `import ( ... )` has its own line.** All of a block's
   imports had the line of `import (`, in `rfx deps --json`, MCP `get_dependencies` and
   the search `dependencies` attachments; each now has the line of its path (`import f

@@ -39,6 +39,7 @@ use super::Spec;
 use super::model::*;
 use super::table;
 use super::up;
+use super::word;
 use crate::models::Language;
 
 pub(crate) struct CSharpSpec;
@@ -769,8 +770,13 @@ fn declared_names(src: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0;
     let mut prev_kw = false;
-    let is_start = |c: u8| c.is_ascii_alphabetic() || c == b'_';
-    let is_word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    // Names by char at byte `i` (`class 中X` declares `中X`, not `X`). `i` stays on char
+    // edges: it steps by char, and the string and comment loops stop at ASCII bytes. A
+    // start is a word char, so the name loop always takes it.
+    let ch = |i: usize| src.get(i..).and_then(|r| r.chars().next());
+    let is_start = |i: usize| ch(i).is_some_and(|c| word::word_char(c) && !c.is_numeric());
+    let is_word = |i: usize| ch(i).is_some_and(word::word_char);
+    let step = |i: usize| i + ch(i).map_or(1, char::len_utf8);
     while i < b.len() {
         let c = b[i];
         if c == b'/' && b.get(i + 1) == Some(&b'/') {
@@ -807,10 +813,10 @@ fn declared_names(src: &str) -> Vec<String> {
             i += 1;
             continue;
         }
-        if is_start(c) && (i == 0 || !is_word(b[i - 1])) {
+        if is_start(i) && !word::word_before(src, i, &[]) {
             let s = i;
-            while i < b.len() && is_word(b[i]) {
-                i += 1;
+            while is_word(i) {
+                i = step(i);
             }
             let w = src.cut(s..i);
             if w == "delegate" {
@@ -819,10 +825,10 @@ fn declared_names(src: &str) -> Vec<String> {
                 let mut last: Option<&str> = None;
                 while j < b.len() {
                     let c = b[j];
-                    if is_start(c) {
+                    if is_start(j) {
                         let s2 = j;
-                        while j < b.len() && is_word(b[j]) {
-                            j += 1;
+                        while is_word(j) {
+                            j = step(j);
                         }
                         last = Some(src.cut(s2..j));
                         continue;
@@ -853,7 +859,7 @@ fn declared_names(src: &str) -> Vec<String> {
         if !c.is_ascii_whitespace() {
             prev_kw = false;
         }
-        i += 1;
+        i = step(i);
     }
     out
 }
@@ -1119,7 +1125,6 @@ impl Cx {
         name: &str,
         own: Option<&Cls>,
     ) -> Option<Vec<String>> {
-        let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
         let mut out: Vec<String> = Vec::new();
         let scan = self.scan();
         for p in &scan.files {
@@ -1139,13 +1144,9 @@ impl Cx {
                         .collect()
                 })
                 .unwrap_or_default();
-            let b = f.src.as_bytes();
             for (i, _) in f.src.match_indices(name) {
                 let j = i + name.len();
-                if (i > 0 && word(b[i - 1]))
-                    || b.get(j).is_some_and(|c| word(*c))
-                    || skip.iter().any(|o| o.contains(&i))
-                {
+                if !word::whole(&f.src, i, j, &[]) || skip.iter().any(|o| o.contains(&i)) {
                     continue;
                 }
                 let Some(n) = f.tree.root_node().descendant_for_byte_range(i, j) else {
@@ -3830,17 +3831,13 @@ fn ids_on_line<'t>(f: &'t CFile, line: usize, name: &str) -> Vec<Node<'t>> {
     if name.is_empty() {
         return Vec::new();
     }
-    let bytes = row.as_bytes();
-    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let mut out = Vec::new();
     let mut i = 0;
     while let Some(k) = row.cut(i..).find(name) {
         let s = i + k;
         let e = s + name.len();
         i = e;
-        if (s > 0 && (is_word(bytes[s - 1]) || bytes[s - 1] == b'@'))
-            || (e < bytes.len() && is_word(bytes[e]))
-        {
+        if word::word_before(row, s, &['@']) || word::word_at(row, e, &[]) {
             continue;
         }
         if let Some(n) = f
@@ -3864,15 +3861,13 @@ fn initializer_adds(cx: &Cx, f: &Rc<CFile>, line: usize, t: &Target) -> Vec<(Ver
     let Some((start, row)) = f.line_text(line) else {
         return Vec::new();
     };
-    let bytes = row.as_bytes();
-    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'@';
     let mut out = Vec::new();
     let mut i = 0;
     while let Some(k) = row.cut(i..).find("new") {
         let s = i + k;
         let e = s + 3;
         i = e;
-        if (s > 0 && is_word(bytes[s - 1])) || (e < bytes.len() && is_word(bytes[e])) {
+        if !word::whole(row, s, e, &['@']) {
             continue;
         }
         let Some(c) = f
@@ -4794,6 +4789,15 @@ fn enclosing_top<'t>(f: &'t CFile, name: &str) -> Option<Node<'t>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A wide letter is part of a type name (C# names take any letter); the scan read
+    /// bytes, and `class 中X` declared `X`.
+    #[test]
+    fn declared_names_read_wide_letters() {
+        let src =
+            "class 中X {}\nrecord struct Y中 {}\n/* class Z */ interface I1 {}\nclass _é {}\n";
+        assert_eq!(declared_names(src), ["中X", "Y中", "I1", "_é"]);
+    }
 
     fn write(dir: &Path, files: &[(&str, &str)]) {
         for (p, src) in files {

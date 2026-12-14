@@ -431,3 +431,132 @@ fn wide_characters_never_panic() {
             .join("\n\n")
     );
 }
+
+/// Per language with `at`: the definition of `target` and a call of it (`path`, text,
+/// line of the definition, line of the call). Zig is left out: its names are ASCII.
+const AT_FILES: &[(&str, &str, usize, usize)] = &[
+    (
+        "a.rs",
+        "pub fn target() -> i32 { 1 }\npub fn caller() -> i32 { target() }\n",
+        1,
+        2,
+    ),
+    (
+        "a.go",
+        "package p\n\nfunc target() int { return 1 }\n\nfunc caller() int { return target() }\n",
+        3,
+        5,
+    ),
+    (
+        "a.py",
+        "def target():\n    return 1\n\ndef caller():\n    return target()\n",
+        1,
+        5,
+    ),
+    (
+        "a.ts",
+        "export function target() { return 1; }\nexport function caller() { return target(); }\n",
+        1,
+        2,
+    ),
+    (
+        "a.js",
+        "export function target() { return 1; }\nexport function caller() { return target(); }\n",
+        1,
+        2,
+    ),
+    (
+        "A.java",
+        "class A {\n    static int target() { return 1; }\n    int caller() { return target(); }\n}\n",
+        2,
+        3,
+    ),
+    (
+        "a.kt",
+        "fun target(): Int = 1\nfun caller(): Int = target()\n",
+        1,
+        2,
+    ),
+    (
+        "A.cs",
+        "class A {\n    public static int target() { return 1; }\n    int Caller() { return target(); }\n}\n",
+        2,
+        3,
+    ),
+    (
+        "a.php",
+        "<?php\nfunction target() { return 1; }\nfunction caller() { return target(); }\n",
+        2,
+        3,
+    ),
+    (
+        "a.rb",
+        "def target\n  1\nend\n\ndef caller\n  target()\nend\n",
+        1,
+        6,
+    ),
+    (
+        "a.c",
+        "int target(void) { return 1; }\nint caller(void) { return target(); }\n",
+        1,
+        2,
+    ),
+    (
+        "a.cpp",
+        "int target() { return 1; }\nint caller() { return target(); }\n",
+        1,
+        2,
+    ),
+];
+
+/// A wide letter next to a name is part of it: `中target()` and `target中()` call
+/// other functions, as a whole-identifier search reads them (`\b`). The binders read
+/// the edge by byte, so C and C++ `--at` took both as calls of `target` (2.8.0). A
+/// substring search (`contains`) hands the binder those lines.
+#[test]
+fn at_reads_a_wide_letter_next_to_a_name_as_part_of_it() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    for (path, text, ..) in AT_FILES {
+        std::fs::write(root.join(path), text).unwrap();
+        for (side, wide) in [("before", "中target"), ("after", "target中")] {
+            std::fs::write(
+                root.join(format!("{side}_{path}")),
+                text.replace("target", wide),
+            )
+            .unwrap();
+        }
+    }
+    Indexer::new(CacheManager::new(root), IndexConfig::default())
+        .index(root, false)
+        .unwrap();
+    for (path, _, def, call) in AT_FILES {
+        let at = format!("{path}:{def}");
+        let answer = reflex::mcp::call_tool_data(
+            "find_references",
+            json!({"pattern": "target", "at": at, "contains": true}),
+            root,
+            None,
+        )
+        .unwrap();
+        let rows = |k: &str| -> Vec<(String, u64)> {
+            answer[k]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|r| Some((r["path"].as_str()?.to_string(), r["line"].as_u64()?)))
+                .collect()
+        };
+        let uses = rows("references");
+        assert!(
+            uses.contains(&(path.to_string(), *call as u64)),
+            "--at {at}: the call on line {call} is a use: {answer}"
+        );
+        for (p, line) in uses.iter().chain(&rows("possible")) {
+            assert!(
+                !p.starts_with("before_") && !p.starts_with("after_"),
+                "--at {at}: {p}:{line} names another function: {answer}"
+            );
+        }
+    }
+}

@@ -32,6 +32,7 @@ use tree_sitter::{Node, Parser};
 use super::Spec;
 use super::model::*;
 use super::table;
+use super::word;
 use crate::models::Language;
 
 pub(crate) struct JavaSpec;
@@ -2184,15 +2185,13 @@ fn ids_on_line<'t>(f: &'t JFile, line: usize, name: &str) -> Vec<Node<'t>> {
         return Vec::new();
     }
     let text_line = f.src.cut(start..).split('\n').next().unwrap_or("");
-    let bytes = text_line.as_bytes();
-    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
     let mut out = Vec::new();
     let mut i = 0;
     while let Some(k) = text_line.cut(i..).find(name) {
         let s = i + k;
         let e = s + name.len();
         i = e;
-        if (s > 0 && is_word(bytes[s - 1])) || (e < bytes.len() && is_word(bytes[e])) {
+        if !word::whole(text_line, s, e, &['$']) {
             continue;
         }
         if let Some(n) = f

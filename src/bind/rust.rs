@@ -30,6 +30,7 @@ use tree_sitter::{Node, Parser};
 
 use super::model::*;
 use super::up;
+use super::word;
 
 /// The Rust spec: every level.
 pub(crate) struct RustSpec;
@@ -827,14 +828,8 @@ pub fn bodies_name(root: &Path, lines: &[(String, usize)], words: &[String]) -> 
     if words.is_empty() {
         return vec![false; lines.len()];
     }
-    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     with_bodies(root, lines, false, |body, _| {
-        let b = body.as_bytes();
-        words.iter().any(|w| {
-            body.match_indices(w.as_str()).any(|(i, _)| {
-                (i == 0 || !is_word(b[i - 1])) && b.get(i + w.len()).is_none_or(|&c| !is_word(c))
-            })
-        })
+        words.iter().any(|w| word::names(body, w))
     })
 }
 
@@ -916,26 +911,16 @@ pub fn names_in_string(body: &str, s: &str) -> bool {
 
 /// Whether `body` calls the function `f` (`f(`, `.f(`, `X::f(`), not defines it.
 pub fn calls_fn(body: &str, f: &str) -> bool {
-    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-    let b = body.as_bytes();
     body.match_indices(f).any(|(i, _)| {
-        (i == 0 || !is_word(b[i - 1]))
+        !word::word_before(body, i, &[])
             && body.cut(i + f.len()..).starts_with('(')
             && !body.cut(..i).trim_end().ends_with("fn")
     })
 }
 
-/// Whether `c` can be part of a name. A wide letter is (`中stats` is one name), as in a
-/// whole-identifier search (`\b`).
-fn word_char(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
-}
-
-/// Whether `s` names `w` as a whole word.
+/// Whether `s` names `w` as a whole word ([`word::names`]).
 pub fn names_word(s: &str, w: &str) -> bool {
-    s.match_indices(w).any(|(i, _)| {
-        !s.cut(..i).ends_with(word_char) && !s.cut(i + w.len()..).starts_with(word_char)
-    })
+    word::names(s, w)
 }
 
 /// Whether the line gives `w` a value that is not off (`sets_word`), outside a function's
@@ -1068,14 +1053,16 @@ pub fn sets_word(body: &str, w: &str) -> bool {
         !(v.is_empty() || v.starts_with(')') || off("None") || off("false") || copy || default)
     };
     body.match_indices(w).any(|(i, _)| {
-        if body.cut(..i).ends_with(word_char) || body.cut(i + w.len()..).starts_with(word_char) {
+        if body.cut(..i).ends_with(word::word_char)
+            || body.cut(i + w.len()..).starts_with(word::word_char)
+        {
             return false;
         }
         // A local of that name is no setting: ripgrep's `Standard::sink` has
         // `let stats = if self.config.stats { … }`.
         let before = body.cut(..i).trim_end();
         let before = before.strip_suffix("mut").map_or(before, str::trim_end);
-        if before.ends_with("let") && !before.cut(..before.len() - 3).ends_with(word_char) {
+        if before.ends_with("let") && !before.cut(..before.len() - 3).ends_with(word::word_char) {
             return false;
         }
         let rest = body.cut(i + w.len()..);
@@ -1402,10 +1389,8 @@ pub fn call_args(root: &Path, path: &str, line: usize, name: &str) -> Option<(bo
         .map(|l| l.split("//").next().unwrap_or(""))
         .collect::<Vec<_>>()
         .join(" ");
-    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-    let b = text.as_bytes();
     let (i, _) = text.match_indices(name).find(|(i, _)| {
-        (*i == 0 || !is_word(b[i - 1]))
+        !word::word_before(&text, *i, &[])
             && text.cut(i + name.len()..).trim_start().starts_with('(')
             && !text.cut(..*i).trim_end().ends_with("fn")
     })?;
@@ -2215,7 +2200,7 @@ fn fn_trait_args(bound: &str) -> Option<Vec<String>> {
     let b = bound.as_bytes();
     let mut at = None;
     for (i, _) in bound.match_indices("Fn") {
-        if i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_') {
+        if word::word_before(bound, i, &[]) {
             continue;
         }
         let rest = bound.cut(i + 2..);
@@ -2334,10 +2319,7 @@ impl Cx<'_> {
         for (col, _) in row.match_indices(self.name) {
             let a = start + col;
             let b = a + self.name.len();
-            let word = |i: usize| {
-                f.src.as_bytes()[i].is_ascii_alphanumeric() || f.src.as_bytes()[i] == b'_'
-            };
-            if (a > 0 && word(a - 1)) || (b < f.src.len() && word(b)) {
+            if !word::whole(&f.src, a, b, &[]) {
                 continue;
             }
             let Some(n) = f.tree.root_node().descendant_for_byte_range(a, b) else {

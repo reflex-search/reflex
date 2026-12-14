@@ -2745,7 +2745,7 @@ fn names_groups(n: Node, src: &str, data: bool, groups: &[Vec<String>]) -> u64 {
 
 /// `w` is in `s` as a whole word.
 fn names_word(s: &str, w: &str) -> bool {
-    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80;
     let b = s.as_bytes();
     s.match_indices(w).any(|(i, _)| {
         (i == 0 || !is_word(b[i - 1])) && b.get(i + w.len()).is_none_or(|&c| !is_word(c))
