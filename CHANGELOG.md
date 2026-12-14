@@ -2,6 +2,12 @@
 
 ### Fixed
 
+- **MCP `analyze` numbers islands across pages.** With `kind: "islands"` and an
+  `offset`, every page started again at `island_id: 1`; `rfx analyze --islands`
+  counted from the first page. Both now give page 2 of 2-island pages ids 3 and 4.
+  Found by the new front-end table (`src/front_ends.rs`), which sends each request
+  to the CLI, MCP and `rfx serve` and compares the answers.
+
 - **`--at` on a C++ function no longer takes a C file's call of its own function.** A
   `.c` file that defines `target()` (or declares it `static`) calls that one, but the
   C++ binder judged it by the C++ rule (same namespace and arity: one function): the
