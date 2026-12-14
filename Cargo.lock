@@ -2361,7 +2361,7 @@ dependencies = [
 
 [[package]]
 name = "reflex-search"
-version = "2.8.1"
+version = "2.8.2"
 dependencies = [
  "anyhow",
  "async-trait",

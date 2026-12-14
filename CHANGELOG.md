@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.8.2] - 2026-12-14
+
 ### Fixed
 
 - **MCP `analyze` numbers islands across pages.** With `kind: "islands"` and an
