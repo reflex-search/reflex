@@ -116,6 +116,36 @@ fn router(cache_path: PathBuf, update: Option<crate::auto_update::UpdateOptions>
         .with_state(state)
 }
 
+/// The routes of [`router`] as `(method, path)`, read from its source: the front-end
+/// table (`src/front_ends.rs`) must name each one.
+#[cfg(test)]
+pub(crate) fn routes() -> Vec<(&'static str, String)> {
+    let source = include_str!("serve.rs");
+    let start = source.find("\nfn router(").expect("fn router");
+    let end = start + source[start..].find("\n}\n").expect("end of fn router");
+    let re = regex::Regex::new(r#"\.route\(\s*"([^"]+)",\s*(get|post)\("#).unwrap();
+    re.captures_iter(&source[start..end])
+        .map(|c| {
+            let method = if &c[2] == "get" { "GET" } else { "POST" };
+            (method, c[1].to_string())
+        })
+        .collect()
+}
+
+/// Whether `/query` accepts `query` (`a=1&b=2`, no escapes): the front-end table's
+/// requests must.
+#[cfg(test)]
+pub(crate) fn check_query(query: &str) -> Result<(), String> {
+    let pairs = query
+        .split('&')
+        .map(|kv| {
+            let (k, v) = kv.split_once('=').unwrap_or((kv, ""));
+            (k.to_string(), v.to_string())
+        })
+        .collect();
+    QueryParams::parse(pairs).map(|_| ()).map_err(|e| e.message)
+}
+
 /// Every error the server sends: a status and `{"error": {"kind", "message"}}`.
 #[derive(Debug)]
 struct ApiError {

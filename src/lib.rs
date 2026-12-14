@@ -42,6 +42,7 @@ pub mod env_vars;
 pub mod errors;
 #[expect(clippy::print_stdout, reason = "the CLI's output formatter")]
 pub mod formatter;
+pub mod front_ends;
 pub mod git;
 pub mod index_path;
 pub mod indexer;

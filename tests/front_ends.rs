@@ -1,0 +1,341 @@
+//! The front-end table (`src/front_ends.rs`) held to the answers: each row's requests
+//! go to the CLI (the `rfx` binary, `--json`), the MCP server (in-process `tools/call`)
+//! and `rfx serve` (a real server on a free port), over one fixture. Each held cell
+//! must meet its rule against the row's primary answer:
+//!
+//! - `Identical`: the same JSON value.
+//! - `Core`: the same [`core`].
+//! - `ShapeGap`: the same core, a different value. A fix fails here, so the cell
+//!   becomes `Identical` and `GAPS` in `src/front_ends.rs` goes down.
+//! - `CoreGap`: a different core.
+
+use reflex::front_ends::{Cli, Mcp, Op, Reach, Row, Same, Serve, rows};
+use reflex::mcp::run_mcp_server_io_in;
+use serde_json::{Value, json};
+use std::io::{Cursor, Read, Write};
+use std::net::TcpStream;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+use tempfile::TempDir;
+
+/// `alpha`: a function, two calls, a comment, a string and the README. `many`: 150
+/// lines of text (past the CLI's default page). TypeScript pairs `a1 → a2`, `b1 → b2`,
+/// `c1 ⇄ c2` (a cycle) and `src/lib.rs → src/util.rs`: four islands. No `.git`: in a
+/// repository with no commit, `stats()` counts 0 files, and `analyze` lists no island
+/// (`.context/TODO.md`).
+fn fixture() -> TempDir {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    let files = [
+        (
+            "src/lib.rs",
+            "pub mod util;\nuse crate::util::name;\n\npub fn alpha() -> u32 {\n    1\n}\n\n\
+             pub fn beta() -> u32 {\n    // alpha is the base case\n    alpha() + alpha()\n}\n",
+        ),
+        (
+            "src/util.rs",
+            "pub fn name() -> &'static str {\n    \"alpha\"\n}\n\npub fn gamma() -> u32 {\n    \
+             crate::alpha()\n}\n",
+        ),
+        ("README.md", "Call alpha first.\n"),
+        (
+            "a1.ts",
+            "import { two } from './a2';\nexport const one = two;\n",
+        ),
+        ("a2.ts", "export const two = 2;\n"),
+        ("b1.ts", "import { b } from './b2';\nexport const a = b;\n"),
+        ("b2.ts", "export const b = 1;\n"),
+        ("c1.ts", "import { d } from './c2';\nexport const c = 1;\n"),
+        ("c2.ts", "import { c } from './c1';\nexport const d = 1;\n"),
+    ];
+    for (path, text) in files {
+        std::fs::write(root.join(path), text).unwrap();
+    }
+    std::fs::write(root.join("many.txt"), "many\n".repeat(150)).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_rfx"))
+        .current_dir(root)
+        .args(["index", "--quiet"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "rfx index failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    temp
+}
+
+fn run_cli(root: &Path, Cli(args): Cli) -> Value {
+    let out = Command::new(env!("CARGO_BIN_EXE_rfx"))
+        .current_dir(root)
+        .args(args)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "rfx {args:?} failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    serde_json::from_str(text.trim())
+        .unwrap_or_else(|e| panic!("rfx {args:?} must print one JSON value: {e}\n{text}"))
+}
+
+/// The parsed `content[0].text` of a `tools/call`; a text answer as a JSON string.
+fn run_mcp(root: &Path, m: Mcp) -> Value {
+    let args: Value = serde_json::from_str(m.args).unwrap();
+    let req = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": m.tool, "arguments": args }
+    });
+    let mut out: Vec<u8> = Vec::new();
+    run_mcp_server_io_in(
+        root,
+        Cursor::new(format!("{req}\n").into_bytes()),
+        &mut out,
+        false,
+    )
+    .expect("the server should not error");
+    let line = String::from_utf8(out).unwrap();
+    let v: Value = serde_json::from_str(line.lines().find(|l| !l.is_empty()).unwrap()).unwrap();
+    assert!(
+        v.get("error").is_none(),
+        "{} errored: {}",
+        m.tool,
+        v["error"]
+    );
+    let text = v["result"]["content"][0]["text"].as_str().unwrap();
+    serde_json::from_str(text).unwrap_or_else(|_| Value::String(text.to_string()))
+}
+
+/// `rfx serve` on a free port, stopped on drop.
+struct Server {
+    child: Child,
+    port: u16,
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Server {
+    fn start(root: &Path) -> Server {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let child = Command::new(env!("CARGO_BIN_EXE_rfx"))
+            .current_dir(root)
+            .args(["serve", "--port", &port.to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let server = Server { child, port };
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while server.try_send("GET", "/health", "").is_none() {
+            assert!(Instant::now() < deadline, "rfx serve did not start in 30 s");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        server
+    }
+
+    /// The status and body of one request, or `None` when the server does not answer.
+    fn try_send(&self, method: &str, path: &str, body: &str) -> Option<(u16, String)> {
+        let mut stream = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
+        stream
+            .set_read_timeout(Some(Duration::from_secs(60)))
+            .unwrap();
+        let request = format!(
+            "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\
+             Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        stream.write_all(request.as_bytes()).ok()?;
+        let mut reply = String::new();
+        stream.read_to_string(&mut reply).ok()?;
+        let (head, body) = reply.split_once("\r\n\r\n")?;
+        let status = head.split(' ').nth(1)?.parse().ok()?;
+        Some((status, body.to_string()))
+    }
+
+    fn run(&self, s: Serve) -> Value {
+        let (status, body) = self
+            .try_send(s.method, s.path, s.body)
+            .unwrap_or_else(|| panic!("no answer to {} {}", s.method, s.path));
+        assert_eq!(status, 200, "{} {}: {body}", s.method, s.path);
+        serde_json::from_str(&body).unwrap_or_else(|e| panic!("{}: not JSON ({e}): {body}", s.path))
+    }
+}
+
+/// `(path, start line)` of each match: grouped results (`results[].matches[]`), flat
+/// results (`results[]` with `span`) or MCP columns.
+fn hits(v: &Value) -> Vec<(String, u64)> {
+    if let Some(columns) = v["columns"].as_array() {
+        let at = |name: &str| columns.iter().position(|c| c == name).unwrap();
+        let (path, line) = (at("path"), at("start_line"));
+        return v["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| {
+                (
+                    r[path].as_str().unwrap().to_string(),
+                    r[line].as_u64().unwrap(),
+                )
+            })
+            .collect();
+    }
+    let mut out = Vec::new();
+    for item in v["results"].as_array().unwrap() {
+        let path = item["path"].as_str().unwrap().to_string();
+        match item["matches"].as_array() {
+            Some(matches) => {
+                for m in matches {
+                    out.push((path.clone(), m["span"]["start_line"].as_u64().unwrap()));
+                }
+            }
+            None => out.push((path, item["span"]["start_line"].as_u64().unwrap())),
+        }
+    }
+    out
+}
+
+/// A language map with lowercase keys (`{"Rust": 3}` → `{"rust": 3}`).
+fn lowercase_keys(v: &Value) -> Value {
+    Value::Object(
+        v.as_object()
+            .unwrap()
+            .iter()
+            .map(|(k, n)| (k.to_lowercase(), n.clone()))
+            .collect(),
+    )
+}
+
+/// What "the same answer" keeps of `v` for `op`: the matches, the totals, the trust
+/// verdict. A new operation does not compile until it has an arm.
+fn core(op: Op, v: &Value) -> Value {
+    let trust = &v["can_trust_results"];
+    match op {
+        Op::Search | Op::SearchDefaultPage | Op::Symbols => {
+            json!({"hits": hits(v), "total": v["pagination"]["total"], "trust": trust})
+        }
+        Op::Ast => json!({"hits": hits(v), "trust": trust}),
+        Op::Count => json!({"count": v["count"], "trust": trust}),
+        Op::Paths => {
+            let paths = match v["paths"].as_array() {
+                Some(p) => p.clone(),
+                None => v["results"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|g| g["path"].clone())
+                    .collect(),
+            };
+            json!({"paths": paths, "trust": trust})
+        }
+        Op::AnalyzeSummary => {
+            let islands = &v["islands"];
+            json!({
+                "circular": v["circular_dependencies"],
+                "hotspots": v["hotspots"],
+                "unused": v["unused_files"],
+                "islands": islands.get("total_components").unwrap_or(islands),
+                "trust": trust,
+            })
+        }
+        Op::Hotspots | Op::Circular | Op::Unused | Op::Islands => {
+            json!({"results": v["results"], "total": v["pagination"]["total"], "trust": trust})
+        }
+        Op::Context => json!({"project_type": v["project_type"]}),
+        Op::Stats | Op::Index => json!({
+            "total_files": v["total_files"],
+            "files": lowercase_keys(&v["files_by_language"]),
+            "lines": lowercase_keys(&v["lines_by_language"]),
+        }),
+        Op::FindReferences
+        | Op::ListLocations
+        | Op::Dependencies
+        | Op::Dependents
+        | Op::TransitiveDependencies
+        | Op::Freshness
+        | Op::Health
+        | Op::ListFiles
+        | Op::IndexCompact
+        | Op::Ask
+        | Op::SnapshotDiff
+        | Op::SnapshotList
+        | Op::SnapshotGc
+        | Op::PulseChangelog
+        | Op::PulseModel
+        | Op::PulseGlossary => v.clone(),
+    }
+}
+
+fn answer(root: &Path, server: &Server, row: &Row, front_end: &str) -> Value {
+    match front_end {
+        "cli" => run_cli(root, row.cli.request().unwrap()),
+        "mcp" => run_mcp(root, row.mcp.request().unwrap()),
+        "serve" => server.run(row.serve.request().unwrap()),
+        _ => unreachable!(),
+    }
+}
+
+fn primary(row: &Row) -> &'static str {
+    match (row.cli, row.mcp, row.serve) {
+        (Reach::Primary(_), _, _) => "cli",
+        (_, Reach::Primary(_), _) => "mcp",
+        _ => "serve",
+    }
+}
+
+/// Every held cell meets its rule. All failures are reported at once.
+#[test]
+fn each_front_end_gives_the_primary_answer() {
+    let temp = fixture();
+    let root = temp.path();
+    let server = Server::start(root);
+    let mut failures = Vec::new();
+    let mut checked = 0;
+    for row in rows() {
+        let held = row.held();
+        if held.is_empty() {
+            continue;
+        }
+        let base = primary(&row);
+        let want = answer(root, &server, &row, base);
+        for (front_end, same) in held {
+            checked += 1;
+            let got = answer(root, &server, &row, front_end);
+            let (want_core, got_core) = (core(row.op, &want), core(row.op, &got));
+            let why = match same {
+                Same::Identical if got != want => Some("is not Identical"),
+                Same::Core(_) | Same::ShapeGap(_) if got_core != want_core => {
+                    Some("has a different core")
+                }
+                Same::ShapeGap(_) if got == want => {
+                    Some("is Identical now: the gap is closed (say Identical, lower GAPS)")
+                }
+                Same::CoreGap(_) if got_core == want_core => {
+                    Some("has the same core now: the gap is closed (lower GAPS)")
+                }
+                _ => None,
+            };
+            if let Some(why) = why {
+                failures.push(format!(
+                    "{:?} {front_end} vs {base} {why} ({same:?})\n  {base}: {want}\n  \
+                     {front_end}: {got}",
+                    row.op
+                ));
+            }
+        }
+    }
+    assert!(checked >= 20, "only {checked} held cells were checked");
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}

@@ -20,12 +20,30 @@ before follow-up bugs, and mine again (the method there) after every two or thre
 Round 1 (2026-12-08): 8 code classes and 2 process classes, all checked (#76 – #94).
 Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
 
-- [ ] **C. Keep the goal across sessions** (in progress, branch `docs/organic-plan`):
-  the research file, this section, and a pointer in `CLAUDE.md`.
 - [ ] **A. Front ends answer the same request differently** (5 PRs: #99, #100, #106,
-  #108, #109). One table of operations × front ends (CLI `--json`, MCP, `rfx serve`),
-  one function per row, a test that compares the answers. Also closes class 4's
-  return in `rfx serve`.
+  #108, #109). In progress, branch `feat/front-end-table`. Step 1 (the structure):
+  `src/front_ends.rs`, one row per operation, each front end `Primary`, `Held` to it
+  (`Identical` / `Core` / a gap) or `NotOffered(why)`; tests find every `--json`
+  command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. It
+  found the MCP `island_id` bug (fixed). Next, one PR per gap, each lowering `GAPS`
+  (8 on 2026-12-14):
+  - `search_code` default page 200, CLI and serve 100;
+  - MCP count adds `pattern` and `files`;
+  - serve `paths=true` answers the search shape, not `{paths, total_files}`;
+  - `rfx analyze --json` summary: `islands` an object (MCP a count), `vendored_files`,
+    empty `warnings`;
+  - an empty analyze page: the CLI leaves out `pagination.limit`;
+  - `gather_context` answers text with 2 sections, `rfx context --json` every section;
+  - `/stats`: lowercase language keys, no `status` / `can_trust_results` (class 4);
+  - `POST /index`: lowercase language keys (`index_project` keeps the stored names).
+  Then the shared function per row (the CLI's analyze is ~960 lines beside MCP's ~330).
+- [ ] **`index_project` and `POST /index` do not save `languages`** (found 2026-12-14):
+  `rfx index --languages` saves them (`set_languages_override`); `index_on_request`
+  uses them for one run, so the next automatic update indexes the saved set again.
+- [ ] **A repository with no commit: `stats()` counts 0 files** (found 2026-12-14):
+  `get_git_state` fails, `current_branch` is `None`, `total_files` is 0. So `rfx stats`
+  says 0, and `analyze` islands (max size 50 % of 0) lists none. `git init`, then
+  `rfx index` shows it.
 - [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
   starts: open PRs and recent merges that touch its files; mark it here as in progress
   with its branch.

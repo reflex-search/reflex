@@ -30,6 +30,7 @@ Reflex uses **trigram-based indexing** to enable instant full-text search across
 | **Symbol Cache** | zstd-compressed symbol blobs in `meta.db` (`src/symbol_cache.rs`); symbol queries read it first |
 | **Language parity table** | `src/parity.rs`: what each language supports (symbols, imports, `find_references`, each construct the tests walk reads); tests hold it to the code and the docs |
 | **Routing rules** | `src/routing.rs`: the text that sends an agent to Reflex, one row per rule with its MCP, `routing.md` and `SKILL.md` wording; the MCP instructions are built from it, tests hold the two files to it |
+| **Front-end table** | `src/front_ends.rs`: every operation, and how the CLI (`--json`), MCP and `rfx serve` reach it. One primary answer per row; each other front end is held to it (`Identical`, `Core`, or a counted gap) or says why it does not offer it. Tests find every `--json` command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. A new command, tool or route goes in the table first |
 | **Stored paths** | `src/index_path.rs`: the only place a path becomes text. `IndexPath` (relative to the root, `/` on every OS) for stores and lookups; `rel_slash` / `slash` / `slash_text` for other path text |
 | **CLI / API Layer** | Single binary for human and programmatic use (CLI and optional HTTP/MCP) |
 | **Incremental updates** | `rfx index` and `Indexer::update_paths` publish a delta over the base instead of rebuilding (`src/snapshot.rs`, `src/indexer.rs`) |

@@ -935,6 +935,23 @@ fn describe_value(v: &Value) -> String {
 ///
 /// Returns the rewritten arguments plus warnings for the caller. Every error
 /// is [`ReflexError::InvalidParams`] and maps to JSON-RPC `-32602`.
+/// Every tool `tools/list` can show (listed and [`HIDDEN_TOOLS`]): the front-end table
+/// (`src/front_ends.rs`) must name each one.
+#[cfg(test)]
+pub(crate) fn tool_names() -> Vec<String> {
+    tool_list()
+        .iter()
+        .map(|t| t["name"].as_str().expect("a tool name").to_string())
+        .collect()
+}
+
+/// Whether `tool` accepts `args`, as a `tools/call` would check them.
+#[cfg(test)]
+pub(crate) fn check_arguments(tool: &str, args: Value) -> Result<()> {
+    let spec = tool_spec(tool).ok_or_else(|| anyhow::anyhow!("Unknown tool: {tool}"))?;
+    normalize_arguments(tool, spec, args).map(|_| ())
+}
+
 fn normalize_arguments(tool: &str, spec: &ToolSpec, args: Value) -> Result<(Value, Vec<String>)> {
     let mut obj = match args {
         Value::Object(o) => o,
@@ -2726,7 +2743,8 @@ fn dispatch_tool(
                         .filter_map(|id| paths.get(id).cloned())
                         .collect();
                     json!({
-                        "island_id": idx + 1,
+                        // Numbered across pages, as `rfx analyze --islands` numbers them.
+                        "island_id": offset_val + idx + 1,
                         "size": island.len(),
                         "paths": island_paths,
                     })
