@@ -421,6 +421,21 @@ pub(super) fn handle_deps(
     Ok(())
 }
 
+/// An empty `rfx analyze --json` page: the keys of a full page, as MCP's `analyze`
+/// answers it (`src/front_ends.rs`).
+fn empty_page(total: usize, offset: usize, limit: Option<usize>) -> serde_json::Value {
+    serde_json::json!({
+        "pagination": {
+            "total": total,
+            "count": 0,
+            "offset": offset,
+            "limit": limit,
+            "has_more": offset < total,
+        },
+        "results": [],
+    })
+}
+
 /// Handle --circular flag (detect cycles)
 #[allow(clippy::too_many_arguments)]
 fn handle_deps_circular(
@@ -465,10 +480,7 @@ fn handle_deps_circular(
 
     if all_cycles.is_empty() {
         if as_json {
-            super::print_json_with_status(
-                serde_json::json!({"pagination": {"total": 0, "count": 0, "offset": 0, "has_more": false}, "results": []}),
-                pretty_json,
-            )?;
+            super::print_json_with_status(empty_page(0, offset.unwrap_or(0), limit), pretty_json)?;
         } else {
             println!("No circular dependencies found.");
         }
@@ -486,10 +498,7 @@ fn handle_deps_circular(
 
     if cycles.is_empty() {
         if as_json {
-            super::print_json_with_status(
-                serde_json::json!({"pagination": {"total": total_count, "count": 0, "offset": offset_val, "has_more": false}, "results": []}),
-                pretty_json,
-            )?;
+            super::print_json_with_status(empty_page(total_count, offset_val, limit), pretty_json)?;
         } else {
             println!("No circular dependencies found at offset {}.", offset_val);
         }
@@ -638,10 +647,7 @@ fn handle_deps_hotspots(
 
     if all_hotspots.is_empty() {
         if as_json {
-            super::print_json_with_status(
-                serde_json::json!({"pagination": {"total": 0, "count": 0, "offset": 0, "has_more": false}, "results": []}),
-                pretty_json,
-            )?;
+            super::print_json_with_status(empty_page(0, offset.unwrap_or(0), limit), pretty_json)?;
         } else {
             println!("No hotspots found.");
         }
@@ -659,10 +665,7 @@ fn handle_deps_hotspots(
 
     if hotspots.is_empty() {
         if as_json {
-            super::print_json_with_status(
-                serde_json::json!({"pagination": {"total": total_count, "count": 0, "offset": offset_val, "has_more": false}, "results": []}),
-                pretty_json,
-            )?;
+            super::print_json_with_status(empty_page(total_count, offset_val, limit), pretty_json)?;
         } else {
             println!("No hotspots found at offset {}.", offset_val);
         }
@@ -768,10 +771,7 @@ fn handle_deps_unused(
 
     if all_unused.is_empty() {
         if as_json {
-            super::print_json_with_status(
-                serde_json::json!({"pagination": {"total": 0, "count": 0, "offset": 0, "has_more": false}, "results": []}),
-                pretty_json,
-            )?;
+            super::print_json_with_status(empty_page(0, offset.unwrap_or(0), limit), pretty_json)?;
         } else {
             println!("No unused files found (all files have incoming dependencies).");
         }
@@ -784,10 +784,7 @@ fn handle_deps_unused(
 
     if unused.is_empty() {
         if as_json {
-            super::print_json_with_status(
-                serde_json::json!({"pagination": {"total": total_count, "count": 0, "offset": offset_val, "has_more": false}, "results": []}),
-                pretty_json,
-            )?;
+            super::print_json_with_status(empty_page(total_count, offset_val, limit), pretty_json)?;
         } else {
             println!("No unused files found at offset {}.", offset_val);
         }
@@ -952,7 +949,7 @@ fn handle_deps_islands(
     } else if offset_val >= islands.len() {
         if as_json {
             super::print_json_with_status(
-                serde_json::json!({"pagination": {"total": islands.len(), "count": 0, "offset": offset_val, "has_more": false}, "results": []}),
+                empty_page(islands.len(), offset_val, limit),
                 pretty_json,
             )?;
         } else if filtered_count > 0 {
@@ -971,7 +968,7 @@ fn handle_deps_islands(
     if islands.is_empty() {
         if as_json {
             super::print_json_with_status(
-                serde_json::json!({"pagination": {"total": 0, "count": 0, "offset": offset_val, "has_more": false}, "results": []}),
+                empty_page(total_components - filtered_count, offset_val, limit),
                 pretty_json,
             )?;
         } else if filtered_count > 0 {

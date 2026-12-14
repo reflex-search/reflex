@@ -8,6 +8,11 @@
   Found by the new front-end table (`src/front_ends.rs`), which sends each request
   to the CLI, MCP and `rfx serve` and compares the answers.
 
+- **An empty `rfx analyze --json` page has the keys of a full one.** With no result,
+  an offset past the end or `--limit 0`, `pagination` left out `limit`. With no
+  result, `offset` was 0 whatever `--offset` said. With `--islands --limit 0`, `total` was 0.
+  It now matches MCP's `analyze`: `total`, `count`, `offset`, `limit`, `has_more`.
+
 - **`--at` on a C++ function no longer takes a C file's call of its own function.** A
   `.c` file that defines `target()` (or declares it `static`) calls that one, but the
   C++ binder judged it by the C++ rule (same namespace and arity: one function): the

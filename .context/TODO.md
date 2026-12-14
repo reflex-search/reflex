@@ -21,18 +21,19 @@ Round 1 (2026-12-08): 8 code classes and 2 process classes, all checked (#76 –
 Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
 
 - [ ] **A. Front ends answer the same request differently** (5 PRs: #99, #100, #106,
-  #108, #109). In progress, branch `feat/front-end-table`. Step 1 (the structure):
+  #108, #109). In progress. Step 1 (the structure, #122):
   `src/front_ends.rs`, one row per operation, each front end `Primary`, `Held` to it
   (`Identical` / `Core` / a gap) or `NotOffered(why)`; tests find every `--json`
   command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. It
-  found the MCP `island_id` bug (fixed). Next, one PR per gap, each lowering `GAPS`
-  (8 on 2026-12-14):
+  found the MCP `island_id` bug (fixed). Now one PR per gap, each lowering `GAPS`
+  (7 on 2026-12-14; the empty analyze page closed on branch `fix/empty-page-limit`):
   - `search_code` default page 200, CLI and serve 100;
   - MCP count adds `pattern` and `files`;
   - serve `paths=true` answers the search shape, not `{paths, total_files}`;
   - `rfx analyze --json` summary: `islands` an object (MCP a count), `vendored_files`,
     empty `warnings`;
-  - an empty analyze page: the CLI leaves out `pagination.limit`;
+  - not in `GAPS` (the fixture drops no island): with a size filter on, `rfx analyze
+    --islands --json` adds `filter`, MCP does not;
   - `gather_context` answers text with 2 sections, `rfx context --json` every section;
   - `/stats`: lowercase language keys, no `status` / `can_trust_results` (class 4);
   - `POST /index`: lowercase language keys (`index_project` keeps the stored names).
