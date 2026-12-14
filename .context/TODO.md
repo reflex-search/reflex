@@ -153,6 +153,17 @@ failed Zola build still exits 0.
   Needs the resolver to try each symbol as a submodule (one row reaching several
   files), not a parser change.
 
+- **A Rust path to an item of the crate root reaches no file** (2026-12-14, 2.8.1 +
+  `fix/import-forms`): `use crate::Stream;` in tokio-stream is Internal with no
+  `resolved_paths`; `Stream` is declared in (or re-exported by) `lib.rs`. The grouped
+  form `use crate::{Iter, Stream};` now gives the same rows, so it has the same gap.
+  The resolver should fall back to the crate root when no module file matches.
+
+- **Python stdlib list has 57 modules** (2026-12-14, 2.8.1): `inspect`, `getpass` and
+  most of the ~300 others (`sys.stdlib_module_names`) classify as External
+  (rich `console.py`). The list is written twice in `src/parsers/python.rs`
+  (`is_python_stdlib`, `classify_python_import`).
+
 - **C# usings that do not resolve: 11.4 % of dotnet/runtime's** (2026-10-01, after
   aliases and `using static` were fixed). Mostly NuGet namespaces whose root a repo file
   also declares (`Microsoft.CodeAnalysis.Testing`, `Xunit.Abstractions`), so the NuGet
