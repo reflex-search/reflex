@@ -206,7 +206,7 @@ See `docs/mcp-tool-cheatsheet.md`.
 
 ## Language Support
 
-Reflex extracts static imports for the 15 supported code languages with Tree-sitter, and for Swift from the text. Text, lock and generated files have no import extraction.
+Reflex extracts static imports for the 15 supported code languages with Tree-sitter (Zig's `@import` from the text), and for Swift from the text. Text, lock and generated files have no import extraction.
 
 ### Import/Dependency Syntax by Language
 
@@ -217,6 +217,9 @@ use std::collections::HashMap;           // stdlib
 use crate::models::User;                 // internal (absolute)
 use super::utils;                        // internal (relative)
 use self::nested::Module;                // internal (self-relative)
+use std::collections::{HashMap, HashSet}; // stdlib: std::collections, symbols HashMap, HashSet
+use crate::{config::Config, db::{Pool, Row}}; // internal: crate::config::Config, and
+                                         // crate::db with symbols Pool, Row (one row each)
 mod my_module;                           // module declaration
 extern crate serde;                      // external crate (Rust 2015)
 
@@ -230,6 +233,7 @@ extern crate serde;                      // external crate (Rust 2015)
 ```python
 import os                                 # stdlib
 import requests                           # external
+import numpy as np                        # external (the module numpy)
 from typing import List, Optional         # stdlib
 from .utils import format_date            # internal (relative)
 from ..models import User                 # internal (parent)
@@ -261,6 +265,7 @@ import "fmt"                              // stdlib
 import "github.com/user/repo/pkg"         // external
 import . "math"                           // dot import
 import _ "database/sql"                   // blank import
+import `strings`                          // a raw string path reads as "strings"
 import (
     "context"
     "myapp/internal/models"               // internal
@@ -346,9 +351,12 @@ import androidx.appcompat.app.AppCompatActivity  // external
 const std = @import("std");               // stdlib
 const utils = @import("utils.zig");       // internal
 const lib = @import("external_lib");      // external
+const util = @import(
+    "util.zig",                           // internal: the line of the path (zig fmt)
+);
 
-// Tree-sitter patterns:
-// - call_expression (@import)
+// Read from the text, not with Tree-sitter: each `@import(` and the string after it,
+// on the same line or a later one.
 ```
 
 #### Swift

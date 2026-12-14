@@ -18,6 +18,29 @@
   does; Zig (ASCII names), PHP and Ruby (every byte past 0x7F is a name byte) keep
   their own rule.
 
+- **A Rust `use` with a group of paths reaches each module it names.** `use
+  crate::{a::b, c::d};` (on one line or several, nested groups and `self::` /
+  `super::` included) was one row `crate` with the symbols `["a::b", "c::d"]`,
+  external and reaching no file: neither `a.rs` nor `c.rs` had the edge in `rfx deps`,
+  MCP `get_dependencies`, `analyze` and the search `dependencies` attachments. A group
+  now gives the rows of the `use` lines it stands for, each with the line of its path:
+  `crate::a::b` and `crate::c::d`; `use crate::{a::{b, c}, d};` gives `crate::a` with
+  the symbols `b`, `c`, and `crate::d`. The names a group lists under a module are
+  still that row's symbols (`use std::collections::{HashMap, HashSet};`). The row `std`
+  of `use std::{io, fs};` is now stdlib, not external, and a `pub(crate)` or
+  `pub(super)` use no longer has the whole declaration as its path.
+- **`import numpy as np` is an import of `numpy`.** A Python `import` of an aliased
+  module (`import os.path as osp`, the `a` of `import a as b, c`) had no row in `rfx
+  deps` and `get_dependencies`, nor an edge. It now has one, with the line of its
+  name, like the other modules of an `import`.
+- **A Zig `@import(` whose path is on the next line is an import.** `zig fmt` writes
+  `@import(` and the path on separate lines when the call ends with a comma, and Zig
+  imports were read line by line: that import had no row. It now has the line of its
+  path, as Go and Python imports do. A second `@import` on one line has its row too.
+- **A Go import path in backquotes is an import.** ``import `fmt` `` (a raw string,
+  alone or in a group) had no row; it now reads as `"fmt"` does. An index built before
+  these four fixes is rebuilt by the next command (other parser code).
+
 ## [2.8.1] - 2026-12-13
 
 ### Fixed

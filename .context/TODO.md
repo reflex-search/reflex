@@ -144,18 +144,14 @@ failed Zola build still exits 0.
 
 ## 🐛 Open bugs
 
-- **Imports the extractors miss or misread** (found 2026-12-13 on
-  `fix/go-import-block-lines`, which gave grouped Go imports their own lines):
-  - Python `import numpy as np` / `import os.path as osp`: no import row at all.
-    `extract_import_statements` matches `name: (dotted_name)` only, not
-    `(aliased_import name: (dotted_name))`.
-  - Rust `use crate::{a::b, c::d};` (one line or several): one row `crate`, symbols
-    `["a::b", "c::d"]`, classified External and resolved to nothing, so neither
-    `a.rs` nor `c.rs` gets the edge (`parse_rust_use_declaration` splits at the first
-    `{`; `classify_rust_import` wants `crate::`). `use crate::a::b;` resolves.
-  - Zig `@import(` with its argument on the next line (`zig fmt` with a trailing
-    comma): not found (`zig.rs` reads line by line).
-  - Go ``import `fmt` `` (a raw string path; legal, unused in practice): not found.
+- **A Rust group's names that are submodules get no edge** (found 2026-12-14 on
+  `fix/import-forms`, which split groups of paths into their own rows):
+  `use crate::parsers::{rust, python};` is one row `crate::parsers` with the symbols
+  `rust`, `python`, and reaches `parsers/mod.rs` only, not `parsers/rust.rs` and
+  `parsers/python.rs`. A Rust row reaches one file (`resolve_import`) and its symbols
+  are never resolved; Python's `from pkg import tools` reaches `pkg/tools.py` too.
+  Needs the resolver to try each symbol as a submodule (one row reaching several
+  files), not a parser change.
 
 - **C# usings that do not resolve: 11.4 % of dotnet/runtime's** (2026-10-01, after
   aliases and `using static` were fixed). Mostly NuGet namespaces whose root a repo file
