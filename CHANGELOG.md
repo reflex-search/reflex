@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-13
+
 ### Fixed
 
 - **A wide letter next to a name is part of the name in `--at` and the tests walk.**
