@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-13
+
 ### Fixed
 
 - **Each import of a grouped Go `import ( ... )` has its own line.** All of a block's
