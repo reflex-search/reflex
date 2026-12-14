@@ -1,7 +1,5 @@
 ## [Unreleased]
 
-## [2.8.1] - 2026-12-13
-
 ### Fixed
 
 - **A wide letter next to a name is part of the name in `--at` and the tests walk.**
@@ -11,6 +9,10 @@
   Every binder now reads the edge by char (`bind::word`), as a whole-identifier search
   does; Zig (ASCII names), PHP and Ruby (every byte past 0x7F is a name byte) keep
   their own rule.
+
+## [2.8.1] - 2026-12-13
+
+### Fixed
 
 - **Each import of a grouped Go `import ( ... )` has its own line.** All of a block's
   imports had the line of `import (`, in `rfx deps --json`, MCP `get_dependencies` and
