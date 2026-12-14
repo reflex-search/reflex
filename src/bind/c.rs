@@ -32,6 +32,7 @@ use tree_sitter::{Node, Parser};
 use super::Spec;
 use super::model::*;
 use super::table;
+use super::word;
 use crate::models::Language;
 
 pub(crate) struct CSpec;
@@ -319,13 +320,8 @@ fn words_on_line(src: &str, starts: &[usize], line: usize, name: &str) -> Vec<us
         return Vec::new();
     }
     let row = src.cut(start..).split('\n').next().unwrap_or("");
-    let b = row.as_bytes();
-    let is_word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
     row.match_indices(name)
-        .filter(|(s, _)| {
-            let e = s + name.len();
-            (*s == 0 || !is_word(b[s - 1])) && (e >= b.len() || !is_word(b[e]))
-        })
+        .filter(|(s, _)| word::whole(row, *s, s + name.len(), &[]))
         .map(|(s, _)| start + s)
         .collect()
 }
@@ -439,22 +435,16 @@ fn find_target<'t>(f: &'t CFile, name: &str, at_line: usize) -> Option<(Node<'t>
 
 /// A C++ line: `name` not after `.`, `->` or `X::`.
 fn cpp_bare(src_line: &str, name: &str) -> bool {
-    let b = src_line.as_bytes();
-    let is_word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
     src_line.match_indices(name).any(|(s, _)| {
-        let e = s + name.len();
-        if (s > 0 && is_word(b[s - 1])) || (e < b.len() && is_word(b[e])) {
+        if !word::whole(src_line, s, s + name.len(), &[]) {
             return false;
         }
         let before = src_line.cut(..s).trim_end();
         !(before.ends_with('.')
             || before.ends_with("->")
-            || (before.ends_with("::") && before.cut(..before.len() - 2).ends_with(is_word_char)))
+            || (before.ends_with("::")
+                && before.cut(..before.len() - 2).ends_with(word::word_char)))
     })
-}
-
-fn is_word_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_'
 }
 
 /// Conditions kept around the innermost one, and early exits per use.

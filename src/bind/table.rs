@@ -29,6 +29,7 @@ use tree_sitter::{Node, Parser};
 use super::model::LineFn;
 use super::trees::Parsed;
 use super::up;
+use super::word;
 use crate::models::Language;
 
 /// One language's L1 table.
@@ -347,7 +348,7 @@ fn gtest_name(nm: Node, src: &str) -> Option<String> {
         .trim_start_matches('(')
         .trim_end_matches(')');
     let parts: Vec<&str> = text.split(',').map(str::trim).collect();
-    let word = |w: &str| !w.is_empty() && w.chars().all(|c| c == '_' || c.is_ascii_alphanumeric());
+    let word = |w: &str| !w.is_empty() && w.chars().all(word::word_char);
     (parts.len() == 2 && parts.iter().all(|w| word(w))).then(|| parts.join("."))
 }
 
@@ -775,11 +776,7 @@ impl Table {
 
 /// `body` has `w` as a whole identifier.
 fn names_word_in(body: &str, w: &str) -> bool {
-    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-    let b = body.as_bytes();
-    body.match_indices(w).any(|(i, _)| {
-        (i == 0 || !is_word(b[i - 1])) && b.get(i + w.len()).is_none_or(|&c| !is_word(c))
-    })
+    word::names(body, w)
 }
 
 #[cfg(test)]

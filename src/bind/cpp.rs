@@ -38,6 +38,7 @@ use tree_sitter::{Node, Parser};
 use super::Spec;
 use super::model::*;
 use super::table;
+use super::word;
 use crate::models::Language;
 
 pub(crate) struct CppSpec;
@@ -642,13 +643,8 @@ fn words_on_line(f: &PFile, line: usize, name: &str) -> Vec<usize> {
         return Vec::new();
     }
     let row = f.src.cut(start..).split('\n').next().unwrap_or("");
-    let b = row.as_bytes();
-    let is_word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
     row.match_indices(name)
-        .filter(|(s, _)| {
-            let e = s + name.len();
-            (*s == 0 || !is_word(b[s - 1])) && (e >= b.len() || !is_word(b[e]))
-        })
+        .filter(|(s, _)| word::whole(row, *s, s + name.len(), &[]))
         .map(|(s, _)| start + s)
         .collect()
 }

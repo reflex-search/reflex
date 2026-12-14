@@ -384,12 +384,6 @@ Wide chars (2026-12-10, `tests/wide_chars.rs`, `src/bind/cut.rs`):
   (`parsers/` 66, `pulse/` 23, `semantic/` 13, `ast_query.rs` 12, 23 more). The fuzz
   test indexes and searches the corpus written with wide chars and found none of
   them panicking; it does not run `pulse` or `semantic`.
-- 22 word tests in `bind/` read bytes (`is_ascii_alphanumeric() || b == b'_'` on the
-  byte next to a match), so a wide letter next to a name is an edge there:
-  `中stats` names `stats`. Search reads chars (`\b`, `query/filter.rs`), and so do
-  `rust::names_word` and `rust::sets_word` (2026-12-11). No panic; a name spelled with
-  wide letters is rare. `clippy::as_conversions` is the only lint that flags
-  `char as u8`; not denied (24 other casts in `bind/`, all numbers or pointers).
 
 Deep input (2026-12-12, `tests/deep_input.rs`, `src/bind/up.rs`):
 - No stack overflow found. Files nested 20,000 deep (parentheses, blocks, arrays,

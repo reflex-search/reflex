@@ -24,7 +24,8 @@
 //! file's language.
 //!
 //! Text is cut with [`cut::Cut`], never `s[a..b]` (`clippy::string_slice` is denied
-//! here): a byte offset inside a wide char panicked and failed the whole call.
+//! here): a byte offset inside a wide char panicked and failed the whole call. Word
+//! edges are read by char, through [`word`] (`中stats` does not name `stats`).
 #![deny(clippy::string_slice)]
 
 mod c;
@@ -45,6 +46,7 @@ mod trees;
 mod ts;
 pub(crate) mod up;
 pub(crate) mod walk;
+mod word;
 mod zig;
 
 pub use trees::keep_parsed_files;
