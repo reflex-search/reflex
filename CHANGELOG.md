@@ -1,5 +1,33 @@
 ## [Unreleased]
 
+### Fixed
+
+- **A Rust path to an item of the crate root reaches the crate root.** `use
+  crate::Stream;` (and `use crate::{Iter, Stream};`), where `lib.rs` declares or
+  re-exports `Stream`, was internal and reached no file in `rfx deps`, MCP
+  `get_dependencies`, `analyze` and the search `dependencies` attachments: the
+  resolver tried `src/Stream.rs` and stopped. It now takes the most specific module
+  file the path names, else the root (`lib.rs`, else `main.rs`). The root is the
+  nearest directory above the file with a `lib.rs` or `main.rs` within its package, so
+  a binary at `crates/core/main.rs` (ripgrep) is the root of `crates/core/`; its
+  `crate::flags::...` paths looked under a `src/` that does not exist. A path into the
+  importing file (`use super::thing;` in `thing.rs`'s `mod tests`) no longer reaches
+  that file itself. `use super::Item;` still reaches no file: the same line in a
+  `mod tests { }` names the importing file, and the row cannot tell which it is.
+- **A Rust group's names that are submodules reach their files.** `use
+  crate::parsers::{rust, python};` reached `parsers/mod.rs` only; it now also reaches
+  `parsers/rust.rs` and `parsers/python.rs` (or `rust/mod.rs`), as Python's `from pkg
+  import tools` reaches `pkg/tools.py`, in `rfx deps`, `--reverse`, `analyze` and
+  `get_dependencies`. A 2018-style `a.rs` keeps them in `a/`. `self` and names that are
+  items add nothing. A submodule added or deleted later moves the edge without
+  extracting the importer again.
+- **Every Python standard library module is stdlib.** `import inspect`, `getpass`,
+  `types`, `importlib`, `tomllib` and most of the 297 modules of
+  `sys.stdlib_module_names` were external: the list had 57 (written twice). It is now
+  CPython 3.14's, plus the modules 3.12 and 3.13 removed (`distutils`, `imp`,
+  `asyncore`, ...). A workspace package with a stdlib name is still internal. An index
+  built before these fixes is rebuilt by the next command.
+
 ## [2.8.2] - 2026-12-14
 
 ### Fixed

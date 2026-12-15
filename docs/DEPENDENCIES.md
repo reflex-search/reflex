@@ -220,6 +220,9 @@ use self::nested::Module;                // internal (self-relative)
 use std::collections::{HashMap, HashSet}; // stdlib: std::collections, symbols HashMap, HashSet
 use crate::{config::Config, db::{Pool, Row}}; // internal: crate::config::Config, and
                                          // crate::db with symbols Pool, Row (one row each)
+use crate::Stream;                       // internal: an item of the crate root (lib.rs)
+use crate::parsers::{rust, Language};    // internal: crate::parsers, symbols rust, Language;
+                                         // reaches parsers/mod.rs and parsers/rust.rs
 mod my_module;                           // module declaration
 extern crate serde;                      // external crate (Rust 2015)
 
@@ -231,13 +234,15 @@ extern crate serde;                      // external crate (Rust 2015)
 
 #### Python
 ```python
-import os                                 # stdlib
+import os                                 # stdlib (any of sys.stdlib_module_names)
 import requests                           # external
 import numpy as np                        # external (the module numpy)
 from typing import List, Optional         # stdlib
 from .utils import format_date            # internal (relative)
 from ..models import User                 # internal (parent)
 from mypackage.module import func         # internal (absolute)
+from mypackage import tools               # internal: mypackage/__init__.py and, when
+                                          # tools is a submodule, mypackage/tools.py
 
 # Tree-sitter patterns:
 # - import_statement
@@ -407,9 +412,23 @@ needs it: `tsconfig.json` paths (TypeScript/JavaScript), `go.mod` (Go), `compose
 PSR-4 (PHP), Python package configs, Maven/Gradle layouts (Java/Kotlin), gemspecs (Ruby).
 An import that resolves to no indexed file is `external` or `stdlib`.
 
-Not implemented: npm/Cargo workspace members as separate packages, Python virtualenv
-paths. C/C++ includes are resolved with `canonicalize()`, so `..` in a missing path does
-not resolve (see `.context/TODO.md`).
+- **Rust:** a `use` path reaches the most specific module file it names
+  (`crate::a::b::Item` → `a/b.rs`, else `a.rs`), else the crate root (`lib.rs`, else
+  `main.rs`) for an item of the root (`use crate::Stream;`). The crate root is the
+  nearest directory above the file, within its package, with a `lib.rs` or `main.rs`
+  (a binary at `crates/core/main.rs` is the root of `crates/core/`). A group's names
+  that are submodules reach their files too (`use crate::parsers::{rust, python};`).
+  `super::` and `self::` paths reach module files only: `use super::Item;` reaches no
+  file, because the same line in a `mod tests { }` names the importing file itself.
+  Workspace crates are imported by name (`use b_core::codec;`, `-` read as `_`).
+- **Python:** `from pkg import name` reaches `pkg/__init__.py` and, when `name` is a
+  submodule, `pkg/name.py` or `pkg/name/__init__.py`. An import whose first name is a
+  module of the standard library (CPython 3.14's `sys.stdlib_module_names`, plus
+  modules removed in 3.12 and 3.13) is `stdlib`, unless a workspace package has that
+  name.
+
+Not implemented: npm workspace members as separate packages, Python virtualenv paths,
+C/C++ include paths (`-I`, compile_commands.json; see `.context/TODO.md`).
 
 ---
 

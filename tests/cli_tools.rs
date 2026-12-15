@@ -587,6 +587,209 @@ fn aliased_python_modules_have_their_rows() {
     );
 }
 
+/// The resolution gaps fixed on 2026-12-14: items of a Rust crate root, the
+/// submodules a Rust group names, and the whole Python standard library.
+fn resolution_fixture() -> TempDir {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    let files = [
+        (
+            "Cargo.toml",
+            "[package]\nname = \"m\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        ),
+        (
+            "src/lib.rs",
+            "pub mod a;\npub mod parsers;\npub mod user;\npub struct Stream;\n",
+        ),
+        ("src/a.rs", "pub mod b;\npub struct Item;\n"),
+        ("src/a/b.rs", "pub struct B;\n"),
+        (
+            "src/parsers/mod.rs",
+            "pub mod python;\npub mod rust;\npub struct Language;\n",
+        ),
+        ("src/parsers/python.rs", "pub fn parse() {}\n"),
+        (
+            "src/parsers/rust.rs",
+            "use super::Language;\n\
+             pub fn parse() {}\n\
+             #[cfg(test)]\n\
+             mod tests {\n    \
+                 use super::*;\n\
+             }\n",
+        ),
+        (
+            "src/user.rs",
+            "use crate::Stream;\n\
+             use crate::{a::Item, Stream as S};\n\
+             use crate::parsers::{rust, python, Language};\n\
+             use crate::parsers::{self, rust as r};\n\
+             use crate::a::{b, Item as I};\n\
+             use std::io::{self, Read};\n",
+        ),
+        (
+            "tool/Cargo.toml",
+            "[package]\nname = \"tool\"\nversion = \"0.1.0\"\n\n\
+             [[bin]]\nname = \"tool\"\npath = \"core/main.rs\"\n",
+        ),
+        (
+            "tool/core/main.rs",
+            "mod flags;\nuse crate::flags::Args;\nuse m::{a, Stream};\nstruct Config;\nfn main() {}\n",
+        ),
+        (
+            "tool/core/flags.rs",
+            "use crate::Config;\npub struct Args;\n",
+        ),
+        (
+            "app.py",
+            "import inspect\n\
+             import getpass\n\
+             import importlib.metadata\n\
+             import tomllib, rich\n\
+             import types.a\n\
+             from types import a\n",
+        ),
+        ("pyproject.toml", "[project]\nname = \"types\"\n"),
+        ("types/__init__.py", ""),
+        ("types/a.py", "X = 1\n"),
+        ("scripts/run.py", "import getpass\n"),
+        ("scripts/getpass.py", "def getpass():\n    pass\n"),
+    ];
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    for (path, text) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+    temp
+}
+
+/// `use crate::Stream;` (an item of the crate root, grouped or not) reaches `lib.rs`,
+/// and `crate::` in a binary whose root is `tool/core/main.rs` reaches that root's
+/// tree. Both reached no file until 2026-12-14. A path into the importing file and
+/// `super::Item` reach no file.
+#[test]
+fn rust_paths_to_crate_root_items_reach_the_root() {
+    let temp = resolution_fixture();
+    let root = temp.path();
+    let deps = |path: &str| json_out(root, &["deps", path, "--json"])["dependencies"].clone();
+    let user = deps("src/user.rs");
+    assert_eq!(
+        user[0],
+        json!({"path": "crate::Stream", "line": 1, "import_type": "internal",
+               "resolved_paths": ["src/lib.rs"]})
+    );
+    assert_eq!(
+        user[1],
+        json!({"path": "crate::a::Item", "line": 2, "import_type": "internal",
+               "resolved_paths": ["src/a.rs"]})
+    );
+    assert_eq!(
+        user[2],
+        json!({"path": "crate::Stream", "line": 2, "import_type": "internal",
+               "resolved_paths": ["src/lib.rs"]})
+    );
+    assert_eq!(
+        deps("tool/core/flags.rs"),
+        json!([{"path": "crate::Config", "line": 1, "import_type": "internal",
+                "resolved_paths": ["tool/core/main.rs"]}])
+    );
+    assert_eq!(
+        deps("tool/core/main.rs")[1],
+        json!({"path": "crate::flags::Args", "line": 2, "import_type": "internal",
+               "resolved_paths": ["tool/core/flags.rs"]})
+    );
+    assert_eq!(
+        deps("src/parsers/rust.rs"),
+        json!([
+            {"path": "super::Language", "line": 1, "import_type": "internal"},
+            {"path": "super::*", "line": 5, "import_type": "internal"},
+        ])
+    );
+    let importers = json_out(root, &["deps", "src/lib.rs", "--reverse", "--json"]);
+    for importer in ["src/user.rs", "tool/core/main.rs"] {
+        assert!(importers.to_string().contains(importer), "{importers}");
+    }
+}
+
+/// `use crate::parsers::{rust, python, Language};` reaches the submodules it names
+/// beside `parsers/mod.rs`, as Python's `from pkg import tools` reaches
+/// `pkg/tools.py`; `self` and items add nothing. It reached `parsers/mod.rs` only
+/// until 2026-12-14.
+#[test]
+fn rust_group_names_that_are_submodules_reach_their_files() {
+    let temp = resolution_fixture();
+    let root = temp.path();
+    let user = json_out(root, &["deps", "src/user.rs", "--json"])["dependencies"].clone();
+    assert_eq!(
+        user.as_array().unwrap()[3..],
+        [
+            json!({"path": "crate::parsers", "line": 3, "import_type": "internal",
+                   "symbols": ["rust", "python", "Language"],
+                   "resolved_paths": ["src/parsers/mod.rs", "src/parsers/python.rs",
+                                      "src/parsers/rust.rs"]}),
+            json!({"path": "crate::parsers", "line": 4, "import_type": "internal",
+                   "symbols": ["self", "rust"],
+                   "resolved_paths": ["src/parsers/mod.rs", "src/parsers/rust.rs"]}),
+            json!({"path": "crate::a", "line": 5, "import_type": "internal",
+                   "symbols": ["b", "Item"],
+                   "resolved_paths": ["src/a.rs", "src/a/b.rs"]}),
+            json!({"path": "std::io", "line": 6, "import_type": "stdlib",
+                   "symbols": ["self", "Read"]}),
+        ]
+    );
+    // A workspace crate's root names its submodules too
+    assert_eq!(
+        json_out(root, &["deps", "tool/core/main.rs", "--json"])["dependencies"][2],
+        json!({"path": "m", "line": 3, "import_type": "internal",
+               "symbols": ["a", "Stream"], "resolved_paths": ["src/lib.rs", "src/a.rs"]})
+    );
+    let importers = json_out(
+        root,
+        &["deps", "src/parsers/rust.rs", "--reverse", "--json"],
+    );
+    assert!(importers.to_string().contains("src/user.rs"), "{importers}");
+    // `analyze` reads the same edges: `src/user.rs` is the second importer (after
+    // `parsers/mod.rs`), so `python.rs` is a hotspot; it was not one
+    let hotspots = json_out(root, &["analyze", "--hotspots", "--json", "--all"]);
+    assert!(
+        hotspots["results"]
+            .as_array()
+            .unwrap()
+            .contains(&json!({"import_count": 2, "path": "src/parsers/python.rs"})),
+        "{hotspots}"
+    );
+}
+
+/// `inspect`, `getpass` and the rest of `sys.stdlib_module_names` are stdlib: the
+/// list had 57 modules until 2026-12-14. A workspace package named like one
+/// (`types`) is still the workspace's, and a script's `getpass.py` beside it is
+/// still not resolved.
+#[test]
+fn the_whole_python_standard_library_is_stdlib() {
+    let temp = resolution_fixture();
+    let root = temp.path();
+    assert_eq!(
+        json_out(root, &["deps", "app.py", "--json"])["dependencies"],
+        json!([
+            {"path": "inspect", "line": 1, "import_type": "stdlib"},
+            {"path": "getpass", "line": 2, "import_type": "stdlib"},
+            {"path": "importlib.metadata", "line": 3, "import_type": "stdlib"},
+            {"path": "tomllib", "line": 4, "import_type": "stdlib"},
+            {"path": "rich", "line": 4, "import_type": "external"},
+            {"path": "types.a", "line": 5, "import_type": "internal",
+             "resolved_paths": ["types/a.py"]},
+            {"path": "types", "line": 6, "import_type": "internal", "symbols": ["a"],
+             "resolved_paths": ["types/__init__.py", "types/a.py"]},
+        ])
+    );
+    assert_eq!(
+        json_out(root, &["deps", "scripts/run.py", "--json"])["dependencies"],
+        json!([{"path": "getpass", "line": 1, "import_type": "stdlib"}])
+    );
+}
+
 /// A Go path in backquotes and a Zig `@import(` with its path on the next line are
 /// imports: neither had a row.
 #[test]

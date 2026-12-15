@@ -1274,6 +1274,125 @@ fn rust_workspace_crate_import_reaches_its_crate() {
     );
 }
 
+/// `use crate::Stream;` reaches the crate root that declares or re-exports `Stream`
+/// (tokio-stream's `stream_ext/*.rs`), and a binary rooted outside `src/`
+/// (ripgrep's `crates/core/main.rs`) is the root of its own tree. A `use super::*;`
+/// in a `mod tests { }` (the file itself) and a path into the importing file make
+/// no edge. Until 2026-12-14 the first two reached no file.
+#[test]
+fn rust_crate_root_items_reach_the_crate_root() {
+    let t = TempDir::new().unwrap();
+    let r = t.path();
+    write(
+        r,
+        "Cargo.toml",
+        "[package]\nname = \"s\"\nversion = \"0.1.0\"\n\n[[bin]]\nname = \"cli\"\npath = \"cli/main.rs\"\n",
+    );
+    write(r, "src/lib.rs", "mod ext;\npub trait Stream {}\n");
+    write(
+        r,
+        "src/ext.rs",
+        "use crate::{Stream, ext::Ext};\npub trait Ext {}\n\
+         #[cfg(test)]\nmod tests {\n    use super::*;\n}\n",
+    );
+    write(
+        r,
+        "cli/main.rs",
+        "mod args;\nstruct Config;\nfn main() {}\n",
+    );
+    write(r, "cli/args.rs", "use crate::Config;\n");
+    index(r);
+    assert_eq!(
+        edges(r),
+        vec![
+            edge("cli/args.rs", "cli/main.rs"),
+            edge("cli/main.rs", "cli/args.rs"),
+            edge("src/ext.rs", "src/lib.rs"),
+            edge("src/lib.rs", "src/ext.rs"),
+        ]
+    );
+}
+
+/// `use crate::parsers::{rust, python};` reaches `parsers/rust.rs` and
+/// `parsers/python.rs` beside `parsers/mod.rs`, as Python's `from pkg import a`
+/// reaches `pkg/a.py`; a 2018-style `a.rs` keeps its submodules in `a/`. Names that
+/// are items, and `self`, add nothing. Edges come from the graph view, so a
+/// submodule added or deleted later moves them without re-extracting the importer.
+#[test]
+fn rust_group_reaches_the_submodules_it_names() {
+    let t = TempDir::new().unwrap();
+    let r = t.path();
+    write(
+        r,
+        "Cargo.toml",
+        "[package]\nname = \"p\"\nversion = \"0.1.0\"\n",
+    );
+    write(r, "src/lib.rs", "mod a;\nmod parsers;\nmod user;\n");
+    write(r, "src/a.rs", "mod b;\npub struct A;\n");
+    write(r, "src/a/b.rs", "");
+    write(
+        r,
+        "src/parsers/mod.rs",
+        "mod python;\nmod rust;\npub struct Language;\n",
+    );
+    write(r, "src/parsers/python.rs", "");
+    write(r, "src/parsers/rust.rs", "");
+    write(
+        r,
+        "src/user.rs",
+        "use crate::parsers::{self, rust, python, Language, zig};\nuse crate::a::{b, A};\n",
+    );
+    index(r);
+    let from_user = |r: &Path| -> Vec<String> {
+        edges(r)
+            .into_iter()
+            .filter(|(s, _)| s == "src/user.rs")
+            .map(|(_, t)| t)
+            .collect()
+    };
+    assert_eq!(
+        from_user(r),
+        [
+            "src/a.rs",
+            "src/a/b.rs",
+            "src/parsers/mod.rs",
+            "src/parsers/python.rs",
+            "src/parsers/rust.rs",
+        ]
+    );
+    let d = deps(r);
+    let rust = d
+        .get_file_id_by_path("src/parsers/rust.rs")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        paths(&d, &d.get_dependents(rust).unwrap()),
+        HashSet::from(["src/parsers/mod.rs".to_string(), "src/user.rs".to_string()])
+    );
+
+    write(r, "src/parsers/zig.rs", "");
+    fs::remove_file(r.join("src/parsers/python.rs")).unwrap();
+    Indexer::new(CacheManager::new(r), IndexConfig::default())
+        .update_paths(
+            r,
+            &[
+                r.join("src/parsers/zig.rs"),
+                r.join("src/parsers/python.rs"),
+            ],
+        )
+        .expect("update_paths");
+    assert_eq!(
+        from_user(r),
+        [
+            "src/a.rs",
+            "src/a/b.rs",
+            "src/parsers/mod.rs",
+            "src/parsers/rust.rs",
+            "src/parsers/zig.rs",
+        ]
+    );
+}
+
 /// A crate named `b-core` is imported as `b_core`.
 #[test]
 fn rust_hyphenated_crate_is_imported_with_underscores() {
