@@ -461,7 +461,7 @@ async fn handle_query_endpoint(
     } else if let Some(user_limit) = params.limit {
         Some(user_limit) // Use user-specified limit
     } else {
-        Some(100) // Default: limit to 100 results for token efficiency
+        Some(crate::query::DEFAULT_PAGE)
     };
 
     let filter = QueryFilter {

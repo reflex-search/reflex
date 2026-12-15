@@ -85,7 +85,7 @@ nearest valid parameter, as is a wrong value or a parameter other than `glob` /
 | `expand` | bool | `false` | For symbol matches, set `preview` to the symbol's full body (`span.start_line` to `span.end_line`). |
 | `lang` | string | none | Only files of this language. See [Languages](#languages). |
 | `file` | string | none | Only files whose path contains this substring. |
-| `limit` | integer | `100` | Maximum matches to return. With `paths=true` and no `limit`, there is no cap. |
+| `limit` | integer | `200` | Maximum matches to return. With `paths=true` and no `limit`, there is no cap. |
 | `offset` | integer | `0` | Skip this many matches before the page starts. |
 | `paths` | bool | `false` | One entry per matching file (its first match). `pagination.total` is then a file count. |
 | `dependencies` | bool | `false` | Add each file's static imports as `dependencies`. |

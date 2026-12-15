@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Changed
+
+- **`rfx query` and `rfx serve` `/query` give 200 results by default, as MCP does.**
+  They stopped at 100, MCP `search_code` at 200, so an agent on the `reflex` plugin
+  (the CLI) got half the page an MCP agent got. One constant, `query::DEFAULT_PAGE`,
+  now sets the page of `rfx query`, `/query`, `search_code`, `find_references` and
+  `search_ast` (which also stopped at 100). `--limit`, `--all` and `--paths` are
+  unchanged.
+
 ### Fixed
 
 - **A Rust path to an item of the crate root reaches the crate root.** `use

@@ -8,7 +8,9 @@ pub mod open_index;
 pub mod result;
 pub mod zero_hint;
 
-pub use filter::{LiteralPattern, QueryFilter, prepare_literal_pattern, substring_hint_text};
+pub use filter::{
+    DEFAULT_PAGE, LiteralPattern, QueryFilter, prepare_literal_pattern, substring_hint_text,
+};
 pub use zero_hint::{ExcludedReason, ZeroHint};
 
 use anyhow::{Context, Result};

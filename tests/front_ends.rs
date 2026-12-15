@@ -19,8 +19,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
-/// `alpha`: a function, two calls, a comment, a string and the README. `many`: 150
-/// lines of text (past the CLI's default page). TypeScript pairs `a1 → a2`, `b1 → b2`,
+/// `alpha`: a function, two calls, a comment, a string and the README. `many`: 250
+/// lines of text (past the default page, `DEFAULT_PAGE`). TypeScript pairs `a1 → a2`, `b1 → b2`,
 /// `c1 ⇄ c2` (a cycle) and `src/lib.rs → src/util.rs`: four islands. No `.git`: in a
 /// repository with no commit, `stats()` counts 0 files, and `analyze` lists no island
 /// (`.context/TODO.md`).
@@ -53,7 +53,7 @@ fn fixture() -> TempDir {
     for (path, text) in files {
         std::fs::write(root.join(path), text).unwrap();
     }
-    std::fs::write(root.join("many.txt"), "many\n".repeat(150)).unwrap();
+    std::fs::write(root.join("many.txt"), "many\n".repeat(250)).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_rfx"))
         .current_dir(root)
         .args(["index", "--quiet"])

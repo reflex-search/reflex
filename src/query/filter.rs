@@ -90,6 +90,21 @@ pub struct QueryFilter {
     pub test_short_pattern_threshold: Option<usize>,
 }
 
+/// The page size of a search when the caller gives no `limit`: `rfx query`, `rfx serve`
+/// `/query`, MCP `search_code`, `find_references` and `search_ast` (the front-end table,
+/// `src/front_ends.rs`). Raised from 50 to 200 for MCP (REF-191), and for the CLI and
+/// serve from 100 (2026-12-14).
+///
+/// Rationale: the efficacy benchmark's residual gap was **turn count** — Reflex
+/// reached parity only when it answered in the same number of turns as `grep`.
+/// `grep -rn` returns every occurrence in one shot; a 50-result default forces
+/// an agent doing a find-all task (e.g. 122 occurrences of `extract_symbols`)
+/// to paginate, spending an extra call for the same answer. 200 covers the
+/// overwhelming majority of find-all result sets in a single "decisive" call
+/// while still bounding token cost (MCP caps an explicit limit at 500). Callers
+/// who want a cheap cardinality probe should use a count.
+pub const DEFAULT_PAGE: usize = 200;
+
 impl Default for QueryFilter {
     fn default() -> Self {
         Self {
@@ -97,7 +112,7 @@ impl Default for QueryFilter {
             kind: None,
             use_ast: false,
             use_regex: false,
-            limit: Some(100), // Default: limit to 100 results for token efficiency
+            limit: Some(DEFAULT_PAGE),
             symbols_mode: false,
             expand: false,
             file_pattern: None,
