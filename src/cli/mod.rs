@@ -220,7 +220,7 @@ pub enum Command {
         #[arg(long)]
         ai: bool,
 
-        /// Maximum number of results
+        /// Maximum number of results (default 200)
         #[arg(short = 'n', long)]
         limit: Option<usize>,
 
@@ -602,7 +602,7 @@ pub enum Command {
         #[arg(long)]
         force: bool,
 
-        /// Maximum number of results
+        /// Maximum number of results (default 200)
         #[arg(short = 'n', long)]
         limit: Option<usize>,
 

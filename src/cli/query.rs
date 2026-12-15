@@ -122,13 +122,13 @@ pub(super) fn handle_query(
     // 2. If --all is set: no limit (None)
     // 3. If --paths is set and user didn't specify --limit: no limit (None)
     // 4. If user specified --limit: use that value
-    // 5. Otherwise: use default limit of 100
+    // 5. Otherwise: the default page (`DEFAULT_PAGE`, as MCP)
     let final_limit = if count_only || all || (paths_only && limit.is_none()) {
         None // --count, --all, and --paths (without explicit --limit) all remove the result limit
     } else if let Some(user_limit) = limit {
         Some(user_limit) // Use user-specified limit
     } else {
-        Some(100) // Default: limit to 100 results for token efficiency
+        Some(crate::query::DEFAULT_PAGE)
     };
 
     // Validate AST query requirements

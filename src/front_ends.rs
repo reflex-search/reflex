@@ -245,10 +245,7 @@ pub fn row(op: Op) -> Row {
         ),
         Op::SearchDefaultPage => row(
             Primary(cli(&["query", "many", "--no-truncate", "--json"])),
-            Held(
-                mcp("search_code", r#"{"pattern":"many"}"#),
-                CoreGap("the MCP default page is 200 results; the CLI and serve stop at 100"),
-            ),
+            Held(mcp("search_code", r#"{"pattern":"many"}"#), Core(COLUMNAR)),
             Held(get("/query?q=many"), Identical),
         ),
         Op::Count => row(
@@ -477,7 +474,7 @@ mod tests {
 
     /// The gaps: held cells whose answer differs for no reason yet. Close one, and
     /// `tests/front_ends.rs` fails until the cell says `Identical`; then lower this.
-    const GAPS: usize = 7;
+    const GAPS: usize = 6;
 
     #[test]
     fn the_gap_count_is_pinned() {

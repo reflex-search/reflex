@@ -507,7 +507,7 @@ CLI results are grouped by file. This is a real response to
   the index is stale.
 - `action_required` is `index_project` here too. From a script, run `rfx index`.
 - Full-text matches have no `kind` or `symbol`; only `span` and `preview`.
-- The default limit is 100. Use `--limit` and `--offset` to page.
+- The default limit is 200. Use `--limit` and `--offset` to page.
 - Other top-level fields appear only when they apply: `warnings`, `hint`,
   `excluded_reason`, `excluded_by_default`, `substring_hint_count`, `timings`.
 - With no index, stdout is `{"error": "Index not found. Run 'rfx index' to build the search index.", "query_too_broad": false}`

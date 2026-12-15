@@ -26,8 +26,8 @@ Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
   (`Identical` / `Core` / a gap) or `NotOffered(why)`; tests find every `--json`
   command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. It
   found the MCP `island_id` bug (fixed). Now one PR per gap, each lowering `GAPS`
-  (7 on 2026-12-14; the empty analyze page closed on branch `fix/empty-page-limit`):
-  - `search_code` default page 200, CLI and serve 100;
+  (6 on 2026-12-14: the empty analyze page closed in #124; the default search page,
+  200 everywhere, on branch `feat/search-page-200`):
   - MCP count adds `pattern` and `files`;
   - serve `paths=true` answers the search shape, not `{paths, total_files}`;
   - `rfx analyze --json` summary: `islands` an object (MCP a count), `vendored_files`,

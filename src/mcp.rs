@@ -14,26 +14,12 @@ use crate::cache::CacheManager;
 use crate::dependency::DependencyIndex;
 use crate::line_filter;
 use crate::models::{IndexStatus, Language, SymbolKind};
-use crate::query::{QueryEngine, QueryFilter};
+use crate::query::{DEFAULT_PAGE, QueryEngine, QueryFilter};
 use crate::semantic::config::load_mcp_config;
 
 /// Default preview truncation length for MCP responses (characters).
 /// Raised from 100 so typical Rust/TS/Python function signatures fit without truncation.
 const DEFAULT_MCP_PREVIEW_LENGTH: usize = 180;
-
-/// Default page size for MCP list results when the caller does not specify a
-/// `limit`. Raised from 50 → 200 (REF-191).
-///
-/// Rationale: the efficacy benchmark's residual gap was **turn count** — Reflex
-/// reached parity only when it answered in the same number of turns as `grep`.
-/// `grep -rn` returns every occurrence in one shot; a 50-result default forces
-/// an agent doing a find-all task (e.g. 122 occurrences of `extract_symbols`)
-/// to paginate, spending an extra MCP call for the same answer. 200 covers the
-/// overwhelming majority of find-all result sets in a single "decisive" call
-/// while still bounding token cost (hard cap remains 500 via the `min(500)`
-/// clamp on explicit limits). Callers who want a cheap cardinality probe should
-/// use `mode="count"`.
-const DEFAULT_MCP_RESULT_LIMIT: usize = 200;
 
 /// Characters of the matching line `list_locations` returns with `preview: true`.
 const LOCATION_PREVIEW_CHARS: usize = 120;
@@ -2109,7 +2095,7 @@ fn dispatch_tool(
             } else if let Some(user_limit) = limit {
                 Some(user_limit.min(500)) // Use user-specified limit, capped at 500
             } else {
-                Some(DEFAULT_MCP_RESULT_LIMIT)
+                Some(DEFAULT_PAGE)
             };
 
             let mode = arguments["mode"].as_str().unwrap_or("list");
@@ -2323,7 +2309,7 @@ fn dispatch_tool(
             } else if let Some(user_limit) = limit {
                 Some(user_limit) // Use user-specified limit
             } else {
-                Some(100) // Default: limit to 100 results for token efficiency
+                Some(DEFAULT_PAGE)
             };
 
             let filter = QueryFilter {
@@ -3107,7 +3093,7 @@ fn dispatch_tool(
                 limit: if at.is_some() || tests {
                     None
                 } else {
-                    limit.map(|l| l.min(500)).or(Some(DEFAULT_MCP_RESULT_LIMIT))
+                    limit.map(|l| l.min(500)).or(Some(DEFAULT_PAGE))
                 },
                 symbols_mode: false,
                 expand: false,

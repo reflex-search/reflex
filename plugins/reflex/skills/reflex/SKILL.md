@@ -67,7 +67,7 @@ Filters (all search commands): a path argument as in grep (`rfx locations X src/
 
 - `results[]`: `{path, language, matches: [{span: {start_line, end_line}, preview}]}`.
   A symbol match adds `kind` and `symbol`; `-C` adds `context_before` / `context_after`.
-- The default page is 100 matches: `--limit N`, `--offset N`, or `--all`.
+- The default page is 200 matches: `--limit N`, `--offset N`, or `--all`.
 - `pagination.total_is_exact: false`: the page filled before every candidate was
   checked. `total` is null and `approx_total` is an estimate. Use `--count` for the
   exact number.
