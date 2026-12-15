@@ -350,9 +350,9 @@ the branch), 2026-12-14.
 | | `crate::` / `super::` resolved | 702 / 747, 22 / 152 | 744 / 747, 20 / 152 |
 | | Rust `import_edges` rows | 1,671 | 1,817 |
 | | cycles, islands, unused | 43, 67, 143 | 42, 51, 138 |
-| ripgrep | Rust internal resolved | 163 / 326 (50.0 %) | 228 / 326 (69.9 %) |
-| | `crate::` / `super::` resolved | 101 / 181, 2 / 58 | 168 / 181, 0 / 58 |
-| | Rust `import_edges` rows | 243 | 308 |
+| ripgrep | Rust internal resolved | 163 / 326 (50.0 %) | 240 / 326 (73.6 %) |
+| | `crate::` / `super::` resolved | 101 / 181, 2 / 58 | 180 / 181, 0 / 58 |
+| | Rust `import_edges` rows | 243 | 320 |
 | | cycles | 10 | 26 |
 | rich | Python stdlib / external rows | 355 / 551 | 408 / 498 |
 | click | Python stdlib / external rows | 194 / 149 | 284 / 59 |
@@ -365,10 +365,14 @@ the branch), 2026-12-14.
 - **The crate root** is the nearest directory above the file, within its package, with
   a `lib.rs` or `main.rs` (`bind::rust::crate_module`'s rule). It was always the
   package's `src/`, which ripgrep's binary (`crates/core/main.rs`, `[[bin]] path`)
-  does not have. A file outside every root's tree (`tests/`, `examples/`, `build.rs`)
-  gets module candidates under `src/` as before and no root file.
-- **Rows that moved.** ripgrep: 68 rows gained a file, 38 of them in `crates/core/` and
-  30 reaching a crate root file; tokio: 45, all reaching a crate root. No row changed
+  does not have. Each file directly in a Cargo target directory (`src/bin/`,
+  `tests/`, `examples/`, `benches/`) is its own root, modules beside it: the climb
+  from `src/bin/` stopped at `src/lib.rs`, so a bin's `crate::Item` reached the
+  library (review, 2026-12-14). `build.rs` gets candidates under `src/` and no root.
+- **Rows that moved.** ripgrep: 80 rows gained a file, 38 of them in `crates/core/`, 30
+  reaching a crate root file and 12 in `tests/` reaching a sibling module
+  (`tests/json.rs`'s `crate::hay` is `tests/hay.rs`); tokio: 45, all reaching a crate
+  root. No row changed
   its target. 3 ripgrep and 5 tokio rows lost theirs: each reached the importing file
   itself (`use super::escape;` in `escape.rs`'s `mod tests`, `use
   crate::runtime::tests::NoopSchedule;` in `runtime/tests/mod.rs`). The importing file

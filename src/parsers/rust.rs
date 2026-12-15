@@ -1543,11 +1543,9 @@ pub fn resolve_rust_use_to_path(
             .collect()
     };
     let candidates = if let Some(path) = import_path.strip_prefix("crate::") {
-        let (dir, in_tree) = crate_root_dir(current_path, Path::new(&package));
+        let (dir, roots) = crate_root_dir(current_path, Path::new(&package));
         let mut candidates = module_prefix_candidates(&dir, &segments(path));
-        if in_tree {
-            candidates.extend(root_files(&dir, current_path));
-        }
+        candidates.extend(roots);
         candidates
     } else if let Some(path) = import_path.strip_prefix("super::") {
         // The parent module's directory: a `mod.rs` is one level deeper
@@ -1574,24 +1572,50 @@ pub fn resolve_rust_use_to_path(
         .collect()
 }
 
-/// The directory a file's crate keeps its modules in: the nearest one above the
-/// file, up to its package (`package`, the directory of its `Cargo.toml`), with a
-/// `lib.rs` or `main.rs`, and `true`. ripgrep's binary is `crates/core/main.rs`
-/// (`[[bin]] path`). Else the package's `src/`, and `false`: the file is in no root's
-/// tree (`tests/`, `examples/`, `benches/` and `build.rs` are crates of their own).
-/// `bind::rust::crate_module` reads the root the same way.
-fn crate_root_dir(file: &std::path::Path, package: &std::path::Path) -> (std::path::PathBuf, bool) {
+/// The directory a file's crate keeps its modules in, and the crate's root files
+/// (none when the root is not known).
+///
+/// - A Cargo target directory (`src/bin/`, `tests/`, `examples/`, `benches/` of the
+///   package): each file directly in it is a crate root of its own, with its modules
+///   beside it, so its only root is itself (`crate::Item` there is never `src/lib.rs`).
+///   A file deeper in one is a module of some root there.
+/// - Else the nearest directory above the file, up to its package (`package`, the
+///   directory of its `Cargo.toml`), with a `lib.rs` or `main.rs` ([`root_files`]):
+///   ripgrep's binary is `crates/core/main.rs` (`[[bin]] path`), a directory target
+///   `src/bin/big/main.rs`.
+/// - Else the package's `src/` (`build.rs`), with no root.
+///
+/// `bind::rust::crate_module` reads the root the same way, but for the target
+/// directories (TODO.md).
+fn crate_root_dir(
+    file: &std::path::Path,
+    package: &std::path::Path,
+) -> (std::path::PathBuf, Vec<std::path::PathBuf>) {
+    let targets = [
+        package.join("src").join("bin"),
+        package.join("tests"),
+        package.join("examples"),
+        package.join("benches"),
+    ];
     let mut dir = file.parent();
     while let Some(d) = dir {
+        if targets.iter().any(|t| t == d) {
+            let own = if file.parent() == Some(d) {
+                vec![file.to_path_buf()]
+            } else {
+                Vec::new()
+            };
+            return (d.to_path_buf(), own);
+        }
         if d.join("lib.rs").is_file() || d.join("main.rs").is_file() {
-            return (d.to_path_buf(), true);
+            return (d.to_path_buf(), root_files(d, file));
         }
         if d == package {
             break;
         }
         dir = d.parent();
     }
-    (package.join("src"), false)
+    (package.join("src"), Vec::new())
 }
 
 /// The crate root files of `dir`, `lib.rs` first. A root is its own crate's root:
@@ -1961,6 +1985,52 @@ mod path_resolution_tests {
             ("super::thing", "crates/a/src/thing.rs"),
         ] {
             assert_eq!(resolves_to(&tmp, import, file), None, "{import} in {file}");
+        }
+    }
+
+    /// Cargo makes each file directly in `src/bin/` (and `tests/`, `examples/`,
+    /// `benches/`) a crate root whose modules are beside it: `crate::` there is never
+    /// `src/lib.rs`'s crate. The climb from `src/bin/` stopped at `src/` (2026-12-14
+    /// review). A directory target (`src/bin/big/main.rs`) is its own root.
+    #[test]
+    fn a_file_in_a_target_directory_is_its_own_crate_root() {
+        let tmp = make_workspace();
+        for (rel, text) in [
+            ("crates/a/src/bin/tool.rs", "mod helper;\n"),
+            ("crates/a/src/bin/helper.rs", "pub fn run() {}\n"),
+            ("crates/a/src/bin/big/main.rs", "mod part;\n"),
+            ("crates/a/src/bin/big/part.rs", ""),
+            ("crates/a/tests/it.rs", "mod common;\n"),
+            ("crates/a/tests/common/mod.rs", ""),
+        ] {
+            write_file(tmp.path(), rel, text);
+        }
+        let tool = "crates/a/src/bin/tool.rs";
+        for (import, file, want) in [
+            (
+                "crate::helper::run",
+                tool,
+                Some("crates/a/src/bin/helper.rs"),
+            ),
+            ("crate::Stream", tool, None),
+            ("crate::thing::Thing", tool, None),
+            (
+                "crate::Config",
+                "crates/a/src/bin/big/part.rs",
+                Some("crates/a/src/bin/big/main.rs"),
+            ),
+            (
+                "crate::common::x",
+                "crates/a/tests/it.rs",
+                Some("crates/a/tests/common/mod.rs"),
+            ),
+            ("crate::Thing", "crates/a/tests/common/mod.rs", None),
+        ] {
+            assert_eq!(
+                resolves_to(&tmp, import, file).as_deref(),
+                want,
+                "{import} in {file}"
+            );
         }
     }
 

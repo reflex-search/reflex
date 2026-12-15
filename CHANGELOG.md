@@ -10,7 +10,9 @@
   file the path names, else the root (`lib.rs`, else `main.rs`). The root is the
   nearest directory above the file with a `lib.rs` or `main.rs` within its package, so
   a binary at `crates/core/main.rs` (ripgrep) is the root of `crates/core/`; its
-  `crate::flags::...` paths looked under a `src/` that does not exist. A path into the
+  `crate::flags::...` paths looked under a `src/` that does not exist. Each file
+  directly in `src/bin/`, `tests/`, `examples/` or `benches/` is a root of its own
+  with its modules beside it (Cargo's targets): `crate::` there looked under `src/`. A path into the
   importing file (`use super::thing;` in `thing.rs`'s `mod tests`) no longer reaches
   that file itself. `use super::Item;` still reaches no file: the same line in a
   `mod tests { }` names the importing file, and the row cannot tell which it is.

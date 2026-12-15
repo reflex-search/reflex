@@ -177,6 +177,13 @@ failed Zola build still exits 0.
   `a/x.rs`). A crate root with another name (`tests/it.rs`, `src/bin/x.rs`) keeps its
   modules beside it, so both bases are needed, `a/` first. (The graph view's group
   expansion already uses `a/`.)
+- **`--at` and the tests walk read a `src/bin/foo.rs` as part of the library**
+  (2026-12-14): `bind::rust::crate_module` climbs from `src/bin/` to `src/` (it has
+  `lib.rs`), so `crate::x` in the bin binds to `src/x.rs`, not `src/bin/x.rs`; the
+  same for files directly in `tests/`, `examples/`, `benches/`. The import resolver
+  treats each as its own root (`parsers::rust::crate_root_dir`). bind keys a crate's
+  roots by package name and finds a root as `base/lib.rs` / `base/main.rs`
+  (`Cx::module_file`), so a bin root named `foo.rs` needs a root file per target.
 - **rich's Python package is read as `__main__`** (2026-12-14): `[tool.poetry] name`
   is not read, and `find_setup_py_package` takes the first line with `name` and `=`,
   `if __name__ == "__main__":`. So rich's 427 `rich.*` imports are External.

@@ -416,7 +416,9 @@ An import that resolves to no indexed file is `external` or `stdlib`.
   (`crate::a::b::Item` → `a/b.rs`, else `a.rs`), else the crate root (`lib.rs`, else
   `main.rs`) for an item of the root (`use crate::Stream;`). The crate root is the
   nearest directory above the file, within its package, with a `lib.rs` or `main.rs`
-  (a binary at `crates/core/main.rs` is the root of `crates/core/`). A group's names
+  (a binary at `crates/core/main.rs` is the root of `crates/core/`). Each file
+  directly in `src/bin/`, `tests/`, `examples/` or `benches/` is a crate root of its
+  own, with its modules beside it. A group's names
   that are submodules reach their files too (`use crate::parsers::{rust, python};`).
   `super::` and `self::` paths reach module files only: `use super::Item;` reaches no
   file, because the same line in a `mod tests { }` names the importing file itself.

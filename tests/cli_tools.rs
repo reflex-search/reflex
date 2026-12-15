@@ -640,6 +640,11 @@ fn resolution_fixture() -> TempDir {
             "use crate::Config;\npub struct Args;\n",
         ),
         (
+            "src/bin/run.rs",
+            "mod helper;\nuse crate::helper::go;\nuse crate::Stream;\nuse m::Stream as S;\nfn main() {}\n",
+        ),
+        ("src/bin/helper.rs", "pub fn go() {}\n"),
+        (
             "app.py",
             "import inspect\n\
              import getpass\n\
@@ -699,6 +704,20 @@ fn rust_paths_to_crate_root_items_reach_the_root() {
         deps("tool/core/main.rs")[1],
         json!({"path": "crate::flags::Args", "line": 2, "import_type": "internal",
                "resolved_paths": ["tool/core/flags.rs"]})
+    );
+    // `src/bin/run.rs` is a crate root of its own: `crate::` is its tree (beside it),
+    // never `src/lib.rs`; the library is `m::`
+    assert_eq!(
+        deps("src/bin/run.rs"),
+        json!([
+            {"path": "helper", "line": 1, "import_type": "mod_decl",
+             "resolved_paths": ["src/bin/helper.rs"]},
+            {"path": "crate::helper::go", "line": 2, "import_type": "internal",
+             "resolved_paths": ["src/bin/helper.rs"]},
+            {"path": "crate::Stream", "line": 3, "import_type": "internal"},
+            {"path": "m::Stream", "line": 4, "import_type": "internal",
+             "resolved_paths": ["src/lib.rs"]},
+        ])
     );
     assert_eq!(
         deps("src/parsers/rust.rs"),
