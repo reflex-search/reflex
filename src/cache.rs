@@ -360,7 +360,10 @@ impl CacheManager {
         // imports reach one file; package imports reach every member file
         // (`package` is the key they reached it by). A Python `from pkg import a`
         // that resolved to `pkg/__init__.py` also reaches `pkg/a.py` or
-        // `pkg/a/__init__.py` when `a` is a submodule. Vendored files are neither
+        // `pkg/a/__init__.py` when `a` is a submodule. A Rust group
+        // `use crate::m::{a, B};` that resolved to `m.rs` or `m/mod.rs` (`lib.rs`,
+        // `main.rs`: the crate root) also reaches `m/a.rs` or `m/a/mod.rs` when `a`
+        // is a submodule; `self` and items add nothing. Vendored files are neither
         // end of an edge (`crate::vendor`). Recreated every time: a view holds no
         // data, and `IF NOT EXISTS` would keep an older definition.
         conn.execute_batch(
@@ -391,6 +394,27 @@ impl CacheManager {
                   AND substr(t.path, -11) = '__init__.py'
                   AND (length(t.path) = 11 OR substr(t.path, -12, 1) = '/')
                   AND sub.id != d.file_id
+               UNION ALL
+               SELECT DISTINCT r.id, r.file_id, sub.id, r.import_type, NULL
+                 FROM (SELECT d.id, d.file_id, d.import_type, d.imported_symbols,
+                              CASE
+                                WHEN '/' || t.path GLOB '*/mod.rs'
+                                  OR '/' || t.path GLOB '*/lib.rs'
+                                  THEN substr(t.path, 1, length(t.path) - 6)
+                                WHEN '/' || t.path GLOB '*/main.rs'
+                                  THEN substr(t.path, 1, length(t.path) - 7)
+                                ELSE substr(t.path, 1, length(t.path) - 3) || '/'
+                              END AS dir
+                         FROM file_dependencies d
+                         JOIN files t ON t.id = d.resolved_file_id
+                        WHERE d.imported_symbols IS NOT NULL
+                          AND d.import_type = 'internal'
+                          AND t.path GLOB '*.rs') r
+                 JOIN json_each(r.imported_symbols) s
+                 JOIN files sub
+                   ON sub.path IN (r.dir || s.value || '.rs', r.dir || s.value || '/mod.rs')
+                WHERE s.value != 'self'
+                  AND sub.id != r.file_id
              ) e
              JOIN files s ON s.id = e.src AND s.vendored = 0
              JOIN files t ON t.id = e.dst AND t.vendored = 0;",

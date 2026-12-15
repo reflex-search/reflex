@@ -163,25 +163,32 @@ failed Zola build still exits 0.
 
 ## 🐛 Open bugs
 
-- **A Rust group's names that are submodules get no edge** (found 2026-12-14 on
-  `fix/import-forms`, which split groups of paths into their own rows):
-  `use crate::parsers::{rust, python};` is one row `crate::parsers` with the symbols
-  `rust`, `python`, and reaches `parsers/mod.rs` only, not `parsers/rust.rs` and
-  `parsers/python.rs`. A Rust row reaches one file (`resolve_import`) and its symbols
-  are never resolved; Python's `from pkg import tools` reaches `pkg/tools.py` too.
-  Needs the resolver to try each symbol as a submodule (one row reaching several
-  files), not a parser change.
-
-- **A Rust path to an item of the crate root reaches no file** (2026-12-14, 2.8.1 +
-  `fix/import-forms`): `use crate::Stream;` in tokio-stream is Internal with no
-  `resolved_paths`; `Stream` is declared in (or re-exported by) `lib.rs`. The grouped
-  form `use crate::{Iter, Stream};` now gives the same rows, so it has the same gap.
-  The resolver should fall back to the crate root when no module file matches.
-
-- **Python stdlib list has 57 modules** (2026-12-14, 2.8.1): `inspect`, `getpass` and
-  most of the ~300 others (`sys.stdlib_module_names`) classify as External
-  (rich `console.py`). The list is written twice in `src/parsers/python.rs`
-  (`is_python_stdlib`, `classify_python_import`).
+- **`use super::Item;` reaches no file** (2026-12-14, `fix/import-resolution`, which
+  made `crate::Item` reach the crate root). At the top of a file it names the parent
+  module's file (`a.rs`, `a/mod.rs`, `lib.rs`); inside `mod tests { }` it names the
+  file itself. Falling back to the parent module would add the wrong edge for the
+  second: tokio has 58 unresolved `super::` rows at column 0 and 72 indented (mostly
+  test modules), ripgrep 1 and 55. Needs the extractor to record each `use`'s
+  inline-module path in a column that `reresolve` reads (it resolves from the stored
+  path alone).
+- **`mod x;` in a non-`mod.rs` file looks beside the file** (2026-12-14): `mod tests;`
+  in `fs/file.rs` is `fs/file/tests.rs`, but the resolver tries `fs/tests.rs`; 42 of
+  tokio's 74 unresolved `mod` rows. `self::x` in `a.rs` has the same base (`x.rs`, not
+  `a/x.rs`). A crate root with another name (`tests/it.rs`, `src/bin/x.rs`) keeps its
+  modules beside it, so both bases are needed, `a/` first. (The graph view's group
+  expansion already uses `a/`.)
+- **`--at` and the tests walk read a `src/bin/foo.rs` as part of the library**
+  (2026-12-14): `bind::rust::crate_module` climbs from `src/bin/` to `src/` (it has
+  `lib.rs`), so `crate::x` in the bin binds to `src/x.rs`, not `src/bin/x.rs`; the
+  same for files directly in `tests/`, `examples/`, `benches/`. The import resolver
+  treats each as its own root (`parsers::rust::crate_root_dir`). bind keys a crate's
+  roots by package name and finds a root as `base/lib.rs` / `base/main.rs`
+  (`Cx::module_file`), so a bin root named `foo.rs` needs a root file per target.
+- **rich's Python package is read as `__main__`** (2026-12-14): `[tool.poetry] name`
+  is not read, and `find_setup_py_package` takes the first line with `name` and `=`,
+  `if __name__ == "__main__":`. So rich's 427 `rich.*` imports are External.
+- **`from __future__ import annotations` has no row** (2026-12-14): tree-sitter's
+  `future_import_statement` is not an `import_from_statement`.
 
 - **C# usings that do not resolve: 11.4 % of dotnet/runtime's** (2026-10-01, after
   aliases and `using static` were fixed). Mostly NuGet namespaces whose root a repo file

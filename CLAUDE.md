@@ -661,8 +661,10 @@ An internal import reaches files in one of two ways:
   `swift:<target dir>` (targets from `Package.swift`). Each file records the packages it
   belongs to in `package_members` when it is extracted.
 
-Every graph reader uses the `import_edges` view, which expands package keys to files.
-Do not read `resolved_file_id` directly. `analyze` and `get_dependencies` warn when a
+Every graph reader uses the `import_edges` view, which expands package keys to files,
+and a row's names that are submodules to their files (Python `from pkg import a` →
+`pkg/a.py`, Rust `use crate::m::{a, B};` → `m/a.rs`). Do not read `resolved_file_id`
+directly. `analyze` and `get_dependencies` warn when a
 language resolves under 50 % of 100+ internal imports. Numbers and design:
 `.context/DEPENDENCY_RESOLUTION_RESEARCH.md`.
 

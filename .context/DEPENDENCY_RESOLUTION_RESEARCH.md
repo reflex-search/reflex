@@ -338,6 +338,77 @@ JSON and text, `--min-dependents`, island-size bounds) byte-identical on Kuberne
 on this repo, each binary on an index it built; the MCP `analyze` kinds identical apart
 from the stale-index warning.
 
+## Rust crate roots and groups, the Python stdlib (2026-12-14, 2.8.2 → `fix/import-resolution`)
+
+Three gaps found while checking 2.8.2 (`fix/import-forms` had split Rust groups into
+rows). Each corpus copy indexed fresh by each binary (release builds of `98e5bc7` and
+the branch), 2026-12-14.
+
+| corpus | measure | 2.8.2 | branch |
+|---|---|---|---|
+| tokio | Rust internal resolved | 1,464 / 1,654 (88.5 %) | 1,504 / 1,654 (90.9 %) |
+| | `crate::` / `super::` resolved | 702 / 747, 22 / 152 | 744 / 747, 20 / 152 |
+| | Rust `import_edges` rows | 1,671 | 1,817 |
+| | cycles, islands, unused | 43, 67, 143 | 42, 51, 138 |
+| ripgrep | Rust internal resolved | 163 / 326 (50.0 %) | 240 / 326 (73.6 %) |
+| | `crate::` / `super::` resolved | 101 / 181, 2 / 58 | 180 / 181, 0 / 58 |
+| | Rust `import_edges` rows | 243 | 320 |
+| | cycles | 10 | 26 |
+| rich | Python stdlib / external rows | 355 / 551 | 408 / 498 |
+| click | Python stdlib / external rows | 194 / 149 | 284 / 59 |
+
+- **`crate::Item`** (tokio-stream's `use crate::Stream;`): `resolve_rust_use_to_path`
+  now returns every candidate, most specific first, and the index decides (the first
+  indexed). The candidates of `crate::a::b::X` are `a/b/X.rs`, `a/b/X/mod.rs`, `a/b.rs`,
+  ..., then `lib.rs`, `main.rs`. It used to check the disk and return one path, so on
+  a case-insensitive file system `src/Error.rs` "existed" beside `src/error.rs`.
+- **The crate root** is the nearest directory above the file, within its package, with
+  a `lib.rs` or `main.rs` (`bind::rust::crate_module`'s rule). It was always the
+  package's `src/`, which ripgrep's binary (`crates/core/main.rs`, `[[bin]] path`)
+  does not have. Each file directly in a Cargo target directory (`src/bin/`,
+  `tests/`, `examples/`, `benches/`) is its own root, modules beside it: the climb
+  from `src/bin/` stopped at `src/lib.rs`, so a bin's `crate::Item` reached the
+  library (review, 2026-12-14). `build.rs` gets candidates under `src/` and no root.
+- **Rows that moved.** ripgrep: 80 rows gained a file, 38 of them in `crates/core/`, 30
+  reaching a crate root file and 12 in `tests/` reaching a sibling module
+  (`tests/json.rs`'s `crate::hay` is `tests/hay.rs`); tokio: 45, all reaching a crate
+  root. No row changed
+  its target. 3 ripgrep and 5 tokio rows lost theirs: each reached the importing file
+  itself (`use super::escape;` in `escape.rs`'s `mod tests`, `use
+  crate::runtime::tests::NoopSchedule;` in `runtime/tests/mod.rs`). The importing file
+  now ends the candidate list, so such a path reaches no file, not the root above it.
+- **New cycles are real.** ripgrep's 16 new cycles are mutual uses that had no edge:
+  `globset/src/glob.rs` uses `crate::{Candidate, Error}` from `lib.rs`, which
+  re-exports `glob::*`; the core binary's `flags/` modules use each other. Rust allows
+  them; `mod` edges stay out of cycles.
+- **Groups** (`use crate::parsers::{rust, python};`): a fourth branch of the
+  `import_edges` view, like Python's: a row with symbols that resolved to a `.rs`
+  file reaches `<dir>/<name>.rs` or `<dir>/<name>/mod.rs`, where `<dir>` is the
+  directory of a `mod.rs` / `lib.rs` / `main.rs`, else `a/` for `a.rs`. `self` adds
+  nothing; an item name matches no file. In the view, so a submodule added or deleted
+  later moves the edge with no re-extraction (`rust_group_reaches_the_submodules_it_names`).
+  `rfx analyze` on tokio: 33–47 ms (2.8.2) vs 38–48 ms, 5 runs each at load 11.
+- **Python:** one sorted list, CPython 3.14.10's `sys.stdlib_module_names` (297, the
+  private `_x` modules included), plus 25 modules removed in 3.12 and 3.13. Only an
+  Internal import is resolved, and a workspace package's name is checked before the
+  list, so no resolution changed: `types` with `[project] name = "types"` stays
+  internal. What is left External on rich and click is third-party (`pytest`,
+  `typing_extensions`), and rich's own `rich.*` (427 rows: its package name is read as
+  `__main__`, TODO.md).
+- **Old indexes.** `src/cache.rs` (the view) moves `CACHE_SCHEMA_HASH` and
+  `src/parsers/` moves `EXTRACTION_HASH`: an index from 2.8.2 answers `stale` ("built
+  with a different cache format") and the next command rebuilds it (tokio: 0.87 s),
+  the same as a fresh build.
+
+### Rejected
+
+- **`super::Item` falling back to the parent module.** It cannot be told from the same
+  line in `mod tests { }`, which names the file itself: tokio has 58 such unresolved
+  rows at column 0 (right) and 72 indented (mostly wrong), ripgrep 1 and 55. Fixing it
+  needs each row's inline-module path stored (TODO.md).
+- **One extra row per submodule a group names.** `rfx deps` shows rows as written; the
+  view keeps one row and reaches several files, as Python's does.
+
 ## Open (see TODO.md)
 
 - **C#:** 18 % of dotnet's internal usings do not resolve. Causes: `using static A.B.C`

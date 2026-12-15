@@ -1481,139 +1481,165 @@ fn find_crate_root(start_path: &str) -> Option<String> {
     }
 }
 
-/// Resolve a Rust use statement to a file path
+/// The files a Rust `use` path (or the module of a `mod name;`) of
+/// `current_file_path` may name, most specific first. The indexer takes the first one
+/// that is indexed, so a path no file matches yet costs nothing.
 ///
-/// Handles:
-/// - `crate::` imports: `crate::models::Language` → `src/models.rs` or `src/models/mod.rs`
-/// - `super::` imports: relative to parent module
-/// - `self::` imports: relative to current module
-/// - `mod parser;`: look for `parser.rs` or `parser/mod.rs`
+/// - `crate::a::b::Item`: `a/b/Item.rs`, `a/b/Item/mod.rs`, `a/b.rs`, `a/b/mod.rs`,
+///   `a.rs`, `a/mod.rs`, then the crate root (`lib.rs`, else `main.rs`): the segments
+///   after a module are items of it (a type, fn, const), and an item of the root
+///   (`use crate::Stream;`) is in the root file. Modules live under the crate root's
+///   directory ([`crate_root_dir`]).
+/// - `super::` / `self::`: module files below the parent / current module, and no
+///   more. `use super::Item;` at the top of a file names the parent module, but the
+///   same line in a `mod tests { }` names the file itself, and an import row does not
+///   say which.
+/// - `parser` (`mod parser;`): `parser.rs` or `parser/mod.rs` beside the file.
 ///
-/// Does NOT handle:
-/// - External crate imports (would require parsing Cargo.toml dependencies)
-/// - Stdlib imports (std::, core::, alloc::)
+/// The list ends before the importing file: a path whose most specific module file is
+/// the importing file names its own items, not a file above it. External crates and
+/// the standard library (`std::`, `serde::`) have none.
 pub fn resolve_rust_use_to_path(
     import_path: &str,
     current_file_path: Option<&str>,
     project_root: Option<&str>,
-) -> Option<String> {
-    // Only handle internal imports (crate::, super::, self::, or bare module names)
+) -> Vec<String> {
+    use std::path::Path;
+
+    // Only internal imports: crate::, super::, self::, or a bare module name
     if !import_path.starts_with("crate::")
         && !import_path.starts_with("super::")
         && !import_path.starts_with("self::")
+        && import_path.contains("::")
     {
-        // Check if it's a simple module name (no :: separator at all)
-        if import_path.contains("::") {
-            return None; // External or stdlib import
-        }
-        // Fall through for simple module names like "parser"
+        return Vec::new();
     }
-
-    let current_file = current_file_path?;
+    let Some(current_file) = current_file_path else {
+        return Vec::new();
+    };
 
     // Resolve the current file to an absolute path (against project_root when it is
-    // relative) so that all `.exists()` checks below are independent of the process's
-    // current working directory. The resolved path is converted back to a
-    // workspace-relative path before returning (see `relativize_to_project_root`), so it
-    // matches the paths stored in the dependency index.
+    // relative) so that the disk checks below are independent of the process's current
+    // working directory. Candidates are converted back to workspace-relative paths
+    // (see `relativize_to_project_root`), the paths the dependency index stores.
     let abs_current = match project_root {
-        Some(root) if !root.is_empty() && std::path::Path::new(current_file).is_relative() => {
-            std::path::Path::new(root).join(current_file)
+        Some(root) if !root.is_empty() && Path::new(current_file).is_relative() => {
+            Path::new(root).join(current_file)
         }
         _ => std::path::PathBuf::from(current_file),
     };
-    let current_file = crate::index_path::slash(&abs_current);
     let current_path = abs_current.as_path();
-
-    // Find the crate root
-    let crate_root = find_crate_root(&current_file)?;
-    let crate_root_path = std::path::Path::new(&crate_root);
-
-    let resolved = if import_path.starts_with("crate::") {
-        // Resolve from crate root (typically src/)
-        let module_path = import_path.strip_prefix("crate::").unwrap();
-        let parts: Vec<&str> = module_path.split("::").collect();
-
-        // Try src/ first (standard Rust project structure)
-        let src_root = crate_root_path.join("src");
-        // Resolve the longest prefix of `parts` that names a real module file, popping
-        // trailing item segments (a type/fn/const/trait is not a module). Fall back to a
-        // best-guess path so the indexer can still attempt a lookup.
-        resolve_longest_module_prefix(&src_root, &parts)
-            .or_else(|| resolve_rust_module_path(&src_root, &parts))
-    } else if import_path.starts_with("super::") {
-        // Resolve relative to parent module
-        let module_path = import_path.strip_prefix("super::").unwrap();
-        let parts: Vec<&str> = module_path.split("::").collect();
-
-        // Get parent directory (go up one level)
-        let current_dir = if current_path.file_name().unwrap() == "mod.rs" {
-            // If current file is mod.rs, go up two levels
-            current_path.parent()?.parent()?
-        } else {
-            // Otherwise, go up one level
-            current_path.parent()?
-        };
-
-        resolve_longest_module_prefix(current_dir, &parts)
-            .or_else(|| resolve_rust_module_path(current_dir, &parts))
-    } else if import_path.starts_with("self::") {
-        // Resolve relative to current module
-        let module_path = import_path.strip_prefix("self::").unwrap();
-        let parts: Vec<&str> = module_path.split("::").collect();
-
-        // Get current module directory
-        let current_dir = if current_path.file_name().unwrap() == "mod.rs" {
-            // If current file is mod.rs, use parent directory
-            current_path.parent()?
-        } else {
-            // Otherwise, use current directory
-            current_path.parent()?
-        };
-
-        resolve_longest_module_prefix(current_dir, &parts)
-            .or_else(|| resolve_rust_module_path(current_dir, &parts))
-    } else {
-        // Simple module name (e.g., "parser" in "mod parser;")
-        // Look for parser.rs or parser/mod.rs in the current directory
-        let current_dir = current_path.parent()?;
-        let module_file = current_dir.join(format!("{}.rs", import_path));
-        let module_dir = current_dir.join(import_path).join("mod.rs");
-
-        if module_file.exists() {
-            Some(crate::index_path::slash(&module_file))
-        } else if module_dir.exists() {
-            Some(crate::index_path::slash(&module_dir))
-        } else {
-            // Return the most likely candidate even if it doesn't exist
-            // The indexer will check if the file is actually in the index
-            Some(crate::index_path::slash(&module_file))
-        }
+    let Some(current_dir) = current_path.parent() else {
+        return Vec::new();
+    };
+    let Some(package) = find_crate_root(&crate::index_path::slash(&abs_current)) else {
+        return Vec::new();
     };
 
-    // Convert the resolved absolute path back to a workspace-relative path so it matches
-    // the paths stored in the dependency index (see `abs_current` above).
-    resolved.map(|path| relativize_to_project_root(&path, project_root))
+    let segments = |path: &str| -> Vec<String> {
+        path.split("::")
+            .take_while(|s| !s.is_empty() && *s != "*")
+            .map(str::to_string)
+            .collect()
+    };
+    let candidates = if let Some(path) = import_path.strip_prefix("crate::") {
+        let (dir, roots) = crate_root_dir(current_path, Path::new(&package));
+        let mut candidates = module_prefix_candidates(&dir, &segments(path));
+        candidates.extend(roots);
+        candidates
+    } else if let Some(path) = import_path.strip_prefix("super::") {
+        // The parent module's directory: a `mod.rs` is one level deeper
+        let dir = if current_path.file_name().is_some_and(|n| n == "mod.rs") {
+            current_dir.parent().unwrap_or(current_dir)
+        } else {
+            current_dir
+        };
+        module_prefix_candidates(dir, &segments(path))
+    } else if let Some(path) = import_path.strip_prefix("self::") {
+        module_prefix_candidates(current_dir, &segments(path))
+    } else {
+        // `mod parser;`: parser.rs or parser/mod.rs in the current directory
+        vec![
+            current_dir.join(format!("{import_path}.rs")),
+            current_dir.join(import_path).join("mod.rs"),
+        ]
+    };
+
+    candidates
+        .iter()
+        .take_while(|c| c.as_path() != current_path)
+        .map(|c| relativize_to_project_root(&crate::index_path::slash(c), project_root))
+        .collect()
 }
 
-/// Resolve the longest prefix of `parts` that names a real module file under `base_dir`.
+/// The directory a file's crate keeps its modules in, and the crate's root files
+/// (none when the root is not known).
 ///
-/// Pops trailing item segments (a type/fn/const/trait is not a module) until a prefix
-/// resolves to a file that actually exists. Returns `None` if even the one-segment prefix
-/// has no backing file, leaving the caller to fall back to a best guess or cross-crate
-/// resolution. Unlike `resolve_rust_module_path`, every returned candidate is checked for
-/// existence, so that function's best-guess return is harmless here.
-fn resolve_longest_module_prefix(base_dir: &std::path::Path, parts: &[&str]) -> Option<String> {
-    let mut k = parts.len();
-    while k >= 1 {
-        if let Some(path) = resolve_rust_module_path(base_dir, &parts[..k])
-            && std::path::Path::new(&path).exists()
-        {
-            return Some(path);
+/// - A Cargo target directory (`src/bin/`, `tests/`, `examples/`, `benches/` of the
+///   package): each file directly in it is a crate root of its own, with its modules
+///   beside it, so its only root is itself (`crate::Item` there is never `src/lib.rs`).
+///   A file deeper in one is a module of some root there.
+/// - Else the nearest directory above the file, up to its package (`package`, the
+///   directory of its `Cargo.toml`), with a `lib.rs` or `main.rs` ([`root_files`]):
+///   ripgrep's binary is `crates/core/main.rs` (`[[bin]] path`), a directory target
+///   `src/bin/big/main.rs`.
+/// - Else the package's `src/` (`build.rs`), with no root.
+///
+/// `bind::rust::crate_module` reads the root the same way, but for the target
+/// directories (TODO.md).
+fn crate_root_dir(
+    file: &std::path::Path,
+    package: &std::path::Path,
+) -> (std::path::PathBuf, Vec<std::path::PathBuf>) {
+    let targets = [
+        package.join("src").join("bin"),
+        package.join("tests"),
+        package.join("examples"),
+        package.join("benches"),
+    ];
+    let mut dir = file.parent();
+    while let Some(d) = dir {
+        if targets.iter().any(|t| t == d) {
+            let own = if file.parent() == Some(d) {
+                vec![file.to_path_buf()]
+            } else {
+                Vec::new()
+            };
+            return (d.to_path_buf(), own);
         }
-        k -= 1;
+        if d.join("lib.rs").is_file() || d.join("main.rs").is_file() {
+            return (d.to_path_buf(), root_files(d, file));
+        }
+        if d == package {
+            break;
+        }
+        dir = d.parent();
     }
-    None
+    (package.join("src"), Vec::new())
+}
+
+/// The crate root files of `dir`, `lib.rs` first. A root is its own crate's root:
+/// for `main.rs` beside `lib.rs`, only `main.rs`.
+fn root_files(dir: &std::path::Path, current: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let roots = [dir.join("lib.rs"), dir.join("main.rs")];
+    match roots.iter().find(|r| r.as_path() == current) {
+        Some(own) => vec![own.clone()],
+        None => roots.to_vec(),
+    }
+}
+
+/// The module files `parts` (a path below the module whose files are in `dir`) may
+/// name, most specific first: each prefix as `a/b.rs`, then `a/b/mod.rs`, longest
+/// first (the segments after a prefix name items of that module).
+fn module_prefix_candidates(dir: &std::path::Path, parts: &[String]) -> Vec<std::path::PathBuf> {
+    let mut candidates = Vec::with_capacity(parts.len() * 2);
+    for k in (1..=parts.len()).rev() {
+        let (last, parents) = parts[..k].split_last().expect("k >= 1");
+        let base = parents.iter().fold(dir.to_path_buf(), |p, s| p.join(s));
+        candidates.push(base.join(format!("{last}.rs")));
+        candidates.push(base.join(last).join("mod.rs"));
+    }
+    candidates
 }
 
 /// `path` relative to `project_root` as the index spells it, `/` on every OS
@@ -1680,8 +1706,7 @@ mod path_resolution_tests {
             Some("/home/user/project"),
         );
 
-        assert!(result.is_some());
-        let path = result.unwrap();
+        let path = &result[0];
         // Should resolve to src/models.rs or src/models/mod.rs
         assert!(path.contains("models.rs") || path.contains("models/mod.rs"));
     }
@@ -1695,8 +1720,7 @@ mod path_resolution_tests {
             Some("/home/user/project"),
         );
 
-        assert!(result.is_some());
-        let path = result.unwrap();
+        let path = &result[0];
         // Should resolve to src/utils.rs
         assert!(path.contains("src") && path.contains("utils.rs"));
     }
@@ -1710,8 +1734,7 @@ mod path_resolution_tests {
             Some("/home/user/project"),
         );
 
-        assert!(result.is_some());
-        let path = result.unwrap();
+        let path = &result[0];
         // Should resolve to src/models/helper.rs
         assert!(path.contains("models") && path.contains("helper.rs"));
     }
@@ -1725,8 +1748,7 @@ mod path_resolution_tests {
             Some("/home/user/project"),
         );
 
-        assert!(result.is_some());
-        let path = result.unwrap();
+        let path = &result[0];
         // Should resolve to src/parser.rs
         assert!(path.contains("parser.rs"));
     }
@@ -1740,8 +1762,7 @@ mod path_resolution_tests {
             Some("/home/user/project"),
         );
 
-        assert!(result.is_some());
-        let path = result.unwrap();
+        let path = &result[0];
         // Should resolve to src/models/language.rs or src/models/language/mod.rs
         assert!(
             path.contains("models")
@@ -1758,8 +1779,8 @@ mod path_resolution_tests {
             Some("/home/user/project"),
         );
 
-        // Should return None for external imports
-        assert!(result.is_none());
+        // No candidates for external imports
+        assert!(result.is_empty());
     }
 
     #[test]
@@ -1771,23 +1792,23 @@ mod path_resolution_tests {
             Some("/home/user/project"),
         );
 
-        // Should return None for stdlib imports
-        assert!(result.is_none());
+        // No candidates for stdlib imports
+        assert!(result.is_empty());
     }
 
     #[test]
     fn test_resolve_without_current_file() {
         let result = resolve_rust_use_to_path("crate::models", None, Some("/home/user/project"));
 
-        // Should return None if no current file provided
-        assert!(result.is_none());
+        // No candidates without a current file
+        assert!(result.is_empty());
     }
 
     // ------------------------------------------------------------------
     // Filesystem-backed tests for trailing-item resolution (P1) and
-    // CWD-independence (P2). These build a real temp workspace because the
-    // resolver gates candidates on `.exists()`; string-only fixtures (above)
-    // cannot exercise the prefix-popping path.
+    // CWD-independence (P2). These build a real temp workspace: the crate root is
+    // read from the disk, and `resolves_to` takes the first candidate that is a
+    // file, as the indexer takes the first that is indexed.
     // ------------------------------------------------------------------
 
     use std::io::Write;
@@ -1820,13 +1841,7 @@ mod path_resolution_tests {
     fn test_trailing_item_single_module() {
         // crate::thing::Thing  ->  crates/a/src/thing.rs  (Thing is an item, not a module)
         let tmp = make_workspace();
-        let root_text = crate::index_path::slash(tmp.path());
-        let root = root_text.as_str();
-        let result = resolve_rust_use_to_path(
-            "crate::thing::Thing",
-            Some("crates/a/src/user.rs"), // workspace-RELATIVE, as the indexer passes it
-            Some(root),
-        );
+        let result = resolves_to(&tmp, "crate::thing::Thing", "crates/a/src/user.rs");
         assert_eq!(result.as_deref(), Some("crates/a/src/thing.rs"));
     }
 
@@ -1834,13 +1849,7 @@ mod path_resolution_tests {
     fn test_trailing_item_nested_module() {
         // crate::thing::inner::Deep  ->  crates/a/src/thing/inner.rs
         let tmp = make_workspace();
-        let root_text = crate::index_path::slash(tmp.path());
-        let root = root_text.as_str();
-        let result = resolve_rust_use_to_path(
-            "crate::thing::inner::Deep",
-            Some("crates/a/src/user.rs"),
-            Some(root),
-        );
+        let result = resolves_to(&tmp, "crate::thing::inner::Deep", "crates/a/src/user.rs");
         assert_eq!(result.as_deref(), Some("crates/a/src/thing/inner.rs"));
     }
 
@@ -1848,10 +1857,7 @@ mod path_resolution_tests {
     fn test_module_only_import_still_resolves() {
         // Regression guard: crate::thing (no trailing item) -> crates/a/src/thing.rs
         let tmp = make_workspace();
-        let root_text = crate::index_path::slash(tmp.path());
-        let root = root_text.as_str();
-        let result =
-            resolve_rust_use_to_path("crate::thing", Some("crates/a/src/user.rs"), Some(root));
+        let result = resolves_to(&tmp, "crate::thing", "crates/a/src/user.rs");
         assert_eq!(result.as_deref(), Some("crates/a/src/thing.rs"));
     }
 
@@ -1864,13 +1870,7 @@ mod path_resolution_tests {
             "crates/a/src/sub/mod.rs",
             "use super::thing::Thing;\n",
         );
-        let root_text = crate::index_path::slash(tmp.path());
-        let root = root_text.as_str();
-        let result = resolve_rust_use_to_path(
-            "super::thing::Thing",
-            Some("crates/a/src/sub/mod.rs"),
-            Some(root),
-        );
+        let result = resolves_to(&tmp, "super::thing::Thing", "crates/a/src/sub/mod.rs");
         assert_eq!(result.as_deref(), Some("crates/a/src/thing.rs"));
     }
 
@@ -1880,14 +1880,184 @@ mod path_resolution_tests {
         // not depend on the process CWD. The test process CWD is the repo root, never the
         // temp dir, so a correct result here proves CWD-independence.
         let tmp = make_workspace();
-        let root_text = crate::index_path::slash(tmp.path());
-        let root = root_text.as_str();
-        let result = resolve_rust_use_to_path(
-            "crate::thing::Thing",
-            Some("crates/a/src/user.rs"),
-            Some(root),
-        );
+        let result = resolves_to(&tmp, "crate::thing::Thing", "crates/a/src/user.rs");
         assert_eq!(result.as_deref(), Some("crates/a/src/thing.rs"));
+    }
+
+    /// What the indexer resolves `import` of `file` to in the temp workspace: the
+    /// first candidate that is one of its files (the indexer takes the first indexed).
+    fn resolves_to(tmp: &TempDir, import: &str, file: &str) -> Option<String> {
+        let root = crate::index_path::slash(tmp.path());
+        resolve_rust_use_to_path(import, Some(file), Some(&root))
+            .into_iter()
+            .find(|c| tmp.path().join(c).is_file())
+    }
+
+    /// `use crate::Stream;` names an item the crate root declares or re-exports: it
+    /// reaches `lib.rs` when no module file matches (tokio-stream's
+    /// `stream_ext/all.rs` reached no file until 2026-12-14). A path that a module
+    /// file matches still reaches that file.
+    #[test]
+    fn an_item_of_the_crate_root_reaches_the_root_file() {
+        let tmp = make_workspace();
+        let user = "crates/a/src/user.rs";
+        for (import, file) in [
+            ("crate::Stream", "crates/a/src/lib.rs"),
+            ("crate::Stream::new", "crates/a/src/lib.rs"),
+            ("crate::thing::Thing", "crates/a/src/thing.rs"),
+            (
+                "crate::thing::inner::Deep::new",
+                "crates/a/src/thing/inner.rs",
+            ),
+        ] {
+            assert_eq!(
+                resolves_to(&tmp, import, user).as_deref(),
+                Some(file),
+                "{import}"
+            );
+        }
+    }
+
+    /// The root is `lib.rs`, else `main.rs`, of the nearest directory above the file
+    /// that has one, within its package: ripgrep's binary is `crates/core/main.rs`
+    /// (`[[bin]] path`), and its `crate::flags` reached no file (the root was
+    /// always the package's `src/`).
+    #[test]
+    fn a_binary_target_outside_src_is_its_own_crate_root() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        write_file(
+            root,
+            "Cargo.toml",
+            "[package]\nname = \"rg\"\n[[bin]]\nname = \"rg\"\npath = \"crates/core/main.rs\"\n",
+        );
+        write_file(root, "crates/core/main.rs", "mod flags;\nstruct Config;\n");
+        write_file(
+            root,
+            "crates/core/flags/mod.rs",
+            "mod complete;\nmod defs;\n",
+        );
+        write_file(
+            root,
+            "crates/core/flags/defs.rs",
+            "pub static FLAGS: u8 = 0;\n",
+        );
+        write_file(root, "crates/core/flags/complete/bash.rs", "");
+        let bash = "crates/core/flags/complete/bash.rs";
+        for (import, file) in [
+            ("crate::flags::defs::FLAGS", "crates/core/flags/defs.rs"),
+            ("crate::flags", "crates/core/flags/mod.rs"),
+            ("crate::Config", "crates/core/main.rs"),
+        ] {
+            assert_eq!(
+                resolves_to(&tmp, import, bash).as_deref(),
+                Some(file),
+                "{import}"
+            );
+        }
+    }
+
+    /// With both roots, a file of the module tree reaches `lib.rs`; `main.rs` is its
+    /// own root.
+    #[test]
+    fn lib_rs_is_the_root_beside_main_rs() {
+        let tmp = make_workspace();
+        write_file(tmp.path(), "crates/a/src/main.rs", "fn main() {}\n");
+        assert_eq!(
+            resolves_to(&tmp, "crate::Stream", "crates/a/src/user.rs").as_deref(),
+            Some("crates/a/src/lib.rs")
+        );
+        assert_eq!(
+            resolves_to(&tmp, "crate::Stream", "crates/a/src/main.rs"),
+            None
+        );
+    }
+
+    /// A path whose most specific module file is the importing file names its own
+    /// items: no file, not the root above it. `use super::thing;` in `thing.rs`'s
+    /// `mod tests` reached `thing.rs` itself.
+    #[test]
+    fn a_path_into_the_importing_file_reaches_no_file() {
+        let tmp = make_workspace();
+        for (import, file) in [
+            ("crate::thing::Thing", "crates/a/src/thing.rs"),
+            ("crate::Stream", "crates/a/src/lib.rs"),
+            ("super::thing", "crates/a/src/thing.rs"),
+        ] {
+            assert_eq!(resolves_to(&tmp, import, file), None, "{import} in {file}");
+        }
+    }
+
+    /// Cargo makes each file directly in `src/bin/` (and `tests/`, `examples/`,
+    /// `benches/`) a crate root whose modules are beside it: `crate::` there is never
+    /// `src/lib.rs`'s crate. The climb from `src/bin/` stopped at `src/` (2026-12-14
+    /// review). A directory target (`src/bin/big/main.rs`) is its own root.
+    #[test]
+    fn a_file_in_a_target_directory_is_its_own_crate_root() {
+        let tmp = make_workspace();
+        for (rel, text) in [
+            ("crates/a/src/bin/tool.rs", "mod helper;\n"),
+            ("crates/a/src/bin/helper.rs", "pub fn run() {}\n"),
+            ("crates/a/src/bin/big/main.rs", "mod part;\n"),
+            ("crates/a/src/bin/big/part.rs", ""),
+            ("crates/a/tests/it.rs", "mod common;\n"),
+            ("crates/a/tests/common/mod.rs", ""),
+        ] {
+            write_file(tmp.path(), rel, text);
+        }
+        let tool = "crates/a/src/bin/tool.rs";
+        for (import, file, want) in [
+            (
+                "crate::helper::run",
+                tool,
+                Some("crates/a/src/bin/helper.rs"),
+            ),
+            ("crate::Stream", tool, None),
+            ("crate::thing::Thing", tool, None),
+            (
+                "crate::Config",
+                "crates/a/src/bin/big/part.rs",
+                Some("crates/a/src/bin/big/main.rs"),
+            ),
+            (
+                "crate::common::x",
+                "crates/a/tests/it.rs",
+                Some("crates/a/tests/common/mod.rs"),
+            ),
+            ("crate::Thing", "crates/a/tests/common/mod.rs", None),
+        ] {
+            assert_eq!(
+                resolves_to(&tmp, import, file).as_deref(),
+                want,
+                "{import} in {file}"
+            );
+        }
+    }
+
+    /// `super::` and `self::` paths reach module files only. `use super::Item;` at the
+    /// top of a file names the parent module, but the same line in a `mod tests { }`
+    /// names the file itself, and the stored row cannot tell them apart. An
+    /// integration test (`tests/`) is a crate of its own: no root of the package.
+    #[test]
+    fn items_of_super_and_files_outside_the_module_tree_do_not_fall_back() {
+        let tmp = make_workspace();
+        write_file(
+            tmp.path(),
+            "crates/a/tests/it.rs",
+            "use crate::support::x;\n",
+        );
+        for (import, file) in [
+            ("super::Thing", "crates/a/src/thing/inner.rs"),
+            ("super::*", "crates/a/src/thing/inner.rs"),
+            ("self::Deep", "crates/a/src/thing/inner.rs"),
+            ("crate::support::x", "crates/a/tests/it.rs"),
+        ] {
+            assert_eq!(resolves_to(&tmp, import, file), None, "{import} in {file}");
+        }
+        assert_eq!(
+            resolves_to(&tmp, "super::thing::Thing", "crates/a/src/user.rs").as_deref(),
+            Some("crates/a/src/thing.rs")
+        );
     }
 }
 
