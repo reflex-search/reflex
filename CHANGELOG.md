@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.8.3] - 2026-12-15
+
 ### Changed
 
 - **`rfx query` and `rfx serve` `/query` give 200 results by default, as MCP does.**
