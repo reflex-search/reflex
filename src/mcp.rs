@@ -1578,8 +1578,9 @@ const FRESHNESS_FIELD_TOOLS: [&str; 15] = [
 ];
 
 /// Add the freshness verdict to a JSON-object answer that lacks
-/// `can_trust_results` (memoised, so it is the verdict the call already saw).
-fn add_freshness_fields(data: &mut Value, root: &Path) {
+/// `can_trust_results` (memoised, so it is the verdict the call already saw): the
+/// freshness contract. The CLI's `--json` answers and `/stats` use it too.
+pub(crate) fn add_freshness_fields(data: &mut Value, root: &Path) {
     let Some(obj) = data.as_object_mut() else {
         return;
     };

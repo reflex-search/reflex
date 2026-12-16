@@ -389,13 +389,7 @@ pub fn row(op: Op) -> Row {
         Op::Stats => row(
             Primary(cli(&["stats", "--json"])),
             NotOffered("no tool: an agent needs freshness (check_index_status), not sizes"),
-            Held(
-                get("/stats"),
-                ShapeGap(
-                    "serve writes language keys in lowercase, and has no `status` or \
-                     `can_trust_results`",
-                ),
-            ),
+            Held(get("/stats"), Identical),
         ),
         Op::Freshness => row(
             NotOffered("every --json answer carries `status` and `can_trust_results`"),
@@ -411,7 +405,7 @@ pub fn row(op: Op) -> Row {
                     path: "/index",
                     body: "{}",
                 },
-                ShapeGap("serve writes language keys in lowercase"),
+                Core("each call is a new index run: `index_size_bytes` and `last_updated` move"),
             ),
         ),
         Op::Health => row(
@@ -474,7 +468,7 @@ mod tests {
 
     /// The gaps: held cells whose answer differs for no reason yet. Close one, and
     /// `tests/front_ends.rs` fails until the cell says `Identical`; then lower this.
-    const GAPS: usize = 6;
+    const GAPS: usize = 4;
 
     #[test]
     fn the_gap_count_is_pinned() {
