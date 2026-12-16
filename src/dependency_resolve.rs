@@ -579,6 +579,20 @@ impl ResolverConfigs {
                 log::warn!("Failed to parse Python package configs: {}", e);
                 Vec::new()
             });
+        // Which package directories a project has decides which imports are
+        // Internal: a new `pkg/__init__.py` beside a config must re-resolve every file
+        if !python_packages.is_empty() {
+            let mut h = blake3::Hasher::new();
+            h.update(digest.as_bytes());
+            for package in &python_packages {
+                h.update(b"python-package\0");
+                h.update(package.project_root.as_bytes());
+                h.update(b"\0");
+                h.update(package.name.as_bytes());
+                h.update(b"\n");
+            }
+            digest = h.finalize().to_hex().to_string();
+        }
         if !python_packages.is_empty() {
             log::info!("Found {} Python packages", python_packages.len());
             for package in &python_packages {

@@ -1644,6 +1644,39 @@ fn python_package_import_never_matches_a_suffix() {
     );
 }
 
+/// A package directory added after the index was built (`tools/__init__.py` beside
+/// the config) is the project's from the next update: the package list is part of
+/// the resolver digest, so the unchanged importer's row is classified again, as a
+/// full build classifies it.
+#[test]
+fn a_package_directory_added_later_is_the_projects() {
+    let t = TempDir::new().unwrap();
+    let r = t.path();
+    write(r, "pyproject.toml", "[project]\nname = \"app\"\n");
+    write(r, "app/__init__.py", "");
+    write(r, "app/main.py", "import tools.run\n");
+    index(r);
+    assert_eq!(
+        import_type_of(&deps(r), "app/main.py", "tools.run"),
+        reflex::models::ImportType::External
+    );
+
+    write(r, "tools/__init__.py", "");
+    write(r, "tools/run.py", "");
+    Indexer::new(CacheManager::new(r), IndexConfig::default())
+        .update_paths(r, &[r.join("tools/__init__.py"), r.join("tools/run.py")])
+        .expect("update_paths");
+    assert_eq!(
+        import_type_of(&deps(r), "app/main.py", "tools.run"),
+        reflex::models::ImportType::Internal
+    );
+    assert!(
+        edges(r).contains(&edge("app/main.py", "tools/run.py")),
+        "{:?}",
+        edges(r)
+    );
+}
+
 /// Ruby searches every gem's `lib/`: in the rails monorepo `require
 /// "rails/command"` is `railties/lib/rails/command.rb`, not in the `rails` gem.
 #[test]

@@ -859,6 +859,65 @@ fn rust_mod_declarations_reach_the_file_rustc_reads() {
     assert_eq!(importers["dependents"], json!([]), "{importers}");
 }
 
+/// rich's `setup.py` is a shim whose only `name` is inside
+/// `if __name__ == "__main__":`, and its `pyproject.toml` names it under
+/// `[tool.poetry]`: the package was read as `__main__`, so 427 `rich.*` imports
+/// were external (until 2026-12-16). A package directory with an `__init__.py`
+/// beside a config, or in its `src/`, is the project's whatever the distribution
+/// is called (`python-thing` provides `thing`; click's `src/click`).
+#[test]
+fn python_packages_are_read_from_poetry_setup_py_and_their_directories() {
+    let temp = fixture_of(&[
+        (
+            "pyproject.toml",
+            "[tool.poetry]\nname = \"rich\"\nversion = \"1.0\"\n\n\
+             [tool.poetry.dependencies]\npython = \">=3.9\"\n",
+        ),
+        (
+            "setup.py",
+            "import setuptools\n\nif __name__ == \"__main__\":\n    setuptools.setup(name=\"rich\")\n",
+        ),
+        ("rich/__init__.py", ""),
+        ("rich/text.py", "class Text: pass\n"),
+        (
+            "rich/console.py",
+            "from rich.text import Text\nimport rich.text\nimport __main__\n",
+        ),
+        ("tests/__init__.py", ""),
+        ("tests/render.py", ""),
+        ("tests/test_text.py", "from tests.render import render\n"),
+        (
+            "thing/pyproject.toml",
+            "[project]\nname = \"python-thing\"\n",
+        ),
+        ("thing/src/thing/__init__.py", ""),
+        ("thing/src/thing/core.py", "from thing.util import x\n"),
+        ("thing/src/thing/util.py", "x = 1\n"),
+    ]);
+    let root = temp.path();
+    let deps = |path: &str| json_out(root, &["deps", path, "--json"])["dependencies"].clone();
+    assert_eq!(
+        deps("rich/console.py"),
+        json!([
+            {"path": "rich.text", "line": 1, "import_type": "internal", "symbols": ["Text"],
+             "resolved_paths": ["rich/text.py"]},
+            {"path": "rich.text", "line": 2, "import_type": "internal",
+             "resolved_paths": ["rich/text.py"]},
+            {"path": "__main__", "line": 3, "import_type": "external"},
+        ])
+    );
+    assert_eq!(
+        deps("tests/test_text.py"),
+        json!([{"path": "tests.render", "line": 1, "import_type": "internal",
+                "symbols": ["render"], "resolved_paths": ["tests/render.py"]}])
+    );
+    assert_eq!(
+        deps("thing/src/thing/core.py"),
+        json!([{"path": "thing.util", "line": 1, "import_type": "internal",
+                "symbols": ["x"], "resolved_paths": ["thing/src/thing/util.py"]}])
+    );
+}
+
 /// `inspect`, `getpass` and the rest of `sys.stdlib_module_names` are stdlib: the
 /// list had 57 modules until 2026-12-14. A workspace package named like one
 /// (`types`) is still the workspace's, and a script's `getpass.py` beside it is

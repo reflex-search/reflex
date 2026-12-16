@@ -394,7 +394,7 @@ the branch), 2026-12-14.
   list, so no resolution changed: `types` with `[project] name = "types"` stays
   internal. What is left External on rich and click is third-party (`pytest`,
   `typing_extensions`), and rich's own `rich.*` (427 rows: its package name is read as
-  `__main__`, TODO.md).
+  `__main__`; fixed 2026-12-16, below).
 - **Old indexes.** `src/cache.rs` (the view) moves `CACHE_SCHEMA_HASH` and
   `src/parsers/` moves `EXTRACTION_HASH`: an index from 2.8.2 answers `stale` ("built
   with a different cache format") and the next command rebuilds it (tokio: 0.87 s),
@@ -408,6 +408,82 @@ the branch), 2026-12-14.
   needs each row's inline-module path stored (TODO.md).
 - **One extra row per submodule a group names.** `rfx deps` shows rows as written; the
   view keeps one row and reaches several files, as Python's does.
+
+## Rust `mod` files, Python package names (2026-12-16, main after 2.8.3 → `fix/mod-decl-and-python-package`)
+
+Two gaps left by the 2026-12-14 round. Each corpus copy indexed fresh by each binary
+(release builds of `46036cd` and the branch), 2026-12-16; tokio `ab3ff69c`, ripgrep,
+rich `6ac483c`, click `cf19179` (the same clones as above).
+
+| corpus | measure | main (2.8.3) | branch |
+|---|---|---|---|
+| tokio | Rust `mod` rows resolved | 207 / 281 | 281 / 281 |
+| | Rust internal (`use`) resolved | 1,504 / 1,654 | 1,504 / 1,654 |
+| | Rust `import_edges` rows | 1,817 | 1,891 |
+| ripgrep | Rust `mod` / internal resolved | 80 / 80, 240 / 326 | unchanged |
+| rich | Python stdlib / external / internal resolved | 408 / 498 / 351 | 408 / 70 / 779 |
+| | Python `import_edges` rows | 360 | 803 |
+| click | Python external / internal resolved / internal unresolved | 59 / 197 / 135 | 57 / 334 / 0 |
+| | Python `import_edges` rows | 203 | 340 |
+
+- **`mod x;` in `a.rs`** is `a/x.rs` or `a/x/mod.rs` (rustc's rule for a non-mod-rs
+  file); beside the file only for a `mod.rs`, `lib.rs`, `main.rs`, the package's
+  `build.rs` and each file directly in a Cargo target directory
+  (`parsers::rust::module_dir`). 42 of tokio's 74 unresolved rows (tokio-stream's
+  `stream_ext.rs` and its 30 combinators, `fs/file.rs`'s `mod tests;`, ...).
+- **Inline modules and `#[path]`:** the extractor walks the tree (a stack, not the
+  old query) and writes a row's path from the file's module: `mod support { mod
+  io; }` is `support::io` (28 rows in tokio's `tests/*.rs`), `#[path =
+  "windows/sys.rs"] mod imp;` is `windows/sys.rs` (4 rows in `signal/windows.rs` and
+  `process/mod.rs`). `resolve_rust_mod_to_path` reads both; `import_candidates`
+  chooses it by the row's type, so `reresolve` (an incremental update) now passes
+  the stored type (it passed Internal for every row).
+- **Rows that moved.** tokio: 74 rows gained a file (42 below a stem, 28 inline, 4
+  `#[path]`); one changed its target: `runtime/tests/loom_multi_thread.rs`'s
+  `mod queue;` reached `runtime/tests/queue.rs`, `runtime/tests/mod.rs`'s own
+  `mod queue;`, and now reaches `loom_multi_thread/queue.rs`. No `use` row moved on
+  tokio or ripgrep. `rfx analyze` on tokio: 22–24 ms both, rich 16–18 ms, click
+  14–15 ms (5 runs each); `rfx index` on tokio from scratch 0.59–0.79 s (main) vs
+  0.55–0.59 s, 3 runs each at load 4.
+- **`self::x` in `a.rs`** looks in `a/` first, then beside `a.rs` as before: a
+  `self::` path also names what the module imported (tokio-util's
+  `delay_queue.rs`: `use crate::time::wheel::{self, ...}` then `use
+  self::wheel::Stack;`, 3 rows that keep `time/wheel/mod.rs`). No `self::` row moved.
+- **Python names.** `setup.py`'s first line with `name` and `=` was rich's `if
+  __name__ == "__main__":`. Now only a `name=` argument (the regex wants `name` as a
+  whole word, then `=` and a quote) and never `__main__`; `pyproject.toml` is parsed
+  as TOML (`[project] name`, else `[tool.poetry] name`), `setup.cfg` reads the key
+  `name` only (`namespace =` matched). A distribution's `-` is `_`.
+- **Python package directories.** Each directory with an `__init__.py` beside a
+  config file or in its `src/` is a package of the project (`package_dirs`), with
+  its own import root: click's `src/click` (the 135 unresolved `click.*` rows: the
+  candidates were `click/x.py`, and only C/C++ falls back to a suffix), rich's
+  `rich/`, `tests/`, `benchmarks/`. The package list is in the resolver digest, so a
+  new `pkg/__init__.py` re-resolves every file, an incremental update included
+  (`a_package_directory_added_later_is_the_projects` fails without it). When two projects have a package of
+  one name, an import reaches its own project's first (`PythonPackage::project`).
+  rich: 428 rows gained a file (427 `rich.*`, `benchmarks`); click: 137 (135
+  `click.*`, 2 `complex.cli` in `examples/complex/`). No row changed its target; no
+  stdlib row moved.
+- **Old indexes.** `src/parsers/` and `src/dependency_resolve.rs` move
+  `EXTRACTION_HASH`: an index from main answers `stale` ("built with a different
+  cache format") and the next command rebuilds it (rich: checked, same rows as a
+  fresh build).
+
+### Rejected
+
+- **A `mod` beside a non-mod-rs file as a fallback** (for a crate root with another
+  name, `[lib] path = "src/rg.rs"`). No tokio or ripgrep row needs it, and while
+  `a/x.rs` is missing (not written yet, not indexed) the sibling `x.rs` is another
+  module: the fallback made that edge in a test (`tests/dependency_graph.rs`). Such
+  roots need the manifest's target paths (TODO.md).
+
+### Still open (TODO.md)
+
+- **A `mod` inside a macro call has no row:** 209 `mod x;` lines in tokio
+  (`cfg_time! { mod x; }`): the macro body is a token tree. ripgrep: 0.
+- An inline module's own `#[path]` (moves the directory of the modules in it); a
+  crate root named other than `lib.rs` / `main.rs` outside a target directory.
 
 ## Open (see TODO.md)
 

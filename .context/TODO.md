@@ -187,9 +187,6 @@ failed Zola build still exits 0.
   treats each as its own root (`parsers::rust::crate_root_dir`). bind keys a crate's
   roots by package name and finds a root as `base/lib.rs` / `base/main.rs`
   (`Cx::module_file`), so a bin root named `foo.rs` needs a root file per target.
-- **rich's Python package is read as `__main__`** (2026-12-14): `[tool.poetry] name`
-  is not read, and `find_setup_py_package` takes the first line with `name` and `=`,
-  `if __name__ == "__main__":`. So rich's 427 `rich.*` imports are External.
 - **`from __future__ import annotations` has no row** (2026-12-14): tree-sitter's
   `future_import_statement` is not an `import_from_statement`.
 

@@ -38,8 +38,17 @@
   `windows/sys.rs`). `self::x` in `a.rs` looks in `a/` first. On tokio every `mod`
   row now reaches its file (281 of 281, was 207); one that reached the wrong file
   moved (`runtime/tests/loom_multi_thread.rs`'s `mod queue;`). A `mod` inside a
-  macro call (`cfg_time! { mod x; }`) still has no row. An index built before this
-  fix is rebuilt by the next command.
+  macro call (`cfg_time! { mod x; }`) still has no row.
+- **A Python package is the project's when its config names it under
+  `[tool.poetry]`, or only inside `if __name__ == "__main__":`.** rich's package was
+  read as `__main__` (the first `setup.py` line with `name` and `=`), so its 427
+  `rich.*` imports were external. `setup.py` gives only a `name=` argument and
+  `__main__` is never a package. A directory with an `__init__.py` beside a config
+  file, or in its `src/`, is also a package of that project, whatever the
+  distribution is called: click's 135 `click.*` imports (`src/click/`) reached no
+  file. A distribution's `-` is read as `_`. rich: 70 external imports (was 498);
+  click: every internal import reaches a file. An index built before these fixes is
+  rebuilt by the next command.
 
 ## [2.8.3] - 2026-12-15
 

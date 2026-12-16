@@ -439,7 +439,13 @@ An import that resolves to no indexed file is `external` or `stdlib`.
   submodule, `pkg/name.py` or `pkg/name/__init__.py`. An import whose first name is a
   module of the standard library (CPython 3.14's `sys.stdlib_module_names`, plus
   modules removed in 3.12 and 3.13) is `stdlib`, unless a workspace package has that
-  name.
+  name. A project is a directory with a `pyproject.toml`, `setup.py` or `setup.cfg`;
+  its packages are each directory beside them, or in their `src/`, with an
+  `__init__.py` (whatever the distribution is called), and the name they give:
+  `[project] name`, else `[tool.poetry] name`, else `setup.py`'s `name=` argument,
+  else `setup.cfg`'s `[metadata] name`, lowercase with `-` read as `_`. When two
+  projects have a package of one name (`tests`), an import reaches its own project's
+  first.
 
 Not implemented: npm workspace members as separate packages, Python virtualenv paths,
 C/C++ include paths (`-I`, compile_commands.json; see `.context/TODO.md`).
