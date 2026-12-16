@@ -312,7 +312,8 @@ fn reresolve(
     let mut changed: Vec<(i64, Option<i64>)> = Vec::new();
     {
         let mut stmt = tx.prepare(
-            "SELECT d.id, d.file_id, f.path, d.imported_path, d.resolved_file_id
+            "SELECT d.id, d.file_id, f.path, d.imported_path, d.resolved_file_id,
+                    d.import_type = 'mod_decl'
              FROM file_dependencies d JOIN files f ON f.id = d.file_id
              WHERE d.import_type NOT IN ('external', 'stdlib')
                AND d.resolved_package IS NULL",
@@ -324,18 +325,24 @@ fn reresolve(
                 r.get::<_, String>(2)?,
                 r.get::<_, String>(3)?,
                 r.get::<_, Option<i64>>(4)?,
+                r.get::<_, bool>(5)?,
             ))
         })?;
         for row in rows {
-            let (id, file_id, path, imported_path, old) = row?;
+            let (id, file_id, path, imported_path, old, mod_decl) = row?;
             if skip.contains(&file_id) {
                 continue;
             }
-            // Resolution reads only the imported path (the stored type is already
-            // the reclassified one, and External/Stdlib rows are skipped above).
+            // Resolution reads the imported path and whether it is a Rust `mod`
+            // (the stored type is already the reclassified one, and External/Stdlib
+            // rows are skipped above).
             let import = ImportInfo {
                 imported_path,
-                import_type: crate::models::ImportType::Internal,
+                import_type: if mod_decl {
+                    crate::models::ImportType::ModDecl
+                } else {
+                    crate::models::ImportType::Internal
+                },
                 line_number: 0,
                 imported_symbols: None,
             };

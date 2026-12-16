@@ -223,7 +223,10 @@ use crate::{config::Config, db::{Pool, Row}}; // internal: crate::config::Config
 use crate::Stream;                       // internal: an item of the crate root (lib.rs)
 use crate::parsers::{rust, Language};    // internal: crate::parsers, symbols rust, Language;
                                          // reaches parsers/mod.rs and parsers/rust.rs
-mod my_module;                           // module declaration
+mod my_module;                           // module declaration: my_module.rs beside a
+                                         // mod.rs or crate root, in a/ for a.rs
+mod support { mod io; }                  // mod_decl support::io: support/io.rs
+#[path = "windows/sys.rs"] mod imp;      // mod_decl windows/sys.rs: that file
 extern crate serde;                      // external crate (Rust 2015)
 
 // Tree-sitter patterns:
@@ -422,7 +425,16 @@ An import that resolves to no indexed file is `external` or `stdlib`.
   that are submodules reach their files too (`use crate::parsers::{rust, python};`).
   `super::` and `self::` paths reach module files only: `use super::Item;` reaches no
   file, because the same line in a `mod tests { }` names the importing file itself.
+  `self::x` in `a.rs` is `a/x.rs`, else `x.rs` beside it (a name `a` imported).
   Workspace crates are imported by name (`use b_core::codec;`, `-` read as `_`).
+- **Rust `mod`:** `mod x;` is `x.rs` or `x/mod.rs` beside a `mod.rs` or a crate root
+  (`lib.rs`, `main.rs`, `build.rs`, a file directly in `src/bin/`, `tests/`,
+  `examples/`, `benches/`), and in `a/` for any other `a.rs` (never a sibling of
+  `a.rs`). A `mod` in an inline module is in that module's directory (the row is
+  `support::io`), and `#[path = "…"]` names a file from the declaring file's
+  directory (in an inline module, from that module's). Not read: an inline module's
+  own `#[path]`, a crate root with another name (`[lib] path = "src/rg.rs"`, read as
+  a module), and a `mod` inside a macro call (`cfg_time! { mod x; }`: no row).
 - **Python:** `from pkg import name` reaches `pkg/__init__.py` and, when `name` is a
   submodule, `pkg/name.py` or `pkg/name/__init__.py`. An import whose first name is a
   module of the standard library (CPython 3.14's `sys.stdlib_module_names`, plus

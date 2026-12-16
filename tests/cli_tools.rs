@@ -781,6 +781,84 @@ fn rust_group_names_that_are_submodules_reach_their_files() {
     );
 }
 
+/// `files` written under a new git root, indexed.
+fn fixture_of(files: &[(&str, &str)]) -> TempDir {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    for (path, text) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+    temp
+}
+
+/// `mod tests;` in `src/fs/file.rs` is `src/fs/file/tests.rs`, a `mod` in an inline
+/// module is in that module's directory, and `#[path]` names its file: the row
+/// says which (`inline::deep`, `file/sys.rs`). Each looked beside the declaring
+/// file and reached a sibling or no file until 2026-12-16 (tokio: 74 unresolved
+/// `mod` rows, 0 now).
+#[test]
+fn rust_mod_declarations_reach_the_file_rustc_reads() {
+    let temp = fixture_of(&[
+        (
+            "Cargo.toml",
+            "[package]\nname = \"k\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        ),
+        ("src/lib.rs", "mod fs;\nmod tests;\n"),
+        ("src/tests.rs", ""),
+        ("src/fs/mod.rs", "mod file;\n"),
+        (
+            "src/fs/file.rs",
+            "#[cfg(test)]\n\
+             mod tests;\n\
+             #[path = \"file/sys.rs\"]\n\
+             mod imp;\n\
+             mod inline {\n    \
+                 mod deep;\n\
+             }\n\
+             use self::imp::Handle;\n",
+        ),
+        ("src/fs/tests.rs", ""),
+        ("src/fs/file/tests.rs", ""),
+        ("src/fs/file/sys.rs", "pub struct Handle;\n"),
+        ("src/fs/file/imp.rs", ""),
+        ("src/fs/file/inline/deep.rs", ""),
+        ("tests/it.rs", "mod support {\n    pub mod io;\n}\n"),
+        ("tests/support/io.rs", ""),
+    ]);
+    let root = temp.path();
+    let deps = |path: &str| json_out(root, &["deps", path, "--json"])["dependencies"].clone();
+    assert_eq!(
+        deps("src/fs/file.rs"),
+        json!([
+            {"path": "tests", "line": 2, "import_type": "mod_decl",
+             "resolved_paths": ["src/fs/file/tests.rs"]},
+            {"path": "file/sys.rs", "line": 4, "import_type": "mod_decl",
+             "resolved_paths": ["src/fs/file/sys.rs"]},
+            {"path": "inline::deep", "line": 6, "import_type": "mod_decl",
+             "resolved_paths": ["src/fs/file/inline/deep.rs"]},
+            {"path": "self::imp::Handle", "line": 8, "import_type": "internal",
+             "resolved_paths": ["src/fs/file/imp.rs"]},
+        ])
+    );
+    assert_eq!(
+        deps("tests/it.rs"),
+        json!([{"path": "support::io", "line": 2, "import_type": "mod_decl",
+                "resolved_paths": ["tests/support/io.rs"]}])
+    );
+    assert_eq!(
+        deps("src/lib.rs")[1],
+        json!({"path": "tests", "line": 2, "import_type": "mod_decl",
+               "resolved_paths": ["src/tests.rs"]})
+    );
+    let importers = json_out(root, &["deps", "src/fs/tests.rs", "--reverse", "--json"]);
+    assert_eq!(importers["dependents"], json!([]), "{importers}");
+}
+
 /// `inspect`, `getpass` and the rest of `sys.stdlib_module_names` are stdlib: the
 /// list had 57 modules until 2026-12-14. A workspace package named like one
 /// (`types`) is still the workspace's, and a script's `getpass.py` beside it is

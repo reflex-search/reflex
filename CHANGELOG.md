@@ -29,6 +29,17 @@
   commit yet)`; it logged a git error), and its per-branch warnings ("Branch not
   indexed", "Index commit mismatch") are replaced by the freshness verdict's reason
   when the index is stale.
+- **A Rust `mod x;` reaches the file rustc reads.** In a file that is neither a
+  `mod.rs` nor a crate root, `mod tests;` in `fs/file.rs` is `fs/file/tests.rs`; the
+  resolver looked beside the file, so it reached no file or the sibling module
+  `fs/tests.rs` in `rfx deps`, `--reverse`, `analyze` and `get_dependencies`. A `mod`
+  in an inline module (`mod support { mod io; }`) is in that module's directory, and
+  `#[path = "windows/sys.rs"]` names its file: the row says which (`support::io`,
+  `windows/sys.rs`). `self::x` in `a.rs` looks in `a/` first. On tokio every `mod`
+  row now reaches its file (281 of 281, was 207); one that reached the wrong file
+  moved (`runtime/tests/loom_multi_thread.rs`'s `mod queue;`). A `mod` inside a
+  macro call (`cfg_time! { mod x; }`) still has no row. An index built before this
+  fix is rebuilt by the next command.
 
 ## [2.8.3] - 2026-12-15
 

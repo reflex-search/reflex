@@ -1313,6 +1313,67 @@ fn rust_crate_root_items_reach_the_crate_root() {
     );
 }
 
+/// A crate whose `mod` rows need each rule: `mod tests;` in a non-`mod.rs` file,
+/// a `mod` in an inline module, `#[path]`, and an integration test's module.
+fn rust_mod_crate(r: &Path) {
+    write(
+        r,
+        "Cargo.toml",
+        "[package]\nname = \"k\"\nversion = \"0.1.0\"\n",
+    );
+    write(r, "src/lib.rs", "mod fs;\n");
+    write(r, "src/fs/mod.rs", "mod file;\n");
+    write(
+        r,
+        "src/fs/file.rs",
+        "#[cfg(test)]\nmod tests;\n#[path = \"file/sys.rs\"]\nmod imp;\nmod inline {\n    mod deep;\n}\n",
+    );
+    write(r, "src/fs/tests.rs", "");
+    write(r, "src/fs/file/sys.rs", "");
+    write(r, "src/fs/file/inline/deep.rs", "");
+    write(r, "tests/it.rs", "mod support {\n    pub mod io;\n}\n");
+    write(r, "tests/support/io.rs", "");
+}
+
+/// `mod tests;` in `fs/file.rs` reaches `fs/file/tests.rs` (not `fs/tests.rs`), a
+/// `mod` in an inline module that module's directory, `#[path]` its file. An
+/// incremental update that adds a module file reaches it from the unchanged
+/// declaring file, as a full build does: the rows are resolved again by their type.
+#[test]
+fn rust_mod_declarations_reach_the_files_rustc_reads() {
+    let t = TempDir::new().unwrap();
+    let r = t.path();
+    rust_mod_crate(r);
+    index(r);
+    assert_eq!(
+        edges(r),
+        vec![
+            edge("src/fs/file.rs", "src/fs/file/inline/deep.rs"),
+            edge("src/fs/file.rs", "src/fs/file/sys.rs"),
+            edge("src/fs/mod.rs", "src/fs/file.rs"),
+            edge("src/lib.rs", "src/fs/mod.rs"),
+            edge("tests/it.rs", "tests/support/io.rs"),
+        ]
+    );
+
+    let indexer = Indexer::new(CacheManager::new(r), IndexConfig::default());
+    write(r, "src/fs/file/tests.rs", "");
+    indexer
+        .update_paths(r, &[r.join("src/fs/file/tests.rs")])
+        .expect("update_paths");
+    let incremental = edges(r);
+    assert!(
+        incremental.contains(&edge("src/fs/file.rs", "src/fs/file/tests.rs")),
+        "{incremental:?}"
+    );
+
+    let fresh = TempDir::new().unwrap();
+    rust_mod_crate(fresh.path());
+    write(fresh.path(), "src/fs/file/tests.rs", "");
+    index(fresh.path());
+    assert_eq!(incremental, edges(fresh.path()));
+}
+
 /// `use crate::parsers::{rust, python};` reaches `parsers/rust.rs` and
 /// `parsers/python.rs` beside `parsers/mod.rs`, as Python's `from pkg import a`
 /// reaches `pkg/a.py`; a 2018-style `a.rs` keeps its submodules in `a/`. Names that
