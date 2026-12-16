@@ -11,6 +11,13 @@
   `--languages rust` index. `rfx index` without `--languages` still indexes every
   language and clears them. A forced run (`force: true`, and the MCP rebuild of a
   corrupted cache) keeps them too: it lost them with `meta.db`.
+- **After `rfx index --languages`, a file of another language no longer makes the
+  index stale for good.** The freshness check judged the tree by
+  `.reflex/config.toml` alone, so with `--languages rust` every Python file outside
+  git, and every new or edited one inside it, was a file the index lacked; the
+  automatic update indexes Rust only, so every answer stayed `stale` with
+  `can_trust_results: false`. The check now expects the saved languages, the file set
+  every index run indexes.
 
 ## [2.8.3] - 2026-12-15
 

@@ -137,8 +137,8 @@ fn saved(root: &Path) -> Vec<Language> {
         .languages
 }
 
-/// The matches of `pattern` the next command finds, after its automatic update.
-fn matches(root: &Path, pattern: &str) -> u64 {
+/// The answer of the next search for `pattern`, after its automatic update.
+fn search(root: &Path, pattern: &str) -> Value {
     let out = Command::new(RFX)
         .current_dir(root)
         .args(["query", pattern, "--json"])
@@ -149,8 +149,13 @@ fn matches(root: &Path, pattern: &str) -> u64 {
         "rfx query: {}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
-    v["pagination"]["total"].as_u64().unwrap()
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+fn matches(root: &Path, pattern: &str) -> u64 {
+    search(root, pattern)["pagination"]["total"]
+        .as_u64()
+        .unwrap()
 }
 
 #[test]
@@ -195,4 +200,22 @@ fn rfx_index_without_languages_clears_them() {
     index(FrontEnd::Cli, root, None);
     assert_eq!(saved(root), Vec::<Language>::new());
     assert_eq!(matches(root, "beta"), 1);
+}
+
+/// The freshness check expects the saved languages. It read `.reflex/config.toml`
+/// alone (through 2.8.3), so after a run with languages each file of another
+/// language was added for good (no update indexes it): every answer was stale.
+#[test]
+fn an_index_of_the_saved_languages_is_fresh() {
+    for front_end in FRONT_ENDS {
+        let temp = workspace();
+        let root = temp.path();
+        index(front_end, root, Some(&["rust"]));
+        let answer = search(root, "alpha");
+        assert_eq!(answer["status"], "fresh", "{front_end:?}: {answer}");
+        std::fs::write(root.join("c.py"), "def gamma():\n    pass\n").unwrap();
+        let answer = search(root, "alpha");
+        assert_eq!(answer["status"], "fresh", "{front_end:?}: {answer}");
+        assert_eq!(matches(root, "gamma"), 0, "{front_end:?}");
+    }
 }
