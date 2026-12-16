@@ -1175,19 +1175,7 @@ pub(super) fn print_json_with_status(
     mut output: serde_json::Value,
     pretty_json: bool,
 ) -> Result<()> {
-    if let Some(obj) = output.as_object_mut()
-        && let Ok((status, trusted, warning)) =
-            engine(CacheManager::new("."), true).get_index_status()
-    {
-        obj.insert("status".to_string(), serde_json::json!(status));
-        obj.insert("can_trust_results".to_string(), serde_json::json!(trusted));
-        if let Some(w) = warning
-            && !obj.contains_key("warning")
-            && let Ok(w) = serde_json::to_value(w)
-        {
-            obj.insert("warning".to_string(), w);
-        }
-    }
+    crate::mcp::add_freshness_fields(&mut output, std::path::Path::new("."));
     let json_str = if pretty_json {
         serde_json::to_string_pretty(&output)?
     } else {

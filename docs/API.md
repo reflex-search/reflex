@@ -429,9 +429,13 @@ curl -s http://127.0.0.1:7878/stats
   "files_by_language": { "lock": 1, "php": 6, "rust": 38, "text": 18, "typescript": 11 },
   "lines_by_language": { "lock": 1, "php": 448, "rust": 2169, "text": 230, "typescript": 834 },
   "corpus_bytes": 124222,
-  "trigram_index_bytes": 368971
+  "trigram_index_bytes": 368971,
+  "status": "fresh",
+  "can_trust_results": true
 }
 ```
+
+The answer is `rfx stats --json`, field for field.
 
 | Field | Meaning |
 | --- | --- |
@@ -442,6 +446,7 @@ curl -s http://127.0.0.1:7878/stats
 | `lines_by_language` | Line count per language, same keys. |
 | `corpus_bytes` | Bytes of indexed source. Left out when 0. |
 | `trigram_index_bytes` | Size of `trigrams.bin`. Left out when 0. |
+| `status`, `can_trust_results` | The freshness verdict, as on `/query` (`warning` too when stale). |
 
 Status codes: `200`; `404` `IndexNotFound` when there is no index; `500` on a
 read failure.

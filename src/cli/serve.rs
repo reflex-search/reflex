@@ -511,28 +511,10 @@ async fn handle_query_endpoint(
     }
 }
 
-/// `files_by_language` / `lines_by_language` keyed like the `language` field of a
-/// result (`rust`, `csharp`), not by the stored variant name (`Rust`, `CSharp`).
-fn lowercase_languages(mut stats: IndexStats) -> IndexStats {
-    fn lower(map: &mut std::collections::HashMap<String, usize>) {
-        let old = std::mem::take(map);
-        // Sorted, so the result does not depend on the HashMap's order.
-        for (name, count) in old
-            .into_iter()
-            .collect::<std::collections::BTreeMap<_, _>>()
-        {
-            *map.entry(name.to_lowercase()).or_default() += count;
-        }
-    }
-    lower(&mut stats.files_by_language);
-    lower(&mut stats.lines_by_language);
-    stats
-}
-
 // GET /stats endpoint
 async fn handle_stats_endpoint(
     State(state): State<Arc<AppState>>,
-) -> Result<Json<IndexStats>, ApiError> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     log::info!("Stats request");
 
     let cache_path = state.cache_path.clone();
@@ -553,7 +535,12 @@ async fn handle_stats_endpoint(
     .await;
 
     match stats {
-        Ok(Some(stats)) => Ok(Json(lowercase_languages(stats))),
+        Ok(Some(stats)) => {
+            let mut answer = serde_json::to_value(stats)
+                .map_err(|e| ApiError::from_anyhow(&anyhow::Error::from(e)))?;
+            crate::mcp::add_freshness_fields(&mut answer, &state.cache_path);
+            Ok(Json(answer))
+        }
         Ok(None) => Err(ApiError {
             status: StatusCode::NOT_FOUND,
             kind: "IndexNotFound",
@@ -630,7 +617,7 @@ async fn handle_index_endpoint(
     // Index, then start the symbol pass, as `rfx index` does.
     match blocking(move || crate::auto_update::index_on_request(&path, force, &lang_filters)).await
     {
-        Ok(stats) => Ok(Json(lowercase_languages(stats))),
+        Ok(stats) => Ok(Json(stats)),
         Err(e) => {
             log::error!("Index error: {}", e);
             Err(ApiError::from_anyhow(&e))
@@ -969,6 +956,9 @@ mod tests {
             "{keys:?}"
         );
         assert_eq!(body["lines_by_language"]["rust"], 2, "{body}");
+        // The freshness contract: every answer that reads the index says if it is current.
+        assert_eq!(body["status"], "fresh", "{body}");
+        assert_eq!(body["can_trust_results"], true, "{body}");
 
         let (_, _, body) = post_index(&base, "{}").await;
         assert!(body["files_by_language"]["rust"].is_number(), "{body}");

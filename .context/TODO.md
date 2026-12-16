@@ -26,8 +26,8 @@ Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
   (`Identical` / `Core` / a gap) or `NotOffered(why)`; tests find every `--json`
   command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. It
   found the MCP `island_id` bug (fixed). Now one PR per gap, each lowering `GAPS`
-  (6 on 2026-12-14: the empty analyze page closed in #124; the default search page,
-  200 everywhere, on branch `feat/search-page-200`):
+  (4 on 2026-12-16: the empty analyze page closed in #124, the default search page in
+  #127; `/stats` and `POST /index` on branch `feat/stats-status`):
   - MCP count adds `pattern` and `files`;
   - serve `paths=true` answers the search shape, not `{paths, total_files}`;
   - `rfx analyze --json` summary: `islands` an object (MCP a count), `vendored_files`,
@@ -35,8 +35,6 @@ Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
   - not in `GAPS` (the fixture drops no island): with a size filter on, `rfx analyze
     --islands --json` adds `filter`, MCP does not;
   - `gather_context` answers text with 2 sections, `rfx context --json` every section;
-  - `/stats`: lowercase language keys, no `status` / `can_trust_results` (class 4);
-  - `POST /index`: lowercase language keys (`index_project` keeps the stored names).
   Then the shared function per row (the CLI's analyze is ~960 lines beside MCP's ~330).
 - [ ] **`index_project` and `POST /index` do not save `languages`** (found 2026-12-14):
   `rfx index --languages` saves them (`set_languages_override`); `index_on_request`

@@ -797,14 +797,23 @@ fn is_zero_u64(v: &u64) -> bool {
     *v == 0
 }
 
-/// A `HashMap` serialized with its keys in order, so the same index prints the same JSON.
+/// A language map serialized with its keys in order, so the same index prints the
+/// same JSON, and in lowercase (`rust`, `csharp`), like the `language` field of a
+/// result. The map holds the stored variant names (`Rust`, `CSharp`); `rfx stats
+/// --json` and `index_project` wrote those through 2.8.2, `/stats` wrote lowercase.
 fn serialize_sorted<S: serde::Serializer>(
     map: &std::collections::HashMap<String, usize>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
-    map.iter()
-        .collect::<std::collections::BTreeMap<_, _>>()
-        .serialize(serializer)
+    let mut lower = std::collections::BTreeMap::<String, usize>::new();
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "sums into a BTreeMap: the order reaches no answer"
+    )]
+    for (name, count) in map {
+        *lower.entry(name.to_lowercase()).or_default() += count;
+    }
+    lower.serialize(serializer)
 }
 
 /// Resolve `[performance] symbol_threads` (the background symbol pass) to a
@@ -1255,7 +1264,7 @@ mod tests {
             let section = &json[json.find(field).unwrap()..];
             let section = &section[..section.find('}').unwrap()];
             let positions: Vec<usize> =
-                ["C", "Go", "Kotlin", "Python", "Ruby", "Rust", "Text", "Zig"]
+                ["c", "go", "kotlin", "python", "ruby", "rust", "text", "zig"]
                     .iter()
                     .map(|n| section.find(&format!("\"{n}\"")).unwrap())
                     .collect();

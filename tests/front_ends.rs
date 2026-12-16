@@ -207,17 +207,6 @@ fn hits(v: &Value) -> Vec<(String, u64)> {
     out
 }
 
-/// A language map with lowercase keys (`{"Rust": 3}` → `{"rust": 3}`).
-fn lowercase_keys(v: &Value) -> Value {
-    Value::Object(
-        v.as_object()
-            .unwrap()
-            .iter()
-            .map(|(k, n)| (k.to_lowercase(), n.clone()))
-            .collect(),
-    )
-}
-
 /// What "the same answer" keeps of `v` for `op`: the matches, the totals, the trust
 /// verdict. A new operation does not compile until it has an arm.
 fn core(op: Op, v: &Value) -> Value {
@@ -256,8 +245,8 @@ fn core(op: Op, v: &Value) -> Value {
         Op::Context => json!({"project_type": v["project_type"]}),
         Op::Stats | Op::Index => json!({
             "total_files": v["total_files"],
-            "files": lowercase_keys(&v["files_by_language"]),
-            "lines": lowercase_keys(&v["lines_by_language"]),
+            "files": v["files_by_language"],
+            "lines": v["lines_by_language"],
         }),
         Op::FindReferences
         | Op::ListLocations
