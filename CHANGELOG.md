@@ -18,6 +18,17 @@
   automatic update indexes Rust only, so every answer stayed `stale` with
   `can_trust_results: false`. The check now expects the saved languages, the file set
   every index run indexes.
+- **`rfx stats`, `/stats` and `analyze` islands count the files in a repository with
+  no commit.** `stats()` counted the rows of the branch git named, and the index files
+  its rows under `_default` when git names no commit: `total_files` was 0 (with
+  `files_by_language` counting every file), and the island size limit (half the files)
+  let no island through, in `rfx analyze --islands` and MCP `analyze`. The same 0 came
+  after the first commit, or `git checkout -b` on the same tree, while the index was
+  fresh. It now counts the files the index holds, whatever branch git is on, without
+  running git. `rfx stats` names the branch of a repository with no commit (`main (no
+  commit yet)`; it logged a git error), and its per-branch warnings ("Branch not
+  indexed", "Index commit mismatch") are replaced by the freshness verdict's reason
+  when the index is stale.
 
 ## [2.8.3] - 2026-12-15
 

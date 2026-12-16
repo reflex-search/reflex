@@ -21,9 +21,7 @@ use tempfile::TempDir;
 
 /// `alpha`: a function, two calls, a comment, a string and the README. `many`: 250
 /// lines of text (past the default page, `DEFAULT_PAGE`). TypeScript pairs `a1 → a2`, `b1 → b2`,
-/// `c1 ⇄ c2` (a cycle) and `src/lib.rs → src/util.rs`: four islands. No `.git`: in a
-/// repository with no commit, `stats()` counts 0 files, and `analyze` lists no island
-/// (`.context/TODO.md`).
+/// `c1 ⇄ c2` (a cycle) and `src/lib.rs → src/util.rs`: four islands.
 fn fixture() -> TempDir {
     let temp = TempDir::new().unwrap();
     let root = temp.path();
