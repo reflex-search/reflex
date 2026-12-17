@@ -579,6 +579,20 @@ impl ResolverConfigs {
                 log::warn!("Failed to parse Python package configs: {}", e);
                 Vec::new()
             });
+        // Which package directories a project has decides which imports are
+        // Internal: a new `pkg/__init__.py` beside a config must re-resolve every file
+        if !python_packages.is_empty() {
+            let mut h = blake3::Hasher::new();
+            h.update(digest.as_bytes());
+            for package in &python_packages {
+                h.update(b"python-package\0");
+                h.update(package.project_root.as_bytes());
+                h.update(b"\0");
+                h.update(package.name.as_bytes());
+                h.update(b"\n");
+            }
+            digest = h.finalize().to_hex().to_string();
+        }
         if !python_packages.is_empty() {
             log::info!("Found {} Python packages", python_packages.len());
             for package in &python_packages {
@@ -982,8 +996,11 @@ impl<'a> ResolverContext<'a> {
             import_info.import_type = ImportType::Internal;
         }
 
-        // Reclassify Rust imports using workspace crates
-        if file_path.ends_with(".rs") && !rust_crates.is_empty() {
+        // Reclassify Rust imports using workspace crates (a `mod x;` is never one)
+        if file_path.ends_with(".rs")
+            && !rust_crates.is_empty()
+            && import_info.import_type != ImportType::ModDecl
+        {
             let new_type = crate::parsers::rust::reclassify_rust_import(
                 &import_info.imported_path,
                 rust_crates,
@@ -1066,7 +1083,7 @@ impl<'a> ResolverContext<'a> {
         import_info: &ImportInfo,
         resolver: &PathResolver,
     ) -> Option<i64> {
-        let candidates = self.import_candidates(file_path, &import_info.imported_path);
+        let candidates = self.import_candidates(file_path, import_info);
         // Candidates are exact paths. Only C/C++ falls back to a suffix match, in
         // place of the include-path search a compiler does; elsewhere a suffix
         // finds the wrong file (`django.py` for `from django import forms`).
@@ -1098,7 +1115,8 @@ impl<'a> ResolverContext<'a> {
 
     /// The paths an import of `file_path` may name, most likely first. They may be
     /// absolute (under the root) or relative to it; [`Self::lookup`] takes either.
-    fn import_candidates(&self, file_path: &str, import: &str) -> Vec<String> {
+    fn import_candidates(&self, file_path: &str, import_info: &ImportInfo) -> Vec<String> {
+        let import = import_info.imported_path.as_str();
         let ext = file_path.rsplit_once('.').map_or("", |(_, e)| e);
         match ext {
             // A `require 'x.php'` names a file: beside the requiring file, else
@@ -1128,8 +1146,15 @@ impl<'a> ResolverContext<'a> {
                 .map(|c| c.split('|').map(str::to_string).collect())
                 .unwrap_or_default()
             }
-            // A module of this crate, else another workspace crate (`use b::x`
-            // also reads as a local module `b`)
+            // `mod x;`: a file of the declaring module's directory
+            "rs" if import_info.import_type == ImportType::ModDecl => {
+                crate::parsers::rust::resolve_rust_mod_to_path(
+                    import,
+                    Some(file_path),
+                    Some(&crate::index_path::slash(self.root)),
+                )
+            }
+            // A module of this crate, else another workspace crate
             "rs" => crate::parsers::rust::resolve_rust_use_to_path(
                 import,
                 Some(file_path),

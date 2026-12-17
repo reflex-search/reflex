@@ -167,14 +167,19 @@ failed Zola build still exits 0.
   file itself. Falling back to the parent module would add the wrong edge for the
   second: tokio has 58 unresolved `super::` rows at column 0 and 72 indented (mostly
   test modules), ripgrep 1 and 55. Needs the extractor to record each `use`'s
-  inline-module path in a column that `reresolve` reads (it resolves from the stored
-  path alone).
-- **`mod x;` in a non-`mod.rs` file looks beside the file** (2026-12-14): `mod tests;`
-  in `fs/file.rs` is `fs/file/tests.rs`, but the resolver tries `fs/tests.rs`; 42 of
-  tokio's 74 unresolved `mod` rows. `self::x` in `a.rs` has the same base (`x.rs`, not
-  `a/x.rs`). A crate root with another name (`tests/it.rs`, `src/bin/x.rs`) keeps its
-  modules beside it, so both bases are needed, `a/` first. (The graph view's group
-  expansion already uses `a/`.)
+  inline-module path where `reresolve` reads it (it resolves from the stored row).
+  A `mod` row already carries its own (`support::io`, 2026-12-16) and `reresolve`
+  passes the row's type.
+- **A Rust `mod` inside a macro call has no row** (2026-12-16): 209 `mod x;` lines in
+  tokio are in `cfg_time! { ... }`-style calls, whose body tree-sitter leaves a token
+  tree (ripgrep: 0). Every `mod` row tokio has resolves (281 of 281).
+- **Rust `mod` rules not read** (2026-12-16, `fix/mod-decl-and-python-package`): a
+  crate root named other than `lib.rs` / `main.rs` outside a target directory
+  (`[lib] path = "src/rg.rs"`, `[[bin]] path`) is read as a module, so its `mod x;`
+  looks in `rg/` (0 rows on tokio and ripgrep; needs the manifests' target paths,
+  `RustCrate`). An inline module's own `#[path]` (moves the directory of the modules
+  in it) is not read. A fallback beside the file was rejected: it links the sibling
+  module while `a/x.rs` is missing.
 - **`--at` and the tests walk read a `src/bin/foo.rs` as part of the library**
   (2026-12-14): `bind::rust::crate_module` climbs from `src/bin/` to `src/` (it has
   `lib.rs`), so `crate::x` in the bin binds to `src/x.rs`, not `src/bin/x.rs`; the
@@ -182,9 +187,6 @@ failed Zola build still exits 0.
   treats each as its own root (`parsers::rust::crate_root_dir`). bind keys a crate's
   roots by package name and finds a root as `base/lib.rs` / `base/main.rs`
   (`Cx::module_file`), so a bin root named `foo.rs` needs a root file per target.
-- **rich's Python package is read as `__main__`** (2026-12-14): `[tool.poetry] name`
-  is not read, and `find_setup_py_package` takes the first line with `name` and `=`,
-  `if __name__ == "__main__":`. So rich's 427 `rich.*` imports are External.
 - **`from __future__ import annotations` has no row** (2026-12-14): tree-sitter's
   `future_import_statement` is not an `import_from_statement`.
 

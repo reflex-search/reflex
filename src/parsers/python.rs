@@ -730,144 +730,72 @@ fn extract_imported_symbols(source: &str, import_node: &tree_sitter::Node) -> Op
     }
 }
 
-/// Find the Python package name from pyproject.toml, setup.py, or setup.cfg
-/// This is used to determine which imports are internal vs external
+/// The import name of the package a project directory's config files name:
+/// `pyproject.toml` (`[project] name`, else `[tool.poetry] name`), else `setup.py`'s
+/// `name=` argument, else `setup.cfg`'s `[metadata] name`. Used to tell internal
+/// imports from external ones; the package directories beside the configs count too
+/// ([`parse_python_packages_from`]).
 pub fn find_python_package_name(root: &std::path::Path) -> Option<String> {
-    // Try pyproject.toml first (modern standard)
-    if let Some(name) = find_pyproject_package(root) {
-        return Some(name);
-    }
-
-    // Try setup.py second
-    if let Some(name) = find_setup_py_package(root) {
-        return Some(name);
-    }
-
-    // Try setup.cfg third
-    if let Some(name) = find_setup_cfg_package(root) {
-        return Some(name);
-    }
-
-    None
+    find_pyproject_package(root)
+        .or_else(|| find_setup_py_package(root))
+        .or_else(|| find_setup_cfg_package(root))
 }
 
-/// Parse pyproject.toml to extract package name
+/// A distribution name as code imports it: lowercase, `-` read as `_` (`Acme-Web`
+/// is `acme_web`). `None` for what is no package name (`__main__`, an empty or
+/// non-identifier value).
+fn import_name(dist: &str) -> Option<String> {
+    let name = dist.trim().to_lowercase().replace('-', "_");
+    let identifier = name
+        .split('.')
+        .all(|s| !s.is_empty() && s.chars().all(|c| c.is_alphanumeric() || c == '_'));
+    (identifier && name != "__main__").then_some(name)
+}
+
+/// `pyproject.toml`'s `[project] name` (PEP 621: setuptools, hatch, flit, pdm,
+/// poetry 2), else `[tool.poetry] name` (rich).
 fn find_pyproject_package(root: &std::path::Path) -> Option<String> {
-    let pyproject_path = root.join("pyproject.toml");
-    let content = std::fs::read_to_string(pyproject_path).ok()?;
-
-    // Look for [project] section and name field
-    // Example: name = "Django"
-    let mut in_project_section = false;
-
-    for line in content.lines() {
-        let trimmed = line.trim();
-
-        // Detect [project] section
-        if trimmed == "[project]" {
-            in_project_section = true;
-            continue;
-        }
-
-        // Stop if we hit another section
-        if trimmed.starts_with('[') && trimmed != "[project]" {
-            in_project_section = false;
-            continue;
-        }
-
-        // Parse name field if we're in [project] section
-        if in_project_section
-            && trimmed.starts_with("name")
-            && trimmed.contains('=')
-            && let Some(equals_pos) = trimmed.find('=')
-        {
-            let after_equals = trimmed[equals_pos + 1..].trim();
-
-            // Handle both "name" and 'name'
-            for quote in ['"', '\''] {
-                if let Some(start) = after_equals.find(quote)
-                    && let Some(end) = after_equals[start + 1..].find(quote)
-                {
-                    let name = &after_equals[start + 1..start + 1 + end];
-                    // Convert to lowercase for matching (Django → django)
-                    return Some(name.to_lowercase());
-                }
-            }
-        }
-    }
-
-    None
+    let content = std::fs::read_to_string(root.join("pyproject.toml")).ok()?;
+    let doc: toml::Table = content.parse().ok()?;
+    let name_in = |table: Option<&toml::Value>| table?.get("name")?.as_str().map(str::to_string);
+    let tool = doc.get("tool");
+    name_in(doc.get("project"))
+        .or_else(|| name_in(tool.and_then(|t| t.get("poetry"))))
+        .and_then(|name| import_name(&name))
 }
 
-/// Parse setup.py to extract package name
+/// `setup.py`'s `name="…"` argument. `name` must be the whole word before `=`
+/// (not `==`): the first line with `name` and `=` used to be read, and rich's shim
+/// has `if __name__ == "__main__":` above its `setup(name="rich")`.
 fn find_setup_py_package(root: &std::path::Path) -> Option<String> {
-    let setup_path = root.join("setup.py");
-    let content = std::fs::read_to_string(setup_path).ok()?;
-
-    // Look for: setup(name="package_name", ...) or setup(name='package_name', ...)
-    // Simple regex-like parsing
-    for line in content.lines() {
-        let trimmed = line.trim();
-
-        if trimmed.contains("name") && trimmed.contains('=') {
-            // Extract quoted value after name=
-            if let Some(name_pos) = trimmed.find("name") {
-                let after_name = &trimmed[name_pos + 4..]; // Skip "name"
-
-                if let Some(equals_pos) = after_name.find('=') {
-                    let after_equals = after_name[equals_pos + 1..].trim();
-
-                    // Handle both "name" and 'name'
-                    for quote in ['"', '\''] {
-                        if let Some(start) = after_equals.find(quote)
-                            && let Some(end) = after_equals[start + 1..].find(quote)
-                        {
-                            let name = &after_equals[start + 1..start + 1 + end];
-                            return Some(name.to_lowercase());
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    None
+    static NAME_ARG: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r#"(?:^|[^\w.])name\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)')"#)
+            .expect("valid regex")
+    });
+    let content = std::fs::read_to_string(root.join("setup.py")).ok()?;
+    NAME_ARG.captures_iter(&content).find_map(|c| {
+        let value = c.get(1).or_else(|| c.get(2))?;
+        import_name(value.as_str())
+    })
 }
 
-/// Parse setup.cfg to extract package name
+/// `setup.cfg`'s `[metadata] name`.
 fn find_setup_cfg_package(root: &std::path::Path) -> Option<String> {
-    let setup_cfg_path = root.join("setup.cfg");
-    let content = std::fs::read_to_string(setup_cfg_path).ok()?;
-
-    // Look for [metadata] section and name field
-    let mut in_metadata_section = false;
-
+    let content = std::fs::read_to_string(root.join("setup.cfg")).ok()?;
+    let mut in_metadata = false;
     for line in content.lines() {
         let trimmed = line.trim();
-
-        // Detect [metadata] section
-        if trimmed == "[metadata]" {
-            in_metadata_section = true;
+        if trimmed.starts_with('[') {
+            in_metadata = trimmed == "[metadata]";
             continue;
         }
-
-        // Stop if we hit another section
-        if trimmed.starts_with('[') && trimmed != "[metadata]" {
-            in_metadata_section = false;
-            continue;
-        }
-
-        // Parse name field if we're in [metadata] section
-        if in_metadata_section
-            && trimmed.starts_with("name")
-            && trimmed.contains('=')
-            && let Some(equals_pos) = trimmed.find('=')
+        if in_metadata
+            && let Some((key, value)) = trimmed.split_once('=')
+            && key.trim() == "name"
         {
-            let name = trimmed[equals_pos + 1..].trim();
-            return Some(name.to_lowercase());
+            return import_name(value);
         }
     }
-
     None
 }
 
@@ -1266,12 +1194,17 @@ fn classify_python_import(import_path: &str) -> ImportType {
 /// Represents a Python package configuration with its location
 #[derive(Debug, Clone)]
 pub struct PythonPackage {
-    /// Package name (e.g., "django", "myapp")
+    /// The name code imports it by (e.g., "django", "myapp")
     pub name: String,
-    /// Project root relative to index root (e.g., "packages/backend")
+    /// The directory the package is in, relative to the index root (e.g.,
+    /// "packages/backend"): a config file's directory, or its `src/`
     pub project_root: String,
-    /// Absolute path to project root
+    /// The same directory, absolute
     pub abs_project_root: std::path::PathBuf,
+    /// The directory of the config files that give the package, relative to the
+    /// index root: an import from a file in it reaches this package before another
+    /// project's of the same name
+    pub project: String,
 }
 
 /// Whether `path` is in a virtual environment, an installed package or a build
@@ -1347,26 +1280,36 @@ pub fn parse_python_packages_from(
 
     let mut packages = Vec::new();
     let config_count = config_files.len();
+    // A directory with two config files (rich's pyproject.toml and setup.py) is
+    // one project
+    let mut projects: Vec<&std::path::Path> = Vec::new();
 
     for config_path in config_files {
         let project_root = config_path
             .parent()
             .ok_or_else(|| anyhow::anyhow!("Config file has no parent directory"))?;
+        if projects.contains(&project_root) {
+            continue;
+        }
+        projects.push(project_root);
 
-        // Try to extract package name from this config
-        if let Some(package_name) = find_python_package_name(project_root) {
-            let relative_project_root = crate::index_path::rel_slash(index_root, project_root);
-
-            log::debug!(
-                "Found Python package '{}' at {:?}",
-                package_name,
-                relative_project_root
-            );
-
+        // The package directories, then the configs' name when it is none of them
+        // (a single module, a namespace package)
+        let mut found = package_dirs(project_root);
+        if let Some(name) = find_python_package_name(project_root)
+            && !found.iter().any(|(n, _)| *n == name)
+        {
+            found.push((name, project_root.to_path_buf()));
+        }
+        let project = crate::index_path::rel_slash(index_root, project_root);
+        for (name, import_root) in found {
+            let relative = crate::index_path::rel_slash(index_root, &import_root);
+            log::debug!("Found Python package '{}' at {:?}", name, relative);
             packages.push(PythonPackage {
-                name: package_name,
-                project_root: relative_project_root,
-                abs_project_root: project_root.to_path_buf(),
+                name,
+                project_root: relative,
+                abs_project_root: import_root,
+                project: project.clone(),
             });
         }
     }
@@ -1380,45 +1323,94 @@ pub fn parse_python_packages_from(
     Ok(packages)
 }
 
+/// The packages a project directory has by its layout, by name with the directory
+/// they are in: each directory beside its config files (flat layout) or in its
+/// `src/` (src layout) with an `__init__.py`. They are the project's whatever the
+/// distribution is called (`python-dateutil` provides `dateutil`). A directory
+/// whose name is no identifier, or a build or virtualenv directory, is none.
+fn package_dirs(project: &std::path::Path) -> Vec<(String, std::path::PathBuf)> {
+    let mut found = Vec::new();
+    for base in [project.to_path_buf(), project.join("src")] {
+        for entry in crate::walk_order::read_dir(&base)
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let identifier = name
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_alphabetic() || c == '_')
+                && name.chars().all(|c| c.is_alphanumeric() || c == '_');
+            let skipped =
+                ["venv", "site-packages", "dist", "build", "__pycache__"].contains(&name.as_str());
+            if identifier
+                && !skipped
+                && entry.file_type().is_ok_and(|t| t.is_dir())
+                && entry.path().join("__init__.py").is_file()
+            {
+                found.push((name, base.clone()));
+            }
+        }
+    }
+    found
+}
+
 /// The paths a Python import can name, most specific first: `a/b.py`, then
 /// `a/b/__init__.py` (a package). Absolute imports need a package of the
-/// workspace whose name is the first component; relative ones (`..x`) are taken
-/// from `current_file_path`. No candidate starts with `/`: a package at the index
-/// root has an empty project root.
+/// workspace whose name is the first component; when several projects have one
+/// (two `tests` packages), the importing file's own project comes first, the
+/// innermost when they nest. Relative ones (`..x`) are taken from
+/// `current_file_path`. No candidate starts with `/`: a package at the index root
+/// has an empty project root.
 pub fn python_import_candidates(
     import_path: &str,
     packages: &[PythonPackage],
     current_file_path: Option<&str>,
 ) -> Vec<String> {
-    let (base, module) = if import_path.starts_with('.') {
+    let (bases, module) = if import_path.starts_with('.') {
         let Some(dir) = relative_python_base(import_path, current_file_path) else {
             return Vec::new();
         };
-        (dir, import_path.trim_start_matches('.'))
+        (vec![dir], import_path.trim_start_matches('.'))
     } else {
         // "django.conf.settings" → package "django"
         let first_component = import_path.split('.').next().unwrap_or(import_path);
-        let Some(package) = packages.iter().find(|p| p.name == first_component) else {
-            return Vec::new();
+        let mut named: Vec<&PythonPackage> = packages
+            .iter()
+            .filter(|p| p.name == first_component)
+            .collect();
+        // Stable: other projects keep their order
+        let holds = |p: &PythonPackage| {
+            current_file_path.is_some_and(|f| {
+                p.project.is_empty()
+                    || f.strip_prefix(p.project.as_str())
+                        .is_some_and(|rest| rest.starts_with('/'))
+            })
         };
-        (package.project_root.clone(), import_path)
+        named.sort_by_key(|p| std::cmp::Reverse(holds(p).then_some(p.project.len())));
+        let bases: Vec<String> = named.iter().map(|p| p.project_root.clone()).collect();
+        (bases, import_path)
     };
-    let join = |rel: String| {
-        if base.is_empty() {
-            rel
-        } else {
-            format!("{base}/{rel}")
+    let mut candidates = Vec::new();
+    for base in bases {
+        let join = |rel: String| {
+            if base.is_empty() {
+                rel
+            } else {
+                format!("{base}/{rel}")
+            }
+        };
+        if module.is_empty() {
+            // `from . import x`: the current package
+            candidates.push(join("__init__.py".to_string()));
+            continue;
         }
-    };
-    if module.is_empty() {
-        // `from . import x`: the current package
-        return vec![join("__init__.py".to_string())];
+        let module_path = module.replace('.', "/");
+        candidates.push(join(format!("{module_path}.py")));
+        candidates.push(join(format!("{module_path}/__init__.py")));
     }
-    let module_path = module.replace('.', "/");
-    vec![
-        join(format!("{module_path}.py")),
-        join(format!("{module_path}/__init__.py")),
-    ]
+    candidates
 }
 
 /// The directory a relative import starts from: the importing file's directory,
@@ -1913,10 +1905,10 @@ def get_config():
         // Should find 2 packages
         assert_eq!(packages.len(), 2);
 
-        // Check package names (normalized to lowercase)
+        // Check package names (the import names: lowercase, `-` read as `_`)
         let names: Vec<_> = packages.iter().map(|p| p.name.as_str()).collect();
-        assert!(names.contains(&"auth-service"));
-        assert!(names.contains(&"api-service"));
+        assert!(names.contains(&"auth_service"));
+        assert!(names.contains(&"api_service"));
 
         // Check project roots
         for package in &packages {
@@ -2072,6 +2064,7 @@ exec("import dynamic")
             name: name.to_string(),
             project_root: root.to_string(),
             abs_project_root: std::path::PathBuf::from("/ws").join(root),
+            project: root.to_string(),
         }
     }
 
@@ -2219,6 +2212,164 @@ exec("import dynamic")
         assert_eq!(
             reclassify_python_import("types", Some("app")),
             ImportType::Stdlib
+        );
+    }
+
+    fn write_files(root: &std::path::Path, files: &[(&str, &str)]) {
+        for (rel, text) in files {
+            let path = root.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+    }
+
+    /// The name a project directory with these config files gives its package.
+    fn package_name_of(files: &[(&str, &str)]) -> Option<String> {
+        let tmp = tempfile::TempDir::new().unwrap();
+        write_files(tmp.path(), files);
+        find_python_package_name(tmp.path())
+    }
+
+    /// rich's `setup.py` is a shim: `setup(name="rich")` under
+    /// `if __name__ == "__main__":`, and the first line with `name` and `=` was that
+    /// `if`, so the package was `__main__` (until 2026-12-16). Only a `name=`
+    /// argument or key is read, `__main__` is never a package, a poetry project is
+    /// named under `[tool.poetry]` (PEP 621's `[project]` first), and a
+    /// distribution's `-` is the import name's `_`.
+    #[test]
+    fn package_names_come_from_name_arguments_and_keys() {
+        for (files, name) in [
+            (
+                vec![(
+                    "setup.py",
+                    "import setuptools\n\nif __name__ == \"__main__\":\n    setuptools.setup(name=\"rich\")\n",
+                )],
+                Some("rich"),
+            ),
+            (
+                vec![("setup.py", "if __name__ == '__main__':\n    main()\n")],
+                None,
+            ),
+            (
+                vec![(
+                    "setup.py",
+                    "setup(\n    version='1',\n    name = 'Acme-Web',\n)\n",
+                )],
+                Some("acme_web"),
+            ),
+            (vec![("setup.py", "setup(name='__main__')\n")], None),
+            (
+                vec![("pyproject.toml", "[tool.poetry]\nname = \"rich\"\n")],
+                Some("rich"),
+            ),
+            (
+                vec![(
+                    "pyproject.toml",
+                    "[tool.poetry]\nname = \"old\"\n\n[project]\nname = \"new\"\n",
+                )],
+                Some("new"),
+            ),
+            (
+                vec![(
+                    "pyproject.toml",
+                    "[project]\nnamespace = \"no\"\nname = \"yes\" # comment\n",
+                )],
+                Some("yes"),
+            ),
+            (
+                vec![
+                    ("pyproject.toml", "[tool.black]\nline-length = 88\n"),
+                    ("setup.py", "setup(name=\"rich\")\n"),
+                ],
+                Some("rich"),
+            ),
+            (
+                vec![("setup.cfg", "[metadata]\nname = my-lib\n")],
+                Some("my_lib"),
+            ),
+        ] {
+            assert_eq!(package_name_of(&files).as_deref(), name, "{files:?}");
+        }
+    }
+
+    /// A directory with an `__init__.py` beside a config file, or in its `src/`, is
+    /// a package of that project whatever the distribution is called
+    /// (`python-thing` provides `thing`, click's is `src/click`): an import of it is
+    /// internal. A build or virtualenv directory is not one.
+    #[test]
+    fn package_directories_beside_a_config_are_its_packages() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let root = tmp.path();
+        write_files(
+            root,
+            &[
+                ("pyproject.toml", "[project]\nname = \"python-thing\"\n"),
+                ("setup.py", "setup(name='python-thing')\n"),
+                ("thing/__init__.py", ""),
+                ("tests/__init__.py", ""),
+                ("docs/conf.py", ""),
+                ("build/__init__.py", ""),
+                ("sub/pyproject.toml", "[project]\nname = \"sub\"\n"),
+                ("sub/src/sub/__init__.py", ""),
+                ("sub/tests/__init__.py", ""),
+            ],
+        );
+        let configs = [
+            root.join("pyproject.toml"),
+            root.join("setup.py"),
+            root.join("sub/pyproject.toml"),
+        ];
+        let packages: Vec<(String, String)> = parse_python_packages_from(root, &configs)
+            .unwrap()
+            .into_iter()
+            .map(|p| (p.name, p.project_root))
+            .collect();
+        let expected = [
+            ("tests", ""),
+            ("thing", ""),
+            ("python_thing", ""),
+            ("tests", "sub"),
+            ("sub", "sub/src"),
+        ];
+        assert_eq!(
+            packages,
+            expected
+                .iter()
+                .map(|(n, r)| (n.to_string(), r.to_string()))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    /// Two projects with a `tests` package: an import reaches the importing file's
+    /// own project first, the innermost when they nest.
+    #[test]
+    fn an_import_reaches_its_own_projects_package_first() {
+        let packages = [
+            package("tests", ""),
+            package("tests", "b"),
+            package("acme", "a"),
+        ];
+        assert_eq!(
+            python_import_candidates("tests.x", &packages, Some("b/tests/test_y.py")),
+            [
+                "b/tests/x.py",
+                "b/tests/x/__init__.py",
+                "tests/x.py",
+                "tests/x/__init__.py"
+            ]
+        );
+        assert_eq!(
+            python_import_candidates("tests.x", &packages, Some("tests/test_y.py")),
+            [
+                "tests/x.py",
+                "tests/x/__init__.py",
+                "b/tests/x.py",
+                "b/tests/x/__init__.py"
+            ]
+        );
+        assert_eq!(
+            python_import_candidates("acme", &packages, Some("b/x.py")),
+            ["a/acme.py", "a/acme/__init__.py"]
         );
     }
 

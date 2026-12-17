@@ -781,6 +781,143 @@ fn rust_group_names_that_are_submodules_reach_their_files() {
     );
 }
 
+/// `files` written under a new git root, indexed.
+fn fixture_of(files: &[(&str, &str)]) -> TempDir {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    for (path, text) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "rfx index failed: {}", stderr(&out));
+    temp
+}
+
+/// `mod tests;` in `src/fs/file.rs` is `src/fs/file/tests.rs`, a `mod` in an inline
+/// module is in that module's directory, and `#[path]` names its file: the row
+/// says which (`inline::deep`, `file/sys.rs`). Each looked beside the declaring
+/// file and reached a sibling or no file until 2026-12-16 (tokio: 74 unresolved
+/// `mod` rows, 0 now).
+#[test]
+fn rust_mod_declarations_reach_the_file_rustc_reads() {
+    let temp = fixture_of(&[
+        (
+            "Cargo.toml",
+            "[package]\nname = \"k\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        ),
+        ("src/lib.rs", "mod fs;\nmod tests;\n"),
+        ("src/tests.rs", ""),
+        ("src/fs/mod.rs", "mod file;\n"),
+        (
+            "src/fs/file.rs",
+            "#[cfg(test)]\n\
+             mod tests;\n\
+             #[path = \"file/sys.rs\"]\n\
+             mod imp;\n\
+             mod inline {\n    \
+                 mod deep;\n\
+             }\n\
+             use self::imp::Handle;\n",
+        ),
+        ("src/fs/tests.rs", ""),
+        ("src/fs/file/tests.rs", ""),
+        ("src/fs/file/sys.rs", "pub struct Handle;\n"),
+        ("src/fs/file/imp.rs", ""),
+        ("src/fs/file/inline/deep.rs", ""),
+        ("tests/it.rs", "mod support {\n    pub mod io;\n}\n"),
+        ("tests/support/io.rs", ""),
+    ]);
+    let root = temp.path();
+    let deps = |path: &str| json_out(root, &["deps", path, "--json"])["dependencies"].clone();
+    assert_eq!(
+        deps("src/fs/file.rs"),
+        json!([
+            {"path": "tests", "line": 2, "import_type": "mod_decl",
+             "resolved_paths": ["src/fs/file/tests.rs"]},
+            {"path": "file/sys.rs", "line": 4, "import_type": "mod_decl",
+             "resolved_paths": ["src/fs/file/sys.rs"]},
+            {"path": "inline::deep", "line": 6, "import_type": "mod_decl",
+             "resolved_paths": ["src/fs/file/inline/deep.rs"]},
+            {"path": "self::imp::Handle", "line": 8, "import_type": "internal",
+             "resolved_paths": ["src/fs/file/imp.rs"]},
+        ])
+    );
+    assert_eq!(
+        deps("tests/it.rs"),
+        json!([{"path": "support::io", "line": 2, "import_type": "mod_decl",
+                "resolved_paths": ["tests/support/io.rs"]}])
+    );
+    assert_eq!(
+        deps("src/lib.rs")[1],
+        json!({"path": "tests", "line": 2, "import_type": "mod_decl",
+               "resolved_paths": ["src/tests.rs"]})
+    );
+    let importers = json_out(root, &["deps", "src/fs/tests.rs", "--reverse", "--json"]);
+    assert_eq!(importers["dependents"], json!([]), "{importers}");
+}
+
+/// rich's `setup.py` is a shim whose only `name` is inside
+/// `if __name__ == "__main__":`, and its `pyproject.toml` names it under
+/// `[tool.poetry]`: the package was read as `__main__`, so 427 `rich.*` imports
+/// were external (until 2026-12-16). A package directory with an `__init__.py`
+/// beside a config, or in its `src/`, is the project's whatever the distribution
+/// is called (`python-thing` provides `thing`; click's `src/click`).
+#[test]
+fn python_packages_are_read_from_poetry_setup_py_and_their_directories() {
+    let temp = fixture_of(&[
+        (
+            "pyproject.toml",
+            "[tool.poetry]\nname = \"rich\"\nversion = \"1.0\"\n\n\
+             [tool.poetry.dependencies]\npython = \">=3.9\"\n",
+        ),
+        (
+            "setup.py",
+            "import setuptools\n\nif __name__ == \"__main__\":\n    setuptools.setup(name=\"rich\")\n",
+        ),
+        ("rich/__init__.py", ""),
+        ("rich/text.py", "class Text: pass\n"),
+        (
+            "rich/console.py",
+            "from rich.text import Text\nimport rich.text\nimport __main__\n",
+        ),
+        ("tests/__init__.py", ""),
+        ("tests/render.py", ""),
+        ("tests/test_text.py", "from tests.render import render\n"),
+        (
+            "thing/pyproject.toml",
+            "[project]\nname = \"python-thing\"\n",
+        ),
+        ("thing/src/thing/__init__.py", ""),
+        ("thing/src/thing/core.py", "from thing.util import x\n"),
+        ("thing/src/thing/util.py", "x = 1\n"),
+    ]);
+    let root = temp.path();
+    let deps = |path: &str| json_out(root, &["deps", path, "--json"])["dependencies"].clone();
+    assert_eq!(
+        deps("rich/console.py"),
+        json!([
+            {"path": "rich.text", "line": 1, "import_type": "internal", "symbols": ["Text"],
+             "resolved_paths": ["rich/text.py"]},
+            {"path": "rich.text", "line": 2, "import_type": "internal",
+             "resolved_paths": ["rich/text.py"]},
+            {"path": "__main__", "line": 3, "import_type": "external"},
+        ])
+    );
+    assert_eq!(
+        deps("tests/test_text.py"),
+        json!([{"path": "tests.render", "line": 1, "import_type": "internal",
+                "symbols": ["render"], "resolved_paths": ["tests/render.py"]}])
+    );
+    assert_eq!(
+        deps("thing/src/thing/core.py"),
+        json!([{"path": "thing.util", "line": 1, "import_type": "internal",
+                "symbols": ["x"], "resolved_paths": ["thing/src/thing/util.py"]}])
+    );
+}
+
 /// `inspect`, `getpass` and the rest of `sys.stdlib_module_names` are stdlib: the
 /// list had 57 modules until 2026-12-14. A workspace package named like one
 /// (`types`) is still the workspace's, and a script's `getpass.py` beside it is

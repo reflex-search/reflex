@@ -508,7 +508,7 @@ impl DependencyExtractor for RustDependencyExtractor {
         imports.extend(extract_use_declarations(source, &root_node)?);
 
         // Extract mod items (module declarations)
-        imports.extend(extract_mod_items(source, &root_node)?);
+        imports.extend(extract_mod_items(source, &root_node));
 
         // Extract extern crate declarations
         imports.extend(extract_extern_crates(source, &root_node)?);
@@ -631,66 +631,80 @@ fn use_rows(
     rows
 }
 
-/// Extract mod items (mod parser;)
-fn extract_mod_items(source: &str, root: &tree_sitter::Node) -> Result<Vec<ImportInfo>> {
-    let language = tree_sitter_rust::LANGUAGE;
-    let query_str = r#"
-        (mod_item
-            name: (identifier) @name) @mod
-    "#;
-
-    static QUERY_13: crate::parsers::CachedQuery = crate::parsers::CachedQuery::new();
-    let query = crate::parsers::cached_query(&QUERY_13, language, query_str)
-        .context("Failed to create mod item query")?;
-
-    let mut cursor = QueryCursor::new();
-    let mut matches = cursor.matches(query, *root, source.as_bytes());
-
+/// The rows of the file's `mod x;` declarations, in source order. A row's path is
+/// the module's path from the file's own module: its name after the inline modules
+/// around it (`mod a { mod x; }`: `a::x`). With a `#[path = "…"]` attribute it is
+/// that file in place of the name (`windows/sys.rs`; in an inline module
+/// `a::sys.rs`). [`resolve_rust_mod_to_path`] reads both. An inline module's own
+/// `#[path]` (which moves the directory of the modules in it) is not read.
+///
+/// One walk down the tree with a stack, not recursion: modules nest as deep as the
+/// file has them. Attributes are siblings before an item in tree-sitter-rust.
+fn extract_mod_items(source: &str, root: &tree_sitter::Node) -> Vec<ImportInfo> {
+    let text = |n: tree_sitter::Node| n.utf8_text(source.as_bytes()).unwrap_or("");
+    let join = |scope: &str, name: &str| match scope {
+        "" => name.to_string(),
+        _ => format!("{scope}::{name}"),
+    };
     let mut imports = Vec::new();
-
-    while let Some(match_) = matches.next() {
-        let mut name = None;
-        let mut mod_node = None;
-
-        for capture in match_.captures {
-            let capture_name: &str = query.capture_names()[capture.index as usize];
-            match capture_name {
-                "name" => {
-                    name = Some(
-                        capture
-                            .node
-                            .utf8_text(source.as_bytes())
-                            .unwrap_or("")
-                            .to_string(),
-                    );
-                }
-                "mod" => {
-                    mod_node = Some(capture.node);
-                }
-                _ => {}
-            }
-        }
-
-        if let (Some(name), Some(node)) = (name, mod_node) {
-            // Check if this is an external module declaration (no body)
-            let has_body = node.child_by_field_name("body").is_some();
-
-            if !has_body {
-                // This is an external module reference (mod parser;)
-                let line_number = node.start_position().row + 1;
-
+    // The inline-module paths seen; each node carries the index of its own
+    let mut scopes = vec![String::new()];
+    // Each node to visit, with its scope and the `#[path]` before it, popped in
+    // source order
+    let mut stack = vec![(*root, 0usize, None::<String>)];
+    while let Some((node, mut scope, path_attr)) = stack.pop() {
+        if node.kind() == "mod_item"
+            && let Some(name) = node.child_by_field_name("name")
+        {
+            if node.child_by_field_name("body").is_none() {
                 imports.push(ImportInfo {
-                    imported_path: name,
+                    imported_path: join(&scopes[scope], path_attr.as_deref().unwrap_or(text(name))),
                     // ModDecl marks parent→child ownership; excluded from cycle detection (REF-88)
                     import_type: crate::models::ImportType::ModDecl,
-                    line_number,
+                    line_number: node.start_position().row + 1,
                     imported_symbols: None,
                 });
+                continue;
+            }
+            scopes.push(join(&scopes[scope], text(name)));
+            scope = scopes.len() - 1;
+        }
+        let mut path_attr = None;
+        let mut children = Vec::new();
+        let mut cursor = node.walk();
+        for child in node.named_children(&mut cursor) {
+            match child.kind() {
+                "attribute_item" => {
+                    if let Some(path) = path_attribute(source, child) {
+                        path_attr = Some(path);
+                    }
+                }
+                "line_comment" | "block_comment" => {}
+                _ => children.push((child, scope, path_attr.take())),
             }
         }
+        stack.extend(children.into_iter().rev());
     }
+    imports
+}
 
-    Ok(imports)
+/// The file of a `#[path = "…"]` attribute item, else `None`.
+fn path_attribute(source: &str, item: tree_sitter::Node) -> Option<String> {
+    let mut cursor = item.walk();
+    let attribute = item
+        .named_children(&mut cursor)
+        .find(|c| c.kind() == "attribute")?;
+    let name = attribute.named_child(0)?;
+    if name.utf8_text(source.as_bytes()).ok()? != "path" {
+        return None;
+    }
+    let value = attribute.child_by_field_name("value")?;
+    if value.kind() != "string_literal" {
+        return None;
+    }
+    let quoted = value.utf8_text(source.as_bytes()).ok()?;
+    let path = quoted.strip_prefix('"')?.strip_suffix('"')?;
+    (!path.is_empty()).then(|| path.to_string())
 }
 
 /// Extract extern crate declarations (extern crate serde;)
@@ -1228,6 +1242,56 @@ mod tests {
         );
     }
 
+    /// A `mod` in an inline module is a module of that one (`mod support { mod io; }`:
+    /// `support::io`), and a `#[path]` attribute names the file (`windows/sys.rs`;
+    /// in an inline module after its path, `outer::q.rs`). Both rows had the bare
+    /// name, so the resolver looked beside the file (until 2026-12-16). An attribute
+    /// of another item is not the next module's.
+    #[test]
+    fn mod_rows_carry_their_inline_modules_and_path_attributes() {
+        let source = "mod a;\n\
+                      mod support {\n    \
+                          pub(crate) mod io;\n    \
+                          mod deeper { mod x; }\n\
+                      }\n\
+                      #[cfg(windows)]\n\
+                      #[path = \"windows/sys.rs\"]\n\
+                      /// Docs\n\
+                      mod imp;\n\
+                      #[path = \"stub.rs\"]\n\
+                      fn not_a_module() {}\n\
+                      mod after;\n\
+                      mod outer {\n    \
+                          #[path = \"q.rs\"]\n    \
+                          mod x;\n\
+                      }\n\
+                      fn f() { mod in_fn; }\n\
+                      mod r#type;\n";
+        let mods: Vec<(String, usize)> = RustDependencyExtractor::extract_dependencies(source)
+            .unwrap()
+            .into_iter()
+            .filter(|d| matches!(d.import_type, crate::models::ImportType::ModDecl))
+            .map(|d| (d.imported_path, d.line_number))
+            .collect();
+        let expected = [
+            ("a", 1),
+            ("support::io", 3),
+            ("support::deeper::x", 4),
+            ("windows/sys.rs", 9),
+            ("after", 12),
+            ("outer::q.rs", 15),
+            ("in_fn", 17),
+            ("r#type", 18),
+        ];
+        assert_eq!(
+            mods,
+            expected
+                .iter()
+                .map(|(p, l)| (p.to_string(), *l))
+                .collect::<Vec<_>>()
+        );
+    }
+
     #[test]
     fn test_extract_dependencies_extern_crate() {
         let source = r#"
@@ -1481,9 +1545,9 @@ fn find_crate_root(start_path: &str) -> Option<String> {
     }
 }
 
-/// The files a Rust `use` path (or the module of a `mod name;`) of
-/// `current_file_path` may name, most specific first. The indexer takes the first one
-/// that is indexed, so a path no file matches yet costs nothing.
+/// The files a Rust `use` path of `current_file_path` may name, most specific
+/// first. The indexer takes the first one that is indexed, so a path no file matches
+/// yet costs nothing. A `mod name;` row is [`resolve_rust_mod_to_path`]'s.
 ///
 /// - `crate::a::b::Item`: `a/b/Item.rs`, `a/b/Item/mod.rs`, `a/b.rs`, `a/b/mod.rs`,
 ///   `a.rs`, `a/mod.rs`, then the crate root (`lib.rs`, else `main.rs`): the segments
@@ -1491,14 +1555,15 @@ fn find_crate_root(start_path: &str) -> Option<String> {
 ///   (`use crate::Stream;`) is in the root file. Modules live under the crate root's
 ///   directory ([`crate_root_dir`]).
 /// - `super::` / `self::`: module files below the parent / current module, and no
-///   more. `use super::Item;` at the top of a file names the parent module, but the
-///   same line in a `mod tests { }` names the file itself, and an import row does not
-///   say which.
-/// - `parser` (`mod parser;`): `parser.rs` or `parser/mod.rs` beside the file.
+///   more. `self::x` in `a.rs` is `a/x.rs` ([`module_dir`]), else `x.rs` beside it
+///   (a name the module imported). `use super::Item;` at the top of a file names
+///   the parent module, but the same line in a `mod tests { }` names the file
+///   itself, and an import row does not say which.
 ///
 /// The list ends before the importing file: a path whose most specific module file is
-/// the importing file names its own items, not a file above it. External crates and
-/// the standard library (`std::`, `serde::`) have none.
+/// the importing file names its own items, not a file above it. External crates, the
+/// standard library (`std::`, `serde::`) and a bare name (`use b_core;`, a workspace
+/// crate: [`resolve_rust_workspace_path`]) have none.
 pub fn resolve_rust_use_to_path(
     import_path: &str,
     current_file_path: Option<&str>,
@@ -1506,28 +1571,17 @@ pub fn resolve_rust_use_to_path(
 ) -> Vec<String> {
     use std::path::Path;
 
-    // Only internal imports: crate::, super::, self::, or a bare module name
+    // Only paths into this crate: crate::, super::, self::
     if !import_path.starts_with("crate::")
         && !import_path.starts_with("super::")
         && !import_path.starts_with("self::")
-        && import_path.contains("::")
     {
         return Vec::new();
     }
     let Some(current_file) = current_file_path else {
         return Vec::new();
     };
-
-    // Resolve the current file to an absolute path (against project_root when it is
-    // relative) so that the disk checks below are independent of the process's current
-    // working directory. Candidates are converted back to workspace-relative paths
-    // (see `relativize_to_project_root`), the paths the dependency index stores.
-    let abs_current = match project_root {
-        Some(root) if !root.is_empty() && Path::new(current_file).is_relative() => {
-            Path::new(root).join(current_file)
-        }
-        _ => std::path::PathBuf::from(current_file),
-    };
+    let abs_current = absolute_file(current_file, project_root);
     let current_path = abs_current.as_path();
     let Some(current_dir) = current_path.parent() else {
         return Vec::new();
@@ -1556,13 +1610,20 @@ pub fn resolve_rust_use_to_path(
         };
         module_prefix_candidates(dir, &segments(path))
     } else if let Some(path) = import_path.strip_prefix("self::") {
-        module_prefix_candidates(current_dir, &segments(path))
+        // The module's own directory, then the file's: `self::x` also names what
+        // the module imported (`use crate::time::wheel;` then `self::wheel`), often
+        // a sibling module
+        let module = module_dir(current_path, Some(Path::new(&package)));
+        let mut candidates: Vec<std::path::PathBuf> = module
+            .iter()
+            .flat_map(|dir| module_prefix_candidates(dir, &segments(path)))
+            .collect();
+        if module.as_deref() != Some(current_dir) {
+            candidates.extend(module_prefix_candidates(current_dir, &segments(path)));
+        }
+        candidates
     } else {
-        // `mod parser;`: parser.rs or parser/mod.rs in the current directory
-        vec![
-            current_dir.join(format!("{import_path}.rs")),
-            current_dir.join(import_path).join("mod.rs"),
-        ]
+        Vec::new()
     };
 
     candidates
@@ -1570,6 +1631,118 @@ pub fn resolve_rust_use_to_path(
         .take_while(|c| c.as_path() != current_path)
         .map(|c| relativize_to_project_root(&crate::index_path::slash(c), project_root))
         .collect()
+}
+
+/// The files the `mod` row `decl` of `current_file_path` may name, most likely
+/// first (the indexer takes the first one that is indexed). `decl` is the path
+/// [`extract_mod_items`] stores:
+///
+/// - `x` (`mod x;`): `x.rs` or `x/mod.rs` in the directory of the file's module
+///   ([`module_dir`]): beside a `mod.rs` or a crate root, in `a/` for `a.rs`
+///   (tokio's `mod tests;` in `fs/file.rs` is `fs/file/tests.rs`), never a sibling
+///   of `a.rs` (another module).
+/// - `a::b::x` (`mod a { mod b { mod x; } }`): the same below `a/b/`.
+/// - a `#[path]` file (`windows/sys.rs`): from the file's own directory, whatever
+///   the file is; in an inline module (`a::sys.rs`), from that module's directory.
+///
+/// `r#type` is `type.rs`. A `mod` never names the declaring file.
+pub fn resolve_rust_mod_to_path(
+    decl: &str,
+    current_file_path: Option<&str>,
+    project_root: Option<&str>,
+) -> Vec<String> {
+    use std::path::{Path, PathBuf};
+
+    let Some(current_file) = current_file_path else {
+        return Vec::new();
+    };
+    let abs_current = absolute_file(current_file, project_root);
+    let current = abs_current.as_path();
+    let Some(dir) = current.parent() else {
+        return Vec::new();
+    };
+    let (scope, leaf) = match decl.rsplit_once("::") {
+        Some((scope, leaf)) => (scope.split("::").collect::<Vec<_>>(), leaf),
+        None => (Vec::new(), decl),
+    };
+    let raw = |name: &str| name.strip_prefix("r#").unwrap_or(name).to_string();
+    // A module name is an identifier: a `.`, `/` or `\` is a `#[path]` file
+    let file = leaf.contains(['.', '/', '\\']).then_some(leaf);
+    let base = if file.is_some() && scope.is_empty() {
+        dir.to_path_buf()
+    } else {
+        let package = find_crate_root(&crate::index_path::slash(current));
+        let Some(module) = module_dir(current, package.as_deref().map(Path::new)) else {
+            return Vec::new();
+        };
+        scope.iter().fold(module, |b, s| b.join(raw(s)))
+    };
+    let candidates: Vec<PathBuf> = match file {
+        Some(file) => crate::index_path::fold_path(&crate::index_path::slash(&base), file)
+            .map(PathBuf::from)
+            .into_iter()
+            .collect(),
+        None => {
+            let name = raw(leaf);
+            vec![
+                base.join(format!("{name}.rs")),
+                base.join(name).join("mod.rs"),
+            ]
+        }
+    };
+    candidates
+        .iter()
+        .filter(|c| c.as_path() != current)
+        .map(|c| relativize_to_project_root(&crate::index_path::slash(c), project_root))
+        .collect()
+}
+
+/// `file` as an absolute path: joined to `project_root` when it is relative, so that
+/// the disk checks of a resolver do not depend on the process's working directory.
+/// Candidates go back to root-relative paths ([`relativize_to_project_root`]), the
+/// paths the dependency index stores.
+fn absolute_file(file: &str, project_root: Option<&str>) -> std::path::PathBuf {
+    let path = std::path::Path::new(file);
+    match project_root {
+        Some(root) if !root.is_empty() && path.is_relative() => {
+            std::path::Path::new(root).join(path)
+        }
+        _ => path.to_path_buf(),
+    }
+}
+
+/// The directory the modules of `file`'s own module are in (`None` for a path with
+/// no directory). A `mod.rs` and a crate root (`lib.rs`, `main.rs`, the package's
+/// `build.rs`, a file directly in a Cargo target directory: [`target_dirs`]) keep
+/// them beside the file; any other `a.rs` keeps them in `a/`. A crate root with
+/// another name (`[lib] path = "src/rg.rs"`) is read as a module (TODO.md).
+fn module_dir(
+    file: &std::path::Path,
+    package: Option<&std::path::Path>,
+) -> Option<std::path::PathBuf> {
+    let dir = file.parent()?;
+    let named_root = file
+        .file_name()
+        .is_some_and(|n| n == "mod.rs" || n == "lib.rs" || n == "main.rs");
+    let cargo_root = package.is_some_and(|package| {
+        (dir == package && file.file_name().is_some_and(|n| n == "build.rs"))
+            || target_dirs(package).iter().any(|t| t == dir)
+    });
+    Some(match file.file_stem() {
+        Some(stem) if !named_root && !cargo_root => dir.join(stem),
+        _ => dir.to_path_buf(),
+    })
+}
+
+/// The directories of `package` (the directory of its `Cargo.toml`) whose files are
+/// each a crate root: `src/bin/`, `tests/`, `examples/`, `benches/`.
+fn target_dirs(package: &std::path::Path) -> [std::path::PathBuf; 4] {
+    [
+        package.join("src").join("bin"),
+        package.join("tests"),
+        package.join("examples"),
+        package.join("benches"),
+    ]
 }
 
 /// The directory a file's crate keeps its modules in, and the crate's root files
@@ -1591,12 +1764,7 @@ fn crate_root_dir(
     file: &std::path::Path,
     package: &std::path::Path,
 ) -> (std::path::PathBuf, Vec<std::path::PathBuf>) {
-    let targets = [
-        package.join("src").join("bin"),
-        package.join("tests"),
-        package.join("examples"),
-        package.join("benches"),
-    ];
+    let targets = target_dirs(package);
     let mut dir = file.parent();
     while let Some(d) = dir {
         if targets.iter().any(|t| t == d) {
@@ -1742,7 +1910,7 @@ mod path_resolution_tests {
     #[test]
     fn test_resolve_mod_declaration() {
         // mod parser; from src/main.rs
-        let result = resolve_rust_use_to_path(
+        let result = resolve_rust_mod_to_path(
             "parser",
             Some("/home/user/project/src/main.rs"),
             Some("/home/user/project"),
@@ -2057,6 +2225,191 @@ mod path_resolution_tests {
         assert_eq!(
             resolves_to(&tmp, "super::thing::Thing", "crates/a/src/user.rs").as_deref(),
             Some("crates/a/src/thing.rs")
+        );
+    }
+
+    /// What the indexer resolves the `mod` row `decl` of `file` to in the temp
+    /// workspace (the first candidate that is one of its files).
+    fn mod_resolves_to(tmp: &TempDir, decl: &str, file: &str) -> Option<String> {
+        let root = crate::index_path::slash(tmp.path());
+        resolve_rust_mod_to_path(decl, Some(file), Some(&root))
+            .into_iter()
+            .find(|c| tmp.path().join(c).is_file())
+    }
+
+    fn workspace_of(files: &[(&str, &str)]) -> TempDir {
+        let tmp = TempDir::new().unwrap();
+        write_file(
+            tmp.path(),
+            "crates/a/Cargo.toml",
+            "[package]\nname = \"a\"\n",
+        );
+        for (path, text) in files {
+            write_file(tmp.path(), &format!("crates/a/{path}"), text);
+        }
+        tmp
+    }
+
+    /// `mod x;` in a file that is neither a `mod.rs` nor a crate root names
+    /// `<stem>/x.rs` or `<stem>/x/mod.rs`: tokio's `mod tests;` in `fs/file.rs` is
+    /// `fs/file/tests.rs`. A `mod.rs`, `lib.rs`, `main.rs`, `build.rs` and each file
+    /// directly in `src/bin/`, `tests/`, `examples/` or `benches/` keep their
+    /// modules beside them. The rows looked beside every file (42 of tokio's 74
+    /// unresolved `mod` rows, until 2026-12-16).
+    #[test]
+    fn a_mod_in_a_non_mod_rs_file_is_in_the_directory_of_its_name() {
+        let tmp = workspace_of(&[
+            ("src/lib.rs", "mod fs;\nmod tests;\n"),
+            ("src/tests.rs", ""),
+            ("src/fs/mod.rs", "mod file;\nmod tests;\n"),
+            ("src/fs/tests.rs", ""),
+            ("src/fs/file.rs", "mod tests;\nmod imp;\n"),
+            ("src/fs/file/tests.rs", ""),
+            ("src/fs/file/imp/mod.rs", ""),
+            ("src/bin/tool.rs", "mod cli;\n"),
+            ("src/bin/cli.rs", ""),
+            ("src/bin/tool/cli.rs", ""),
+            ("tests/it.rs", "mod common;\n"),
+            ("tests/common.rs", ""),
+            ("tests/it/common.rs", ""),
+            ("build.rs", "mod gen;\n"),
+            ("gen.rs", ""),
+            ("build/gen.rs", ""),
+        ]);
+        for (decl, file, target) in [
+            ("tests", "src/fs/file.rs", "src/fs/file/tests.rs"),
+            ("imp", "src/fs/file.rs", "src/fs/file/imp/mod.rs"),
+            ("tests", "src/fs/mod.rs", "src/fs/tests.rs"),
+            ("file", "src/fs/mod.rs", "src/fs/file.rs"),
+            ("tests", "src/lib.rs", "src/tests.rs"),
+            ("cli", "src/bin/tool.rs", "src/bin/cli.rs"),
+            ("common", "tests/it.rs", "tests/common.rs"),
+            ("gen", "build.rs", "gen.rs"),
+        ] {
+            assert_eq!(
+                mod_resolves_to(&tmp, decl, &format!("crates/a/{file}")),
+                Some(format!("crates/a/{target}")),
+                "mod {decl}; in {file}"
+            );
+        }
+    }
+
+    /// A `mod` in an inline module is in that module's directory
+    /// (`mod support { mod io; }` in tokio's `tests/io_read.rs`:
+    /// `tests/support/io.rs`; in `a.rs`, `a/inline/x.rs`), and `#[path]` names a
+    /// file from the declaring file's directory, or inside an inline module from
+    /// that module's (tokio's `signal/windows.rs`: `windows/sys.rs`). 32 of tokio's
+    /// unresolved `mod` rows (until 2026-12-16).
+    #[test]
+    fn inline_modules_and_path_attributes_name_their_files() {
+        let tmp = workspace_of(&[
+            ("src/lib.rs", ""),
+            ("src/a.rs", ""),
+            ("src/a/inline/x.rs", ""),
+            ("src/a/inline/q.rs", ""),
+            ("src/m/mod.rs", ""),
+            ("src/m/inline/x.rs", ""),
+            ("src/m/inline/q.rs", ""),
+            ("src/signal/windows.rs", ""),
+            ("src/signal/windows/sys.rs", ""),
+            ("src/process/mod.rs", ""),
+            ("src/process/unix/mod.rs", ""),
+            ("src/process/windows.rs", ""),
+            ("src/shared/x.rs", ""),
+            ("tests/io_read.rs", ""),
+            ("tests/support/io.rs", ""),
+            ("tests/support/deep/io.rs", ""),
+        ]);
+        for (decl, file, target) in [
+            ("inline::x", "src/a.rs", "src/a/inline/x.rs"),
+            ("inline::q.rs", "src/a.rs", "src/a/inline/q.rs"),
+            ("inline::x", "src/m/mod.rs", "src/m/inline/x.rs"),
+            ("inline::q.rs", "src/m/mod.rs", "src/m/inline/q.rs"),
+            (
+                "windows/sys.rs",
+                "src/signal/windows.rs",
+                "src/signal/windows/sys.rs",
+            ),
+            (
+                "unix/mod.rs",
+                "src/process/mod.rs",
+                "src/process/unix/mod.rs",
+            ),
+            ("windows.rs", "src/process/mod.rs", "src/process/windows.rs"),
+            ("../shared/x.rs", "src/signal/windows.rs", "src/shared/x.rs"),
+            ("support::io", "tests/io_read.rs", "tests/support/io.rs"),
+            (
+                "support::deep::io",
+                "tests/io_read.rs",
+                "tests/support/deep/io.rs",
+            ),
+        ] {
+            assert_eq!(
+                mod_resolves_to(&tmp, decl, &format!("crates/a/{file}")),
+                Some(format!("crates/a/{target}")),
+                "{decl} in {file}"
+            );
+        }
+    }
+
+    /// A `mod` of a non-`mod.rs` file never reaches a sibling: while `<stem>/x.rs` is
+    /// missing (not written yet, not indexed) the sibling `x.rs` is another module.
+    /// A crate root with another name (`[lib] path = "src/rg.rs"`) is read as a
+    /// module too (TODO.md). `r#type` is `type.rs`. A `mod` never names the
+    /// declaring file.
+    #[test]
+    fn a_mod_of_a_non_mod_rs_file_never_reaches_a_sibling() {
+        let tmp = workspace_of(&[
+            ("src/lib.rs", ""),
+            ("src/fs.rs", ""),
+            ("src/tests.rs", ""),
+            ("src/type.rs", ""),
+            ("src/same.rs", ""),
+        ]);
+        let at = |decl: &str, file: &str| mod_resolves_to(&tmp, decl, &format!("crates/a/{file}"));
+        assert_eq!(at("tests", "src/fs.rs"), None);
+        assert_eq!(
+            at("r#type", "src/lib.rs").as_deref(),
+            Some("crates/a/src/type.rs")
+        );
+        assert_eq!(at("same.rs", "src/same.rs"), None);
+    }
+
+    /// `self::x` in `a.rs` is the module `a::x`, `a/x.rs`, as `mod x;` there; it was
+    /// read as the sibling `x.rs` (until 2026-12-16). With no `a/x.rs` the sibling is
+    /// next: `self::wheel` in tokio-util's `delay_queue.rs` names the module it
+    /// imported with `use crate::time::wheel;`.
+    #[test]
+    fn self_paths_of_a_non_mod_rs_file_start_below_its_stem() {
+        let tmp = workspace_of(&[
+            ("src/lib.rs", "mod a;\nmod x;\n"),
+            ("src/a.rs", "mod x;\nuse self::x::Y;\n"),
+            ("src/a/x.rs", "pub struct Y;\n"),
+            ("src/x.rs", ""),
+            ("src/m/mod.rs", "use self::x::Y;\n"),
+            ("src/m/x.rs", "pub struct Y;\n"),
+            ("src/time/mod.rs", "mod wheel;\nmod delay_queue;\n"),
+            ("src/time/wheel/mod.rs", "pub struct Stack;\n"),
+            (
+                "src/time/delay_queue.rs",
+                "use crate::time::wheel;\nuse self::wheel::Stack;\n",
+            ),
+        ]);
+        for (file, target) in [("src/a.rs", "src/a/x.rs"), ("src/m/mod.rs", "src/m/x.rs")] {
+            assert_eq!(
+                resolves_to(&tmp, "self::x::Y", &format!("crates/a/{file}")),
+                Some(format!("crates/a/{target}")),
+                "{file}"
+            );
+        }
+        assert_eq!(
+            resolves_to(
+                &tmp,
+                "self::wheel::Stack",
+                "crates/a/src/time/delay_queue.rs"
+            )
+            .as_deref(),
+            Some("crates/a/src/time/wheel/mod.rs")
         );
     }
 }
