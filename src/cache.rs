@@ -819,26 +819,47 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
     }
 
     /// The config every index run in this workspace uses: `.reflex/config.toml`,
-    /// with `languages` replaced by `languages` when it is not empty, else by the
-    /// `--languages` of the last `rfx index` run that passed one.
+    /// with `languages` replaced by [`Self::languages_or_saved`].
     ///
-    /// `rfx index`, automatic updates, `index_project`, `POST /index`, `rfx watch`
-    /// and interactive mode all start here, so they index the same file set the
-    /// freshness check expects.
+    /// Automatic updates, `rfx watch`, interactive mode and the freshness check
+    /// start here, so they all expect the same file set. `index_project` and
+    /// `POST /index` take their languages the same way and save them
+    /// (`auto_update::index_on_request`); `rfx index` starts from
+    /// [`Self::index_config_for`] (no `--languages`: every language).
     pub fn effective_index_config(
+        &self,
+        languages: &[crate::models::Language],
+    ) -> Result<crate::models::IndexConfig> {
+        self.index_config_for(&self.languages_or_saved(languages))
+    }
+
+    /// `languages` when it is not empty, else the saved ones
+    /// ([`Self::languages_override`]; empty when none are saved).
+    pub fn languages_or_saved(
+        &self,
+        languages: &[crate::models::Language],
+    ) -> Vec<crate::models::Language> {
+        if languages.is_empty() {
+            self.languages_override().unwrap_or_default()
+        } else {
+            languages.to_vec()
+        }
+    }
+
+    /// `.reflex/config.toml` with `languages` replaced by `languages` when it is
+    /// not empty: the config of an `rfx index --languages` run (empty: none passed).
+    pub fn index_config_for(
         &self,
         languages: &[crate::models::Language],
     ) -> Result<crate::models::IndexConfig> {
         let mut config = self.load_index_config()?;
         if !languages.is_empty() {
             config.languages = languages.to_vec();
-        } else if let Some(saved) = self.languages_override() {
-            config.languages = saved;
         }
         Ok(config)
     }
 
-    /// The `--languages` of the last `rfx index` run that passed one, if any.
+    /// The saved languages ([`Self::set_languages_override`]), if any.
     fn languages_override(&self) -> Option<Vec<crate::models::Language>> {
         let db_path = self.cache_path.join(META_DB);
         if !db_path.exists() {
@@ -851,8 +872,9 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
         serde_json::from_str(&raw).ok()
     }
 
-    /// Record the `--languages` of an `rfx index` run (empty: none was passed),
-    /// so later automatic updates index the same languages.
+    /// Record the languages of an index run (`rfx index --languages`, `index_project`,
+    /// `POST /index`), so later automatic updates index the same languages. Empty
+    /// clears the saved ones (`rfx index` without `--languages`).
     pub fn set_languages_override(&self, languages: &[crate::models::Language]) -> Result<()> {
         let conn = open_meta_db(self.cache_path.join(META_DB))?;
         if languages.is_empty() {

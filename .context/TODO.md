@@ -36,9 +36,6 @@ Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
     --islands --json` adds `filter`, MCP does not;
   - `gather_context` answers text with 2 sections, `rfx context --json` every section;
   Then the shared function per row (the CLI's analyze is ~960 lines beside MCP's ~330).
-- [ ] **`index_project` and `POST /index` do not save `languages`** (found 2026-12-14):
-  `rfx index --languages` saves them (`set_languages_override`); `index_on_request`
-  uses them for one run, so the next automatic update indexes the saved set again.
 - [ ] **A repository with no commit: `stats()` counts 0 files** (found 2026-12-14):
   `get_git_state` fails, `current_branch` is `None`, `total_files` is 0. So `rfx stats`
   says 0, and `analyze` islands (max size 50 % of 0) lists none. `git init`, then

@@ -614,7 +614,8 @@ async fn handle_index_endpoint(
     let path = state.cache_path.clone();
     let force = req.force;
 
-    // Index, then start the symbol pass, as `rfx index` does.
+    // Index, save the languages (none: keep the saved ones) and start the symbol
+    // pass (`index_on_request`).
     match blocking(move || crate::auto_update::index_on_request(&path, force, &lang_filters)).await
     {
         Ok(stats) => Ok(Json(stats)),

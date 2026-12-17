@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+### Fixed
+
+- **MCP `index_project` and `rfx serve` `POST /index` save their `languages`, as `rfx
+  index --languages` does.** They indexed the languages for one run, so the next
+  automatic update indexed the saved set (or every language) again. Each front end now
+  saves the languages a run is given. Without `languages` (absent or `[]`), the two
+  servers index the saved languages and keep them: `index_project {}` is how an agent
+  refreshes the index under `rfx mcp --no-update`, and a refresh must not widen a
+  `--languages rust` index. `rfx index` without `--languages` still indexes every
+  language and clears them. A forced run (`force: true`, and the MCP rebuild of a
+  corrupted cache) keeps them too: it lost them with `meta.db`.
+
 ## [2.8.3] - 2026-12-15
 
 ### Changed

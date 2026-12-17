@@ -397,7 +397,11 @@ pub fn row(op: Op) -> Row {
             NotOffered("every /query answer carries `status` and `can_trust_results`"),
         ),
         Op::Index => row(
-            NotOffered("`rfx index` prints text; it has no --json"),
+            NotOffered(
+                "`rfx index` prints text; it has no --json. Without --languages it indexes \
+                 every language and clears the saved ones; index_project and POST /index \
+                 without languages keep them (a refresh must not widen the index)",
+            ),
             Primary(mcp("index_project", "{}")),
             Held(
                 Serve {

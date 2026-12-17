@@ -1146,16 +1146,6 @@ fn normalize_arguments(tool: &str, spec: &ToolSpec, args: Value) -> Result<(Valu
 // Cache corruption auto-recovery (1.7.0)
 // ---------------------------------------------------------------------------
 
-/// Build (or force-rebuild) the index for `root`, then start the symbol pass.
-/// Shared by the `index_project` tool and the corruption auto-recovery path.
-fn rebuild_index(
-    root: &Path,
-    force: bool,
-    languages: Vec<Language>,
-) -> Result<crate::models::IndexStats> {
-    crate::auto_update::index_on_request(root, force, &languages)
-}
-
 fn is_cache_corrupted(e: &anyhow::Error) -> bool {
     matches!(
         e.downcast_ref::<crate::errors::ReflexError>(),
@@ -1186,7 +1176,7 @@ fn with_corruption_recovery(
         name,
         first
     );
-    if let Err(rebuild_err) = rebuild_index(root, true, Vec::new()) {
+    if let Err(rebuild_err) = crate::auto_update::index_on_request(root, true, &[]) {
         if rebuild_err
             .downcast_ref::<crate::errors::ReflexError>()
             .is_some_and(|re| matches!(re, crate::errors::ReflexError::IndexLocked(_)))
@@ -2362,7 +2352,8 @@ fn dispatch_tool(
                 })
                 .unwrap_or_default();
 
-            let stats = rebuild_index(root, force, lang_filters)?;
+            // Saved for later runs; none: the saved ones, kept (`index_on_request`).
+            let stats = crate::auto_update::index_on_request(root, force, &lang_filters)?;
 
             Ok(serde_json::to_value(&stats)?)
         }
