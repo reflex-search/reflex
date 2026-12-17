@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+## [2.8.4] - 2026-12-16
+
+### Changed
+
+- **`rfx stats --json` and MCP `index_project` name languages in lowercase**
+  (`"rust"`, `"csharp"`), as the `language` field of every result and `rfx serve`
+  `/stats` and `POST /index` do. They wrote `"Rust"`, `"CSharp"`. A script that reads
+  `files_by_language["Rust"]` must read `["rust"]`. The text output is unchanged.
+- **`rfx serve` `/stats` carries `status` and `can_trust_results`** (and `warning`
+  when stale): the freshness contract, as `rfx stats --json` does. Its answer is now
+  that answer, field for field. The CLI, MCP and serve add these fields with one
+  function (`mcp::add_freshness_fields`).
+
 ### Fixed
 
 - **MCP `index_project` and `rfx serve` `POST /index` save their `languages`, as `rfx
@@ -60,14 +73,6 @@
   now sets the page of `rfx query`, `/query`, `search_code`, `find_references` and
   `search_ast` (which also stopped at 100). `--limit`, `--all` and `--paths` are
   unchanged.
-- **`rfx stats --json` and MCP `index_project` name languages in lowercase**
-  (`"rust"`, `"csharp"`), as the `language` field of every result and `rfx serve`
-  `/stats` and `POST /index` do. They wrote `"Rust"`, `"CSharp"`. A script that reads
-  `files_by_language["Rust"]` must read `["rust"]`. The text output is unchanged.
-- **`rfx serve` `/stats` carries `status` and `can_trust_results`** (and `warning`
-  when stale): the freshness contract, as `rfx stats --json` does. Its answer is now
-  that answer, field for field. The CLI, MCP and serve add these fields with one
-  function (`mcp::add_freshness_fields`).
 
 ### Fixed
 
