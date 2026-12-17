@@ -348,6 +348,19 @@ fn wait_for_ends_when_the_condition_holds() {
     );
 }
 
+/// The answer is in the output of the run that succeeds: `scripts/ci-done.py` says
+/// GREEN or FAILED there (#134: the wait hid it, so it ended the same both ways).
+/// The runs that fail stay hidden.
+#[test]
+fn wait_for_prints_the_output_of_the_run_that_succeeds() {
+    let (code, out, _) = sh("f=$(mktemp); scripts/wait-for.sh 10 --every 1 -- \
+         sh -c 'if [ -s '$f' ]; then echo GREEN; else echo not yet; echo x > '$f'; false; fi'; \
+         c=$?; rm -f $f; exit $c");
+    assert_eq!(code, 0, "{out}");
+    assert!(out.starts_with("GREEN\nwait-for: done after"), "{out}");
+    assert!(!out.lines().any(|l| l == "not yet"), "{out}");
+}
+
 #[test]
 fn wait_for_pid_ends_with_the_process() {
     let mut child = Command::new("sleep").arg("1").spawn().unwrap();
