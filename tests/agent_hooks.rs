@@ -1,7 +1,8 @@
 //! The Claude Code hooks this repository runs on its own agents (`.claude/settings.json`):
 //! `scripts/agent-check.sh` (clippy and tests before an agent ends its turn),
 //! `scripts/wait-guard.py` (refuses waits that can hang) and the helper it points
-//! to, `scripts/wait-for.sh`. The commands below are from real sessions.
+//! to, `scripts/wait-for.sh`, and its CI condition, `scripts/ci-done.py`. The commands below
+//! are from real sessions.
 #![cfg(unix)]
 
 use serde_json::{Value, json};
@@ -43,7 +44,12 @@ fn settings_run_the_scripts() {
             "{event}"
         );
     }
-    for script in ["wait-guard.py", "agent-check.sh", "wait-for.sh"] {
+    for script in [
+        "wait-guard.py",
+        "agent-check.sh",
+        "wait-for.sh",
+        "ci-done.py",
+    ] {
         let mode = std::fs::metadata(root().join("scripts").join(script))
             .unwrap()
             .permissions()
@@ -342,6 +348,19 @@ fn wait_for_ends_when_the_condition_holds() {
     );
 }
 
+/// The answer is in the output of the run that succeeds: `scripts/ci-done.py` says
+/// GREEN or FAILED there (#134: the wait hid it, so it ended the same both ways).
+/// The runs that fail stay hidden.
+#[test]
+fn wait_for_prints_the_output_of_the_run_that_succeeds() {
+    let (code, out, _) = sh("f=$(mktemp); scripts/wait-for.sh 10 --every 1 -- \
+         sh -c 'if [ -s '$f' ]; then echo GREEN; else echo not yet; echo x > '$f'; false; fi'; \
+         c=$?; rm -f $f; exit $c");
+    assert_eq!(code, 0, "{out}");
+    assert!(out.starts_with("GREEN\nwait-for: done after"), "{out}");
+    assert!(!out.lines().any(|l| l == "not yet"), "{out}");
+}
+
 #[test]
 fn wait_for_pid_ends_with_the_process() {
     let mut child = Command::new("sleep").arg("1").spawn().unwrap();
@@ -396,5 +415,146 @@ fn wait_for_refuses_a_bad_call() {
         let (code, out, _) = sh(&format!("scripts/wait-for.sh {args}"));
         assert_eq!(code, 2, "{args}: {out}");
         assert!(out.contains("DEADLINE"), "{args}: {out}");
+    }
+}
+
+/// `scripts/ci-done.py` on one `gh pr view --json` answer: (exit code, stdout, stderr).
+fn ci_done(sha: &str, pr: &Value) -> (i32, String, String) {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("pr.json");
+    std::fs::write(&file, pr.to_string()).unwrap();
+    let out = Command::new(root().join("scripts/ci-done.py"))
+        .args(["7", sha, "--from"])
+        .arg(&file)
+        .current_dir(root())
+        .output()
+        .expect("run scripts/ci-done.py (needs python3)");
+    (
+        out.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&out.stdout).trim().to_string(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+fn job(name: &str, status: &str, conclusion: &str) -> Value {
+    json!({"__typename": "CheckRun", "name": name, "status": status, "conclusion": conclusion})
+}
+
+/// Each case is a wait that went wrong once (`.context/ORGANIC_ARCHITECTURE_RESEARCH.md`,
+/// class G): #122 merged with macOS queued, its rerun job out of the check list; #103
+/// and #132 conflicted with `main`, so no CI ran and a wait for runs waited on nothing.
+#[test]
+fn ci_done_answers_only_when_every_required_job_is_done() {
+    let (code, out, _) = sh("scripts/ci-done.py --required");
+    assert_eq!(code, 0, "{out}");
+    let required: Vec<&str> = out.lines().collect();
+    assert_eq!(
+        required,
+        [
+            "Test (ubuntu-latest)",
+            "Test (windows-latest)",
+            "Test (macos-latest)"
+        ],
+        "the Test jobs of .github/workflows/ci.yml"
+    );
+    let head = "60d9215894ac21f9d5ba1ceab3bdf2663298d434";
+    let pr = |mergeable: &str, jobs: Vec<Value>| json!({"headRefOid": head, "mergeable": mergeable, "statusCheckRollup": jobs});
+    let all_green = || {
+        required
+            .iter()
+            .map(|n| job(n, "COMPLETED", "SUCCESS"))
+            .collect::<Vec<_>>()
+    };
+    let mut skipped = all_green();
+    skipped.push(job("cargo release (dry run)", "COMPLETED", "SKIPPED"));
+    let mut rerun = all_green();
+    rerun.pop(); // the macOS rerun: out of the list for a while
+    let mut queued = all_green();
+    queued[2] = job("Test (macos-latest)", "QUEUED", "");
+    let mut no_runner = all_green();
+    no_runner[2] = job("Test (macos-latest)", "COMPLETED", "CANCELLED");
+    let mut status_failed = all_green();
+    status_failed
+        .push(json!({"__typename": "StatusContext", "context": "ext", "state": "FAILURE"}));
+    let cases: Vec<(&str, &str, Value, i32, &str)> = vec![
+        (
+            "all green",
+            "60d9215",
+            pr("MERGEABLE", all_green()),
+            0,
+            "GREEN",
+        ),
+        (
+            "a skipped job",
+            "60d9215",
+            pr("MERGEABLE", skipped),
+            0,
+            "GREEN",
+        ),
+        (
+            "old head",
+            "f14f64c",
+            pr("MERGEABLE", all_green()),
+            1,
+            "the head is",
+        ),
+        (
+            "short sha",
+            "60d9",
+            pr("MERGEABLE", all_green()),
+            1,
+            "the head is",
+        ),
+        (
+            "conflict",
+            "60d9215",
+            pr("CONFLICTING", vec![]),
+            0,
+            "CONFLICTING",
+        ),
+        (
+            "rerun out of the list",
+            "60d9215",
+            pr("MERGEABLE", rerun),
+            1,
+            "not listed: Test (macos-latest)",
+        ),
+        (
+            "queued",
+            "60d9215",
+            pr("MERGEABLE", queued),
+            1,
+            "running: Test (macos-latest)",
+        ),
+        (
+            "no runner",
+            "60d9215",
+            pr("MERGEABLE", no_runner),
+            0,
+            "FAILED Test (macos-latest) (CANCELLED)",
+        ),
+        (
+            "a failed commit status",
+            "60d9215",
+            pr("MERGEABLE", status_failed),
+            0,
+            "FAILED ext (FAILURE)",
+        ),
+        (
+            "mergeable not known yet",
+            "60d9215",
+            pr("UNKNOWN", all_green()),
+            1,
+            "mergeable is UNKNOWN",
+        ),
+    ];
+    for (case, sha, state, want_code, want) in cases {
+        let (code, out, err) = ci_done(sha, &state);
+        assert_eq!(code, want_code, "{case}: {out} {err}");
+        if want_code == 0 {
+            assert_eq!(out, want, "{case}");
+        } else {
+            assert!(out.is_empty() && err.contains(want), "{case}: {out} {err}");
+        }
     }
 }

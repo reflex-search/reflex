@@ -50,16 +50,11 @@ Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G
   Import forms become parity columns, each held to a probe like the walk columns:
   alias, group, multi-line, a stdlib module, a crate-root or package-root item. Start
   after the open import fixes (`mod x;`, rich's package name) merge: same extractors.
-- [ ] **G. Merge before every required job passed** (#122 merged with macOS queued).
-  Put the CI wait in the repo: head SHA, each `Test (os)` job named, not
-  `CONFLICTING`. Closes the "A PR that conflicts gets no CI" item below.
 - [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
   starts: open PRs and recent merges that touch its files; mark it here as in progress
   with its branch.
 - [ ] **Class 7 hole:** `iter_over_hash_type` sees `for` loops only (#117; "Determinism"
   below).
-- [ ] **A PR that conflicts gets no CI** (#103): a wait counts runs, so it waits on
-  nothing. Only a memory note covers it; check `mergeable` in the wait itself.
 - [ ] **Round 1 gaps, no new evidence:** `clippy::string_slice` outside `bind/` (137
   slices), no real fuzzer, the `bind` → `mcp` import (`bind/walk.rs`), the `unwrap`
   ban, misread requests (no check found).

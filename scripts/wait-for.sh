@@ -7,8 +7,9 @@
 #   scripts/wait-for.sh DEADLINE [--every N] --gone PATTERN        until no process matches
 #
 # DEADLINE and N: seconds, or a number with s, m or h (90, 90s, 20m, 2h). N defaults
-# to 10 s. COMMAND runs with its output hidden; for a shell condition, pass
-# `sh -c '...'`. Put the failure in the condition too, or a crash waits until the
+# to 10 s. COMMAND runs with its output hidden, but the stdout of the run that
+# succeeds is printed before the done line (scripts/ci-done.py says GREEN or
+# FAILED there). For a shell condition, pass `sh -c '...'`. Put the failure in the condition too, or a crash waits until the
 # deadline: -- grep -qE '^(done|FAILED)|Traceback' run.log
 #
 # --gone runs `pgrep -f PATTERN` and leaves out this script and the shells that
@@ -52,6 +53,8 @@ case $mode in
     shift
     [ $# -ge 1 ] || usage
     what="$*"
+    found=$(mktemp "${TMPDIR:-/tmp}/wait-for.XXXXXX") || exit 2
+    trap 'rm -f "$found"' EXIT
     ;;
 --pid)
     [ $# -eq 2 ] || usage
@@ -78,7 +81,7 @@ esac
 
 holds() {
     case $mode in
-    --) "$@" >/dev/null 2>&1 ;;
+    --) "$@" >"$found" 2>/dev/null ;;
     --pid)
         # Gone, or a zombie (it ended; its parent has not read its status yet).
         local stat
@@ -105,6 +108,7 @@ holds() {
 start=$SECONDS
 while :; do
     if holds "$@"; then
+        [ "$mode" = -- ] && cat "$found"
         echo "wait-for: done after $((SECONDS - start)) s: $what"
         exit 0
     fi

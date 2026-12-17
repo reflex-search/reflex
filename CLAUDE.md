@@ -766,6 +766,14 @@ Wait with `scripts/wait-for.sh DEADLINE [--every N] -- CMD…` (or `--pid PID`, 
 at the deadline. A background task needs no wait: Claude Code reports when it exits.
 `REFLEX_WAIT_GUARD=0` turns the guard off. Tests: `tests/agent_hooks.rs`.
 
+Wait for a pull request's CI with `scripts/wait-for.sh 60m --every 60 --
+scripts/ci-done.py PR HEAD_SHA` (in the background). The line before `done` is the
+answer: `GREEN`, `FAILED <job> (<why>)` or `CONFLICTING`, given once the head is
+`HEAD_SHA` and every `Test (os)` job of `ci.yml` is listed and done (a rerun job leaves
+the list for a while; #122 merged with macOS queued); a conflicting PR gets no CI at
+all. Merge on `GREEN` only. A macOS `CANCELLED` with no steps had no runner: `gh run
+rerun RUN --failed`.
+
 **Checkouts that share a target folder** (one `CARGO_TARGET_DIR` for every worktree)
 share their builds. Cargo rebuilds only what is older than a watched file, so a
 checkout whose files are older than another checkout's last build runs that build's
