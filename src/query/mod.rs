@@ -4301,7 +4301,8 @@ mod status_cache {
             });
         }
 
-        let config = cache.load_index_config().unwrap_or_else(|e| {
+        // The file set the index runs index: config.toml plus the saved languages.
+        let config = cache.effective_index_config(&[]).unwrap_or_else(|e| {
             log::debug!("Using default index config for freshness: {}", e);
             IndexConfig::default()
         });
@@ -4665,7 +4666,8 @@ mod status_cache {
             return false;
         }
         let root = cache.workspace_root();
-        let Ok(config) = cache.load_index_config() else {
+        // The file set `compute` judged by.
+        let Ok(config) = cache.effective_index_config(&[]) else {
             return false;
         };
         let policy = PathPolicy::from_config(&root, &config);

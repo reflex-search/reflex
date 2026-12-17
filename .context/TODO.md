@@ -38,13 +38,13 @@ Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G
   - `gather_context` answers text with 2 sections, `rfx context --json` every section;
   Then the shared function per row (the CLI's analyze is ~960 lines beside MCP's ~330);
   it is also the front-end check for class F (one rule written in several places).
-- [ ] **`index_project` and `POST /index` do not save `languages`** (found 2026-12-14):
-  `rfx index --languages` saves them (`set_languages_override`); `index_on_request`
-  uses them for one run, so the next automatic update indexes the saved set again.
-- [ ] **A repository with no commit: `stats()` counts 0 files** (found 2026-12-14):
-  `get_git_state` fails, `current_branch` is `None`, `total_files` is 0. So `rfx stats`
-  says 0, and `analyze` islands (max size 50 % of 0) lists none. `git init`, then
-  `rfx index` shows it.
+- [ ] **Branch-scoped readers left after the `stats()` fix** (found 2026-12-16):
+  `QueryEngine::check_index_freshness` (runs with `--no-update` only) compares the tree
+  to the current branch's row, so on a fresh index it warns "Index not found for
+  branch" after `git checkout -b` on the same tree and "Index may be stale (commit
+  changed)" after a commit of indexed content; the content verdict
+  (`get_index_status`) should decide. `Indexer::update_paths` returns to a full run on
+  every update in a repository with no commit (`head_commit_and_branch` fails).
 - [ ] **E. Import forms read wrong in one language** (round 3: 4 fix commits in #123,
   #126). The parity `imports` cell is one `Yes` per language and saw none of them.
   Import forms become parity columns, each held to a probe like the walk columns:
@@ -444,8 +444,6 @@ Stable output (2026-12-09, `tests/stable_output.rs`):
 - The lint sees `for` loops only: `.iter().map(…).collect()` over a HashMap, and a
   `HashMap` field that serde writes, are caught only by the end-to-end test (two such
   fields today, `IndexStats` sorts both with `serialize_with`).
-- `rfx stats` reports `total_files: 0` in a repository with no commit, or an empty
-  `.git` folder: files are counted per branch, and there is no branch.
 
 Wide chars (2026-12-10, `tests/wide_chars.rs`, `src/bind/cut.rs`):
 - `clippy::string_slice` is denied in `bind/` only. Outside it, 137 slices remain

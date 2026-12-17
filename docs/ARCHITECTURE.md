@@ -541,8 +541,13 @@ Every surface updates a stale index first (see Auto-update); `--no-update` turns
 `rfx mcp` and `rfx serve` are long-lived, so they keep the `OpenIndex` handle and the
 freshness memo across calls. Automatic updates, `index_project` and `POST /index` wait
 for `index.lock`; `rfx index` waits 30 s; the watcher fails fast
-(`IndexConfig::lock_wait_secs`). Every index run uses `CacheManager::effective_index_config`
-(`.reflex/config.toml` plus the `--languages` of the last `rfx index`).
+(`IndexConfig::lock_wait_secs`). A run given languages (`rfx index --languages`,
+`index_project` and `POST /index` with `languages`) indexes them and saves them
+(`set_languages_override`). Without them, `index_project` and `POST /index` index the saved
+languages and keep them (an agent's refresh must not widen the index); `rfx index` indexes
+every language and clears them (`CacheManager::index_config_for`). Every other run, and the
+freshness check, uses `CacheManager::effective_index_config` (`.reflex/config.toml` plus the
+saved languages).
 
 ---
 

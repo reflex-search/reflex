@@ -1,5 +1,35 @@
 ## [Unreleased]
 
+### Fixed
+
+- **MCP `index_project` and `rfx serve` `POST /index` save their `languages`, as `rfx
+  index --languages` does.** They indexed the languages for one run, so the next
+  automatic update indexed the saved set (or every language) again. Each front end now
+  saves the languages a run is given. Without `languages` (absent or `[]`), the two
+  servers index the saved languages and keep them: `index_project {}` is how an agent
+  refreshes the index under `rfx mcp --no-update`, and a refresh must not widen a
+  `--languages rust` index. `rfx index` without `--languages` still indexes every
+  language and clears them. A forced run (`force: true`, and the MCP rebuild of a
+  corrupted cache) keeps them too: it lost them with `meta.db`.
+- **After `rfx index --languages`, a file of another language no longer makes the
+  index stale for good.** The freshness check judged the tree by
+  `.reflex/config.toml` alone, so with `--languages rust` every Python file outside
+  git, and every new or edited one inside it, was a file the index lacked; the
+  automatic update indexes Rust only, so every answer stayed `stale` with
+  `can_trust_results: false`. The check now expects the saved languages, the file set
+  every index run indexes.
+- **`rfx stats`, `/stats` and `analyze` islands count the files in a repository with
+  no commit.** `stats()` counted the rows of the branch git named, and the index files
+  its rows under `_default` when git names no commit: `total_files` was 0 (with
+  `files_by_language` counting every file), and the island size limit (half the files)
+  let no island through, in `rfx analyze --islands` and MCP `analyze`. The same 0 came
+  after the first commit, or `git checkout -b` on the same tree, while the index was
+  fresh. It now counts the files the index holds, whatever branch git is on, without
+  running git. `rfx stats` names the branch of a repository with no commit (`main (no
+  commit yet)`; it logged a git error), and its per-branch warnings ("Branch not
+  indexed", "Index commit mismatch") are replaced by the freshness verdict's reason
+  when the index is stale.
+
 ## [2.8.3] - 2026-12-15
 
 ### Changed

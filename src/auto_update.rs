@@ -296,18 +296,25 @@ pub fn update_if_stale(cache: &CacheManager, opts: &UpdateOptions) -> Result<Upd
 
 /// An index run a server was asked for (MCP `index_project`, `POST /index`, the
 /// MCP corruption recovery): clear the cache first when `force`, index `root`,
-/// then start the symbol pass, as `rfx index` does. `languages`: as `--languages`
-/// (empty: the languages saved by the last `rfx index`).
+/// save the languages and start the symbol pass, as `rfx index` does.
+///
+/// `languages`: as `rfx index --languages`, saved for later runs. Empty: the saved
+/// languages, kept. Unlike `rfx index` without `--languages`, which clears them:
+/// `index_project {}` is how an agent refreshes the index (under `rfx mcp
+/// --no-update`), and a refresh must not widen the user's `--languages` index.
 pub fn index_on_request(root: &Path, force: bool, languages: &[Language]) -> Result<IndexStats> {
     let cache = CacheManager::new(root);
-    // Read before a forced clear: the saved `--languages` lives in meta.db.
-    let mut config = cache.effective_index_config(languages)?;
+    // Read before a forced clear: the saved languages live in meta.db.
+    let languages = cache.languages_or_saved(languages);
+    let mut config = cache.index_config_for(&languages)?;
     config.lock_wait_secs = LOCK_WAIT_FOREVER;
     if force {
         log::info!("Force rebuild requested, clearing existing cache");
         cache.clear()?;
     }
     let stats = Indexer::new(cache, config).index(root, false)?;
+    // Later runs index these languages (a forced clear dropped the saved ones).
+    CacheManager::new(root).set_languages_override(&languages)?;
     if let Err(e) = BackgroundIndexer::start(root) {
         log::warn!("Could not start the symbol pass: {e}");
     }

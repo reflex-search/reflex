@@ -2525,9 +2525,8 @@ impl Indexer {
 
         pb.finish_with_message("Indexing complete");
 
-        // Return stats with incremental breakdown (the branch's rows were synced
-        // above: count from `files` alone).
-        let mut stats = self.cache.stats_synced()?;
+        // Return stats with incremental breakdown.
+        let mut stats = self.cache.stats()?;
         stats.new_files = new_file_count;
         stats.modified_files = modified_file_count;
         stats.deleted_files = deleted_file_count;
@@ -3141,8 +3140,7 @@ impl Indexer {
             }
         }
         let mut stats = if c.full_stats {
-            // The branch's rows name every file now: count from `files` alone.
-            self.cache.stats_synced()?
+            self.cache.stats()?
         } else {
             self.light_stats(live_files, now)
         };
@@ -3451,8 +3449,8 @@ impl Indexer {
                 r.existing_hashes,
             )
         };
-        // Nothing changed: the statistics are the rows' (what `stats_synced` would
-        // count from `files`), without a query.
+        // Nothing changed: the statistics are the rows' (what `CacheManager::stats`
+        // would count from `files`), without a query.
         let mut files_by_language: HashMap<String, usize> = HashMap::new();
         let mut lines_by_language: HashMap<String, usize> = HashMap::new();
         for row in &rows {

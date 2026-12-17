@@ -11,7 +11,7 @@ use std::path::Path;
 
 use reflex::cache::CacheManager;
 use reflex::indexer::Indexer;
-use reflex::models::IndexConfig;
+use reflex::models::{IndexConfig, Language};
 use tempfile::TempDir;
 
 fn build_workspace() -> TempDir {
@@ -97,6 +97,39 @@ fn search_code_auto_rebuilds_after_truncated_trigrams_bin() {
     let resp = call(root, SEARCH_FN);
     assert!(resp.get("error").is_none(), "got error: {}", resp["error"]);
     assert!(CacheManager::new(root).validate().is_ok());
+}
+
+/// The rebuild clears meta.db, where the saved `--languages` live: it indexes them
+/// and saves them again (through 2.8.3 the next automatic update indexed every
+/// language).
+#[test]
+fn the_rebuild_keeps_the_saved_languages() {
+    let temp = build_workspace();
+    let root = temp.path();
+    CacheManager::new(root)
+        .set_languages_override(&[Language::Rust])
+        .unwrap();
+    fs::write(root.join("extra.py"), "# fn in Python\n").unwrap();
+    truncate(&root.join(".reflex/content.bin"));
+
+    let resp = call(root, SEARCH_FN);
+    assert!(resp.get("error").is_none(), "got error: {}", resp["error"]);
+    let text = resp["result"]["content"][0]["text"].as_str().unwrap();
+    let body: serde_json::Value = serde_json::from_str(text).unwrap();
+    let paths: Vec<&str> = body["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row[0].as_str().unwrap())
+        .collect();
+    assert_eq!(paths, ["hello.rs", "lib.rs", "main.rs"], "{text}");
+    assert_eq!(
+        CacheManager::new(root)
+            .effective_index_config(&[])
+            .unwrap()
+            .languages,
+        vec![Language::Rust]
+    );
 }
 
 #[test]

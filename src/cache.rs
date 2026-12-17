@@ -819,26 +819,47 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
     }
 
     /// The config every index run in this workspace uses: `.reflex/config.toml`,
-    /// with `languages` replaced by `languages` when it is not empty, else by the
-    /// `--languages` of the last `rfx index` run that passed one.
+    /// with `languages` replaced by [`Self::languages_or_saved`].
     ///
-    /// `rfx index`, automatic updates, `index_project`, `POST /index`, `rfx watch`
-    /// and interactive mode all start here, so they index the same file set the
-    /// freshness check expects.
+    /// Automatic updates, `rfx watch`, interactive mode and the freshness check
+    /// start here, so they all expect the same file set. `index_project` and
+    /// `POST /index` take their languages the same way and save them
+    /// (`auto_update::index_on_request`); `rfx index` starts from
+    /// [`Self::index_config_for`] (no `--languages`: every language).
     pub fn effective_index_config(
+        &self,
+        languages: &[crate::models::Language],
+    ) -> Result<crate::models::IndexConfig> {
+        self.index_config_for(&self.languages_or_saved(languages))
+    }
+
+    /// `languages` when it is not empty, else the saved ones
+    /// ([`Self::languages_override`]; empty when none are saved).
+    pub fn languages_or_saved(
+        &self,
+        languages: &[crate::models::Language],
+    ) -> Vec<crate::models::Language> {
+        if languages.is_empty() {
+            self.languages_override().unwrap_or_default()
+        } else {
+            languages.to_vec()
+        }
+    }
+
+    /// `.reflex/config.toml` with `languages` replaced by `languages` when it is
+    /// not empty: the config of an `rfx index --languages` run (empty: none passed).
+    pub fn index_config_for(
         &self,
         languages: &[crate::models::Language],
     ) -> Result<crate::models::IndexConfig> {
         let mut config = self.load_index_config()?;
         if !languages.is_empty() {
             config.languages = languages.to_vec();
-        } else if let Some(saved) = self.languages_override() {
-            config.languages = saved;
         }
         Ok(config)
     }
 
-    /// The `--languages` of the last `rfx index` run that passed one, if any.
+    /// The saved languages ([`Self::set_languages_override`]), if any.
     fn languages_override(&self) -> Option<Vec<crate::models::Language>> {
         let db_path = self.cache_path.join(META_DB);
         if !db_path.exists() {
@@ -851,8 +872,9 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
         serde_json::from_str(&raw).ok()
     }
 
-    /// Record the `--languages` of an `rfx index` run (empty: none was passed),
-    /// so later automatic updates index the same languages.
+    /// Record the languages of an index run (`rfx index --languages`, `index_project`,
+    /// `POST /index`), so later automatic updates index the same languages. Empty
+    /// clears the saved ones (`rfx index` without `--languages`).
     pub fn set_languages_override(&self, languages: &[crate::models::Language]) -> Result<()> {
         let conn = open_meta_db(self.cache_path.join(META_DB))?;
         if languages.is_empty() {
@@ -1542,280 +1564,25 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
         Ok(files)
     }
 
-    /// Get statistics about the current cache
+    /// Statistics of the files the index holds: its `files` rows, the tree the
+    /// last run indexed, whatever branch git is on now.
     ///
-    /// Returns statistics for the current git branch if in a git repo,
-    /// or global statistics if not in a git repo.
+    /// Not the `file_branches` rows of the branch git names (through 2.8.3): a
+    /// repository with no commit has none (the index files its rows under
+    /// `_default`), nor has a branch no run wrote rows for while the index is
+    /// fresh (after the first commit, or `git checkout -b` on the same tree). Both
+    /// counted 0 files, and `analyze` (islands of at most half the files) listed
+    /// no island.
     pub fn stats(&self) -> Result<crate::models::IndexStats> {
         let db_path = self.cache_path.join(META_DB);
-
         if !db_path.exists() {
             // Cache not initialized
             return Ok(crate::models::IndexStats {
-                total_files: 0,
-                index_size_bytes: 0,
                 last_updated: chrono::Utc::now().to_rfc3339(),
-                files_by_language: std::collections::HashMap::new(),
-                lines_by_language: std::collections::HashMap::new(),
                 ..Default::default()
             });
         }
-
-        // Determine current branch for branch-aware statistics
-        let workspace_root = self.workspace_root();
-        let current_branch = if crate::git::is_git_repo(&workspace_root) {
-            crate::git::get_git_state(&workspace_root)
-                .ok()
-                .map(|state| state.branch)
-        } else {
-            Some("_default".to_string())
-        };
-        self.stats_on_branch(current_branch)
-    }
-
-    /// [`stats`](Self::stats) for a branch the caller already knows (`"_default"`
-    /// outside git), without running git again.
-    pub fn stats_on_branch(
-        &self,
-        current_branch: Option<String>,
-    ) -> Result<crate::models::IndexStats> {
-        let db_path = self.cache_path.join(META_DB);
-        if !db_path.exists() {
-            return self.stats();
-        }
         let conn = open_meta_db(&db_path).context("Failed to open meta.db")?;
-
-        log::debug!("stats(): current_branch = {:?}", current_branch);
-
-        // Read total files (branch-aware)
-        let total_files: usize = if let Some(ref branch) = current_branch {
-            log::debug!("stats(): Counting files for branch '{}'", branch);
-
-            // Debug: Check all branches (two full scans: only when debug is on)
-            let debug = log::log_enabled!(log::Level::Debug);
-            let branches: Vec<(i64, String, i64)> = if !debug {
-                Vec::new()
-            } else {
-                conn.prepare("SELECT id, name, file_count FROM branches")
-                    .and_then(|mut stmt| {
-                        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
-                            .map(|rows| rows.collect())
-                    })
-                    .and_then(|result| result)
-                    .unwrap_or_default()
-            };
-
-            for (id, name, count) in &branches {
-                log::debug!(
-                    "stats(): Branch ID={}, Name='{}', FileCount={}",
-                    id,
-                    name,
-                    count
-                );
-            }
-
-            // Debug: Count file_branches per branch
-            let fb_counts: Vec<(String, i64)> = if !debug {
-                Vec::new()
-            } else {
-                conn.prepare(
-                    "SELECT b.name, COUNT(*) FROM file_branches fb
-                 JOIN branches b ON fb.branch_id = b.id
-                 GROUP BY b.name",
-                )
-                .and_then(|mut stmt| {
-                    stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-                        .map(|rows| rows.collect())
-                })
-                .and_then(|result| result)
-                .unwrap_or_default()
-            };
-
-            for (name, count) in &fb_counts {
-                log::debug!(
-                    "stats(): file_branches count for branch '{}': {}",
-                    name,
-                    count
-                );
-            }
-
-            // Count files for current branch only
-            let count: usize = conn
-                .query_row(
-                    "SELECT COUNT(DISTINCT fb.file_id)
-                 FROM file_branches fb
-                 JOIN branches b ON fb.branch_id = b.id
-                 WHERE b.name = ?",
-                    [branch],
-                    |row| row.get(0),
-                )
-                .unwrap_or(0);
-
-            log::debug!("stats(): Query returned total_files = {}", count);
-            count
-        } else {
-            // No branch info - should not happen, but return 0
-            log::warn!("stats(): No current_branch detected!");
-            0
-        };
-
-        // Read last updated timestamp
-        let last_updated: String = conn
-            .query_row(
-                "SELECT updated_at FROM statistics WHERE key = 'total_files'",
-                [],
-                |row| {
-                    let timestamp: i64 = row.get(0)?;
-                    Ok(chrono::DateTime::from_timestamp(timestamp, 0)
-                        .unwrap_or_else(chrono::Utc::now)
-                        .to_rfc3339())
-                },
-            )
-            .unwrap_or_else(|_| chrono::Utc::now().to_rfc3339());
-
-        let (index_size_bytes, trigram_index_bytes, corpus_bytes) = self.store_sizes();
-
-        // Get file count breakdown by language (branch-aware if possible)
-        let mut files_by_language = std::collections::HashMap::new();
-        if let Some(ref branch) = current_branch {
-            // Query files for current branch only
-            let mut stmt = conn.prepare(
-                "SELECT f.language, COUNT(DISTINCT f.id)
-                 FROM files f
-                 JOIN file_branches fb ON f.id = fb.file_id
-                 JOIN branches b ON fb.branch_id = b.id
-                 WHERE b.name = ?
-                 GROUP BY f.language",
-            )?;
-            let lang_counts = stmt.query_map([branch], |row| {
-                let language: String = row.get(0)?;
-                let count: i64 = row.get(1)?;
-                Ok((language, count as usize))
-            })?;
-
-            for result in lang_counts {
-                let (language, count) = result?;
-                files_by_language.insert(language, count);
-            }
-        } else {
-            // Fallback: query all files
-            let mut stmt =
-                conn.prepare("SELECT language, COUNT(*) FROM files GROUP BY language")?;
-            let lang_counts = stmt.query_map([], |row| {
-                let language: String = row.get(0)?;
-                let count: i64 = row.get(1)?;
-                Ok((language, count as usize))
-            })?;
-
-            for result in lang_counts {
-                let (language, count) = result?;
-                files_by_language.insert(language, count);
-            }
-        }
-
-        // Get line count breakdown by language (branch-aware if possible)
-        let mut lines_by_language = std::collections::HashMap::new();
-        if let Some(ref branch) = current_branch {
-            // Query lines for current branch only
-            let mut stmt = conn.prepare(
-                "SELECT f.language, SUM(f.line_count)
-                 FROM files f
-                 JOIN file_branches fb ON f.id = fb.file_id
-                 JOIN branches b ON fb.branch_id = b.id
-                 WHERE b.name = ?
-                 GROUP BY f.language",
-            )?;
-            let line_counts = stmt.query_map([branch], |row| {
-                let language: String = row.get(0)?;
-                let count: i64 = row.get(1)?;
-                Ok((language, count as usize))
-            })?;
-
-            for result in line_counts {
-                let (language, count) = result?;
-                lines_by_language.insert(language, count);
-            }
-        } else {
-            // Fallback: query all files
-            let mut stmt =
-                conn.prepare("SELECT language, SUM(line_count) FROM files GROUP BY language")?;
-            let line_counts = stmt.query_map([], |row| {
-                let language: String = row.get(0)?;
-                let count: i64 = row.get(1)?;
-                Ok((language, count as usize))
-            })?;
-
-            for result in line_counts {
-                let (language, count) = result?;
-                lines_by_language.insert(language, count);
-            }
-        }
-
-        Ok(crate::models::IndexStats {
-            total_files,
-            index_size_bytes,
-            last_updated,
-            files_by_language,
-            lines_by_language,
-            corpus_bytes,
-            trigram_index_bytes,
-            ..Default::default()
-        })
-    }
-
-    /// On-disk size of the cache, of its trigram stores, and the live corpus
-    /// bytes (see `stats_on_branch`).
-    pub(crate) fn store_sizes(&self) -> (u64, u64, u64) {
-        // Calculate total cache size (all binary files)
-        let mut index_size_bytes: u64 = 0;
-        let mut trigram_index_bytes: u64 = 0;
-
-        let summary = crate::snapshot::store_summary(&self.cache_path);
-        for file_path in [
-            self.cache_path.join(META_DB),
-            self.cache_path.join(CONFIG_TOML),
-        ]
-        .iter()
-        .chain(summary.files())
-        {
-            if let Ok(metadata) = std::fs::metadata(file_path) {
-                index_size_bytes += metadata.len();
-            }
-        }
-        for file_path in &summary.trigram_files {
-            if let Ok(metadata) = std::fs::metadata(file_path) {
-                trigram_index_bytes += metadata.len();
-            }
-        }
-
-        // Raw corpus size: the manifest records the live text bytes. A cache
-        // without one: content.bin stores the concatenated file bytes directly
-        // after its 32-byte header, and `index_offset` (bytes 16..24) marks where
-        // they end. Read just the header; never load the store.
-        let corpus_bytes: u64 = summary.live_corpus_bytes.unwrap_or_else(|| {
-            use std::io::Read;
-            std::fs::File::open(&summary.content_files[0])
-                .ok()
-                .and_then(|mut f| {
-                    let mut header = [0u8; 32];
-                    f.read_exact(&mut header).ok()?;
-                    if &header[..4] != b"RFCT" {
-                        return None;
-                    }
-                    let index_offset = u64::from_le_bytes(header[16..24].try_into().ok()?);
-                    Some(index_offset.saturating_sub(32))
-                })
-                .unwrap_or(0)
-        });
-
-        (index_size_bytes, trigram_index_bytes, corpus_bytes)
-    }
-
-    /// [`Self::stats_on_branch`] for a branch whose `file_branches` rows name every
-    /// file (the index run just synced them): the same numbers from `files` alone,
-    /// one scan instead of three joins.
-    pub(crate) fn stats_synced(&self) -> Result<crate::models::IndexStats> {
-        let conn = open_meta_db(self.cache_path.join(META_DB)).context("Failed to open meta.db")?;
         let mut files_by_language = std::collections::HashMap::new();
         let mut lines_by_language = std::collections::HashMap::new();
         let mut total_files = 0usize;
@@ -1860,6 +1627,54 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
             trigram_index_bytes,
             ..Default::default()
         })
+    }
+
+    /// On-disk size of the cache, of its trigram stores, and the live corpus
+    /// bytes (see [`Self::stats`]).
+    pub(crate) fn store_sizes(&self) -> (u64, u64, u64) {
+        // Calculate total cache size (all binary files)
+        let mut index_size_bytes: u64 = 0;
+        let mut trigram_index_bytes: u64 = 0;
+
+        let summary = crate::snapshot::store_summary(&self.cache_path);
+        for file_path in [
+            self.cache_path.join(META_DB),
+            self.cache_path.join(CONFIG_TOML),
+        ]
+        .iter()
+        .chain(summary.files())
+        {
+            if let Ok(metadata) = std::fs::metadata(file_path) {
+                index_size_bytes += metadata.len();
+            }
+        }
+        for file_path in &summary.trigram_files {
+            if let Ok(metadata) = std::fs::metadata(file_path) {
+                trigram_index_bytes += metadata.len();
+            }
+        }
+
+        // Raw corpus size: the manifest records the live text bytes. A cache
+        // without one: content.bin stores the concatenated file bytes directly
+        // after its 32-byte header, and `index_offset` (bytes 16..24) marks where
+        // they end. Read just the header; never load the store.
+        let corpus_bytes: u64 = summary.live_corpus_bytes.unwrap_or_else(|| {
+            use std::io::Read;
+            std::fs::File::open(&summary.content_files[0])
+                .ok()
+                .and_then(|mut f| {
+                    let mut header = [0u8; 32];
+                    f.read_exact(&mut header).ok()?;
+                    if &header[..4] != b"RFCT" {
+                        return None;
+                    }
+                    let index_offset = u64::from_le_bytes(header[16..24].try_into().ok()?);
+                    Some(index_offset.saturating_sub(32))
+                })
+                .unwrap_or(0)
+        });
+
+        (index_size_bytes, trigram_index_bytes, corpus_bytes)
     }
 
     // ===== Branch-aware indexing methods =====
