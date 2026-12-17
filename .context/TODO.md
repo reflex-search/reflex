@@ -1,6 +1,6 @@
 # Reflex TODO
 
-**Last Updated:** 2026-12-14 (Reflex 2.8.1; organic architecture round 2)
+**Last Updated:** 2026-12-16 (Reflex 2.8.3; organic architecture round 3)
 
 > **⚠️ AI Assistants:** Read the "Context Management & AI Workflow" section in `CLAUDE.md`.
 > Update this file as you work. Keep it to LIVE work: open tasks, current policy, open
@@ -19,6 +19,7 @@ check: `.context/ORGANIC_ARCHITECTURE_RESEARCH.md`. Pick the next item from this
 before follow-up bugs, and mine again (the method there) after every two or three items.
 Round 1 (2026-12-08): 8 code classes and 2 process classes, all checked (#76 – #94).
 Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
+Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G).
 
 - [ ] **A. Front ends answer the same request differently** (5 PRs: #99, #100, #106,
   #108, #109). In progress. Step 1 (the structure, #122):
@@ -27,7 +28,7 @@ Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
   command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. It
   found the MCP `island_id` bug (fixed). Now one PR per gap, each lowering `GAPS`
   (4 on 2026-12-16: the empty analyze page closed in #124, the default search page in
-  #127; `/stats` and `POST /index` on branch `feat/stats-status`):
+  #127, `/stats` and `POST /index` in #129):
   - MCP count adds `pattern` and `files`;
   - serve `paths=true` answers the search shape, not `{paths, total_files}`;
   - `rfx analyze --json` summary: `islands` an object (MCP a count), `vendored_files`,
@@ -35,7 +36,8 @@ Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
   - not in `GAPS` (the fixture drops no island): with a size filter on, `rfx analyze
     --islands --json` adds `filter`, MCP does not;
   - `gather_context` answers text with 2 sections, `rfx context --json` every section;
-  Then the shared function per row (the CLI's analyze is ~960 lines beside MCP's ~330).
+  Then the shared function per row (the CLI's analyze is ~960 lines beside MCP's ~330);
+  it is also the front-end check for class F (one rule written in several places).
 - [ ] **`index_project` and `POST /index` do not save `languages`** (found 2026-12-14):
   `rfx index --languages` saves them (`set_languages_override`); `index_on_request`
   uses them for one run, so the next automatic update indexes the saved set again.
@@ -43,6 +45,14 @@ Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
   `get_git_state` fails, `current_branch` is `None`, `total_files` is 0. So `rfx stats`
   says 0, and `analyze` islands (max size 50 % of 0) lists none. `git init`, then
   `rfx index` shows it.
+- [ ] **E. Import forms read wrong in one language** (round 3: 4 fix commits in #123,
+  #126). The parity `imports` cell is one `Yes` per language and saw none of them.
+  Import forms become parity columns, each held to a probe like the walk columns:
+  alias, group, multi-line, a stdlib module, a crate-root or package-root item. Start
+  after the open import fixes (`mod x;`, rich's package name) merge: same extractors.
+- [ ] **G. Merge before every required job passed** (#122 merged with macOS queued).
+  Put the CI wait in the repo: head SHA, each `Test (os)` job named, not
+  `CONFLICTING`. Closes the "A PR that conflicts gets no CI" item below.
 - [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
   starts: open PRs and recent merges that touch its files; mark it here as in progress
   with its branch.

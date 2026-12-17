@@ -100,3 +100,46 @@ releases (2.6.0, 2.7.0, 2.8.0, 2.8.1).
 3. B.
 4. Open gaps from round 1: `string_slice` outside `bind/` (137 slices), no real
    fuzzer, the `bind` → `mcp` import, the `unwrap` ban, misread requests (no check).
+
+## Round 3 (2026-12-16, Reflex 2.8.3)
+
+Sources: 30 user messages (sessions `7af05f06` and `fdcbec87`, in parallel), 1
+admission, 6 fix commits on `main` since round 2 (`fcec2c0`, `2cd7e06`, `b87e3a4`,
+`6fecb54`, `b0d0ac3`, `d88df8c`), 9 merged PRs (#121 – #129), 2 releases (2.8.2,
+2.8.3). Corrections in the user's messages: 2 of 30, both process.
+
+### Did each check hold?
+
+| # | Class | After the check landed |
+| --- | --- | --- |
+| 1 | One-language features | Held for features. But the parity `imports` cell is one `Yes` per language, and 4 fixes were import forms it could not see (class E). |
+| 2 | Windows paths | **Came back once**, in test code: `b87e3a4` (#122), a test reading `src/cli/serve.rs` looked for `"\n}\n"`, which a `\r\n` checkout lacks. CI caught it on the PR. `IndexPath` covers paths, not text read from files. |
+| 3 | Routing drift | Held (0). |
+| 4 | Silent wrong answers | Held through A: `/stats` had no `can_trust_results`; the table found it, not a user (#129). |
+| 5 – 8 | Clippy late, working dir, output order, panics | Held (0). |
+| A | Front ends differ | Working. `GAPS` 8 → 4 in 3 PRs (#124, #127, #129). The table found the empty-page keys (#124) and `/stats` freshness. |
+| B | Work done twice | No check built. Near miss: on 2026-12-16 the other session offered the `/stats` and `POST /index` gaps, which #129 had closed, from an old checkout; it saw #129 before it began. |
+| C | Goal lost across compaction | Held: after a compaction this session resumed the next A gap. |
+| — | Release trial and error | Held: 2 releases, 0 release fix commits. |
+| — | Hung waits | Held (no hang). |
+
+### New classes
+
+| | Class | Evidence | Proposed check |
+| --- | --- | --- | --- |
+| E | Import forms read wrong in one language | 4 fix commits in 2 PRs: Python `import a as b`, Rust `use crate::{a::b, c::d}`, Zig multi-line `@import(`, Go raw-string paths (`fcec2c0`, #123); the Python stdlib list had 57 of CPython's 297 modules (`6fecb54`); Rust crate-root items and grouped submodules (`b0d0ac3`); `src/bin/`, `tests/` roots (`d88df8c`, #126). The other session is fixing two more now (`mod x;`, rich's package name). | Import forms as parity columns, each held to a probe, as the walk columns are (`tests/walk_probes.rs`): alias, group, multi-line, a stdlib module, a crate-root or package-root item. Each language decides each form (`Yes`, `Gap(why)`, `NotApplicable(why)`). |
+| F | One rule written in several places | 4 PRs: the empty page built 8 ways (#124); the default page 100 in the CLI and serve, 200 in MCP, 100 in `search_ast` (#127); the freshness fields added by two copies, lowercase keys in serve only (#129); the stdlib list written twice (`6fecb54`). Each copy drifted. | For front ends: A's step 2, one function per row. Elsewhere no general check; a fix that finds a copy leaves one source. |
+| G | Merge before every required job passed | 1: #122 merged while macOS was queued; a rerun job had left the check list, and the wait read the rest as green. | Put the wait in the repo: head SHA, each `Test (os)` job named, `mergeable` not `CONFLICTING`. It also closes "A PR that conflicts gets no CI" (#103). |
+
+Process: an unclear report (1: "I genuinely don't remember what we've done here",
+when asked to ship a branch) and a misread request (1: "continue" after a terminal
+crash was taken as "start the next item"). Both are memory notes.
+
+### Ranking (2026-12-16)
+
+1. E (most new evidence; class 1's fix, the parity table, shows the shape). Start it
+   after the other session's import PR merges: it touches the same extractors.
+2. G (cheap; closes an open TODO item).
+3. A: the 4 gaps, then step 2, which also checks F for the front ends.
+4. B.
+5. Round 1 gaps (unchanged).
