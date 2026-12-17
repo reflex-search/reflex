@@ -466,7 +466,7 @@ settings in `.reflex/config.toml`.
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `force` | bool | `false` | Delete the existing index and rebuild from scratch. Otherwise only changed files are reindexed. |
-| `languages` | string[] | `[]` (all) | Code languages to index. Text and lock files are indexed either way. Takes the names and aliases `lang` takes (see [Languages](#languages)); an unknown name is a `400` `InvalidParams`. |
+| `languages` | string[] | `[]` (the saved languages) | Code languages to index. Text and lock files are indexed either way. Saved for later runs (automatic updates), as `rfx index --languages` saves them. Absent or `[]`: the saved languages, kept (every language when none are saved), so a refresh never widens the index; `rfx index` without `--languages` clears them. Takes the names and aliases `lang` takes (see [Languages](#languages)); an unknown name is a `400` `InvalidParams`. |
 
 ```bash
 # Incremental update

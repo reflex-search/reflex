@@ -63,7 +63,10 @@ pub(super) fn handle_stats(as_json: bool, pretty_json: bool) -> Result<()> {
         println!("Reflex Index Statistics");
         println!("=======================");
 
-        // Show git branch info if in git repo, or (None) if not
+        // The branch git is on. The counts below are the index's, whatever branch
+        // its last run indexed; whether they match the files on disk is the
+        // freshness verdict, by content (a commit or a branch switch that changes
+        // no file leaves the index fresh).
         let root = super::command_root()?;
         if crate::git::is_git_repo(&root) {
             match crate::git::get_git_state(&root) {
@@ -79,32 +82,31 @@ pub(super) fn handle_stats(as_json: bool, pretty_json: bool) -> Result<()> {
                         &git_state.commit[..7],
                         dirty_indicator
                     );
-
-                    // Check if current branch is indexed
-                    match cache.get_branch_info(&git_state.branch) {
-                        Ok(branch_info) => {
-                            if branch_info.commit_sha != git_state.commit {
-                                println!(
-                                    "                ⚠️  Index commit mismatch (indexed: {})",
-                                    &branch_info.commit_sha[..7]
-                                );
-                            }
-                            if git_state.dirty && !branch_info.is_dirty {
-                                println!("                ⚠️  Uncommitted changes not indexed");
-                            }
-                        }
-                        Err(_) => {
-                            println!("                ⚠️  Branch not indexed");
-                        }
-                    }
                 }
+                // `git init` and no commit yet: HEAD names a branch, git no commit.
                 Err(e) => {
-                    log::warn!("Failed to get git state: {}", e);
+                    log::debug!("No git state: {e}");
+                    let branch = crate::git::read_head_branch(&root)
+                        .unwrap_or_else(|| "(unknown)".to_string());
+                    let no_commit = crate::git::is_git_available()
+                        && crate::git::get_current_commit(&root).is_err();
+                    let note = if no_commit { " (no commit yet)" } else { "" };
+                    println!("Branch:         {branch}{note}");
                 }
             }
         } else {
             // Not a git repository - show (None)
             println!("Branch:         (None)");
+        }
+        if let Ok((status, _, warning)) =
+            super::engine(CacheManager::new("."), true).get_index_status()
+            && status != crate::models::IndexStatus::Fresh
+        {
+            let reason = warning.map_or_else(
+                || "The index may not match the files on disk".to_string(),
+                |w| w.reason,
+            );
+            println!("                ⚠️  {reason}");
         }
 
         println!("Files indexed:  {}", stats.total_files);

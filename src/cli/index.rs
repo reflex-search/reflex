@@ -120,13 +120,11 @@ pub(super) fn handle_index_build(
         .collect::<anyhow::Result<Vec<_>>>()?;
 
     // .reflex/config.toml (or defaults if absent), with the --languages override.
-    // An explicit `rfx index` without --languages indexes every language, as always.
+    // An explicit `rfx index` without --languages indexes every language, as always,
+    // and clears the saved ones (`index_project` and `POST /index` keep them).
     let mut config = cache
-        .load_index_config()
+        .index_config_for(&lang_filters)
         .context("Failed to load .reflex/config.toml")?;
-    if !lang_filters.is_empty() {
-        config.languages = lang_filters.clone();
-    }
 
     // A human ran this; wait a little for a concurrent indexer instead of
     // failing at once (MCP/watcher/HTTP callers keep the fail-fast default).
@@ -156,10 +154,7 @@ pub(super) fn handle_index_build(
             log::warn!("Cache version mismatch; rebuilding: {e}");
             let cache = CacheManager::new(path);
             cache.clear()?;
-            let mut config = cache.load_index_config().unwrap_or_default();
-            if !lang_filters.is_empty() {
-                config.languages = lang_filters.clone();
-            }
+            let config = cache.index_config_for(&lang_filters)?;
             Indexer::new(cache, config).index(path, show_progress)?
         }
         other => other?,
