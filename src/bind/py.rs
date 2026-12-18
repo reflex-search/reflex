@@ -38,6 +38,8 @@ use super::table;
 use super::word;
 use crate::models::Language;
 
+mod settings;
+
 pub(crate) struct PySpec;
 pub(crate) static PYTHON: PySpec = PySpec;
 
@@ -2922,6 +2924,10 @@ impl Spec for PySpec {
             .file(path)
             .map(|f| bound_names(&f, line))
             .unwrap_or_default()
+    }
+
+    fn settings(&self) -> Option<&'static dyn super::settings::Settings> {
+        Some(&settings::PY_SETTINGS)
     }
 
     fn bind(

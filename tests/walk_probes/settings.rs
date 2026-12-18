@@ -63,7 +63,7 @@ pub fn probe(lang: Language) -> Option<Probe> {
             "leaf",
             ("src/a.rs", "pub fn leaf"),
         ),
-        // Gap: the setting check reads Rust source only.
+        // Gap: the setting check reads only Rust and Python source.
         Language::Go => (
             vec![
                 (
@@ -92,7 +92,6 @@ pub fn probe(lang: Language) -> Option<Probe> {
             "Leaf",
             ("a.go", "func Leaf"),
         ),
-        // Gap: the setting check reads Rust source only.
         Language::Python => (
             vec![
                 (

@@ -60,7 +60,7 @@ Each is held to `get_dependencies` by `tests/import_probes.rs`.
 | Go | yes | yes | **gap** | **gap** | n/a | n/a | **gap** | n/a | n/a | **gap** |
 | TypeScript | yes | yes | **gap** | n/a | yes | n/a | **gap** | **gap** | **gap** | **gap** |
 | JavaScript | yes | yes | **gap** | n/a | yes | n/a | **gap** | **gap** | **gap** | **gap** |
-| Python | yes | yes | **gap** | **gap** | n/a | n/a | **gap** | yes | **gap** | yes |
+| Python | yes | yes | yes | **gap** | n/a | n/a | **gap** | yes | **gap** | yes |
 | Java | yes | yes | **gap** | yes | n/a | **gap** | **gap** | **gap** | n/a | **gap** |
 | Kotlin | yes | yes | **gap** | yes | n/a | **gap** | **gap** | **gap** | n/a | **gap** |
 | C# | yes | yes | **gap** | yes | n/a | yes | yes | yes | n/a | **gap** |
@@ -74,49 +74,48 @@ Each is held to `get_dependencies` by `tests/import_probes.rs`.
 
 - **Rust, dispatch:** a call through `dyn Trait` or a generic bound
 - **Rust, implicit calls:** `for` runs `into_iter` and `next`, `?` runs `from`; operators, `Drop`, `Deref`
-- **Go, settings:** the setting check reads Rust source only
+- **Go, settings:** the setting check reads only Rust and Python source
 - **Go, hooks:** `TestMain` runs around every test of its package
 - **Go, dispatch:** a call through an interface
 - **Go, class hops:** a method the standard library calls through an interface: `String`, `ServeHTTP`
-- **TypeScript, settings:** the setting check reads Rust source only
+- **TypeScript, settings:** the setting check reads only Rust and Python source
 - **TypeScript, dispatch:** a call through an interface or base class
 - **TypeScript, implicit calls:** `for…of` runs `[Symbol.iterator]`; getters and setters run on property access
 - **TypeScript, string uses:** `obj["name"]()`
 - **TypeScript, class hops:** a method called on an untyped value or by a library
-- **JavaScript, settings:** the setting check reads Rust source only
+- **JavaScript, settings:** the setting check reads only Rust and Python source
 - **JavaScript, dispatch:** a call through an interface or base class
 - **JavaScript, implicit calls:** `for…of` runs `[Symbol.iterator]`; getters and setters run on property access
 - **JavaScript, string uses:** `obj["name"]()`
 - **JavaScript, class hops:** a method called on an untyped value or by a library
-- **Python, settings:** the setting check reads Rust source only
 - **Python, hooks:** unittest `setUp` and pytest `autouse` fixtures
 - **Python, dispatch:** a call through a base class
 - **Python, string uses:** `getattr(obj, "name")`
-- **Java, settings:** the setting check reads Rust source only
+- **Java, settings:** the setting check reads only Rust and Python source
 - **Java, setup code:** JUnit makes an instance per test: field initializers and constructors run before each
 - **Java, dispatch:** a call through an interface or base class
 - **Java, implicit calls:** for-each runs `iterator()`; string concatenation runs `toString()`
 - **Java, class hops:** a method the JDK or a framework calls: `toString`, `compareTo`, `run`
-- **Kotlin, settings:** the setting check reads Rust source only
+- **Kotlin, settings:** the setting check reads only Rust and Python source
 - **Kotlin, setup code:** property initializers and `init` blocks run before each JUnit test
 - **Kotlin, dispatch:** a call through an interface or open class
 - **Kotlin, implicit calls:** operator functions; `for` runs `iterator()`; property getters
 - **Kotlin, class hops:** a method the JDK or a framework calls: `toString`, `compareTo`, `run`
-- **C#, settings:** the setting check reads Rust source only
+- **C#, settings:** the setting check reads only Rust and Python source
 - **C#, class hops:** a method the runtime or a framework calls: `ToString`, `CompareTo`, `Dispose`
-- **PHP, settings:** the setting check reads Rust source only
+- **PHP, settings:** the setting check reads only Rust and Python source
 - **PHP, class hops:** a method called on an untyped value or by a framework
 - **Ruby, guards:** tried and reverted on 2026-12-01: no gain on liquid (MULTI_LANGUAGE_PLAN.md)
 - **Ruby, bound names:** comes with the guards
-- **Ruby, settings:** the setting check reads Rust source only
+- **Ruby, settings:** the setting check reads only Rust and Python source
 - **Ruby, class hops:** a method called on an untyped value or by a library
-- **C, settings:** the setting check reads Rust source only
+- **C, settings:** the setting check reads only Rust and Python source
 - **C, hooks:** Unity `setUp` and CMocka setup functions
-- **C++, settings:** the setting check reads Rust source only
+- **C++, settings:** the setting check reads only Rust and Python source
 - **C++, dispatch:** a virtual call
 - **C++, implicit calls:** operators, constructors and destructors; range-for runs `begin` and `end`
 - **C++, class hops:** a virtual method a library calls
-- **Zig, settings:** the setting check reads Rust source only
+- **Zig, settings:** the setting check reads only Rust and Python source
 - **Zig, class hops:** `std.fmt` calls a type's `format`
 - **Vue, refs:** no spec reads its `<script>` blocks
 - **Svelte, refs:** no spec reads its `<script>` blocks

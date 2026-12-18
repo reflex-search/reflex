@@ -182,7 +182,7 @@ pub fn names(keep: impl Fn(&Row) -> bool) -> String {
     }
 }
 
-const SETTINGS: Cell = Cell::Gap("the setting check reads Rust source only");
+const SETTINGS: Cell = Cell::Gap("the setting check reads only Rust and Python source");
 const NO_TEST_CLASSES: Cell = Cell::NotApplicable("no test classes");
 const SETUP_IS_HOOKS: Cell = Cell::NotApplicable("setup is named methods: hooks");
 const SETUP_IS_CODE: Cell = Cell::NotApplicable("setup is code a test runs or calls");
@@ -301,7 +301,7 @@ const PYTHON: Row = Row {
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
-        settings: SETTINGS,
+        settings: Cell::Yes,
         hooks: Cell::Gap("unittest `setUp` and pytest `autouse` fixtures"),
         setup_blocks: Cell::NotApplicable("setup is named functions: hooks"),
         setup_code: Cell::NotApplicable("a class body runs once, at import"),
@@ -546,7 +546,7 @@ mod tests {
 
     /// The gaps the table holds. A new gap is a decision: raise this and say why in the
     /// commit. A closed gap lowers it, so it stays closed.
-    const GAPS: usize = 50;
+    const GAPS: usize = 49;
 
     /// `Spec` methods every spec overrides.
     const REQUIRED: &[&str] = &[
