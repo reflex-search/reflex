@@ -399,9 +399,6 @@ const PHP: Row = Row {
     symbols: Cell::Yes,
     imports: Cell::Yes,
     import_forms: ImportForms {
-        split_lines: Cell::Gap(
-            "a group `use App\\{` over several lines adds a row for its prefix, `App\\`",
-        ),
         package_roots: Cell::NotApplicable("a `use` names a class (PSR-4)"),
         ..ALL_FORMS
     },
@@ -424,10 +421,6 @@ const RUBY: Row = Row {
     symbols: Cell::Yes,
     imports: Cell::Yes,
     import_forms: ImportForms {
-        internal: Cell::Gap(
-            "`require_relative` reaches its file only in a gem (a `.gemspec`); an app with \
-             only a `Gemfile` gets no edge",
-        ),
         aliases: Cell::NotApplicable("`require` binds no name"),
         groups: Cell::NotApplicable("one file per `require`"),
         package_roots: NAMES_A_FILE,
@@ -552,7 +545,7 @@ mod tests {
 
     /// The gaps the table holds. A new gap is a decision: raise this and say why in the
     /// commit. A closed gap lowers it, so it stays closed.
-    const GAPS: usize = 52;
+    const GAPS: usize = 50;
 
     /// `Spec` methods every spec overrides.
     const REQUIRED: &[&str] = &[
