@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Changed
+
+- **`docs/language-support.md` has an import forms table.** Six columns, decided for
+  every language and each held to `get_dependencies` by a probe: internal imports,
+  aliases (`import a.b as c`), groups (`use crate::{a, b}`), split lines (a statement
+  over several lines), stdlib, and package roots (`use crate::Item` reaches `lib.rs`).
+  It names two gaps: Ruby `require_relative` reaches its file only in a gem (an app
+  with only a `Gemfile` gets no edge), and a PHP group `use App\{` over several lines
+  adds a row `App\` that reaches no file.
+
 ## [2.8.4] - 2026-12-16
 
 ### Changed
