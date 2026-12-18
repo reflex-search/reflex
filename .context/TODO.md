@@ -98,12 +98,17 @@ Sonnet and Opus; impact met on Haiku and Opus, parity on Sonnet.
   0.25× cost, not met. Open: walk precision on tokio (`async_trace_leaf` 9 in 28,
   `set_thread_id` 18 in 48, `spawn_named` 2 in 15); tests in `cfg(loom)` files.
 - [ ] **Per-language follow-ups** (details per step in MULTI_LANGUAGE_PLAN.md). The
-  setting check (`unset`) is Rust only (every gap: `docs/language-support.md`). Go: name `FuzzX` in the
+  setting check (`unset`) reads Rust and Python (`Spec::settings`, Python since
+  2026-12-18, 2.8.4dev); the other 11 languages are gaps (`docs/language-support.md`).
+  A new language is one `Settings` reader (`src/bind/settings.rs`). Go next: `if c.Term
+  == nil`, keyed literals `Cfg{Term: v}`, functional options (`WithX(v)`); its
+  `on_self` needs the receiver's name. Go: name `FuzzX` in the
   tests prompt. TypeScript: value-guarded hubs list every JSX test (`styleObjectForEach`
   461 for 41); `createApp` / `createHandlers` hit a tree-sitter-typescript 0.23.2 fault.
-  Python: a setting check for value-guarded hubs (`indentation`, `split_arg_string`,
-  `stop`: 333–369 tests each), monkeypatched functions, untyped helper parameters
-  (`_exit_code(cli, …)`). Java: precision through `Evaluator.matches` (27 tests →
+  Python: the setting check does not narrow the value-guarded hubs (`indentation`
+  425 → 421, `split_arg_string` 426 → 422, `stop` 333: their guards read a `--help`
+  callback's value, an env var, a captured stream); monkeypatched functions, untyped
+  helper parameters (`_exit_code(cli, …)`). Java: precision through `Evaluator.matches` (27 tests →
   1,000+ listed); overrides of JDK calls (`AbstractMap.entrySet`).
 - [ ] **`find_references` latency: the definition lookup** (2.6.0). `rfx mcp` keeps
   parsed trees since 2026-12-12 (`bind::trees`): `mcp/find_references` 10.15 → 8.28 ms
@@ -365,8 +370,8 @@ Language parity (2026-12-08, `src/parity.rs`):
   - Rust dispatch: in the probe the trait-impl hop already gives the right tests; the
     walk never follows `s.draw()` in `paint`.
   - Gap probes skipped: hooks (pytest `autouse`, CMocka), implicit calls (TS/JS: no name
-    to start from), string uses (JS), settings (all but Go and Python).
-- 50 gaps (`docs/language-support.md`). Biggest groups: the setting check (12
+    to start from), string uses (JS), settings (all but Go).
+- 49 gaps (`docs/language-support.md`). Biggest groups: the setting check (11
   languages), class hops (10), dispatch through an interface or base type (8),
   implicit calls (6).
 - Ruby `def self.x` is stored as the symbol `self.x`, so `--symbols x` may miss it
