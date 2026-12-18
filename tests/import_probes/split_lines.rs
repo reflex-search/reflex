@@ -59,7 +59,7 @@ pub fn probe(lang: Language) -> Option<Probe> {
                 vec!["pkg/__init__.py", "pkg/a.py", "pkg/b.py"],
             )],
         },
-        // A gap: the split group also gives a row `App\` that reaches no file.
+        // The trailing comma adds an empty clause to the tree: it gives no row `App\`.
         Language::PHP => Probe {
             files: vec![
                 COMPOSER,

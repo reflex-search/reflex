@@ -1122,6 +1122,19 @@ mod tests {
         }
     }
 
+    /// A trailing comma in a group `use` (PHP 7.2+) gives no row for the prefix.
+    #[test]
+    fn group_use_with_a_trailing_comma_gives_no_prefix_row() {
+        for source in [
+            "<?php\nuse App\\{A, B,};\n",
+            "<?php\nuse App\\{\n    A,\n    B,\n};\n",
+        ] {
+            let deps = PhpDependencyExtractor::extract_dependencies(source).unwrap();
+            let paths: Vec<_> = deps.iter().map(|d| d.imported_path.as_str()).collect();
+            assert_eq!(paths, ["App\\A", "App\\B"], "{source}");
+        }
+    }
+
     #[test]
     fn test_dynamic_requires_filtered() {
         let source = r#"
@@ -1308,6 +1321,11 @@ fn extract_php_uses(source: &str, root: &tree_sitter::Node) -> Result<Vec<Import
             let capture_name: &str = query.capture_names()[capture.index as usize];
             if capture_name == "use_path" {
                 let node = capture.node;
+                // `use App\{A, B,};`: after the trailing comma the grammar adds a
+                // clause whose name is MISSING (empty), which would give a row `App\`
+                if node.is_missing() {
+                    continue;
+                }
                 let clause = node.up();
                 // `use A\B as C`: `C` is the alias, not an import
                 if clause.and_then(|c| c.child_by_field_name("alias")) == Some(node) {

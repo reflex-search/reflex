@@ -6,9 +6,14 @@
   every language and each held to `get_dependencies` by a probe: internal imports,
   aliases (`import a.b as c`), groups (`use crate::{a, b}`), split lines (a statement
   over several lines), stdlib, and package roots (`use crate::Item` reaches `lib.rs`).
-  It names two gaps: Ruby `require_relative` reaches its file only in a gem (an app
-  with only a `Gemfile` gets no edge), and a PHP group `use App\{` over several lines
-  adds a row `App\` that reaches no file.
+
+### Fixed
+
+- **Ruby `require_relative` reaches its file in an app.** It reached its file only in a
+  gem (a `.gemspec`). An app with only a `Gemfile`, as Rails has, got no edge for any
+  `require_relative`, so `rfx deps` and `analyze` saw no imports between its files.
+- **A PHP group `use` with a trailing comma gives no extra row.** `use App\{A, B,};`
+  also gave a row `App\` that reached no file.
 
 ## [2.8.4] - 2026-12-16
 

@@ -43,8 +43,8 @@ Each is held to `get_dependencies` by `tests/import_probes.rs`.
 | Java | yes | n/a | n/a | n/a | yes | n/a |
 | Kotlin | yes | yes | n/a | n/a | yes | n/a |
 | C# | yes | yes | n/a | n/a | yes | n/a |
-| PHP | yes | yes | yes | **gap** | yes | n/a |
-| Ruby | **gap** | n/a | n/a | yes | yes | n/a |
+| PHP | yes | yes | yes | yes | yes | n/a |
+| Ruby | yes | n/a | n/a | yes | yes | n/a |
 | C | yes | n/a | n/a | n/a | yes | n/a |
 | C++ | yes | n/a | n/a | n/a | yes | n/a |
 | Zig | yes | n/a | n/a | yes | yes | n/a |
@@ -104,10 +104,8 @@ Each is held to `get_dependencies` by `tests/import_probes.rs`.
 - **Kotlin, class hops:** a method the JDK or a framework calls: `toString`, `compareTo`, `run`
 - **C#, settings:** the setting check reads Rust source only
 - **C#, class hops:** a method the runtime or a framework calls: `ToString`, `CompareTo`, `Dispose`
-- **PHP, split lines:** a group `use App\{` over several lines adds a row for its prefix, `App\`
 - **PHP, settings:** the setting check reads Rust source only
 - **PHP, class hops:** a method called on an untyped value or by a framework
-- **Ruby, internal imports:** `require_relative` reaches its file only in a gem (a `.gemspec`); an app with only a `Gemfile` gets no edge
 - **Ruby, guards:** tried and reverted on 2026-12-01: no gain on liquid (MULTI_LANGUAGE_PLAN.md)
 - **Ruby, bound names:** comes with the guards
 - **Ruby, settings:** the setting check reads Rust source only

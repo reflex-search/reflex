@@ -1166,13 +1166,12 @@ impl<'a> ResolverContext<'a> {
                 &self.configs.rust_crates,
             ))
             .collect(),
-            "rb" | "rake" | "gemspec" if !self.configs.ruby_projects.is_empty() => {
-                crate::parsers::ruby::ruby_require_candidates(
-                    import,
-                    &self.configs.ruby_projects,
-                    Some(file_path),
-                )
-            }
+            // `require_relative` needs no gem: an app with only a Gemfile has none
+            "rb" | "rake" | "gemspec" => crate::parsers::ruby::ruby_require_candidates(
+                import,
+                &self.configs.ruby_projects,
+                Some(file_path),
+            ),
             "c" | "h" => crate::parsers::c::resolve_c_include_to_path(import, Some(file_path))
                 .into_iter()
                 .collect(),
