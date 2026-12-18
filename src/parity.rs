@@ -83,7 +83,8 @@ pub struct Walk {
     /// Parameters and locals: a guard word that is one is not a setting a test makes
     /// (`Spec::bound_names`).
     pub bound_names: Cell,
-    /// The setting check (`unset`): tests that never set what a guard needs.
+    /// The setting check (`unset`): tests that never set what a guard needs
+    /// (`Spec::settings`).
     pub settings: Cell,
     /// Named functions the test runner calls around tests: JUnit `@BeforeEach`
     /// (`Spec::hook_tests`).
@@ -599,7 +600,7 @@ mod tests {
         [
             ("guards", Some("guard_parts_outer"), guards),
             ("bound names", Some("bound_names"), bound_names),
-            ("settings", None, settings),
+            ("settings", Some("settings"), settings),
             ("hooks", Some("hook_tests"), hooks),
             ("setup blocks", Some("setup_tests"), setup_blocks),
             ("setup code", Some("setup_groups"), setup_code),
