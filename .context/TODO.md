@@ -45,11 +45,10 @@ Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G
   changed)" after a commit of indexed content; the content verdict
   (`get_index_status`) should decide. `Indexer::update_paths` returns to a full run on
   every update in a repository with no commit (`head_commit_and_branch` fails).
-- [ ] **E. Import forms read wrong in one language** (round 3: 4 fix commits in #123,
-  #126). The parity `imports` cell is one `Yes` per language and saw none of them.
-  Import forms become parity columns, each held to a probe like the walk columns:
-  alias, group, multi-line, a stdlib module, a crate-root or package-root item. Start
-  after the open import fixes (`mod x;`, rich's package name) merge: same extractors.
+- [ ] **Two import gaps the import probes found** (2026-12-18, `tests/import_probes.rs`):
+  Ruby `require_relative 'a'` reaches no file outside a gem (an app with only a
+  `Gemfile`, as Rails has); a PHP group `use App\{` over several lines adds a row
+  `App\` that reaches no file. Each closes a `Gap` cell and lowers `GAPS`.
 - [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
   starts: open PRs and recent merges that touch its files; mark it here as in progress
   with its branch.

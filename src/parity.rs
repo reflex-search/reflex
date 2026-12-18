@@ -37,8 +37,31 @@ pub struct Row {
     pub symbols: Cell,
     /// Import extraction: `rfx deps`, `get_dependencies`, `analyze`.
     pub imports: Cell,
+    /// The import forms the extractor and the resolver read (`tests/import_probes.rs`).
+    pub import_forms: ImportForms,
     /// `find_references` past the text match.
     pub refs: Refs,
+}
+
+/// The import forms of a language. Each column is held to `get_dependencies`' answer
+/// for one probe (`tests/import_probes.rs`); each was a fix, in one language, that the
+/// single `imports` cell did not see (`.context/ORGANIC_ARCHITECTURE_RESEARCH.md`, E).
+#[derive(Clone, Copy, Debug)]
+pub struct ImportForms {
+    /// An import of a project file reaches that file, in a project with its usual build
+    /// file (`Cargo.toml`, `go.mod`, `pyproject.toml`, `pom.xml`, `composer.json`, ...).
+    pub internal: Cell,
+    /// An import under another name reaches the same file: Python `import a.b as c`.
+    pub aliases: Cell,
+    /// Several modules in one statement, each its own row: Rust `use crate::{a, b};`.
+    pub groups: Cell,
+    /// One statement over several lines: Zig `@import(` with its path on the next line.
+    pub split_lines: Cell,
+    /// A module of the standard library is `stdlib`, not `external`: Python `inspect`.
+    pub stdlib: Cell,
+    /// An import of a name the package's root file defines reaches that file: Rust
+    /// `use crate::Item;` reaches `lib.rs`, TypeScript `from './dir'` reaches `dir/index.ts`.
+    pub package_roots: Cell,
 }
 
 /// How far `find_references` goes in one language.
@@ -167,10 +190,39 @@ const NO_LOOKUP_BY_NAME: Cell =
     Cell::NotApplicable("no lookup of a function by its name at run time");
 const NO_INTERFACES: Cell = Cell::NotApplicable("no interfaces or base types");
 
+const ONE_IMPORT_A_STATEMENT: Cell = Cell::NotApplicable("one import per statement");
+const AN_IMPORT_IS_ONE_LINE: Cell = Cell::NotApplicable("an import is one line");
+const NAMES_A_FILE: Cell = Cell::NotApplicable("the import names a file");
+const NO_IMPORT_ALIASES: Cell = Cell::NotApplicable("no import aliases");
+const NAMES_A_CLASS: Cell = Cell::NotApplicable("an import names a class or a package");
+const ALL_FORMS: ImportForms = ImportForms {
+    internal: Cell::Yes,
+    aliases: Cell::Yes,
+    groups: Cell::Yes,
+    split_lines: Cell::Yes,
+    stdlib: Cell::Yes,
+    package_roots: Cell::Yes,
+};
+/// TypeScript, JavaScript and the `<script>` of Vue and Svelte.
+const JS_FORMS: ImportForms = ImportForms {
+    groups: Cell::NotApplicable("one module per statement; `{ a, b }` are names in it"),
+    ..ALL_FORMS
+};
+/// `#include`, in C and C++.
+const INCLUDE_FORMS: ImportForms = ImportForms {
+    internal: Cell::Yes,
+    aliases: Cell::NotApplicable("`#include` binds no name"),
+    groups: Cell::NotApplicable("one file per `#include`"),
+    split_lines: Cell::NotApplicable("a directive ends at its line"),
+    stdlib: Cell::Yes,
+    package_roots: NAMES_A_FILE,
+};
+
 const RUST: Row = Row {
     name: "Rust",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: ALL_FORMS,
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
@@ -193,6 +245,11 @@ const GO: Row = Row {
     name: "Go",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: ImportForms {
+        split_lines: Cell::NotApplicable("an import over several lines is a group: groups"),
+        package_roots: Cell::NotApplicable("an import names a package directory: every file in it"),
+        ..ALL_FORMS
+    },
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
@@ -213,6 +270,7 @@ const TYPESCRIPT: Row = Row {
     name: "TypeScript",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: JS_FORMS,
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
@@ -238,6 +296,7 @@ const PYTHON: Row = Row {
     name: "Python",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: ALL_FORMS,
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
@@ -256,6 +315,13 @@ const JAVA: Row = Row {
     name: "Java",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: ImportForms {
+        aliases: NO_IMPORT_ALIASES,
+        groups: ONE_IMPORT_A_STATEMENT,
+        split_lines: AN_IMPORT_IS_ONE_LINE,
+        package_roots: NAMES_A_CLASS,
+        ..ALL_FORMS
+    },
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
@@ -280,6 +346,12 @@ const KOTLIN: Row = Row {
     name: "Kotlin",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: ImportForms {
+        groups: ONE_IMPORT_A_STATEMENT,
+        split_lines: AN_IMPORT_IS_ONE_LINE,
+        package_roots: NAMES_A_CLASS,
+        ..ALL_FORMS
+    },
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
@@ -300,6 +372,12 @@ const CSHARP: Row = Row {
     name: "C#",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: ImportForms {
+        groups: ONE_IMPORT_A_STATEMENT,
+        split_lines: AN_IMPORT_IS_ONE_LINE,
+        package_roots: Cell::NotApplicable("a `using` names a namespace"),
+        ..ALL_FORMS
+    },
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
@@ -320,6 +398,13 @@ const PHP: Row = Row {
     name: "PHP",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: ImportForms {
+        split_lines: Cell::Gap(
+            "a group `use App\\{` over several lines adds a row for its prefix, `App\\`",
+        ),
+        package_roots: Cell::NotApplicable("a `use` names a class (PSR-4)"),
+        ..ALL_FORMS
+    },
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
@@ -338,6 +423,16 @@ const RUBY: Row = Row {
     name: "Ruby",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: ImportForms {
+        internal: Cell::Gap(
+            "`require_relative` reaches its file only in a gem (a `.gemspec`); an app with \
+             only a `Gemfile` gets no edge",
+        ),
+        aliases: Cell::NotApplicable("`require` binds no name"),
+        groups: Cell::NotApplicable("one file per `require`"),
+        package_roots: NAMES_A_FILE,
+        ..ALL_FORMS
+    },
     refs: Refs::Walk(Walk {
         guards: Cell::Gap(
             "tried and reverted on 2026-12-01: no gain on liquid (MULTI_LANGUAGE_PLAN.md)",
@@ -358,6 +453,7 @@ const C: Row = Row {
     name: "C",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: INCLUDE_FORMS,
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
@@ -376,6 +472,7 @@ const CPP: Row = Row {
     name: "C++",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: INCLUDE_FORMS,
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
@@ -396,6 +493,12 @@ const ZIG: Row = Row {
     name: "Zig",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: ImportForms {
+        aliases: Cell::NotApplicable("every `@import` is bound to a name: the plain form"),
+        groups: Cell::NotApplicable("one file per `@import`"),
+        package_roots: NAMES_A_FILE,
+        ..ALL_FORMS
+    },
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
@@ -414,6 +517,7 @@ const VUE: Row = Row {
     name: "Vue",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: JS_FORMS,
     refs: Refs::Gap("no spec reads its `<script>` blocks"),
 };
 
@@ -421,6 +525,7 @@ const SVELTE: Row = Row {
     name: "Svelte",
     symbols: Cell::Yes,
     imports: Cell::Yes,
+    import_forms: JS_FORMS,
     refs: Refs::Gap("no spec reads its `<script>` blocks"),
 };
 
@@ -428,6 +533,13 @@ const SWIFT: Row = Row {
     name: "Swift",
     symbols: Cell::Gap("the symbol queries are out of date with tree-sitter-swift 0.7.x"),
     imports: Cell::Yes,
+    import_forms: ImportForms {
+        aliases: NO_IMPORT_ALIASES,
+        groups: ONE_IMPORT_A_STATEMENT,
+        split_lines: AN_IMPORT_IS_ONE_LINE,
+        package_roots: Cell::NotApplicable("an import names a target: every file in it"),
+        ..ALL_FORMS
+    },
     refs: Refs::Gap("no Swift grammar in this build"),
 };
 
@@ -440,7 +552,7 @@ mod tests {
 
     /// The gaps the table holds. A new gap is a decision: raise this and say why in the
     /// commit. A closed gap lowers it, so it stays closed.
-    const GAPS: usize = 50;
+    const GAPS: usize = 52;
 
     /// `Spec` methods every spec overrides.
     const REQUIRED: &[&str] = &[
@@ -505,9 +617,31 @@ mod tests {
         ]
     }
 
+    /// The import forms' columns, named as the docs name them. A new column does not
+    /// compile until it is listed here.
+    fn import_columns(f: &ImportForms) -> [(&'static str, Cell); 6] {
+        let ImportForms {
+            internal,
+            aliases,
+            groups,
+            split_lines,
+            stdlib,
+            package_roots,
+        } = *f;
+        [
+            ("internal imports", internal),
+            ("aliases", aliases),
+            ("groups", groups),
+            ("split lines", split_lines),
+            ("stdlib", stdlib),
+            ("package roots", package_roots),
+        ]
+    }
+
     /// Every cell of a row: the walk's cells, or the refs gap in their place.
     fn cells(r: &Row) -> Vec<(&'static str, Cell)> {
         let mut out = vec![("symbols", r.symbols), ("imports", r.imports)];
+        out.extend(import_columns(&r.import_forms));
         match &r.refs {
             Refs::Gap(why) => out.push(("refs", Cell::Gap(why))),
             Refs::Walk(w) => {
@@ -975,6 +1109,22 @@ mod tests {
                 mark(r.imports),
                 mark(refs)
             );
+        }
+        let forms: Vec<&str> = import_columns(&RUST.import_forms)
+            .iter()
+            .map(|(c, _)| *c)
+            .collect();
+        s += "\n## Import forms\n\nEach is held to `get_dependencies` by `tests/import_probes.rs`.\n\n| Language | ";
+        s += &forms.join(" | ");
+        s += " |\n|";
+        s += &" --- |".repeat(forms.len() + 1);
+        s += "\n";
+        for (_, r) in rows() {
+            let marks: Vec<&str> = import_columns(&r.import_forms)
+                .iter()
+                .map(|&(_, c)| mark(c))
+                .collect();
+            s += &format!("| {} | {} |\n", r.name, marks.join(" | "));
         }
         let header: Vec<&str> = walk_columns(&RUST.walk().copied().unwrap())
             .iter()

@@ -562,6 +562,10 @@ the same case in every language (`tests/walk_probes/<column>.rs`), run through
 `Yes` cell can also list other spellings of its construct (`spellings`: NUnit and MSTest
 hooks beside xUnit's constructor, RSpec `before` beside a minitest class body); each must
 pass. A new walk column does not compile there until it has a test.
+The import forms (`ImportForms`: internal imports, aliases, groups, split lines, stdlib,
+package roots) are columns too, each held to `get_dependencies` by `tests/import_probes.rs`:
+one probe per language (`tests/import_probes/<column>.rs`), the exact rows it must give,
+no other row. The single `imports` cell said yes while 4 fixes found forms it missed.
 
 **Special features**:
 - **React/JSX**: Components, hooks, TypeScript support
