@@ -4,6 +4,7 @@
 //! needs (`unset`).
 
 use crate::bind::cut::Cut;
+use crate::bind::settings::{Rows, Settings, self_field};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -171,110 +172,6 @@ fn names_parse_of(row: &str, ty: &str) -> bool {
     turbofish || annotated
 }
 
-/// The names a guard needs on (`Some`, `true`): `if x.w`, `if x.w()`, `while x.w`,
-/// `let Some(p) = x.w`, `unless x.w.is_none()`, `else of if !x.w`, each part of `a && b`.
-/// A part with `||`, a comparison or a `!` needs nothing a test can name. A setting is
-/// off by default (`line_terminator: None`), so a test that never sets it does not pass.
-/// Each name comes with whether it stands alone (`enabled`: only such a name can be a
-/// local of the function, not `path` in `let Some(path) = self.std.path()`) and whether
-/// it is a call with arguments (`exceeds_max_columns(line)`: a computation, which a test
-/// does not set; what it reads may be a setting).
-fn set_words(g: &str) -> Vec<(String, bool, bool)> {
-    let (negated, c) = if let Some(c) = g.strip_prefix("else of if ") {
-        (true, c)
-    } else if let Some(c) = g.strip_prefix("unless ") {
-        (true, c)
-    } else if let Some(c) = g.strip_prefix("if ").or_else(|| g.strip_prefix("while ")) {
-        (false, c)
-    } else if g.starts_with("let ") {
-        (false, g)
-    } else {
-        return Vec::new();
-    };
-    if let Some(rest) = c.strip_prefix("let ") {
-        if negated || !rest.starts_with("Some(") {
-            return Vec::new();
-        }
-        return rest
-            .split_once(" = ")
-            .and_then(|(_, x)| last_name(x))
-            .into_iter()
-            .collect();
-    }
-    let (join, other) = if negated { ("||", "&&") } else { ("&&", "||") };
-    if c.contains(other) {
-        return Vec::new();
-    }
-    let compares = |p: &str| {
-        ["==", "!=", "<", ">", " % ", " + ", " - ", " * ", " / "]
-            .iter()
-            .any(|o| p.contains(o))
-    };
-    c.split(join)
-        .filter_map(|p| {
-            let p = p.trim();
-            if compares(p) {
-                return None;
-            }
-            // A collection that must not be empty (`else of if x.matches().is_empty()`):
-            // what fills it is the setting (`unset_tests`).
-            if negated {
-                let x = p
-                    .strip_prefix('!')
-                    .or_else(|| p.strip_suffix(".is_none()"))
-                    .or_else(|| p.strip_suffix(".is_empty()"))?;
-                last_name(x)
-            } else {
-                if let Some(x) = p
-                    .strip_prefix('!')
-                    .and_then(|x| x.strip_suffix(".is_empty()"))
-                {
-                    return last_name(x);
-                }
-                if p.starts_with('!') || p.ends_with(".is_none()") {
-                    return None;
-                }
-                last_name(p.strip_suffix(".is_some()").unwrap_or(p))
-            }
-        })
-        .collect()
-}
-
-/// The last name of `x.y.w`, `x.w()`, `x.w(a)?`: `w`, whether it stands alone, and
-/// whether it is a call with arguments.
-fn last_name(x: &str) -> Option<(String, bool, bool)> {
-    let mut x = x.trim().trim_end_matches('?');
-    let mut args = false;
-    if x.ends_with(')') {
-        let mut depth = 0i32;
-        let mut open = None;
-        for (i, c) in x.char_indices().rev() {
-            match c {
-                ')' => depth += 1,
-                '(' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        open = Some(i);
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        let open = open?;
-        args = !x.cut(open + 1..x.len() - 1).trim().is_empty();
-        x = x.cut(..open);
-    }
-    // The byte after the last non-name char: that char can be wider than one byte (`…`).
-    let start = x
-        .char_indices()
-        .rfind(|&(_, c)| !(c.is_alphanumeric() || c == '_'))
-        .map_or(0, |(i, c)| i + c.len_utf8());
-    let w = x.cut(start..);
-    (!w.is_empty() && !w.starts_with(|c: char| c.is_ascii_digit()))
-        .then(|| (w.to_string(), start == 0, args))
-}
-
 pub(crate) fn snake_case(camel: &str) -> String {
     let mut out = String::new();
     for (i, c) in camel.chars().enumerate() {
@@ -332,7 +229,9 @@ pub(crate) fn walk_tests(
             crate::parity::names(|r| r.walk().is_some())
         );
     };
-    let rows_of = |name: &str| -> Result<Vec<(String, usize)>> {
+    // The code lines that name `name`; with `strings`, the lines that name it only in a
+    // string too.
+    let lines_of = |name: &str, strings: bool| -> Result<Vec<(String, usize)>> {
         let filter = QueryFilter {
             language: Some(spec.language()),
             use_contains: false,
@@ -347,7 +246,7 @@ pub(crate) fn walk_tests(
             root,
             &r,
             name,
-            include_strings || support.string_uses.is_yes(),
+            strings || include_strings || support.string_uses.is_yes(),
             false,
         )
         .iter()
@@ -359,6 +258,7 @@ pub(crate) fn walk_tests(
         })
         .collect())
     };
+    let rows_of = |name: &str| lines_of(name, false);
     let type_defs = |t: &str| type_defs_in(engine, spec, t);
     let target = at.to_string();
     let mut seen: HashSet<String> = HashSet::from([format!("{at_path}:{at_line}")]);
@@ -866,10 +766,19 @@ pub(crate) fn walk_tests(
     }
     // Tests that pass no path's guards: each needs a setting they never set.
     let rows = |w: &str| rows_of(w).unwrap_or_default();
-    let unset = if support.settings.is_yes() {
-        unset_tests(root, &target, &calls_of, &fn_at, &test_calls, &cut, &rows)
-    } else {
-        Default::default()
+    let text_rows = |w: &str| lines_of(w, true).unwrap_or_default();
+    let unset = match spec.settings() {
+        Some(rd) => unset_tests(
+            root,
+            (spec, rd),
+            &target,
+            &calls_of,
+            &fn_at,
+            &test_calls,
+            &cut,
+            (&rows, &text_rows),
+        ),
+        None => Default::default(),
     };
     let mut unset_out: BTreeMap<(String, String), BTreeMap<String, Vec<usize>>> = BTreeMap::new();
     if !unset.is_empty() {
@@ -1206,10 +1115,14 @@ struct WalkCall {
 type Unset = (String, String);
 
 /// The tests of a walk that pass no path's guards: on every path to the target, a call
-/// needs a setting on (`set_words`) that neither the test nor a function above that call
-/// sets (`bind::bodies_set`). A name is a setting only when a test of the walk, or a
-/// function on it other than the guard's own, sets it: `binary_byte_offset` is state
-/// `detect_binary` keeps, not a setting.
+/// needs a setting on (`Settings::set_words`) that neither the test nor a function
+/// above that call sets (`Settings::bodies_set`). A name is a setting only when a test
+/// of the walk, or a function on it other than the guard's own, sets it:
+/// `binary_byte_offset` is state `detect_binary` keeps, not a setting. Nor is a name
+/// that can be on with no test setting it (`Settings::on_unset`).
+///
+/// The graph is the same in every language; `rd` reads the text (the language's
+/// guards, assignments, calls and parameters).
 ///
 /// - A guard on a parameter (`if enabled`) needs what the callers on the walk pass:
 ///   `create_io_stack(cfg.enable_io, …)` needs `enable_io`; a literal `true`, or an
@@ -1217,17 +1130,20 @@ type Unset = (String, String);
 ///   up to [`PARAM_DEPTH`] callers.
 /// - A function that sets a word (`self.enable_io = true`), or calls one that does
 ///   (`enable_all`), is its setter: a call of it sets the word (`rows` finds the lines).
+#[allow(clippy::too_many_arguments)]
 fn unset_tests(
     root: &Path,
+    (spec, rd): (&dyn crate::bind::Spec, &dyn Settings),
     target: &str,
     calls_of: &std::collections::HashMap<String, Vec<WalkCall>>,
     fn_at: &std::collections::HashMap<String, (String, String, usize)>,
     test_calls: &std::collections::BTreeMap<(String, usize), Vec<String>>,
     cut: &std::collections::HashSet<String>,
-    rows: &dyn Fn(&str) -> Vec<(String, usize)>,
+    (rows, text_rows): (Rows, Rows),
 ) -> std::collections::HashMap<(String, usize), Unset> {
     use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
-    let usable = |x: &str| x.len() > 2 && !GUARD_STOP_WORDS.contains(&x);
+    let stop = spec.guard_stop_words();
+    let usable = |x: &str| x.len() > 2 && !GUARD_STOP_WORDS.contains(&x) && !stop.contains(&x);
     // Who calls each function on the walk: callee → [(caller, call)].
     // Callers by name: the lists below, and the guards read from them, do not
     // follow HashMap order.
@@ -1247,6 +1163,7 @@ fn unset_tests(
     #[allow(clippy::too_many_arguments)]
     fn passed(
         root: &Path,
+        rd: &dyn Settings,
         (name, path, line): (&str, &str, usize),
         i: usize,
         depth: usize,
@@ -1254,7 +1171,8 @@ fn unset_tests(
         fn_at: &HashMap<String, (String, String, usize)>,
         rows: &dyn Fn(&str) -> Vec<(String, usize)>,
     ) -> Option<Vec<String>> {
-        let (has_self, _) = crate::bind::fn_params(root, path, line)?;
+        let (has_self, ps) = rd.fn_params(root, path, line)?;
+        let param = ps.get(i)?.clone();
         // Its calls: (caller, its path, its line, the call's line). On the walk, its
         // callers there; else every line that calls it by name (`create_io_stack` is
         // off the walk when the arm it builds the variant for is on it).
@@ -1273,9 +1191,7 @@ fn unset_tests(
                     .filter(|(p, l)| {
                         std::fs::read_to_string(root.join(p))
                             .ok()
-                            .and_then(|s| {
-                                s.lines().nth(l - 1).map(|t| crate::bind::calls_fn(t, name))
-                            })
+                            .and_then(|s| s.lines().nth(l - 1).map(|t| rd.calls_fn(t, name)))
                             .unwrap_or(false)
                     })
                     .collect();
@@ -1292,24 +1208,21 @@ fn unset_tests(
         };
         let mut out = Vec::new();
         for (cname, cpath, cline, use_line) in &sites {
-            let (path_call, args) = crate::bind::call_args(root, cpath, *use_line, name)?;
-            let arg = args.get(i + usize::from(path_call && has_self))?;
-            let (x, alone, computed) = last_name(arg.trim_start_matches(['&', '*']))?;
-            if computed || arg.starts_with('!') || arg.contains("==") {
-                return None;
-            }
+            let arg = rd.call_arg(root, cpath, *use_line, name, (i, &param), has_self)?;
+            let (x, alone) = rd.passed_name(&arg)?;
             if !alone {
                 out.push(x);
                 continue;
             }
             // A parameter of the caller, passed on.
-            let (_, ps) = crate::bind::fn_params(root, cpath, *cline)?;
+            let (_, ps) = rd.fn_params(root, cpath, *cline)?;
             let j = ps.iter().position(|p| *p == x)?;
             if depth + 1 >= PARAM_DEPTH {
                 return None;
             }
             out.extend(passed(
                 root,
+                rd,
                 (cname, cpath, *cline),
                 j,
                 depth + 1,
@@ -1332,10 +1245,10 @@ fn unset_tests(
      -> Option<Option<Vec<String>>> {
         let ps = params_of
             .entry(format!("{path}:{line}"))
-            .or_insert_with(|| crate::bind::fn_params(root, path, line));
+            .or_insert_with(|| rd.fn_params(root, path, line));
         let i = ps.as_ref()?.1.iter().position(|p| p == w)?;
         Some(
-            passed(root, (name, path, line), i, 0, &callers, fn_at, rows)
+            passed(root, rd, (name, path, line), i, 0, &callers, fn_at, rows)
                 .map(|a| a.into_iter().filter(|x| usable(x)).collect::<Vec<_>>())
                 .filter(|a| !a.is_empty()),
         )
@@ -1403,7 +1316,11 @@ fn unset_tests(
         if lines.len() > VARIANT_BUILDS {
             return None;
         }
-        let parts = crate::bind::guard_parts(root, var, &lines);
+        let parts: Vec<crate::bind::GuardParts> = spec
+            .guard_parts_outer(root, var, &lines)
+            .into_iter()
+            .map(|(g, _)| g)
+            .collect();
         let fns = crate::bind::enclosing_fns(root, var, &lines);
         let mut out = Vec::new();
         for (((p, _), (cond, _)), lf) in lines.iter().zip(parts).zip(fns) {
@@ -1412,7 +1329,7 @@ fn unset_tests(
             };
             let (_, gt) = cond?;
             let mut got = false;
-            for (w, alone, computed) in set_words(&gt) {
+            for (w, alone, computed) in rd.set_words(&gt) {
                 if alone {
                     out.extend(param_need((&fname, p, fl), &w, params_of)??);
                     got = true;
@@ -1451,20 +1368,16 @@ fn unset_tests(
         for call in calls {
             let mut need = Vec::new();
             for (gl, gt) in &call.guards {
-                for (w, alone, computed) in set_words(gt) {
+                for (w, alone, computed) in rd.set_words(gt) {
                     if !usable(&w) {
                         continue;
                     }
                     let label = format!("{name} {gl}: {gt}");
                     // A collection that must not be empty: what its fillers run under.
-                    if !alone
-                        && [format!("{w}().is_empty()"), format!("{w}.is_empty()")]
-                            .iter()
-                            .any(|x| gt.contains(x.as_str()))
-                    {
+                    if !alone && rd.needs_filled(gt, &w) {
                         let clauses = filled
                             .entry(w.clone())
-                            .or_insert_with(|| fill_need(root, &w, rows, &files))
+                            .or_insert_with(|| rd.fill_need(root, &w, rows, &files))
                             .clone();
                         // A clause with a word that is no setting is left out: dropping
                         // the word would make the clause harder to pass.
@@ -1486,18 +1399,18 @@ fn unset_tests(
                     }
                     if alone
                         && bound
-                            .get_or_insert_with(|| crate::bind::bound_names(root, path, *line))
+                            .get_or_insert_with(|| spec.bound_names(root, path, *line))
                             .contains(&w)
                     {
                         // A local read from the settings (`let spec =
                         // self.config().colors.matched()`) needs the last field it
                         // reads: `colors`, which `color_specs` sets.
-                        let fields: Vec<String> =
-                            crate::bind::let_value(root, path, *line, *gl, &w)
-                                .and_then(|v| self_field(&v))
-                                .filter(|x| usable(x))
-                                .into_iter()
-                                .collect();
+                        let fields: Vec<String> = rd
+                            .let_value(root, path, *line, *gl, &w)
+                            .and_then(|v| self_field(&v))
+                            .filter(|x| usable(x))
+                            .into_iter()
+                            .collect();
                         if !fields.is_empty() {
                             words.extend(fields.iter().cloned());
                             need.push((fields, label));
@@ -1509,7 +1422,7 @@ fn unset_tests(
                     if !alone
                         && let Some(clauses) = locals
                             .entry(format!("{path}\0{w}"))
-                            .or_insert_with(|| local_need(root, &w, path, rows, &files))
+                            .or_insert_with(|| rd.local_need(root, &w, path, rows, &files))
                             .clone()
                     {
                         // A clause with a word that is no setting counts for nothing
@@ -1525,9 +1438,8 @@ fn unset_tests(
                     }
                     // A call of a one-expression function needs what it reads: the
                     // setting is `max_columns`, not `exceeds_max_columns`.
-                    if !alone && let Some(e) = crate::bind::fn_expr(root, path, &w) {
-                        let e = e.split(".map_or(false,").next().unwrap_or(&e);
-                        for (x, x_alone, x_computed) in set_words(&format!("if {e}")) {
+                    if !alone && let Some(e) = rd.fn_expr(root, path, &w) {
+                        for (x, x_alone, x_computed) in rd.set_words(&format!("if {e}")) {
                             if !x_alone && !x_computed && usable(&x) {
                                 need.push((vec![x.clone()], label.clone()));
                                 words.insert(x);
@@ -1541,7 +1453,7 @@ fn unset_tests(
                 }
                 // A match arm on a variant (`IoStack::Enabled(v)`) needs what the
                 // conditions its constructions run under need.
-                if let Some(v) = variant_of(gt) {
+                if let Some(v) = rd.variant_of(gt) {
                     let alts = variants
                         .entry(v.clone())
                         .or_insert_with(|| variant_need(&v, &mut params_of))
@@ -1565,8 +1477,11 @@ fn unset_tests(
             if w.starts_with('"') {
                 Vec::new()
             } else {
-                let mut s = setters_of(root, w, rows, &files);
-                s.extend(short_flag(root, w, rows).map(|c| (format!("\"-{c}\""), false, None)));
+                let mut s = setters_of(root, rd, w, rows, &files);
+                s.extend(
+                    rd.short_flag(root, w, rows)
+                        .map(|c| (format!("\"-{c}\""), false, None)),
+                );
                 s
             }
         })
@@ -1578,7 +1493,8 @@ fn unset_tests(
             .fold(0u64, |m, (i, _)| m | 1 << i)
     };
     let tests: Vec<(String, usize)> = test_calls.keys().cloned().collect();
-    let test_masks: Vec<u64> = crate::bind::bodies_set(root, &tests, &[], &words, &setters)
+    let test_masks: Vec<u64> = rd
+        .bodies_set(root, &tests, &[], &words, &setters)
         .iter()
         .map(|s| mask(s))
         .collect();
@@ -1590,13 +1506,7 @@ fn unset_tests(
         .collect();
     let fn_masks: HashMap<&str, u64> = fns
         .iter()
-        .zip(crate::bind::bodies_set(
-            root,
-            &fn_lines,
-            &[],
-            &words,
-            &setters,
-        ))
+        .zip(rd.bodies_set(root, &fn_lines, &[], &words, &setters))
         .map(|(l, s)| (l.as_str(), mask(&s)))
         .collect();
     let call_lines: Vec<(String, usize)> = wants
@@ -1604,8 +1514,18 @@ fn unset_tests(
         .map(|(c, _, _)| (fn_at[*c].1.clone(), fn_at[*c].2))
         .collect();
     let until: Vec<Option<usize>> = wants.iter().map(|(_, w, _)| Some(w.use_line)).collect();
-    let before = crate::bind::bodies_set(root, &call_lines, &until, &words, &setters);
+    let before = rd.bodies_set(root, &call_lines, &until, &words, &setters);
     let by_tests = test_masks.iter().fold(0, |m, x| m | x);
+    // Words that can be on in a test that never sets them: no setting. Asked only of
+    // the words a test or a function on the walk sets (the others are none anyway).
+    let set_somewhere = fn_masks.values().fold(by_tests, |m, x| m | x);
+    let on_unset: u64 = words
+        .iter()
+        .enumerate()
+        .filter(|(i, w)| {
+            set_somewhere & (1 << i) != 0 && !w.starts_with('"') && rd.on_unset(root, w, text_rows)
+        })
+        .fold(0, |m, (i, _)| m | 1 << i);
     // caller → [(callee, [(bit, word, guard)], what the caller sets before the call)],
     // only the words that are settings there.
     type Edge<'a> = (&'a str, Vec<(u64, String, String)>, u64);
@@ -1619,8 +1539,9 @@ fn unset_tests(
                 let mut b = 0u64;
                 for w in &ws {
                     let bit = 1u64 << words.iter().position(|x| x == w)?;
-                    let setting = by_tests & bit != 0
-                        || fn_masks.iter().any(|(l, m)| *l != caller && m & bit != 0);
+                    let setting = on_unset & bit == 0
+                        && (by_tests & bit != 0
+                            || fn_masks.iter().any(|(l, m)| *l != caller && m & bit != 0));
                     if !setting {
                         return None;
                     }
@@ -1687,348 +1608,11 @@ fn unset_tests(
     out
 }
 
-/// The last field a chain on `self` reads, when every step is a field or a call with
-/// no arguments: `self.config().colors.matched()` → `colors`. The last is the setting:
-/// `self.config.colors` reads `config` too, which every build copies.
-fn self_field(v: &str) -> Option<String> {
-    let rest = v.trim().trim_start_matches('&').strip_prefix("self.")?;
-    let mut out = None;
-    for step in rest.split('.') {
-        let name = step.strip_suffix("()").unwrap_or(step);
-        if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || c == '_') {
-            return None;
-        }
-        if name.len() == step.len() {
-            out = Some(name.to_string());
-        }
-    }
-    out
-}
-
-/// `e` split on `op` outside brackets.
-fn split_top<'a>(e: &'a str, op: &str) -> Vec<&'a str> {
-    let mut out = Vec::new();
-    let (mut depth, mut start) = (0i32, 0usize);
-    let b = e.as_bytes();
-    let mut i = 0;
-    while i < b.len() {
-        match b[i] {
-            b'(' | b'[' | b'{' => depth += 1,
-            b')' | b']' | b'}' => depth -= 1,
-            // Bytes, not `e[i..]`: `i` can be inside a wide char (`…`). `op` is ASCII,
-            // so a match starts on a char boundary.
-            _ if depth == 0 && b[i..].starts_with(op.as_bytes()) => {
-                out.push(e.cut(start..i));
-                i += op.len();
-                start = i;
-                continue;
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    out.push(e.cut(start..));
-    out
-}
-
-/// `(x)` → `x`, when the brackets hold all of it.
-fn unwrap_parens(e: &str) -> &str {
-    let e = e.trim();
-    if e.starts_with('(') && e.ends_with(')') && split_top(e.cut(1..e.len() - 1), ")").len() == 1 {
-        let inner = e.cut(1..e.len() - 1);
-        let mut depth = 0i32;
-        if inner.chars().all(|c| {
-            match c {
-                '(' => depth += 1,
-                ')' => depth -= 1,
-                _ => {}
-            }
-            depth >= 0
-        }) {
-            return unwrap_parens(inner);
-        }
-    }
-    e
-}
-
-/// The setting one part of a condition needs on: `self.config.column` → `column`,
-/// `!self.config.colors.matched().is_none()` → `colors`; None for a negation or a
-/// comparison.
-fn factor_word(f: &str) -> Option<String> {
-    let f = unwrap_parens(f);
-    if ["==", "!=", "<", ">"].iter().any(|o| f.contains(o)) {
-        return None;
-    }
-    // A presence test (`is_none`, `is_some`) needs the last field read; any other part
-    // needs its last name, as in `set_words`: `self.wtr.borrow().supports_color()` needs
-    // `supports_color`, which no test sets.
-    let presence = if let Some(x) = f.strip_prefix('!') {
-        Some(unwrap_parens(x).strip_suffix(".is_none()")?)
-    } else if f.ends_with(".is_none()") {
-        return None;
-    } else {
-        f.strip_suffix(".is_some()")
-    };
-    if let Some(base) = presence
-        && base.starts_with("self.")
-    {
-        return self_field(base);
-    }
-    let (w, alone, computed) = last_name(presence.unwrap_or(f))?;
-    (!alone && !computed).then_some(w)
-}
-
-/// Most clauses [`or_clauses`] makes.
-const OR_CLAUSES: usize = 8;
-
-/// What an `a || (b && c) || d` needs, as clauses that each need one of their words:
-/// `[a, b, d]` and `[a, c, d]`. A part of an `&&` with no setting is left out (the
-/// need is then weaker); a part of the `||` with none means it needs nothing (None).
-fn or_clauses(e: &str) -> Option<Vec<Vec<String>>> {
-    let terms = split_top(e, "||");
-    if terms.len() < 2 {
-        return None;
-    }
-    let mut cnf: Vec<Vec<String>> = vec![Vec::new()];
-    for t in terms {
-        let ws: Vec<String> = split_top(unwrap_parens(t), "&&")
-            .into_iter()
-            .filter_map(factor_word)
-            .collect();
-        if ws.is_empty() {
-            return None;
-        }
-        cnf = cnf
-            .iter()
-            .flat_map(|c| {
-                ws.iter().map(move |w| {
-                    let mut c = c.clone();
-                    if !c.contains(w) {
-                        c.push(w.clone());
-                    }
-                    c
-                })
-            })
-            .collect();
-        if cnf.len() > OR_CLAUSES {
-            return None;
-        }
-    }
-    Some(cnf)
-}
-
-/// Most lines that fill a collection [`fill_need`] reads.
-const FILL_SITES: usize = 4;
-
-/// What a collection that must not be empty needs (`else of if self.sunk.matches()
-/// .is_empty()`): the conditions of the lines in the walk's files that fill it
-/// (`matches.push(…)` in ripgrep's `record_matches`, under `if
-/// !self.needs_match_granularity { return }`). A field named like a method of its file
-/// (`needs_match_granularity`) holds what the method returns, so it needs what the
-/// method's `||` needs. None: no filler, or one with no condition.
-fn fill_need(
-    root: &Path,
-    w: &str,
-    rows: &dyn Fn(&str) -> Vec<(String, usize)>,
-    files: &std::collections::BTreeSet<&str>,
-) -> Option<Vec<Vec<String>>> {
-    let fills = [".push(", ".extend(", ".insert("].map(|f| format!("{w}{f}"));
-    let lines: Vec<(String, usize)> = rows(w)
-        .into_iter()
-        .filter(|(p, l)| {
-            files.contains(p.as_str())
-                && std::fs::read_to_string(root.join(p))
-                    .ok()
-                    .and_then(|s| {
-                        s.lines()
-                            .nth(l - 1)
-                            .map(|t| fills.iter().any(|f| t.contains(f.as_str())))
-                    })
-                    .unwrap_or(false)
-        })
-        .collect();
-    if lines.is_empty() || lines.len() > FILL_SITES {
-        return None;
-    }
-    // One filler or another: the clauses of each, joined pairwise.
-    let mut cnf: Option<Vec<Vec<String>>> = None;
-    for ((p, _), ((cond, exits), outer)) in lines
-        .iter()
-        .zip(crate::bind::guard_parts_outer(root, w, &lines))
-    {
-        let mut mine: Vec<Vec<String>> = Vec::new();
-        for (_, gt) in cond.iter().chain(&exits).chain(&outer) {
-            for (x, alone, computed) in set_words(gt) {
-                if alone || computed {
-                    continue;
-                }
-                match crate::bind::fn_tail(root, p, &x).and_then(|e| or_clauses(&e)) {
-                    Some(cs) => mine.extend(cs),
-                    None => mine.push(vec![x]),
-                }
-            }
-        }
-        if mine.is_empty() {
-            return None;
-        }
-        cnf = Some(match cnf {
-            None => mine,
-            Some(prev) => or_join(&prev, &mine)?,
-        });
-    }
-    cnf
-}
-
-/// One need or another, as clauses: each clause of `a` joined with each of `b`. None
-/// past [`OR_CLAUSES`].
-fn or_join(a: &[Vec<String>], b: &[Vec<String>]) -> Option<Vec<Vec<String>>> {
-    let mut out = Vec::new();
-    for x in a {
-        for y in b {
-            let mut c = x.clone();
-            c.extend(y.iter().filter(|w| !x.contains(w)).cloned());
-            out.push(c);
-        }
-    }
-    (out.len() <= OR_CLAUSES).then_some(out)
-}
-
-/// Most `let w = if …` lines [`local_need`] reads.
-const LOCAL_SITES: usize = 4;
-
-/// What a field needs when the walk's files build it from a local that is on only
-/// under a condition: `let stats = if self.config.stats ||
-/// self.config.kind.requires_stats() { Some(Stats::new()) } else { None };` in
-/// ripgrep's `SummaryBuilder::sink_with_path` needs `stats` or `requires_stats`.
-/// `requires_stats` is no setting, so the need counts for nothing, and
-/// `count_matches` (`SummaryKind::CountMatches`) is kept; a `let` sets nothing
-/// (`bind::sets_word`), so it was left out (held-out check, 2026-11-22). The lines in
-/// the guard's own file, else in the walk's files: `StandardSink::finish` reads the
-/// `stats` that `StandardBuilder` builds, not the summary printer's. Several such lines:
-/// one or another. None: no such line, or one this cannot read.
-fn local_need(
-    root: &Path,
-    w: &str,
-    here: &str,
-    rows: &dyn Fn(&str) -> Vec<(String, usize)>,
-    files: &std::collections::BTreeSet<&str>,
-) -> Option<Vec<Vec<String>>> {
-    let off = |b: &str| {
-        let b = b.trim().trim_start_matches('{').trim();
-        b.starts_with("None") || b.starts_with("false")
-    };
-    // The lines that are the `let` itself: `let_value` reads the last one before its
-    // end, so a line above it would read it again.
-    let is_let = |p: &str, l: usize| {
-        std::fs::read_to_string(root.join(p))
-            .ok()
-            .and_then(|s| s.lines().nth(l - 1).map(str::to_string))
-            .is_some_and(|t| {
-                let t = t.trim_start().strip_prefix("let ").unwrap_or("");
-                let t = t.strip_prefix("mut ").unwrap_or(t);
-                t.strip_prefix(w)
-                    .is_some_and(|r| r.starts_with([' ', ':', '=']))
-            })
-    };
-    let mut lets: Vec<(String, String)> = rows(w)
-        .into_iter()
-        .filter(|(p, l)| files.contains(p.as_str()) && is_let(p, *l))
-        .filter_map(|(p, l)| {
-            let v = crate::bind::let_value(root, &p, l, l + LET_LINES, w)?;
-            Some((p, v.strip_prefix("if ")?.to_string()))
-        })
-        .collect();
-    // The same condition twice (`sink` and `sink_with_path`) is one.
-    lets.sort();
-    lets.dedup();
-    let mine_only = lets.iter().any(|(p, _)| p == here);
-    let mut cnf: Option<Vec<Vec<String>>> = None;
-    let mut sites = 0;
-    for (p, rest) in &lets {
-        if mine_only && p != here {
-            continue;
-        }
-        // The condition ends at the first `{` outside brackets.
-        let mut depth = 0i32;
-        let open = rest.char_indices().find_map(|(i, c)| {
-            match c {
-                '(' | '[' => depth += 1,
-                ')' | ']' => depth -= 1,
-                '{' if depth == 0 => return Some(i),
-                _ => {}
-            }
-            None
-        })?;
-        let (cond, branches) = rest.split_at(open);
-        let (then_, else_) = branches.rsplit_once("else")?;
-        if off(then_) || !off(else_) {
-            return None;
-        }
-        sites += 1;
-        if sites > LOCAL_SITES {
-            return None;
-        }
-        let cond = cond.trim();
-        let mut mine = or_clauses(cond).or_else(|| factor_word(cond).map(|x| vec![vec![x]]))?;
-        // A method true for some variants only (`kind.requires_stats()`) needs one of
-        // them: a test names the variant it builds with (`SummaryKind::CountMatches`).
-        for c in &mut mine {
-            *c = c
-                .iter()
-                .flat_map(|x| {
-                    std::iter::once(here)
-                        .chain(files.iter().copied())
-                        .find_map(|f| crate::bind::true_variants(root, f, x))
-                        .unwrap_or_else(|| vec![x.clone()])
-                })
-                .collect();
-            c.dedup();
-        }
-        cnf = Some(match cnf {
-            None => mine,
-            Some(prev) => or_join(&prev, &mine)?,
-        });
-    }
-    cnf
-}
-
-/// Most lines a `let … = if …` value [`local_need`] joins.
-const LET_LINES: usize = 12;
-
 /// A word that more functions than this set directly is followed no further.
 const SETTERS_DIRECT: usize = 6;
 
 /// A variant built on more lines than this is common state; its arms need nothing.
 const VARIANT_BUILDS: usize = 8;
-
-/// The variant a match arm or `if let` guard tests (`match self => IoStack::Enabled(v)`:
-/// `IoStack::Enabled`), when it is a project enum's: not `Some`, `Ok`, `Poll::Ready`.
-fn variant_of(g: &str) -> Option<String> {
-    let pat = if let Some((_, p)) = g.split_once(" => ") {
-        p
-    } else {
-        let r = g
-            .strip_prefix("if let ")
-            .or_else(|| g.strip_prefix("while let "))?;
-        r.split(" = ").next()?
-    };
-    if pat.contains('|') {
-        return None;
-    }
-    let (ty, rest) = pat.trim_start_matches('&').split_once("::")?;
-    let var: String = rest
-        .chars()
-        .take_while(|c| c.is_alphanumeric() || *c == '_')
-        .collect();
-    let named = |s: &str| {
-        s.starts_with(|c: char| c.is_ascii_uppercase())
-            && s.chars().all(|c| c.is_alphanumeric() || c == '_')
-    };
-    let std = [
-        "Poll", "Option", "Result", "Ordering", "Cow", "Self", "Bound", "Entry",
-    ];
-    (named(ty) && named(&var) && !std.contains(&ty)).then(|| format!("{ty}::{var}"))
-}
 
 /// A function off the walk with more call sites than this: its parameter guards need
 /// nothing (`passed`).
@@ -2045,6 +1629,7 @@ const SETTERS_MAX: usize = 64;
 /// body is read for what it sets.
 fn setters_of(
     root: &Path,
+    rd: &dyn Settings,
     w: &str,
     rows: &dyn Fn(&str) -> Vec<(String, usize)>,
     files: &std::collections::BTreeSet<&str>,
@@ -2080,14 +1665,14 @@ fn setters_of(
                     let t = line_of(p, *l);
                     // A parameter or field declared (`path: &Path,`) sets nothing, but
                     // says the word is common: it counts toward `SETTERS_DIRECT`.
-                    if step == 0 && files.contains(p.as_str()) && crate::bind::declares(&t, name) {
+                    if step == 0 && files.contains(p.as_str()) && rd.declares(&t, name) {
                         elsewhere += 1;
                         return false;
                     }
                     if step == 0 || *args {
-                        crate::bind::line_sets(&t, name)
+                        rd.line_sets(&t, name)
                     } else {
-                        crate::bind::calls_fn(&t, name)
+                        rd.calls_fn(&t, name)
                     }
                 })
                 .collect();
@@ -2098,11 +1683,11 @@ fn setters_of(
                 // A one-line function that sets it (`fn on(&mut self) { self.w = true; }`):
                 // the line defines the setter.
                 let (f, l) = match (lf.caller, lf.caller_line, lf.defines) {
-                    (_, _, Some(_)) => (name.rsplit("::").next().unwrap_or(name).to_string(), *at),
-                    (Some(f), Some(l), None) => (f, l),
+                    (_, _, Some(_)) => (rd.bare_name(name).to_string(), *at),
+                    (Some(f), Some(l), None) => rd.setter_at(root, p, f, l),
                     _ => continue,
                 };
-                let owner = crate::bind::impl_of(root, p, l);
+                let owner = rd.owner_of(root, p, l);
                 let file = owner.is_none().then(|| p.clone());
                 // A free function counts only in its file: one with no test and no
                 // function of the walk (a bench, an example) credits nothing.
@@ -2115,22 +1700,13 @@ fn setters_of(
                 {
                     continue;
                 }
-                let (has_self, ps) = crate::bind::fn_params(root, p, l).unwrap_or_default();
+                let (has_self, ps) = rd.fn_params(root, p, l).unwrap_or_default();
                 // A method sets the word on its own object only: `self.config.w = ..`,
                 // `self.enable_io()`. `builder.w(..)` inside `matcher_rust(&self)` sets
                 // it on another value, and every caller of `matcher_rust` is no setter.
-                let bare = name.rsplit("::").next().unwrap_or(name);
-                if has_self && owner.is_some() {
-                    let t = line_of(p, *at);
-                    let on_self = if step == 0 {
-                        self_path_before(&t, bare)
-                    } else {
-                        t.contains(&format!("self.{bare}("))
-                            || t.contains(&format!("Self::{bare}("))
-                    };
-                    if !on_self {
-                        continue;
-                    }
+                let bare = rd.bare_name(name);
+                if has_self && owner.is_some() && !rd.on_self(&line_of(p, *at), bare, step == 0) {
+                    continue;
                 }
                 // An associated function (`RegexMatcher::new`) is called by its type's
                 // name, which another crate's type can share (ripgrep's test-only
@@ -2146,10 +1722,7 @@ fn setters_of(
                 let t = line_of(p, *at);
                 let value = t.find(bare).map_or("", |i| t.cut(i + bare.len()..));
                 let args = ps.iter().any(|q| crate::bind::names_word(value, q));
-                let f = match owner.as_deref() {
-                    Some(t) if !t.is_empty() && !has_self => format!("{t}::{f}"),
-                    _ => f,
-                };
+                let f = rd.setter_name(owner.as_deref(), &f, has_self);
                 if out.iter().any(|(x, _, y)| *x == f && *y == file) {
                     continue;
                 }
@@ -2168,57 +1741,6 @@ fn setters_of(
         round = next;
     }
     out
-}
-
-/// The short flag clap gives the field `w` (`#[arg(short = 's', long = "side-by-side")]`
-/// above `pub side_by_side: SideBySide`). A test that passes `"-s"` sets `w`: delta's
-/// `test_diff_header_relative_paths`.
-fn short_flag(root: &Path, w: &str, rows: &dyn Fn(&str) -> Vec<(String, usize)>) -> Option<char> {
-    for (p, l) in rows(w) {
-        let Ok(text) = std::fs::read_to_string(root.join(&p)) else {
-            continue;
-        };
-        let lines: Vec<&str> = text.lines().collect();
-        if !lines
-            .get(l.wrapping_sub(1))
-            .is_some_and(|t| crate::bind::declares(t, w))
-        {
-            continue;
-        }
-        // The attribute lines right above the field, up to the previous item.
-        for t in lines[..l - 1].iter().rev().take(20) {
-            let t = t.trim();
-            if t.is_empty() || (t.ends_with(',') && t.starts_with("pub ")) || t.ends_with(';') {
-                break;
-            }
-            if let Some(r) = t.split_once("short = '").map(|(_, r)| r) {
-                let mut cs = r.chars();
-                if let (Some(c), Some('\'')) = (cs.next(), cs.next())
-                    && c.is_ascii_alphanumeric()
-                {
-                    return Some(c);
-                }
-            }
-        }
-    }
-    None
-}
-
-/// Whether `w` on `line` is reached through `self`: `self.config.w = ..`, `self.w(..)`.
-fn self_path_before(line: &str, w: &str) -> bool {
-    let word = |c: char| c.is_alphanumeric() || c == '_';
-    line.match_indices(w).any(|(i, _)| {
-        let before = line.cut(..i);
-        if !before.ends_with('.') || line.cut(i + w.len()..).starts_with(word) {
-            return false;
-        }
-        // The byte after the char found: it can be wider than one byte (`…`).
-        let start = before
-            .char_indices()
-            .rfind(|&(_, c)| !(word(c) || c == '.'))
-            .map_or(0, |(k, c)| k + c.len_utf8());
-        before.cut(start..).starts_with("self.")
-    })
 }
 
 /// The walk text lists guarded calls this many levels from the function at most: a
@@ -2493,20 +2015,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn last_name_takes_the_name_after_a_wide_char() {
-        // delta's `process.rs` has `…` in a guard; a byte slice inside it panicked.
-        assert_eq!(
-            last_name("x…args"),
-            Some(("args".to_string(), false, false))
-        );
-        assert_eq!(last_name("…len(a)"), Some(("len".to_string(), false, true)));
-        assert_eq!(
-            last_name("self.flag"),
-            Some(("flag".to_string(), false, false))
-        );
-    }
-
-    #[test]
     fn parse_lines_name_the_type() {
         assert!(names_parse_of(
             "s.parse::<HyperlinkFormat>().unwrap()",
@@ -2535,88 +2043,6 @@ mod tests {
     }
 
     #[test]
-    fn set_words_are_the_settings_a_guard_needs_on() {
-        let w = |g: &str| -> Vec<String> { set_words(g).into_iter().map(|(w, ..)| w).collect() };
-        assert_eq!(
-            w("unless chir.config().line_terminator.is_none()"),
-            ["line_terminator"]
-        );
-        assert_eq!(
-            w("if self.multi_line() && !self.is_context()"),
-            ["multi_line"]
-        );
-        assert_eq!(w("else of if !self.config().trim_ascii"), ["trim_ascii"]);
-        assert_eq!(w("let Some(path) = self.std.path()"), ["path"]);
-        assert_eq!(w("if let Some(i) = self.config.quit_byte()"), ["quit_byte"]);
-        assert_eq!(
-            w("if self.exceeds_max_columns(&bytes[line])"),
-            ["exceeds_max_columns"]
-        );
-        assert_eq!(
-            set_words("if enabled"),
-            [("enabled".to_string(), true, false)]
-        );
-        assert_eq!(
-            set_words("if self.include(&label)"),
-            [("include".to_string(), false, true)]
-        );
-        // Nothing a test can name: either side, a comparison, the negation of a part.
-        assert!(w("else of if self.multi_line() && !self.is_context()").is_empty());
-        assert!(w("unless signal < 0 || FORBIDDEN.contains(&signal)").is_empty());
-        assert!(w("if !buf.is_empty() || dst.remaining() == 0").is_empty());
-        assert!(w("if fut_size > BOX_FUTURE_THRESHOLD").is_empty());
-        assert!(w("unless self.binary_byte_offset.is_some()").is_empty());
-        assert!(w("match &self.kind => Kind::MultiThread").is_empty());
-        // A collection that must not be empty: what fills it decides (`fill_need`).
-        assert_eq!(w("else of if self.sunk.matches().is_empty()"), ["matches"]);
-        assert_eq!(w("if !self.patterns.is_empty()"), ["patterns"]);
-    }
-
-    #[test]
-    fn an_or_needs_one_word_of_each_clause() {
-        let e = "((self.wtr.borrow().supports_color()) && (!self.config.colors.matched().is_none())) \
-                 || self.config.column || self.config.replacement.is_some() || self.config.stats";
-        assert_eq!(
-            or_clauses(e).unwrap(),
-            [
-                ["supports_color", "column", "replacement", "stats"],
-                ["colors", "column", "replacement", "stats"]
-            ]
-        );
-        // A part with no setting: the `||` needs nothing.
-        assert_eq!(or_clauses("self.config.column || !self.quiet"), None);
-        assert_eq!(or_clauses("self.config.column || n > 1"), None);
-        assert_eq!(or_clauses("self.config.column"), None);
-        assert_eq!(
-            self_field("self.config().colors.matched()").as_deref(),
-            Some("colors")
-        );
-        assert_eq!(self_field("self.wtr.borrow()").as_deref(), Some("wtr"));
-        assert_eq!(self_field("self.find(x).colors"), None);
-        assert_eq!(self_field("other.colors"), None);
-    }
-
-    #[test]
-    fn a_match_arm_on_a_project_variant_names_it() {
-        assert_eq!(
-            variant_of("match self => IoStack::Enabled(v)").as_deref(),
-            Some("IoStack::Enabled")
-        );
-        assert_eq!(
-            variant_of("match &self.kind => Kind::MultiThread").as_deref(),
-            Some("Kind::MultiThread")
-        );
-        assert_eq!(
-            variant_of("if let TimeDriver::Enabled { driver } = d").as_deref(),
-            Some("TimeDriver::Enabled")
-        );
-        assert_eq!(variant_of("match x => Poll::Ready(v)"), None);
-        assert_eq!(variant_of("match x => Some(v)"), None);
-        assert_eq!(variant_of("match x => A::B | A::C"), None);
-        assert_eq!(variant_of("unless x.is_none()"), None);
-    }
-
-    #[test]
     fn a_forwarder_only_calls_on() {
         let dir = tempfile::tempdir().unwrap();
         let src = "fn park(&mut self, h: &Handle) {\n    self.inner.park(h)\n}\n\
@@ -2630,27 +2056,6 @@ mod tests {
         assert!(forwards(r, "a.rs", 12, "to_tick"));
         assert!(!forwards(r, "a.rs", 13, "to_tick"), "it also logs");
         assert!(!forwards(r, "a.rs", 1, "other"));
-    }
-
-    #[test]
-    fn a_method_sets_a_word_only_on_its_own_object() {
-        assert!(self_path_before(
-            "        self.config.line_terminator = Some(t);",
-            "line_terminator"
-        ));
-        assert!(self_path_before("        self.enable_io();", "enable_io"));
-        assert!(!self_path_before(
-            "    builder.line_terminator(Some(b'\\n'));",
-            "line_terminator"
-        ));
-        assert!(!self_path_before(
-            "    b.line_terminator(self.config.line_term);",
-            "line_terminator"
-        ));
-        assert!(!self_path_before(
-            "    self.line_terminator_x = 1;",
-            "line_terminator"
-        ));
     }
 
     #[test]

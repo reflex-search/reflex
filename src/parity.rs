@@ -83,7 +83,8 @@ pub struct Walk {
     /// Parameters and locals: a guard word that is one is not a setting a test makes
     /// (`Spec::bound_names`).
     pub bound_names: Cell,
-    /// The setting check (`unset`): tests that never set what a guard needs.
+    /// The setting check (`unset`): tests that never set what a guard needs
+    /// (`Spec::settings`).
     pub settings: Cell,
     /// Named functions the test runner calls around tests: JUnit `@BeforeEach`
     /// (`Spec::hook_tests`).
@@ -181,7 +182,7 @@ pub fn names(keep: impl Fn(&Row) -> bool) -> String {
     }
 }
 
-const SETTINGS: Cell = Cell::Gap("the setting check reads Rust source only");
+const SETTINGS: Cell = Cell::Gap("the setting check reads only Rust and Python source");
 const NO_TEST_CLASSES: Cell = Cell::NotApplicable("no test classes");
 const SETUP_IS_HOOKS: Cell = Cell::NotApplicable("setup is named methods: hooks");
 const SETUP_IS_CODE: Cell = Cell::NotApplicable("setup is code a test runs or calls");
@@ -300,7 +301,7 @@ const PYTHON: Row = Row {
     refs: Refs::Walk(Walk {
         guards: Cell::Yes,
         bound_names: Cell::Yes,
-        settings: SETTINGS,
+        settings: Cell::Yes,
         hooks: Cell::Gap("unittest `setUp` and pytest `autouse` fixtures"),
         setup_blocks: Cell::NotApplicable("setup is named functions: hooks"),
         setup_code: Cell::NotApplicable("a class body runs once, at import"),
@@ -545,7 +546,7 @@ mod tests {
 
     /// The gaps the table holds. A new gap is a decision: raise this and say why in the
     /// commit. A closed gap lowers it, so it stays closed.
-    const GAPS: usize = 50;
+    const GAPS: usize = 49;
 
     /// `Spec` methods every spec overrides.
     const REQUIRED: &[&str] = &[
@@ -599,7 +600,7 @@ mod tests {
         [
             ("guards", Some("guard_parts_outer"), guards),
             ("bound names", Some("bound_names"), bound_names),
-            ("settings", None, settings),
+            ("settings", Some("settings"), settings),
             ("hooks", Some("hook_tests"), hooks),
             ("setup blocks", Some("setup_tests"), setup_blocks),
             ("setup code", Some("setup_groups"), setup_code),

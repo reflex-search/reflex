@@ -399,7 +399,8 @@ another set can be cut without a test run.
   … => case …`, `&&` / `||`, early exits (`if C { return }` → `unless C`; `panic`,
   `os.Exit`, `log.Fatal…`, `t.Fatal…`, `t.Skip…`).
 - The setting check (`unset`) stays Rust only (`Spec::settings()`): it reads Rust
-  setters (`.w(v)`, `w: v`).
+  setters (`.w(v)`, `w: v`). (2026-12-18: Python has a reader too; see "The setting
+  check in Python" at the end. Go still has none.)
 - A use inside a package `var`'s value has the var as its caller, and the var is an
   `--at` target (gin's `var engine = sync.OnceValue(func() *gin.Engine {…})`).
 - Dispatch: a `possible` line through an interface that the target's type satisfies
@@ -668,7 +669,8 @@ test, or in a function nested in it, counts as that test (checked on every line 
   questions. It costs more on three hubs with value guards: `indentation` (369 tests;
   it runs under `if text` on a `--help` call), `split_arg_string` (337; `if
   instruction`, the completion env var), `stop` (333; `if cap_out is not None …`).
-  Python has no setting check (`unset`) to narrow these.
+  Python has no setting check (`unset`) to narrow these. (2026-12-18: it has one now,
+  and it leaves these three as they were; see "The setting check in Python".)
 - `fileno` scores 0.80 in every arm (the walk finds 0: a runtime stream swap).
 - Arm L never called the LSP tool (0 calls in 24 sessions), as on Rust, Go and TS.
 - A's own cost moved 0.707 → 0.621 between rounds: run-to-run noise is about 10 %.
@@ -2365,3 +2367,67 @@ over the questions, vs A):
 The round-1 losses (`get_ansi_codes`, `get_html_style`, `get_character_cell_size`) were
 these keys. With the class hop, S is more accurate than A in every rich round; D5 is
 still not met (+0.024–0.036 at 0.93–1.01×).
+
+## The setting check in Python (2026-12-18, 2.8.4dev, offline)
+
+The readers of the setting check (`unset_tests` in `src/bind/walk.rs`) are a trait,
+`Settings` (`src/bind/settings.rs`), reached through `Spec::settings`. Rust's reader
+is `src/bind/rust/settings.rs` (the code that was inline in walk.rs), Python's is
+`src/bind/py/settings.rs`. walk.rs keeps the graph and the path search. Two methods are
+for Python only, and Rust keeps their defaults: `on_unset` (a word the library can
+turn on by itself is no setting) and `setter_at` (the function a caller names for a
+setter nested in another: a decorator's inner function). Rust walk output is byte-identical (ripgrep `tests_hard_probes`,
+JSON and text).
+
+What the Python reader reads:
+- Guards (`py::guard_of` text): `if c.term`, `if c.term is not None`, `unless c.term
+  is None`, `else of if not c.term`, `c.term and`, the parts of an `and` (of an `or`
+  under a negation). A comparison, `in`, a `not` on the need side, a loop or a `match`
+  needs nothing a test can name.
+- Sets: a keyword argument, an attribute, a dict key, `setattr(x, "w", v)`, a
+  command-line flag (`"--show-default"`), a parameter of the test (a fixture or a
+  `parametrize` value). `None`, `False`, `0`, `""` and empty containers are off.
+- Setters: a constructor that stores an argument (`self.term = term`) is called by its
+  class name (`Cfg(1)`), and so is `__enter__` (`with Live(...)`); a setter nested in
+  another function is the outer one (`result_callback`, not its `decorator`).
+- `on_unset` (no setting): outside test files, examples, docs, `__main__.py` and `if
+  __name__ == "__main__":` blocks, a parameter default or class attribute that is on,
+  any keyword argument or string key (`kwargs.setdefault("prompt", True)`) that is on,
+  and an attribute or local set in a constructor, a special method or a property to a
+  value that is on. A copy of the same word (`w=w`, `"w": self.w`, `w = parent.w`) is
+  not on. In test files, a fixture or setup method that sets the word.
+
+What it failed on before those rules (each found on the corpora below):
+- `"epilog": self.epilog` in `to_info_dict` made `epilog` "on" for every walk (the
+  dict copies the setting): copies are not on.
+- An `@click.group(chain=True)` in `examples/` made `chain` on: examples are not the
+  library.
+- `self._alt_screen = self.console.set_alt_screen(True)` in `Live.start`: counted as a
+  library default, no test was ever left out; counted as a setter, the walk dropped
+  `test_live_screen` (a key test), which runs `start` through `with Live(...)`. The
+  `__enter__` rule keeps it.
+
+Offline, keyed targets, `rfx refs NAME . --at WHERE --tests --json` before (origin/main
+7cd8a2a) and after (this branch):
+
+| corpus | targets | tests listed, sum | median | key tests kept | key tests moved to `unset` | targets where `unset` fired |
+| --- | --- | --- | --- | --- | --- | --- |
+| click cf19179 | 57 | 13,413 → 13,333 | 342 → 342 | 4,393 / 4,422 → 4,393 / 4,422 (recall 0.968 → 0.968) | 0 | 20 |
+| rich 6ac483cb | 109 | 19,710 → 19,397 | 60 → 58 | 4,519 / 4,778 → 4,519 / 4,778 (recall 0.941 → 0.941) | 0 | 1 |
+
+- click: the 20 targets lose the same 4 tests each (`tests/test_utils/test_echo.py:92`,
+  `test_prompt.py:10, 34, 44`), which reach the hubs only through
+  `ClickException.show` under `if self.ctx is not None`. The value-guarded hubs stay:
+  `indentation` 425 → 421, `split_arg_string` 426 → 422, `stop` 333 → 333. Their
+  guards read a `--help` callback's value, an env var and a captured stream, which no
+  test text names as a setting.
+- rich: `Control.home` (`rich/control.py:74`) 351 → 38, its 3 key tests kept (it runs
+  only under `if self._alt_screen`, set by `Live(screen=True)`).
+- Most words are no setting in these libraries: Python passes settings by keyword
+  through many layers (`cls(callback=f)` in `click.command`, `Context(parent=self)`),
+  so `on_unset` holds for most guard words of a hub. That is the cost of leaving out
+  no key test.
+
+Go is not done: its settings are keyed literals (`Cfg{Term: &b}`), functional options
+(`WithX(v)`) and command-line strings that fzf maps to CamelCase fields, and its
+`on_self` needs the receiver's name (`func (c *Cfg)`), which the trait does not pass.

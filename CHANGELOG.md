@@ -6,6 +6,13 @@
   every language and each held to `get_dependencies` by a probe: internal imports,
   aliases (`import a.b as c`), groups (`use crate::{a, b}`), split lines (a statement
   over several lines), stdlib, and package roots (`use crate::Item` reaches `lib.rs`).
+- **The tests walk checks settings in Python.** `rfx refs X --at FILE:LINE --tests`
+  (and MCP `find_references` with `at` and `tests`) leaves out a Python test that never
+  turns on a setting every path to X needs (`if c.term is not None`, `unless
+  self.epilog`), and lists it under `unset`, as it does for Rust. A test sets a word
+  by a keyword argument, an attribute, a dict key, a command-line flag or a fixture.
+  A word the library can turn on by itself (an on default, a value a constructor
+  computes) is no setting. On rich, `Control.home` lists 38 tests instead of 351.
 
 ### Fixed
 

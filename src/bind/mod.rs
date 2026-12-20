@@ -41,6 +41,7 @@ mod py;
 mod ruby;
 mod ruby_core;
 mod rust;
+pub(crate) mod settings;
 mod table;
 mod trees;
 mod ts;
@@ -58,9 +59,8 @@ use std::path::Path;
 use crate::models::Language;
 
 pub use model::*;
-// The setting check of the walk (`unset`): it reads Rust source and Rust guard text,
-// and runs only where `parity` says yes to settings (Rust). The guards and the bound names
-// are behind the spec (`Spec::guard_parts_outer`, `Spec::bound_names`).
+// The Rust spec's readers. The setting check of the walk (`unset`) reads each language
+// through its spec (`Spec::settings`, `Spec::guard_parts_outer`, `Spec::bound_names`).
 pub use rust::{
     bodies_set, bound_names, call_args, calls_fn, declares, fn_expr, fn_params, fn_tail,
     guard_parts, guard_parts_outer, guards, impl_of, let_value, line_sets, names_in_string,
@@ -155,6 +155,13 @@ pub trait Spec: Sync {
         _line: usize,
     ) -> Vec<(String, usize)> {
         Vec::new()
+    }
+
+    /// L3: the readers of the setting check (`unset`): which names a guard needs on and
+    /// what a function's text sets, in this language's syntax. None: the walk leaves
+    /// out no test for a setting it never sets.
+    fn settings(&self) -> Option<&'static dyn settings::Settings> {
+        None
     }
 
     /// L3: the names the function defined at `path:line` binds (parameters, locals): a

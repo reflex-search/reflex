@@ -32,6 +32,8 @@ use super::model::*;
 use super::up;
 use super::word;
 
+mod settings;
+
 /// The Rust spec: every level.
 pub(crate) struct RustSpec;
 
@@ -83,6 +85,10 @@ impl super::Spec for RustSpec {
 
     fn bound_names(&self, root: &Path, path: &str, line: usize) -> HashSet<String> {
         bound_names(root, path, line)
+    }
+
+    fn settings(&self) -> Option<&'static dyn super::settings::Settings> {
+        Some(&settings::RUST_SETTINGS)
     }
 }
 
@@ -951,7 +957,7 @@ pub fn line_sets(line: &str, w: &str) -> bool {
 /// clap names the flag of field `side_by_side` so) or, for a name of 2+ words, a config
 /// key at the start of a string or line (`"side-by-side = true"`). delta's tests set their
 /// options so. An off value (`--w=false`, `w = off`) and `--no-w` set nothing.
-fn flag_sets(body: &str, w: &str) -> bool {
+pub(crate) fn flag_sets(body: &str, w: &str) -> bool {
     if w.len() < 3
         || !w
             .bytes()

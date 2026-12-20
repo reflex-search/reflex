@@ -72,7 +72,7 @@ C++ and Zig. When several functions share the name, the answer lists them in
 `definitions`, and its `hint` names `at`. The walk comes back as text in `walk` (what
 `rfx refs X --at path:line --tests` prints), beside `status`, `can_trust_results`,
 `test_count` and a `note`; `rfx refs … --json` has the walk's JSON. The walk leaves out tests that never turn on a setting that every path needs
-(`unset`; Rust only). Past 50 tests it marks the `likely` ones and says to check the list
+(`unset`; Rust and Python). Past 50 tests it marks the `likely` ones and says to check the list
 before using it. CLI: `rfx refs X --at path:line --tests`.
 
 ---
