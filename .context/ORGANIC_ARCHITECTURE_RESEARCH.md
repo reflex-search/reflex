@@ -200,3 +200,11 @@ the fresh index and after an edit. Only `stats` (branch line) and `pulse model` 
 date) differ, by design. The language zero needed its own test
 (`tests/zero_result_hints.rs`), which found one more silent widening: `find_references`
 accepted `file`, `include_locks` and `include_generated` and never read them.
+
+**I, done the same day.** The front-end table's requests run in 3 trees (`State` in
+`tests/front_ends.rs`: matches, zero, stale), and a state whose answer equals the one with
+matches fails. That last rule found the first hole: the hotspots row had compared two
+empty lists since it was added (the fixture had no hotspot). The stale tree found one bug:
+5 CLI commands and `/query` named `index_project`, an MCP tool, in `action_required`; the
+core now says `rfx index` and MCP translates. The two scripts have tests with a fake
+`cargo` and a fake `gh`.

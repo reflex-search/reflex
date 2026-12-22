@@ -978,7 +978,8 @@ pub enum IndexStatus {
 pub struct IndexWarning {
     /// Human-readable reason why index is stale
     pub reason: String,
-    /// Command to run to fix the issue
+    /// Command to run to fix the issue: `rfx index`. An MCP server that lists
+    /// `index_project` names that tool in its answer instead.
     pub action_required: String,
     /// Tracked files edited since the index was built.
     ///

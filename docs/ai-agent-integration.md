@@ -461,7 +461,7 @@ CLI results are grouped by file. This is a real response to
   "can_trust_results": false,
   "warning": {
     "reason": "Files changed since the index was built (1 modified) — including a file these results came from",
-    "action_required": "index_project",
+    "action_required": "rfx index",
     "files_modified": ["rust/structs.rs"],
     "changed_count": 1,
     "details": {
@@ -505,7 +505,7 @@ CLI results are grouped by file. This is a real response to
 
 - `status` and `can_trust_results` are top-level fields. `warning` is present only when
   the index is stale.
-- `action_required` is `index_project` here too. From a script, run `rfx index`.
+- `action_required` is `rfx index`.
 - Full-text matches have no `kind` or `symbol`; only `span` and `preview`.
 - The default limit is 200. Use `--limit` and `--offset` to page.
 - Other top-level fields appear only when they apply: `warnings`, `hint`,

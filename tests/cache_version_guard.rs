@@ -106,8 +106,8 @@ fn a_reader_still_gets_results_but_is_told_not_to_trust_them() {
     let warning = response.warning.expect("a warning naming the owner");
     assert!(warning.reason.contains("1.6.0"), "{}", warning.reason);
     assert_eq!(
-        warning.action_required, "index_project",
-        "the advice must name the MCP tool"
+        warning.action_required, "rfx index",
+        "the engine names the CLI; only MCP names its tool"
     );
 }
 

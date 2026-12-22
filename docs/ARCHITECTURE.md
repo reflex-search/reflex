@@ -481,7 +481,7 @@ Other readers update before they run: `cli::update_before` in the CLI dispatch, 
 `--no-update` gives every command that behaviour.
 
 The MCP-facing shape (`files_modified`, `files_added`, `files_deleted`, `truncated`,
-`action_required: "index_project"`) is documented in `CLAUDE.md` under
+`action_required`) is documented in `CLAUDE.md` under
 "Freshness contract".
 
 ---

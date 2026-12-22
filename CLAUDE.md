@@ -30,7 +30,7 @@ Reflex uses **trigram-based indexing** to enable instant full-text search across
 | **Symbol Cache** | zstd-compressed symbol blobs in `meta.db` (`src/symbol_cache.rs`); symbol queries read it first |
 | **Language parity table** | `src/parity.rs`: what each language supports (symbols, imports, `find_references`, each construct the tests walk reads); tests hold it to the code and the docs |
 | **Routing rules** | `src/routing.rs`: the text that sends an agent to Reflex, one row per rule with its MCP, `routing.md` and `SKILL.md` wording; the MCP instructions are built from it, tests hold the two files to it |
-| **Front-end table** | `src/front_ends.rs`: every operation, and how the CLI (`--json`), MCP and `rfx serve` reach it. One primary answer per row; each other front end is held to it (`Identical`, `Core`, or a counted gap) or says why it does not offer it. Tests find every `--json` command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. A new command, tool or route goes in the table first |
+| **Front-end table** | `src/front_ends.rs`: every operation, and how the CLI (`--json`), MCP and `rfx serve` reach it. One primary answer per row; each other front end is held to it (`Identical`, `Core`, or a counted gap) or says why it does not offer it. Tests find every `--json` command, MCP tool and serve route; `tests/front_ends.rs` compares the answers with matches, with none and on a stale index. A new command, tool or route goes in the table first |
 | **Stored paths** | `src/index_path.rs`: the only place a path becomes text. `IndexPath` (relative to the root, `/` on every OS) for stores and lookups; `rel_slash` / `slash` / `slash_text` for other path text |
 | **CLI / API Layer** | Single binary for human and programmatic use (CLI and optional HTTP/MCP) |
 | **Incremental updates** | `rfx index` and `Indexer::update_paths` publish a delta over the base instead of rebuilding (`src/snapshot.rs`, `src/indexer.rs`) |
@@ -279,8 +279,8 @@ edited, added or deleted, committed or not.
 - `details.checked_by` is `git` (candidates from `git status`, confirmed by fingerprint)
   or `walk` (every file is stat'ed: no git repository, or the git candidate query failed).
 - The file lists are paths, capped at 100 per category; `truncated` says when.
-- `action_required` names the MCP tool (`index_project`) when `tools/list` shows it,
-  else `rfx index` (Claude Code can call only listed tools). Error advice follows the
+- `action_required` is `rfx index` in the CLI, `rfx serve` and the library. MCP names its
+  tool (`index_project`) when `tools/list` shows it (Claude Code can call only listed tools). Error advice follows the
   same rule (`mcp_facing_message`).
 - With auto-update (default), a search that finds the index stale updates it and answers
   again, so `stale` appears only when the update could not run (`warnings` says why) or
@@ -751,6 +751,8 @@ changes (outside `.context/`, `.claude/`, `benches/efficacy/`) not yet checked, 
 for each changed `tests/X.rs`; a failure is sent back to the agent (exit 2), which keeps
 working. Each set of changes is checked once (fingerprint in the worktree's git
 directory), so after a reported failure the agent may stop if it changes nothing more.
+Exit 0 is not always a pass: the one line on stdout says `passed`, `passed before`, `not
+run: <why>` or `NOT passed. Already reported …`.
 About 5 s for clippy and 35 s to rebuild the lib tests after a lib edit; the full
 suite (~4 min) stays in CI. `REFLEX_AGENT_CHECK=0` turns it off for a session.
 lefthook's pre-push also runs the clippy step.
@@ -772,10 +774,11 @@ at the deadline. A background task needs no wait: Claude Code reports when it ex
 
 Wait for a pull request's CI with `scripts/wait-for.sh 60m --every 60 --
 scripts/ci-done.py PR HEAD_SHA` (in the background). The line before `done` is the
-answer: `GREEN`, `FAILED <job> (<why>)` or `CONFLICTING`, given once the head is
+answer: `GREEN`, `FAILED <job> (<why>)`, `CONFLICTING`, or `ERROR <why>` when no later run
+can answer (wrong PR, closed PR, no access), given once the head is
 `HEAD_SHA` and every `Test (os)` job of `ci.yml` is listed and done (a rerun job leaves
 the list for a while; #122 merged with macOS queued); a conflicting PR gets no CI at
-all. Merge on `GREEN` only. A macOS `CANCELLED` with no steps had no runner: `gh run
+all. It reads the REST API, so it runs in a cloud session too. Merge on `GREEN` only. A macOS `CANCELLED` with no steps had no runner: `gh run
 rerun RUN --failed`.
 
 **Checkouts that share a target folder** (one `CARGO_TARGET_DIR` for every worktree)

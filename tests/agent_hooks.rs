@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -418,17 +418,52 @@ fn wait_for_refuses_a_bad_call() {
     }
 }
 
-/// `scripts/ci-done.py` on one `gh pr view --json` answer: (exit code, stdout, stderr).
-fn ci_done(sha: &str, pr: &Value) -> (i32, String, String) {
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("pr.json");
-    std::fs::write(&file, pr.to_string()).unwrap();
-    let out = Command::new(root().join("scripts/ci-done.py"))
-        .args(["7", sha, "--from"])
-        .arg(&file)
-        .current_dir(root())
+/// A `gh` that answers the 3 REST requests of `scripts/ci-done.py` from `dir`: the
+/// pull request, its check runs and its commit statuses. With `error`, it fails.
+fn fake_gh(dir: &Path, pull: &Value, runs: &[Value], statuses: &[Value], error: &str) {
+    let write = |name: &str, text: String| std::fs::write(dir.join(name), text).unwrap();
+    write("pull", pull.to_string());
+    write(
+        "runs",
+        json!({"total_count": runs.len(), "check_runs": runs}).to_string(),
+    );
+    write("statuses", json!({"statuses": statuses}).to_string());
+    write("error", error.to_string());
+    executable(
+        &dir.join("gh"),
+        r#"#!/bin/sh
+d=$(dirname "$0")
+[ "$1" = api ] || { echo "GraphQL is refused here (HTTP 403)" >&2; exit 1; }
+[ -s "$d/error" ] && { cat "$d/error" >&2; exit 1; }
+case $2 in
+*/pulls/7) cat "$d/pull" ;;
+*/check-runs?per_page=100) cat "$d/runs" ;;
+*/status?per_page=100) cat "$d/statuses" ;;
+*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+esac
+"#,
+    );
+}
+
+fn executable(path: &Path, text: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::write(path, text).unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// A script of `scripts/`, run in `cwd` with the programs of `dir` first in `PATH`:
+/// (exit code, stdout, stderr).
+fn with_programs(dir: &Path, cwd: &Path, script: &str, args: &[&str]) -> (i32, String, String) {
+    let out = Command::new("sh")
+        .args(["-c", r#"PATH="$0:$PATH" exec "$@""#])
+        .arg(dir)
+        .arg(root().join("scripts").join(script))
+        .args(args)
+        .env_remove("REFLEX_AGENT_CHECK")
+        .stdin(Stdio::null())
+        .current_dir(cwd)
         .output()
-        .expect("run scripts/ci-done.py (needs python3)");
+        .unwrap();
     (
         out.status.code().unwrap_or(-1),
         String::from_utf8_lossy(&out.stdout).trim().to_string(),
@@ -436,8 +471,32 @@ fn ci_done(sha: &str, pr: &Value) -> (i32, String, String) {
     )
 }
 
-fn job(name: &str, status: &str, conclusion: &str) -> Value {
-    json!({"__typename": "CheckRun", "name": name, "status": status, "conclusion": conclusion})
+fn ci_done(dir: &Path, args: &[&str]) -> (i32, String, String) {
+    with_programs(dir, &root(), "ci-done.py", args)
+}
+
+fn run(name: &str, status: &str, conclusion: Value) -> Value {
+    json!({"name": name, "status": status, "conclusion": conclusion})
+}
+
+const HEAD: &str = "60d9215894ac21f9d5ba1ceab3bdf2663298d434";
+
+fn pull(state: &str, mergeable: Value) -> Value {
+    json!({"state": state, "merged": state == "closed", "mergeable": mergeable,
+           "head": {"sha": HEAD}})
+}
+
+const REQUIRED: [&str; 3] = [
+    "Test (ubuntu-latest)",
+    "Test (windows-latest)",
+    "Test (macos-latest)",
+];
+
+fn all_green() -> Vec<Value> {
+    REQUIRED
+        .iter()
+        .map(|n| run(n, "completed", json!("success")))
+        .collect()
 }
 
 /// Each case is a wait that went wrong once (`.context/ORGANIC_ARCHITECTURE_RESEARCH.md`,
@@ -447,114 +506,179 @@ fn job(name: &str, status: &str, conclusion: &str) -> Value {
 fn ci_done_answers_only_when_every_required_job_is_done() {
     let (code, out, _) = sh("scripts/ci-done.py --required");
     assert_eq!(code, 0, "{out}");
-    let required: Vec<&str> = out.lines().collect();
     assert_eq!(
-        required,
-        [
-            "Test (ubuntu-latest)",
-            "Test (windows-latest)",
-            "Test (macos-latest)"
-        ],
+        out.lines().collect::<Vec<_>>(),
+        REQUIRED,
         "the Test jobs of .github/workflows/ci.yml"
     );
-    let head = "60d9215894ac21f9d5ba1ceab3bdf2663298d434";
-    let pr = |mergeable: &str, jobs: Vec<Value>| json!({"headRefOid": head, "mergeable": mergeable, "statusCheckRollup": jobs});
-    let all_green = || {
-        required
-            .iter()
-            .map(|n| job(n, "COMPLETED", "SUCCESS"))
-            .collect::<Vec<_>>()
-    };
+    let open = pull("open", json!(true));
     let mut skipped = all_green();
-    skipped.push(job("cargo release (dry run)", "COMPLETED", "SKIPPED"));
+    skipped.push(run(
+        "cargo release (dry run)",
+        "completed",
+        json!("skipped"),
+    ));
     let mut rerun = all_green();
     rerun.pop(); // the macOS rerun: out of the list for a while
     let mut queued = all_green();
-    queued[2] = job("Test (macos-latest)", "QUEUED", "");
+    queued[2] = run("Test (macos-latest)", "queued", Value::Null);
     let mut no_runner = all_green();
-    no_runner[2] = job("Test (macos-latest)", "COMPLETED", "CANCELLED");
-    let mut status_failed = all_green();
-    status_failed
-        .push(json!({"__typename": "StatusContext", "context": "ext", "state": "FAILURE"}));
-    let cases: Vec<(&str, &str, Value, i32, &str)> = vec![
-        (
-            "all green",
-            "60d9215",
-            pr("MERGEABLE", all_green()),
-            0,
-            "GREEN",
-        ),
-        (
-            "a skipped job",
-            "60d9215",
-            pr("MERGEABLE", skipped),
-            0,
-            "GREEN",
-        ),
-        (
-            "old head",
-            "f14f64c",
-            pr("MERGEABLE", all_green()),
-            1,
-            "the head is",
-        ),
-        (
-            "short sha",
-            "60d9",
-            pr("MERGEABLE", all_green()),
-            1,
-            "the head is",
-        ),
-        (
-            "conflict",
-            "60d9215",
-            pr("CONFLICTING", vec![]),
-            0,
-            "CONFLICTING",
-        ),
-        (
-            "rerun out of the list",
-            "60d9215",
-            pr("MERGEABLE", rerun),
-            1,
-            "not listed: Test (macos-latest)",
-        ),
-        (
-            "queued",
-            "60d9215",
-            pr("MERGEABLE", queued),
-            1,
-            "running: Test (macos-latest)",
-        ),
-        (
-            "no runner",
-            "60d9215",
-            pr("MERGEABLE", no_runner),
-            0,
-            "FAILED Test (macos-latest) (CANCELLED)",
-        ),
-        (
-            "a failed commit status",
-            "60d9215",
-            pr("MERGEABLE", status_failed),
-            0,
-            "FAILED ext (FAILURE)",
-        ),
-        (
-            "mergeable not known yet",
-            "60d9215",
-            pr("UNKNOWN", all_green()),
-            1,
-            "mergeable is UNKNOWN",
-        ),
+    no_runner[2] = run("Test (macos-latest)", "completed", json!("cancelled"));
+    let status = |state: &str| vec![json!({"context": "ext", "state": state})];
+
+    // `Ok`: the line on stdout, exit 0. `Err`: not yet, why on stderr, exit 1.
+    type Case<'a> = (
+        &'a str,
+        &'a str,
+        Value,
+        Vec<Value>,
+        Vec<Value>,
+        Result<&'a str, &'a str>,
+    );
+    #[rustfmt::skip]
+    let cases: Vec<Case> = vec![
+        ("all green", "60d9215", open.clone(), all_green(), vec![], Ok("GREEN")),
+        ("a skipped job", "60d9215", open.clone(), skipped, vec![], Ok("GREEN")),
+        ("a good status", "60d9215", open.clone(), all_green(), status("success"), Ok("GREEN")),
+        ("old head", "f14f64c", open.clone(), all_green(), vec![], Err("the head is")),
+        ("conflict", "60d9215", pull("open", json!(false)), vec![], vec![], Ok("CONFLICTING")),
+        ("rerun out of the list", "60d9215", open.clone(), rerun, vec![],
+            Err("not listed: Test (macos-latest)")),
+        ("queued", "60d9215", open.clone(), queued, vec![], Err("running: Test (macos-latest)")),
+        ("no runner", "60d9215", open.clone(), no_runner, vec![],
+            Ok("FAILED Test (macos-latest) (CANCELLED)")),
+        ("a failed status", "60d9215", open.clone(), all_green(), status("failure"),
+            Ok("FAILED ext (FAILURE)")),
+        ("a pending status", "60d9215", open, all_green(), status("pending"),
+            Err("running: ext")),
+        ("mergeable not known yet", "60d9215", pull("open", Value::Null), all_green(), vec![],
+            Err("mergeable")),
     ];
-    for (case, sha, state, want_code, want) in cases {
-        let (code, out, err) = ci_done(sha, &state);
-        assert_eq!(code, want_code, "{case}: {out} {err}");
-        if want_code == 0 {
-            assert_eq!(out, want, "{case}");
-        } else {
-            assert!(out.is_empty() && err.contains(want), "{case}: {out} {err}");
+    for (case, sha, pull, runs, statuses, want) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        fake_gh(dir.path(), &pull, &runs, &statuses, "");
+        let (code, out, err) = ci_done(dir.path(), &["7", sha]);
+        match want {
+            Ok(line) => assert_eq!((code, out.as_str()), (0, line), "{case}: {err}"),
+            Err(why) => assert!(
+                code == 1 && out.is_empty() && err.contains(why),
+                "{case}: {code} {out} {err}"
+            ),
         }
     }
+}
+
+/// An error that no later run can clear ends the wait with `ERROR` (class I): a cloud
+/// session refused `gh pr view`, and the script said "not yet" until the deadline. One
+/// that can pass is "not yet".
+#[test]
+fn ci_done_ends_the_wait_on_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let gh = |state: &str, error: &str| {
+        fake_gh(
+            dir.path(),
+            &pull(state, json!(true)),
+            &all_green(),
+            &[],
+            error,
+        )
+    };
+    let ends = |args: &[&str], why: &str| {
+        let (code, out, err) = ci_done(dir.path(), args);
+        assert!(
+            code == 0 && out.starts_with("ERROR ") && out.contains(why),
+            "{args:?}: {code} {out} {err}"
+        );
+    };
+    gh("open", "");
+    ends(&["7"], "usage");
+    ends(&["7", "60d9"], "no commit id");
+    ends(&["8", "60d9215"], "HTTP 404");
+    gh("closed", "");
+    ends(&["7", "60d9215"], "is merged");
+    gh("open", "gh: Resource not accessible (HTTP 403)");
+    ends(&["7", "60d9215"], "HTTP 403");
+    gh(
+        "open",
+        "To get started with GitHub CLI, please run:  gh auth login",
+    );
+    ends(&["7", "60d9215"], "gh auth login");
+
+    // Through the wait: it ends at the first check, and the reason is in its output.
+    let wait = [
+        "20",
+        "--every",
+        "10",
+        "--",
+        "scripts/ci-done.py",
+        "7",
+        "60d9215",
+    ];
+    let (code, out, _) = with_programs(dir.path(), &root(), "wait-for.sh", &wait);
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.starts_with("ERROR ") && out.contains("done after"),
+        "{out}"
+    );
+
+    for error in [
+        "gh: Bad Gateway (HTTP 502)",
+        "gh: API rate limit exceeded (HTTP 403)",
+        "error connecting to api.github.com",
+    ] {
+        gh("open", error);
+        let (code, out, err) = ci_done(dir.path(), &["7", "60d9215"]);
+        assert!(
+            code == 1 && out.is_empty() && err.contains(error),
+            "{error}: {code} {out} {err}"
+        );
+    }
+}
+
+/// `scripts/agent-check.sh` with a `cargo` that fails while the file `broken` is there.
+/// Each exit 0 says what it is: silence on a failure already reported was read as a
+/// pass (class I).
+#[test]
+fn agent_check_says_what_each_exit_0_is() {
+    let bin = tempfile::tempdir().unwrap();
+    executable(
+        &bin.path().join("cargo"),
+        "#!/bin/sh\n[ ! -e broken ] || { echo 'error: it is broken'; exit 1; }\n",
+    );
+    let tree = tempfile::tempdir().unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(args)
+            .current_dir(tree.path())
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+    };
+    let says = |step: &str, want_code: i32, want: &str| {
+        let (code, out, err) = with_programs(bin.path(), tree.path(), "agent-check.sh", &[]);
+        assert_eq!(code, want_code, "{step}: {out} {err}");
+        let text = if code == 0 { &out } else { &err };
+        assert!(text.contains(want), "{step}: {out} {err}");
+        out
+    };
+
+    says("no repository", 0, "not run: not a git repository");
+    git(&["init", "-q"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "base"]);
+    says("no change", 0, "not run: no uncommitted change");
+    std::fs::write(tree.path().join("a.rs"), "fn a() {}\n").unwrap();
+    says("a change", 0, "agent check: passed");
+    says("the same change", 0, "passed before on these same changes");
+
+    std::fs::write(tree.path().join("broken"), "").unwrap();
+    says("a failure", 2, "it is broken");
+    let out = says("the same failure", 0, "NOT passed");
+    let shown: Value = serde_json::from_str(&out).expect("one JSON object for the hook");
+    let message = shown["systemMessage"].as_str().unwrap();
+    assert!(message.contains("cargo clippy --all-targets"), "{message}");
+
+    std::fs::remove_file(tree.path().join("broken")).unwrap();
+    std::fs::write(tree.path().join("a.rs"), "fn b() {}\n").unwrap();
+    says("fixed", 0, "agent check: passed");
 }

@@ -16,28 +16,37 @@
 # agent told of a failure may stop if it changes nothing more (it may be asking
 # the user for help); any further change is checked again.
 #
+# Exit 0 is not always a pass, so each exit 0 prints one line that says what it is
+# (class I: silence on a failure already reported was read as a pass). The failure is
+# a JSON `systemMessage`, which Claude Code shows the user.
+#
 # Changes under .context/, .claude/ and benches/efficacy/ (notes and Python) do
 # not count. Not a git repository, or no change → exit 0 at once.
 # Skip it for one session: REFLEX_AGENT_CHECK=0.
 set -uo pipefail
 
-[ "${REFLEX_AGENT_CHECK:-1}" = 0 ] && exit 0
+not_checked() {
+    echo "agent check: not run: $1"
+    exit 0
+}
+
+[ "${REFLEX_AGENT_CHECK:-1}" = 0 ] && not_checked "REFLEX_AGENT_CHECK=0"
 
 input=$(cat)
 
 # The session's directory, from the hook input when it says.
 cwd=$(printf '%s' "$input" | sed -n 's/.*"cwd"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
 [ -n "$cwd" ] && [ -d "$cwd" ] && cd "$cwd"
-root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
-cd "$root" || exit 0
+root=$(git rev-parse --show-toplevel 2>/dev/null) || not_checked "not a git repository"
+cd "$root" || not_checked "cannot enter $root"
 
 scope=(-- . ':(exclude).context' ':(exclude).claude' ':(exclude)benches/efficacy')
 
 changed=$(git status --porcelain=v1 --untracked-files=all "${scope[@]}")
-[ -z "$changed" ] && exit 0
+[ -z "$changed" ] && not_checked "no uncommitted change to check"
 
 state=$(git rev-parse --git-path reflex-agent-check)
-mkdir -p "$state" || exit 0
+mkdir -p "$state" || not_checked "cannot write $state"
 
 fingerprint=$(
     {
@@ -50,14 +59,22 @@ fingerprint=$(
     } | git hash-object --stdin
 )
 
-[ "$(cat "$state/pass" 2>/dev/null)" = "$fingerprint" ] && exit 0
+if [ "$(cat "$state/pass" 2>/dev/null)" = "$fingerprint" ]; then
+    echo "agent check: passed before on these same changes"
+    exit 0
+fi
 # This failure was already reported: let the agent stop. No loop, and no repeat on
-# later turns when the user chose to leave it.
-[ "$(cat "$state/fail" 2>/dev/null)" = "$fingerprint" ] && exit 0
+# later turns when the user chose to leave it. `fail` holds the fingerprint, then the
+# command that failed.
+if [ "$(sed -n 1p "$state/fail" 2>/dev/null)" = "$fingerprint" ]; then
+    printf '{"systemMessage": "Agent check: NOT passed. Already reported on these same changes: %s"}\n' \
+        "$(sed -n 2p "$state/fail")"
+    exit 0
+fi
 
 log="$state/log"
 fail() {
-    echo "$fingerprint" >"$state/fail"
+    printf '%s\n' "$fingerprint" "$1" >"$state/fail"
     {
         echo "Agent check failed: $1"
         echo
@@ -88,4 +105,4 @@ done
 
 echo "$fingerprint" >"$state/pass"
 rm -f "$state/fail"
-exit 0
+echo "agent check: passed"

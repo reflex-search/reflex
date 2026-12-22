@@ -3,11 +3,14 @@
 //! and `rfx serve` (a real server on a free port), over one fixture. Each held cell
 //! must meet its rule against the row's primary answer:
 //!
-//! - `Identical`: the same JSON value.
+//! - `Identical`: the same JSON value, but for the words [`answer`] translates.
 //! - `Core`: the same [`core`].
 //! - `ShapeGap`: the same core, a different value. A fix fails here, so the cell
 //!   becomes `Identical` and `GAPS` in `src/front_ends.rs` goes down.
 //! - `CoreGap`: a different core.
+//!
+//! The same requests run in each [`State`]: matches on a fresh index, no match, and a
+//! stale index. So a new row is held in all three.
 
 use reflex::front_ends::{Cli, Mcp, Op, Reach, Row, Same, Serve, rows};
 use reflex::mcp::run_mcp_server_io_in;
@@ -20,7 +23,7 @@ use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
 /// `alpha`: a function, two calls, a comment, a string and the README. `many`: 250
-/// lines of text (past the default page, `DEFAULT_PAGE`). TypeScript pairs `a1 → a2`, `b1 → b2`,
+/// lines of text (past the default page, `DEFAULT_PAGE`). TypeScript `a1 → a2 ← a3` (a hotspot), `b1 → b2`,
 /// `c1 ⇄ c2` (a cycle) and `src/lib.rs → src/util.rs`: four islands.
 fn fixture() -> TempDir {
     let temp = TempDir::new().unwrap();
@@ -43,6 +46,10 @@ fn fixture() -> TempDir {
             "import { two } from './a2';\nexport const one = two;\n",
         ),
         ("a2.ts", "export const two = 2;\n"),
+        (
+            "a3.ts",
+            "import { two } from './a2';\nexport const three = two;\n",
+        ),
         ("b1.ts", "import { b } from './b2';\nexport const a = b;\n"),
         ("b2.ts", "export const b = 1;\n"),
         ("c1.ts", "import { d } from './c2';\nexport const c = 1;\n"),
@@ -52,6 +59,61 @@ fn fixture() -> TempDir {
         std::fs::write(root.join(path), text).unwrap();
     }
     std::fs::write(root.join("many.txt"), "many\n".repeat(250)).unwrap();
+    index(root);
+    temp
+}
+
+/// The table's requests find nothing here: the files they name import nothing, and
+/// `alpha` and `many` are only in a lockfile, which every search leaves out.
+fn nothing_matches() -> TempDir {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    for (path, text) in [
+        ("src/lib.rs", "pub struct Other;\n"),
+        ("src/util.rs", "pub struct Another;\n"),
+        ("a1.ts", "export const one = 1;\n"),
+        ("Cargo.lock", "name = \"alpha\"\nname = \"many\"\n"),
+    ] {
+        std::fs::write(root.join(path), text).unwrap();
+    }
+    index(root);
+    temp
+}
+
+/// What the requests meet. `Stale` is `fixture` with a file changed and one added after
+/// the index run, asked with `--no-update`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum State {
+    Matches,
+    Zero,
+    Stale,
+}
+
+impl State {
+    fn tree(self) -> TempDir {
+        match self {
+            State::Matches => fixture(),
+            State::Zero => nothing_matches(),
+            State::Stale => {
+                let temp = fixture();
+                std::fs::write(temp.path().join("new.md"), "new\n").unwrap();
+                std::fs::write(temp.path().join("b2.ts"), "export const b = 22;\n").unwrap();
+                temp
+            }
+        }
+    }
+
+    /// The flag that keeps the index as it is.
+    fn flags(self) -> &'static [&'static str] {
+        match self {
+            State::Stale => &["--no-update"],
+            _ => &[],
+        }
+    }
+}
+
+fn index(root: &Path) {
     let out = Command::new(env!("CARGO_BIN_EXE_rfx"))
         .current_dir(root)
         .args(["index", "--quiet"])
@@ -62,13 +124,17 @@ fn fixture() -> TempDir {
         "rfx index failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
-    temp
 }
 
-fn run_cli(root: &Path, Cli(args): Cli) -> Value {
+fn run_cli(root: &Path, cli: Cli) -> Value {
+    run_cli_with(root, cli, &[])
+}
+
+fn run_cli_with(root: &Path, Cli(args): Cli, flags: &[&str]) -> Value {
     let out = Command::new(env!("CARGO_BIN_EXE_rfx"))
         .current_dir(root)
         .args(args)
+        .args(flags)
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
@@ -122,7 +188,7 @@ impl Drop for Server {
 }
 
 impl Server {
-    fn start(root: &Path) -> Server {
+    fn start(root: &Path, flags: &[&str]) -> Server {
         let port = std::net::TcpListener::bind("127.0.0.1:0")
             .unwrap()
             .local_addr()
@@ -131,6 +197,7 @@ impl Server {
         let child = Command::new(env!("CARGO_BIN_EXE_rfx"))
             .current_dir(root)
             .args(["serve", "--port", &port.to_string()])
+            .args(flags)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
@@ -206,9 +273,18 @@ fn hits(v: &Value) -> Vec<(String, u64)> {
 }
 
 /// What "the same answer" keeps of `v` for `op`: the matches, the totals, the trust
-/// verdict. A new operation does not compile until it has an arm.
+/// verdict, and what explains them (a zero's cause, a stale index). A new operation does
+/// not compile until it has an arm.
 fn core(op: Op, v: &Value) -> Value {
-    let trust = &v["can_trust_results"];
+    let trust = json!([
+        v["can_trust_results"],
+        v["status"],
+        v["warning"],
+        v["warnings"],
+        v["hint"],
+        v["excluded_reason"],
+        v["excluded_by_default"],
+    ]);
     match op {
         Op::Search | Op::SearchDefaultPage | Op::Symbols => {
             json!({"hits": hits(v), "total": v["pagination"]["total"], "trust": trust})
@@ -245,13 +321,36 @@ fn core(op: Op, v: &Value) -> Value {
     }
 }
 
-fn answer(root: &Path, server: &Server, row: &Row, front_end: &str) -> Value {
-    match front_end {
-        "cli" => run_cli(root, row.cli.request().unwrap()),
-        "mcp" => run_mcp(root, row.mcp.request().unwrap()),
-        "serve" => server.run(row.serve.request().unwrap()),
+/// The answer of `front_end`, in the CLI's words. Advice names what its reader can do: an
+/// MCP server that lists `index_project` names it, and a `/query` hint names query
+/// parameters. The CLI's own answer is not translated: it must name the CLI.
+fn answer(root: &Path, server: &Server, state: State, row: &Row, front_end: &str) -> Value {
+    let (answer, words): (Value, &[(&str, &str)]) = match front_end {
+        "cli" => return run_cli_with(root, row.cli.request().unwrap(), state.flags()),
+        "mcp" => (
+            run_mcp(root, row.mcp.request().unwrap()),
+            &[(
+                r#""action_required":"index_project""#,
+                r#""action_required":"rfx index""#,
+            )],
+        ),
+        "serve" => (
+            server.run(row.serve.request().unwrap()),
+            &[
+                ("include_locks=true", "include_locks:true"),
+                ("include_generated=true", "include_generated:true"),
+                (
+                    "lang=lock / lang=generated",
+                    r#"lang:\"lock\" / lang:\"generated\""#,
+                ),
+            ],
+        ),
         _ => unreachable!(),
-    }
+    };
+    let text = words.iter().fold(answer.to_string(), |text, (own, cli)| {
+        text.replace(own, cli)
+    });
+    serde_json::from_str(&text).unwrap()
 }
 
 fn primary(row: &Row) -> &'static str {
@@ -262,48 +361,63 @@ fn primary(row: &Row) -> &'static str {
     }
 }
 
-/// Every held cell meets its rule. All failures are reported at once.
+/// Every held cell meets its rule, in every state. All failures are reported at once.
 #[test]
 fn each_front_end_gives_the_primary_answer() {
-    let temp = fixture();
-    let root = temp.path();
-    let server = Server::start(root);
     let mut failures = Vec::new();
-    let mut checked = 0;
-    for row in rows() {
-        let held = row.held();
-        if held.is_empty() {
-            continue;
-        }
-        let base = primary(&row);
-        let want = answer(root, &server, &row, base);
-        for (front_end, same) in held {
-            checked += 1;
-            let got = answer(root, &server, &row, front_end);
-            let (want_core, got_core) = (core(row.op, &want), core(row.op, &got));
-            let why = match same {
-                Same::Identical if got != want => Some("is not Identical"),
-                Same::Core(_) | Same::ShapeGap(_) if got_core != want_core => {
-                    Some("has a different core")
-                }
-                Same::ShapeGap(_) if got == want => {
-                    Some("is Identical now: the gap is closed (say Identical, lower GAPS)")
-                }
-                Same::CoreGap(_) if got_core == want_core => {
-                    Some("has the same core now: the gap is closed (lower GAPS)")
-                }
-                _ => None,
-            };
-            if let Some(why) = why {
+    let mut with_matches = Vec::new();
+    for state in [State::Matches, State::Zero, State::Stale] {
+        let temp = state.tree();
+        let root = temp.path();
+        let server = Server::start(root, state.flags());
+        let mut checked = 0;
+        for row in rows() {
+            let held = row.held();
+            if held.is_empty() {
+                continue;
+            }
+            let base = primary(&row);
+            let want = answer(root, &server, state, &row, base);
+            // A state that changes no answer checks nothing.
+            if state == State::Matches {
+                with_matches.push((row.op, want.clone()));
+            } else if with_matches.contains(&(row.op, want.clone())) {
                 failures.push(format!(
-                    "{:?} {front_end} vs {base} {why} ({same:?})\n  {base}: {want}\n  \
-                     {front_end}: {got}",
+                    "{:?} answers in {state:?} as with matches: {want}",
                     row.op
                 ));
             }
+            for (front_end, same) in held {
+                checked += 1;
+                let got = answer(root, &server, state, &row, front_end);
+                let (want_core, got_core) = (core(row.op, &want), core(row.op, &got));
+                let why = match same {
+                    Same::Identical if got != want => Some("is not Identical"),
+                    Same::Core(_) | Same::ShapeGap(_) if got_core != want_core => {
+                        Some("has a different core")
+                    }
+                    Same::ShapeGap(_) if got == want => {
+                        Some("is Identical now: the gap is closed (say Identical, lower GAPS)")
+                    }
+                    Same::CoreGap(_) if got_core == want_core => {
+                        Some("has the same core now: the gap is closed (lower GAPS)")
+                    }
+                    _ => None,
+                };
+                if let Some(why) = why {
+                    failures.push(format!(
+                        "{state:?} {:?} {front_end} vs {base} {why} ({same:?})\n  \
+                         {base}: {want}\n  {front_end}: {got}",
+                        row.op
+                    ));
+                }
+            }
         }
+        assert!(
+            checked >= 20,
+            "{state:?}: only {checked} held cells were checked"
+        );
     }
-    assert!(checked >= 20, "only {checked} held cells were checked");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
@@ -390,62 +504,13 @@ fn an_empty_analyze_page_is_identical() {
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
-/// The table's count and paths rows ask a fresh index for text that matches. A symbol
-/// search, a zero with a known cause and a stale index take other branches: MCP left out
-/// `files` for the first, the CLI `excluded_by_default` and `warning` for the others. A
-/// count has no page, so `--offset` changes nothing.
+/// The table's count row asks for text. A symbol count and an AST count take another
+/// branch: MCP left out `files` for the first. A count has no page, so `--offset`
+/// changes nothing.
 #[test]
-fn counts_and_paths_of_symbols_a_zero_and_a_stale_index_are_identical() {
-    type Case = (&'static [&'static str], &'static str, &'static str);
-    const SYMBOLS: Case = (
-        &[
-            "query",
-            "alpha",
-            "--symbols",
-            "--count",
-            "--offset",
-            "1",
-            "--json",
-        ],
-        r#"{"pattern":"alpha","symbols":true,"mode":"count"}"#,
-        "files",
-    );
-    const ZERO: Case = (
-        &["query", "pinned_word", "--count", "--json"],
-        r#"{"pattern":"pinned_word","mode":"count"}"#,
-        "excluded_by_default",
-    );
-    const STALE: Case = (
-        &["query", "alpha", "--count", "--json", "--no-update"],
-        r#"{"pattern":"alpha","mode":"count"}"#,
-        "warning",
-    );
-    const PATHS_ZERO: Case = (
-        &["query", "pinned_word", "--paths", "--json"],
-        r#"{"pattern":"pinned_word","paths":true}"#,
-        "excluded_by_default",
-    );
-    const PATHS_STALE: Case = (
-        &["query", "alpha", "--paths", "--json", "--no-update"],
-        r#"{"pattern":"alpha","paths":true}"#,
-        "warning",
-    );
-    let check = |root: &Path, (args, mcp_args, field): Case| {
-        let cli = run_cli(root, Cli(args));
-        let mcp = run_mcp(
-            root,
-            Mcp {
-                tool: "search_code",
-                args: mcp_args,
-            },
-        );
-        assert!(!cli[field].is_null(), "rfx {args:?}: no {field}: {cli}");
-        assert_eq!(cli, mcp, "rfx {args:?} (left) vs MCP (right)");
-    };
+fn a_count_of_symbols_or_ast_matches_says_how_many_files() {
     let temp = fixture();
     let root = temp.path();
-    std::fs::write(root.join("Cargo.lock"), "name = \"pinned_word\"\n").unwrap();
-    // This command updates the index first; the in-process MCP server does not.
     let ast = run_cli(
         root,
         Cli(&[
@@ -465,13 +530,25 @@ fn counts_and_paths_of_symbols_a_zero_and_a_stale_index_are_identical() {
         (&json!(4), &json!(2), &json!("(function_item) @f")),
         "{ast}"
     );
-    check(root, SYMBOLS);
-    check(root, ZERO);
-    check(root, PATHS_ZERO);
-
-    // Its own workspace: this process remembers the first one's verdict for 1 s.
-    let temp = fixture();
-    std::fs::write(temp.path().join("new.md"), "new\n").unwrap();
-    check(temp.path(), STALE);
-    check(temp.path(), PATHS_STALE);
+    let cli = run_cli(
+        root,
+        Cli(&[
+            "query",
+            "alpha",
+            "--symbols",
+            "--count",
+            "--offset",
+            "1",
+            "--json",
+        ]),
+    );
+    let mcp = run_mcp(
+        root,
+        Mcp {
+            tool: "search_code",
+            args: r#"{"pattern":"alpha","symbols":true,"mode":"count"}"#,
+        },
+    );
+    assert_eq!(cli["files"], 1, "{cli}");
+    assert_eq!(cli, mcp, "rfx (left) vs MCP (right)");
 }
