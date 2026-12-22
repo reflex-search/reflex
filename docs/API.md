@@ -64,7 +64,8 @@ curl -s 'http://127.0.0.1:7878/query?q=QueryEngine&limit=5' | jq .
 ## GET /query
 
 Search the index. Returns matches grouped by file, plus index freshness and
-pagination.
+pagination. With `paths=true` it returns the matching file paths only (see
+[Paths only](#paths-only)).
 
 ### Query parameters
 
@@ -85,10 +86,10 @@ nearest valid parameter, as is a wrong value or a parameter other than `glob` /
 | `expand` | bool | `false` | For symbol matches, set `preview` to the symbol's full body (`span.start_line` to `span.end_line`). |
 | `lang` | string | none | Only files of this language. See [Languages](#languages). |
 | `file` | string | none | Only files whose path contains this substring. |
-| `limit` | integer | `200` | Maximum matches to return. With `paths=true` and no `limit`, there is no cap. |
-| `offset` | integer | `0` | Skip this many matches before the page starts. |
-| `paths` | bool | `false` | One entry per matching file (its first match). `pagination.total` is then a file count. |
-| `dependencies` | bool | `false` | Add each file's static imports as `dependencies`. |
+| `limit` | integer | `200` | Maximum matches to return (files, with `paths=true`). With `paths=true` and no `limit`, there is no cap. |
+| `offset` | integer | `0` | Skip this many matches (files, with `paths=true`) before the page starts. |
+| `paths` | bool | `false` | Return only the paths of the files that match. See [Paths only](#paths-only). |
+| `dependencies` | bool | `false` | Add each file's static imports as `dependencies`. No effect with `paths=true`. |
 | `force` | bool | `false` | Run a query the broad-query guard would refuse (for example a pattern under 3 characters). |
 | `timeout` | integer | `30` | Seconds before the query is abandoned. `0` means no timeout. |
 | `glob` | string, repeatable | none | Only paths that match this pattern. Repeat the parameter for several patterns (`glob=src/**&glob=docs/*.md`); a path that matches any of them is kept. Gitignore rules: `src/**/*.rs` is anchored at the root, `*.rs` matches at any depth. A comma is part of the pattern, not a separator. An invalid pattern is a `400`. |
@@ -244,6 +245,30 @@ With `dependencies=true`:
 }
 ```
 
+### Paths only
+
+`paths=true` answers "which files match?", in the shape of MCP `search_code` with
+`paths: true` and `rfx query --paths --json`. There is no `results` and no
+`pagination`:
+
+```json
+{
+  "status": "fresh",
+  "can_trust_results": true,
+  "paths": ["docs/notes.md", "src/lib.rs"],
+  "total_files": 2
+}
+```
+
+| Field | Type | Present | Meaning |
+| --- | --- | --- | --- |
+| `paths` | string[] | always | The matching files, sorted. |
+| `total_files` | integer | always | The number of `paths` in this answer. |
+| `has_more` | `true` | when a `limit` cut the list | More files match. Without a `limit` the list is complete. |
+
+`status`, `can_trust_results`, `warning`, `warnings`, `hint`, `excluded_reason` and
+`excluded_by_default` are as above.
+
 ### Pagination and totals
 
 `limit` and `offset` count matches, not files. `pagination` has:
@@ -253,7 +278,7 @@ With `dependencies=true`:
 | `total` | Every match before `offset`/`limit`, or **`null`** when `total_is_exact` is `false`. |
 | `count` | Matches in this response. |
 | `offset` | The offset used. |
-| `limit` | The limit used. Absent when there was none (`paths=true` without `limit`). |
+| `limit` | The limit used. |
 | `has_more` | More matches exist after this page. |
 | `total_is_exact` | `true` when `total` counts every match. |
 | `approx_total` | An estimate, present only when `total_is_exact` is `false` and an estimate was possible. |
@@ -282,7 +307,8 @@ estimate:
 ```
 
 To get an exact count over HTTP, pass a `limit` larger than the number of
-matches. `paths=true` without a `limit` always gives an exact file count.
+matches. `paths=true` without a `limit` gives every matching file, so `total_files`
+is exact.
 `limit=0` returns no matches but still returns `approx_total`.
 
 ### Freshness

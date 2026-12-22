@@ -27,14 +27,17 @@ Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G
   (`Identical` / `Core` / a gap) or `NotOffered(why)`; tests find every `--json`
   command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. It
   found the MCP `island_id` bug (fixed). Now one PR per gap, each lowering `GAPS`
-  (4 on 2026-12-16: the empty analyze page closed in #124, the default search page in
-  #127, `/stats` and `POST /index` in #129):
+  (3 on 2026-12-22: the empty analyze page closed in #124, the default search page in
+  #127, `/stats` and `POST /index` in #129, then serve `paths=true`):
   - MCP count adds `pattern` and `files`;
-  - serve `paths=true` answers the search shape, not `{paths, total_files}`;
   - `rfx analyze --json` summary: `islands` an object (MCP a count), `vendored_files`,
     empty `warnings`;
   - not in `GAPS` (the fixture drops no island): with a size filter on, `rfx analyze
     --islands --json` adds `filter`, MCP does not;
+  - not in `GAPS` (the table asks a fresh index for a pattern that matches; found
+    2026-12-22): `rfx query --paths --json` leaves out `warning` (why the
+    index is stale), `excluded_reason` and `excluded_by_default`, MCP and serve give
+    them (`mcp::paths_only_result`). The table needs a stale and a zero-result case;
   - `gather_context` answers text with 2 sections, `rfx context --json` every section;
   Then the shared function per row (the CLI's analyze is ~960 lines beside MCP's ~330);
   it is also the front-end check for class F (one rule written in several places).

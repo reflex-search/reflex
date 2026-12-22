@@ -2,6 +2,13 @@
 
 ### Changed
 
+- **`rfx serve` `/query?paths=true` answers `{status, can_trust_results, paths,
+  total_files}`**, as MCP `search_code` with `paths: true` and `rfx query --paths
+  --json` do. It answered the full search shape, one match per file. A client that
+  reads `results[].path` must read `paths`, and `pagination.has_more` is now
+  `has_more` (only there when a `limit` cut the list). `total_files` counts the paths
+  in the answer. The first match of each file, `pagination.total` and
+  `dependencies=true` need a request without `paths=true`, whose answer is unchanged.
 - **`docs/language-support.md` has an import forms table.** Six columns, decided for
   every language and each held to `get_dependencies` by a probe: internal imports,
   aliases (`import a.b as c`), groups (`use crate::{a, b}`), split lines (a statement

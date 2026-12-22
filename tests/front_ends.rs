@@ -215,18 +215,6 @@ fn core(op: Op, v: &Value) -> Value {
         }
         Op::Ast => json!({"hits": hits(v), "trust": trust}),
         Op::Count => json!({"count": v["count"], "trust": trust}),
-        Op::Paths => {
-            let paths = match v["paths"].as_array() {
-                Some(p) => p.clone(),
-                None => v["results"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|g| g["path"].clone())
-                    .collect(),
-            };
-            json!({"paths": paths, "trust": trust})
-        }
         Op::AnalyzeSummary => {
             let islands = &v["islands"];
             json!({
@@ -246,7 +234,8 @@ fn core(op: Op, v: &Value) -> Value {
             "files": v["files_by_language"],
             "lines": v["lines_by_language"],
         }),
-        Op::FindReferences
+        Op::Paths
+        | Op::FindReferences
         | Op::ListLocations
         | Op::Dependencies
         | Op::Dependents

@@ -1,6 +1,6 @@
 use crate::cache::CacheManager;
 use crate::errors::ReflexError;
-use crate::models::{IndexStats, Language, QueryResponse, SymbolKind};
+use crate::models::{IndexStats, Language, SymbolKind};
 use crate::query::{QueryEngine, QueryFilter};
 use anyhow::Result;
 use axum::{
@@ -409,7 +409,7 @@ fn http_words(text: &str) -> String {
 async fn handle_query_endpoint(
     State(state): State<Arc<AppState>>,
     query: Result<AxumQuery<Vec<(String, String)>>, QueryRejection>,
-) -> Result<Json<QueryResponse>, ApiError> {
+) -> Result<Response, ApiError> {
     let AxumQuery(pairs) = query.map_err(|e| ApiError::invalid_params(e.body_text()))?;
     let params = QueryParams::parse(pairs)?;
     log::info!("Query request: pattern={}", params.q);
@@ -495,14 +495,18 @@ async fn handle_query_endpoint(
         Some(opts) => QueryEngine::new(cache).with_update(opts),
         None => QueryEngine::new(cache),
     };
-    let pattern = params.q;
+    let (pattern, paths_only) = (params.q, params.paths);
     match blocking(move || engine.search_with_metadata(&pattern, filter)).await {
         Ok(mut response) => {
             response.hint = response.hint.as_deref().map(http_words);
             for warning in &mut response.warnings {
                 *warning = http_words(warning);
             }
-            Ok(Json(response))
+            Ok(if paths_only {
+                Json(crate::mcp::paths_only_result(&response)).into_response()
+            } else {
+                Json(response).into_response()
+            })
         }
         Err(e) => {
             log::error!("Query error: {}", e);
@@ -823,6 +827,26 @@ mod tests {
 
         let (_, _, body) = get(&base, "/query?q=alpha_beta&exclude_text=true").await;
         assert_eq!(paths(&body), ["src/lib.rs"]);
+    }
+
+    /// `paths=true` answers `{paths, total_files}`, as MCP and the CLI do: a cut list
+    /// says so, and a zero keeps its hint, in HTTP words.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn paths_mode_says_when_it_is_cut_and_why_it_is_empty() {
+        let temp = workspace();
+        let base = serve(temp.path()).await;
+
+        let (status, _, body) = get(&base, "/query?q=alpha_beta&paths=true&limit=1").await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(body["paths"], json!(["docs/notes.md"]), "{body}");
+        assert_eq!(body["total_files"], 1, "{body}");
+        assert_eq!(body["has_more"], true, "{body}");
+        assert!(body.get("results").is_none(), "{body}");
+
+        let (_, _, body) = get(&base, "/query?q=serde_pinned_word&paths=true").await;
+        assert_eq!(body["paths"], json!([]), "{body}");
+        let hint = body["hint"].as_str().unwrap_or_else(|| panic!("{body}"));
+        assert!(hint.contains("include_locks=true"), "{hint}");
     }
 
     /// `POST /index` knew 11 language names and dropped the rest; a list
