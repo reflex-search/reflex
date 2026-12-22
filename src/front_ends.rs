@@ -262,12 +262,7 @@ pub fn row(op: Op) -> Row {
                 mcp("search_code", r#"{"pattern":"alpha","paths":true}"#),
                 Identical,
             ),
-            Held(
-                get("/query?q=alpha&paths=true"),
-                ShapeGap(
-                    "serve answers the search shape, one match per file, not {paths, total_files}",
-                ),
-            ),
+            Held(get("/query?q=alpha&paths=true"), Identical),
         ),
         Op::Symbols => row(
             Primary(cli(&[
@@ -472,7 +467,7 @@ mod tests {
 
     /// The gaps: held cells whose answer differs for no reason yet. Close one, and
     /// `tests/front_ends.rs` fails until the cell says `Identical`; then lower this.
-    const GAPS: usize = 4;
+    const GAPS: usize = 3;
 
     #[test]
     fn the_gap_count_is_pinned() {

@@ -118,13 +118,13 @@ fn parse_language(lang: Option<String>) -> Option<Language> {
     lang.as_deref().and_then(Language::from_name)
 }
 
-/// The `paths: true` response: file paths only, no preview rows.
+/// The `paths: true` response (MCP and `rfx serve`): file paths only, no preview rows.
 ///
 /// `{status, can_trust_results, paths, total_files}`; `has_more` appears only
 /// when a `limit` cut the list, `warning` only when the index is stale, and
 /// `warnings` / `hint` only when the engine set them. The freshness fields stay
 /// because every tool response carries them (see `check_index_status`).
-fn paths_only_result(response: &crate::models::QueryResponse) -> serde_json::Value {
+pub(crate) fn paths_only_result(response: &crate::models::QueryResponse) -> serde_json::Value {
     let paths: Vec<&str> = response.results.iter().map(|fg| fg.path.as_str()).collect();
     let mut result = json!({
         "status": response.status,
