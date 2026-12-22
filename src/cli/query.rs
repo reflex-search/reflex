@@ -542,22 +542,17 @@ pub(super) fn handle_query(
                     serde_json::to_string(&wrapper)?
                 }
             } else {
-                // The MCP `search_code` `paths: true` answer's shape.
-                let mut paths = serde_json::json!({
-                    "status": fresh_status,
-                    "can_trust_results": fresh_trusted,
-                    "total_files": unique_paths.len(),
-                    "paths": unique_paths,
-                });
-                if has_more {
-                    paths["has_more"] = serde_json::json!(true);
-                }
-                if !engine_warnings.is_empty() {
-                    paths["warnings"] = serde_json::json!(engine_warnings);
-                }
-                if let Some(h) = &engine_hint {
-                    paths["hint"] = serde_json::json!(h);
-                }
+                // The MCP `paths: true` answer.
+                let paths = match &query_response {
+                    Some(r) => crate::mcp::paths_only_result(r),
+                    // An AST search has no response.
+                    None => serde_json::json!({
+                        "status": fresh_status,
+                        "can_trust_results": fresh_trusted,
+                        "total_files": unique_paths.len(),
+                        "paths": unique_paths,
+                    }),
+                };
                 if pretty_json {
                     serde_json::to_string_pretty(&paths)?
                 } else {

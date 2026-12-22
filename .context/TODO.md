@@ -34,13 +34,11 @@ Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G
     empty `warnings`;
   - not in `GAPS` (the fixture drops no island): with a size filter on, `rfx analyze
     --islands --json` adds `filter`, MCP does not;
-  - not in `GAPS` (the table asks a fresh index for a pattern that matches; found
-    2026-12-22): `rfx query --paths --json` leaves out `warning` (why the
-    index is stale), `excluded_reason` and `excluded_by_default`, MCP and serve give
-    them (`mcp::paths_only_result`). The table needs a stale and a zero-result case;
   - `gather_context` answers text with 2 sections, `rfx context --json` every section;
-  Then the shared function per row (the CLI's analyze is ~960 lines beside MCP's ~330);
-  it is also the front-end check for class F (one rule written in several places).
+  Then the shared function per row (count and paths have one since 2026-12-22,
+  `mcp::count_result` and `mcp::paths_only_result`; the CLI's analyze is ~960 lines
+  beside MCP's ~330); it is also the front-end check for class F (one rule written in
+  several places).
 - [ ] **Branch-scoped readers left after the `stats()` fix** (found 2026-12-16):
   `QueryEngine::check_index_freshness` (runs with `--no-update` only) compares the tree
   to the current branch's row, so on a fresh index it warns "Index not found for

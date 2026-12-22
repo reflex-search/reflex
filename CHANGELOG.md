@@ -31,6 +31,9 @@
   `rfx query --count --json` left out `warning` on a stale index and
   `excluded_by_default` on a zero. `--offset` no longer lowers an AST count
   (`--ast --count`): a count has no page.
+- **`rfx query --paths --json` says why an index is stale and why a zero is zero**
+  (`warning`, `excluded_reason`, `excluded_by_default`), as MCP `paths: true` and
+  `rfx serve` `/query?paths=true` do. One function now builds the three answers.
 - **Ruby `require_relative` reaches its file in an app.** It reached its file only in a
   gem (a `.gemspec`). An app with only a `Gemfile`, as Rails has, got no edge for any
   `require_relative`, so `rfx deps` and `analyze` saw no imports between its files.
