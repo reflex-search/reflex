@@ -208,3 +208,10 @@ empty lists since it was added (the fixture had no hotspot). The stale tree foun
 5 CLI commands and `/query` named `index_project`, an MCP tool, in `action_required`; the
 core now says `rfx index` and MCP translates. The two scripts have tests with a fake
 `cargo` and a fake `gh`.
+
+**A's rest, done the same day.** The four lists of `analyze` were written twice (MCP 310
+lines, CLI 650) and had drifted twice (`warnings`, `filter`). `mcp::analyze_list_result`
+is the one function; the CLI prints its text from that answer (about 740 lines less). Old
+and new binaries were compared over 900 requests on 3 trees: the text changed only for
+`--unused` with `--limit 0` and with an unknown `--sort`. Reading the CLI for it found
+`--glob`, `--exclude` and `--force` accepted and ignored (`TODO.md`, No silent widening).

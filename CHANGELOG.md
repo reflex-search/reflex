@@ -26,6 +26,16 @@
   and the library.** `rfx query`, `analyze`, `context`, `stats`, `list-files` and `/query` named `index_project`, an MCP tool
   their reader cannot call; `rfx refs`, `locations` and `deps` already said `rfx index`.
   MCP still names `index_project` when it lists that tool (`rfx mcp --no-update`).
+- **MCP `analyze` and `rfx analyze --json` give one answer for each list.** Both come
+  from one function.
+  - `rfx analyze --hotspots`, `--circular`, `--unused` and `--islands` with `--json`
+    carry the low-resolution warning in `warnings`, also with `--count`. It was on
+    stderr only.
+  - MCP `kind: "islands"` carries `filter` (`min_size`, `max_size`, `excluded_count`,
+    `total_components`) when the size filter leaves out a component. The CLI has it on an
+    empty page too.
+  - `rfx analyze --unused` refuses an unknown `--sort`, and with `--limit 0` prints one
+    line, as the other lists do.
 - **`docs/language-support.md` has an import forms table.** Six columns, decided for
   every language and each held to `get_dependencies` by a probe: internal imports,
   aliases (`import a.b as c`), groups (`use crate::{a, b}`), split lines (a statement

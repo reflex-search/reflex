@@ -186,6 +186,118 @@ pub(crate) fn analyze_summary_result(
     }))
 }
 
+/// A list of `analyze`, with the parameters only that list has.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum GraphList {
+    Circular,
+    Hotspots {
+        min_dependents: usize,
+    },
+    Unused,
+    /// `max_size` defaults to half of the indexed files, 500 at most.
+    Islands {
+        min_size: usize,
+        max_size: Option<usize>,
+    },
+}
+
+/// One page of an `analyze` list: the MCP answer and `rfx analyze --json`, without the
+/// low-resolution `warnings`, which each front end merges in. The CLI's text is printed
+/// from it too. No `limit` = every result.
+pub(crate) fn analyze_list_result(
+    deps_index: &DependencyIndex,
+    list: GraphList,
+    limit: Option<usize>,
+    offset: usize,
+    sort: Option<&str>,
+) -> Result<Value> {
+    let ascending = match sort.unwrap_or("desc") {
+        "asc" => true,
+        "desc" => false,
+        other => anyhow::bail!("Invalid sort order '{other}'. Supported: asc, desc"),
+    };
+    let graph = deps_index.import_graph()?;
+    let mut filter = None;
+    // Each result's files, and the number the list is sorted by.
+    let mut all: Vec<(usize, Vec<i64>)> = match list {
+        GraphList::Circular => graph.cycles().into_iter().map(|c| (c.len(), c)).collect(),
+        GraphList::Hotspots { min_dependents } => graph
+            .hotspots(None, min_dependents)
+            .into_iter()
+            .map(|(id, importers)| (importers, vec![id]))
+            .collect(),
+        GraphList::Unused => graph.unused().into_iter().map(|id| (0, vec![id])).collect(),
+        GraphList::Islands { min_size, max_size } => {
+            let islands = graph.islands();
+            let total_components = islands.len();
+            let max_size = match max_size {
+                Some(max) => max,
+                None => (deps_index.get_cache().stats()?.total_files / 2).min(500),
+            };
+            let kept: Vec<_> = islands
+                .into_iter()
+                .map(|i| (i.len(), i))
+                .filter(|(size, _)| (min_size..=max_size).contains(size))
+                .collect();
+            if kept.len() < total_components {
+                filter = Some(json!({
+                    "min_size": min_size,
+                    "max_size": max_size,
+                    "excluded_count": total_components - kept.len(),
+                    "total_components": total_components,
+                }));
+            }
+            kept
+        }
+    };
+    // Both sorts are stable: equal numbers keep the graph's order.
+    if ascending {
+        all.sort_by_key(|(n, _)| *n);
+    } else {
+        all.sort_by_key(|(n, _)| std::cmp::Reverse(*n));
+    }
+
+    let total = all.len();
+    let page: Vec<_> = all
+        .into_iter()
+        .skip(offset)
+        .take(limit.unwrap_or(usize::MAX))
+        .collect();
+    let ids: Vec<i64> = page.iter().flat_map(|(_, files)| files).copied().collect();
+    let paths = deps_index.get_file_paths(&ids)?;
+    let results: Vec<Value> = page
+        .iter()
+        .enumerate()
+        .map(|(i, (n, files))| {
+            let files: Vec<&String> = files.iter().filter_map(|id| paths.get(id)).collect();
+            match list {
+                GraphList::Circular => json!({ "paths": files }),
+                GraphList::Hotspots { .. } => json!({"path": files.first(), "import_count": n}),
+                GraphList::Unused => json!(files.first()),
+                // Numbered across pages.
+                GraphList::Islands { .. } => {
+                    json!({"island_id": offset + i + 1, "size": n, "paths": files})
+                }
+            }
+        })
+        .collect();
+
+    let mut answer = json!({
+        "pagination": {
+            "total": total,
+            "count": results.len(),
+            "offset": offset,
+            "limit": limit,
+            "has_more": offset + results.len() < total,
+        },
+        "results": results,
+    });
+    if let Some(filter) = filter {
+        answer["filter"] = filter;
+    }
+    Ok(answer)
+}
+
 /// Attach the engine's literal-search safety nets to a compact response object.
 ///
 /// The engine (`QueryEngine::search_with_metadata`) owns both messages, so the CLI,
@@ -2469,307 +2581,26 @@ fn dispatch_tool(
 
             Ok(json!({ "dependencies": result }))
         }
-        "find_hotspots" => {
-            let limit = arguments["limit"].as_u64().map(|n| n as usize);
-            let offset = arguments["offset"].as_u64().map(|n| n as usize);
-            let min_dependents = arguments["min_dependents"]
-                .as_u64()
-                .map(|n| n as usize)
-                .unwrap_or(2);
-            let sort = arguments["sort"].as_str().map(|s| s.to_string());
-
-            let cache = CacheManager::new(root);
-            let deps_index = DependencyIndex::new(cache);
-
-            // Get all hotspots first (without limit) to track total count
-            let mut all_hotspots = deps_index.find_hotspots(None, min_dependents)?;
-
-            // Apply sorting (default: descending - most imports first)
-            let sort_order = sort.as_deref().unwrap_or("desc");
-            match sort_order {
-                "asc" => {
-                    // Ascending: least imports first
-                    all_hotspots.sort_by_key(|a| a.1);
-                }
-                "desc" => {
-                    // Descending: most imports first (default)
-                    all_hotspots.sort_by_key(|a| std::cmp::Reverse(a.1));
-                }
-                _ => {
-                    return Err(anyhow::anyhow!(
-                        "Invalid sort order '{}'. Supported: asc, desc",
-                        sort_order
-                    ));
-                }
-            }
-
-            let total_count = all_hotspots.len();
-
-            // Apply offset pagination
-            let offset_val = offset.unwrap_or(0);
-            let mut hotspots: Vec<_> = all_hotspots.into_iter().skip(offset_val).collect();
-
-            // Apply limit (default 200)
-            let limit_val = limit.unwrap_or(200);
-            hotspots.truncate(limit_val);
-
-            let count = hotspots.len();
-            let has_more = offset_val + count < total_count;
-
-            // Get paths for all file IDs
-            let file_ids: Vec<i64> = hotspots.iter().map(|(id, _)| *id).collect();
-            let paths = deps_index.get_file_paths(&file_ids)?;
-
-            // Build result with path + import_count (no file_id)
-            let results: Vec<serde_json::Value> = hotspots
-                .iter()
-                .filter_map(|(id, import_count)| {
-                    paths.get(id).map(|path| {
-                        json!({
-                            "path": path,
-                            "import_count": import_count,
-                        })
-                    })
-                })
-                .collect();
-
-            let response = json!({
-                "pagination": {
-                    "total": total_count,
-                    "count": count,
-                    "offset": offset_val,
-                    "limit": limit_val,
-                    "has_more": has_more,
+        "find_hotspots" | "find_circular" | "find_unused" | "find_islands" => {
+            let number = |key: &str| arguments[key].as_u64().map(|n| n as usize);
+            let list = match name {
+                "find_circular" => GraphList::Circular,
+                "find_hotspots" => GraphList::Hotspots {
+                    min_dependents: number("min_dependents").unwrap_or(2),
                 },
-                "results": results,
-            });
-
-            Ok(response)
-        }
-        "find_circular" => {
-            let limit = arguments["limit"].as_u64().map(|n| n as usize);
-            let offset = arguments["offset"].as_u64().map(|n| n as usize);
-            let sort = arguments["sort"].as_str().map(|s| s.to_string());
-
-            let cache = CacheManager::new(root);
-            let deps_index = DependencyIndex::new(cache);
-
-            let mut all_cycles = deps_index.detect_circular_dependencies()?;
-
-            // Apply sorting (default: descending - longest cycles first)
-            let sort_order = sort.as_deref().unwrap_or("desc");
-            match sort_order {
-                "asc" => {
-                    // Ascending: shortest cycles first
-                    all_cycles.sort_by_key(|cycle| cycle.len());
-                }
-                "desc" => {
-                    // Descending: longest cycles first (default)
-                    all_cycles.sort_by_key(|cycle| std::cmp::Reverse(cycle.len()));
-                }
-                _ => {
-                    return Err(anyhow::anyhow!(
-                        "Invalid sort order '{}'. Supported: asc, desc",
-                        sort_order
-                    ));
-                }
-            }
-
-            let total_count = all_cycles.len();
-
-            // Apply offset pagination
-            let offset_val = offset.unwrap_or(0);
-            let mut cycles: Vec<_> = all_cycles.into_iter().skip(offset_val).collect();
-
-            // Apply limit (default 200)
-            let limit_val = limit.unwrap_or(200);
-            cycles.truncate(limit_val);
-
-            let count = cycles.len();
-            let has_more = offset_val + count < total_count;
-
-            // Convert cycles to paths (without file_ids)
-            let file_ids: Vec<i64> = cycles.iter().flat_map(|c| c.iter()).copied().collect();
-            let paths = deps_index.get_file_paths(&file_ids)?;
-
-            let results: Vec<serde_json::Value> = cycles
-                .iter()
-                .map(|cycle| {
-                    let cycle_paths: Vec<_> = cycle
-                        .iter()
-                        .filter_map(|id| paths.get(id).cloned())
-                        .collect();
-                    json!({
-                        "paths": cycle_paths,
-                    })
-                })
-                .collect();
-
-            let response = json!({
-                "pagination": {
-                    "total": total_count,
-                    "count": count,
-                    "offset": offset_val,
-                    "limit": limit_val,
-                    "has_more": has_more,
+                "find_unused" => GraphList::Unused,
+                _ => GraphList::Islands {
+                    min_size: number("min_island_size").unwrap_or(2),
+                    max_size: number("max_island_size"),
                 },
-                "results": results,
-            });
-
-            Ok(response)
-        }
-        "find_unused" => {
-            let limit = arguments["limit"].as_u64().map(|n| n as usize);
-            let offset = arguments["offset"].as_u64().map(|n| n as usize);
-
-            let cache = CacheManager::new(root);
-            let deps_index = DependencyIndex::new(cache);
-
-            let all_unused = deps_index.find_unused_files()?;
-            let total_count = all_unused.len();
-
-            // Apply offset pagination
-            let offset_val = offset.unwrap_or(0);
-            let mut unused: Vec<_> = all_unused.into_iter().skip(offset_val).collect();
-
-            // Apply limit (default 200)
-            let limit_val = limit.unwrap_or(200);
-            unused.truncate(limit_val);
-
-            let count = unused.len();
-            let has_more = offset_val + count < total_count;
-
-            // Get paths for all unused file IDs
-            let paths = deps_index.get_file_paths(&unused)?;
-
-            // Build result (flat array of path strings)
-            let results: Vec<String> = unused
-                .iter()
-                .filter_map(|id| paths.get(id).cloned())
-                .collect();
-
-            let response = json!({
-                "pagination": {
-                    "total": total_count,
-                    "count": count,
-                    "offset": offset_val,
-                    "limit": limit_val,
-                    "has_more": has_more,
-                },
-                "results": results,
-            });
-
-            Ok(response)
-        }
-        "find_islands" => {
-            let limit = arguments["limit"].as_u64().map(|n| n as usize);
-            let offset = arguments["offset"].as_u64().map(|n| n as usize);
-            let min_island_size = arguments["min_island_size"]
-                .as_u64()
-                .map(|n| n as usize)
-                .unwrap_or(2);
-            let max_island_size = arguments["max_island_size"].as_u64().map(|n| n as usize);
-            let sort = arguments["sort"].as_str().map(|s| s.to_string());
-
-            let cache = CacheManager::new(root);
-            let deps_index = DependencyIndex::new(cache);
-
-            let all_islands = deps_index.find_islands()?;
-            let total_components = all_islands.len();
-
-            // Get total file count for percentage calculation
-            let total_files = deps_index.get_cache().stats()?.total_files;
-
-            // Calculate max_island_size default: min of 500 or 50% of total files
-            let max_size = max_island_size.unwrap_or_else(|| {
-                let fifty_percent = (total_files as f64 * 0.5) as usize;
-                fifty_percent.min(500)
-            });
-
-            // Filter islands by size
-            let mut islands: Vec<_> = all_islands
-                .into_iter()
-                .filter(|island| {
-                    let size = island.len();
-                    size >= min_island_size && size <= max_size
-                })
-                .collect();
-
-            // Apply sorting (default: descending - largest islands first)
-            let sort_order = sort.as_deref().unwrap_or("desc");
-            match sort_order {
-                "asc" => {
-                    // Ascending: smallest islands first
-                    islands.sort_by_key(|island| island.len());
-                }
-                "desc" => {
-                    // Descending: largest islands first (default)
-                    islands.sort_by_key(|island| std::cmp::Reverse(island.len()));
-                }
-                _ => {
-                    return Err(anyhow::anyhow!(
-                        "Invalid sort order '{}'. Supported: asc, desc",
-                        sort_order
-                    ));
-                }
-            }
-
-            let _filtered_count = total_components - islands.len();
-            let total_after_filter = islands.len();
-
-            // Apply offset pagination
-            let offset_val = offset.unwrap_or(0);
-            if offset_val > 0 && offset_val < islands.len() {
-                islands = islands.into_iter().skip(offset_val).collect();
-            } else if offset_val >= islands.len() {
-                islands.clear();
-            }
-
-            // Apply limit (default 200)
-            let limit_val = limit.unwrap_or(200);
-            islands.truncate(limit_val);
-
-            let count = islands.len();
-            let has_more = offset_val + count < total_after_filter;
-
-            // Get all file IDs from all islands
-            let file_ids: Vec<i64> = islands
-                .iter()
-                .flat_map(|island| island.iter())
-                .copied()
-                .collect();
-            let paths = deps_index.get_file_paths(&file_ids)?;
-
-            // Build result (array of islands with paths, no file_ids)
-            let results: Vec<serde_json::Value> = islands
-                .iter()
-                .enumerate()
-                .map(|(idx, island)| {
-                    let island_paths: Vec<_> = island
-                        .iter()
-                        .filter_map(|id| paths.get(id).cloned())
-                        .collect();
-                    json!({
-                        // Numbered across pages, as `rfx analyze --islands` numbers them.
-                        "island_id": offset_val + idx + 1,
-                        "size": island.len(),
-                        "paths": island_paths,
-                    })
-                })
-                .collect();
-
-            let response = json!({
-                "pagination": {
-                    "total": total_after_filter,
-                    "count": count,
-                    "offset": offset_val,
-                    "limit": limit_val,
-                    "has_more": has_more,
-                },
-                "results": results,
-            });
-
-            Ok(response)
+            };
+            analyze_list_result(
+                &DependencyIndex::new(CacheManager::new(root)),
+                list,
+                Some(number("limit").unwrap_or(200)),
+                number("offset").unwrap_or(0),
+                arguments["sort"].as_str(),
+            )
         }
         "analyze_summary" => {
             let min_dependents = arguments["min_dependents"]

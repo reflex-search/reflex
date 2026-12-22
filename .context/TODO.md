@@ -25,27 +25,11 @@ Round 4 (2026-12-22): classes 3 and 4 came back; 3 new classes (H, I, J). H is c
 clippy refuses `load_index_config`, which reads no saved languages. I is checked: each
 exit 0 of `scripts/agent-check.sh` says what it is, `scripts/ci-done.py` reads the REST API
 and ends the wait on an error, and `tests/front_ends.rs` sends each row's requests with
-matches, with none and on a stale index. In order:
+matches, with none and on a stale index.
+A is checked: `src/front_ends.rs` holds each front end to one answer per operation
+(`GAPS` is 0), and the count, the paths, the summary and the lists of `analyze` each have
+one function (`mcp::*_result`) that every front end calls. In order:
 
-- [ ] **A. Front ends answer the same request differently** (5 PRs: #99, #100, #106,
-  #108, #109). `GAPS` is 0; two differences and step 2 are left. Step 1 (the
-  structure, #122): `src/front_ends.rs`, one row per operation, each front end `Primary`, `Held` to it
-  (`Identical` / `Core` / a gap) or `NotOffered(why)`; tests find every `--json`
-  command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. It
-  found the MCP `island_id` bug (fixed). Then one PR per gap, each lowering `GAPS`
-  (0 on 2026-12-22: the empty analyze page closed in #124, the default search page in
-  #127, `/stats` and `POST /index` in #129, serve `paths=true` in #139, the
-  count in #140, the analyze summary in #142, then `gather_context`). Left, not in
-  `GAPS`:
-  - the fixture drops no island: with a size filter on, `rfx analyze
-    --islands --json` adds `filter`, MCP does not;
-  - the fixture resolves its imports (found 2026-12-22): `rfx analyze
-    --hotspots` / `--circular` / `--unused` / `--islands --json` print the
-    low-resolution warning on stderr only, MCP has it in `warnings`;
-  Then the shared function per row (count, paths and the analyze summary have one
-  since 2026-12-22, `mcp::*_result`; the CLI's analyze is ~940 lines beside MCP's
-  ~310); it is also the front-end check for class F (one rule written in several
-  places).
 - [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
   starts: open PRs and recent merges that touch its files; mark it here as in progress
   with its branch.
@@ -395,6 +379,10 @@ No silent widening (2026-12-08):
   (`--ast`, `search_ast`), whose answer has no `hint` at all.
 - `every_search_tool_reads_each_argument_it_accepts` (`src/mcp.rs`) covers the 5 search
   tools; the others read their arguments in shared code it does not follow.
+- `rfx analyze` accepts `--glob`, `--exclude` and `--force` and ignores them (found
+  2026-12-22; its help says `--circular --glob "src/**"` limits to `src/`), and its
+  summary ignores `--format json`. `--all` says "equivalent to `--limit 0`", which gives
+  an empty page.
 - `[pulse]` in `.reflex/config.toml` is read with serde, which ignores unknown keys
   (`src/pulse/config.rs`, no `deny_unknown_fields`).
 - `~/.reflex/config.toml`: only `[mcp]` is strict. Other unknown sections get a stderr

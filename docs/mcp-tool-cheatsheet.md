@@ -126,7 +126,8 @@ before using it. CLI: `rfx refs X --at path:line --tests`.
 ```
 
 `analyze` also takes `limit`, `offset`, `sort`, `min_dependents`, `min_island_size` and
-`max_island_size`.
+`max_island_size`. `kind: "islands"` says in `filter` how many components the size
+limits (2 to half of the files, 500 at most) left out.
 
 ---
 
