@@ -2891,6 +2891,9 @@ fn dispatch_tool(
             let contains = arguments["contains"].as_bool().unwrap_or(false);
             let ignore_case = arguments["ignore_case"].as_bool().unwrap_or(false);
             let kind = arguments["kind"].as_str().map(|s| s.to_string());
+            let include_locks = arguments["include_locks"].as_bool().unwrap_or(false);
+            let include_generated = arguments["include_generated"].as_bool().unwrap_or(false);
+            let file = arguments["file"].as_str().map(|s| s.to_string());
             let limit = arguments["limit"].as_u64().map(|n| n as usize);
             let offset = arguments["offset"].as_u64().map(|n| n as usize);
             let glob_patterns: Vec<String> = arguments["glob"]
@@ -2940,7 +2943,7 @@ fn dispatch_tool(
                     count_only: include_strings,
                     symbols_mode: false,
                     expand: false,
-                    file_pattern: None,
+                    file_pattern: file.clone(),
                     exact: false,
                     use_contains: contains,
                     ignore_case,
@@ -2949,6 +2952,8 @@ fn dispatch_tool(
                     // filter exists for markdown), so a mention in a changelog would
                     // otherwise be reported as a call site.
                     exclude_text: true,
+                    include_locks,
+                    include_generated,
                     timeout_secs: 30,
                     glob_patterns,
                     exclude_patterns,
@@ -3007,7 +3012,7 @@ fn dispatch_tool(
                 limit: Some(20),
                 symbols_mode: true,
                 expand: false,
-                file_pattern: None,
+                file_pattern: file.clone(),
                 exact: false,
                 use_contains: contains,
                 ignore_case,
@@ -3016,6 +3021,8 @@ fn dispatch_tool(
                 // filter exists for markdown), so a mention in a changelog would
                 // otherwise be reported as a call site.
                 exclude_text: true,
+                include_locks,
+                include_generated,
                 timeout_secs: 30,
                 glob_patterns: glob_patterns.clone(),
                 exclude_patterns: exclude_patterns.clone(),
@@ -3090,7 +3097,7 @@ fn dispatch_tool(
                 },
                 symbols_mode: false,
                 expand: false,
-                file_pattern: None,
+                file_pattern: file,
                 exact: false,
                 use_contains: contains,
                 ignore_case,
@@ -3099,6 +3106,8 @@ fn dispatch_tool(
                 // filter exists for markdown), so a mention in a changelog would
                 // otherwise be reported as a call site.
                 exclude_text: true,
+                include_locks,
+                include_generated,
                 timeout_secs: 30,
                 glob_patterns,
                 exclude_patterns,
@@ -4077,6 +4086,34 @@ mod tests {
             "{msg}"
         );
         assert!(msg.contains("Valid: [\"pattern\""), "{msg}");
+    }
+
+    /// A key a schema declares is accepted without a word, so its tool must read it.
+    /// `find_references` never read `file`, `include_locks` and `include_generated`
+    /// (until 2026-12-22): `file: "a.rs"` answered with the uses in every file.
+    #[test]
+    fn every_search_tool_reads_each_argument_it_accepts() {
+        let source = include_str!("mcp.rs").replace("\r\n", "\n");
+        for tool in [
+            "search_code",
+            "count_occurrences",
+            "list_locations",
+            "find_references",
+            "search_ast",
+        ] {
+            let start = format!("\n        \"{tool}\" => {{\n");
+            let arm = source.split(&start).nth(1).expect("the tool's arm");
+            let arm = arm.split("\n        }\n").next().unwrap();
+            let unread: Vec<&String> = spec(tool)
+                .valid
+                .iter()
+                .filter(|key| !arm.contains(&format!("arguments[\"{key}\"]")))
+                .collect();
+            assert!(
+                unread.is_empty(),
+                "{tool} accepts and never reads {unread:?}"
+            );
+        }
     }
 
     #[test]

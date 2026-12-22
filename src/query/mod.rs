@@ -684,7 +684,7 @@ impl QueryEngine {
     }
 
     /// Before a search that has no freshness verdict of its own: update the index
-    /// (or, without an update, warn the old way).
+    /// (or, without an update, say that it is stale).
     fn update_first(&self, filter: &QueryFilter) -> Result<()> {
         match self.run_update()? {
             Some(crate::auto_update::Updated::Skipped(reason)) if !filter.suppress_output => {
@@ -696,7 +696,7 @@ impl QueryEngine {
                 if !self.cache.exists() {
                     return Err(crate::errors::ReflexError::IndexNotFound.into());
                 }
-                self.check_index_freshness(filter)
+                self.warn_when_stale(filter)
             }
         }
     }
@@ -1112,7 +1112,7 @@ impl QueryEngine {
         let excluded_by_default =
             (total == 0 && excluded_by_default > 0).then_some(excluded_by_default);
         let zero = if total == 0 {
-            let config = self.cache.load_index_config().unwrap_or_default();
+            let config = self.cache.effective_index_config(&[]).unwrap_or_default();
             self.open_index().ok().and_then(|open| {
                 zero_hint::explain_zero(
                     &self.cache.workspace_root(),
@@ -1168,7 +1168,7 @@ impl QueryEngine {
         );
 
         result::check_glob_patterns(&filter.glob_patterns, &filter.exclude_patterns)?;
-        // Update a stale index first (or, without an update, warn the old way).
+        // Update a stale index first (or, without an update, say that it is stale).
         self.update_first(&filter)?;
 
         // Open (or reuse) the index; corruption surfaces as a typed error.
@@ -1788,7 +1788,7 @@ impl QueryEngine {
         ))?;
 
         result::check_glob_patterns(&filter.glob_patterns, &filter.exclude_patterns)?;
-        // Update a stale index first (or, without an update, warn the old way).
+        // Update a stale index first (or, without an update, say that it is stale).
         self.update_first(&filter)?;
 
         // The shared content store
@@ -2013,7 +2013,7 @@ impl QueryEngine {
         );
 
         result::check_glob_patterns(&filter.glob_patterns, &filter.exclude_patterns)?;
-        // Update a stale index first (or, without an update, warn the old way).
+        // Update a stale index first (or, without an update, say that it is stale).
         self.update_first(&filter)?;
 
         // Start timeout timer if configured
@@ -3202,98 +3202,18 @@ impl QueryEngine {
         }
     }
 
-    /// Check index freshness and show non-blocking warnings
-    ///
-    /// This performs lightweight checks to warn users if their index might be stale:
-    /// 1. Branch mismatch: indexed different branch
-    /// 2. Commit changed: HEAD moved since indexing
-    /// 3. File changes: quick mtime check on sample of files (if available)
-    fn check_index_freshness(&self, filter: &QueryFilter) -> Result<()> {
-        let root = self.cache.workspace_root();
-
-        // Check git state if in a git repo
-        if crate::git::is_git_repo(&root) {
-            if !crate::git::is_git_available() {
-                static WARNED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-                if !filter.suppress_output {
-                    WARNED.get_or_init(|| {
-                        output::warn("⚠️  git binary not found in PATH; index freshness checks disabled for this session.");
-                    });
-                }
-                return Ok(());
-            }
-            if let Ok(current_branch) = crate::git::get_current_branch(&root) {
-                // Check if we're on a different branch than what was indexed
-                if !self.cache.branch_exists(&current_branch).unwrap_or(false) {
-                    if !filter.suppress_output {
-                        output::warn(&format!(
-                            "⚠️  WARNING: Index not found for branch '{}'. Run 'rfx index' to index this branch.",
-                            current_branch
-                        ));
-                    }
-                    return Ok(());
-                }
-
-                // Branch exists - check if commit changed
-                if let (Ok(current_commit), Ok(branch_info)) = (
-                    crate::git::get_current_commit(&root),
-                    self.cache.get_branch_info(&current_branch),
-                ) {
-                    if branch_info.commit_sha != current_commit {
-                        if !filter.suppress_output {
-                            output::warn(&format!(
-                                "⚠️  WARNING: Index may be stale (commit changed: {} → {}). Consider running 'rfx index'.",
-                                &branch_info.commit_sha[..7],
-                                &current_commit[..7]
-                            ));
-                        }
-                        return Ok(());
-                    }
-
-                    // If commits match, do a quick file freshness check
-                    // Sample up to 10 files to check for modifications (cheap mtime check)
-                    if let Ok(branch_files) = self.cache.get_branch_files(&current_branch) {
-                        let mut checked = 0;
-                        let mut changed = 0;
-                        const SAMPLE_SIZE: usize = 10;
-
-                        for (path, _indexed_hash) in branch_files.iter().take(SAMPLE_SIZE) {
-                            checked += 1;
-                            let file_path = std::path::Path::new(path);
-
-                            // Check if file exists and has been modified (mtime/size heuristic)
-                            if let Ok(metadata) = std::fs::metadata(file_path)
-                                && let Ok(modified) = metadata.modified()
-                            {
-                                let indexed_time = branch_info.last_indexed;
-                                let file_time = modified
-                                    .duration_since(std::time::UNIX_EPOCH)
-                                    .unwrap_or_default()
-                                    .as_secs()
-                                    as i64;
-
-                                // If file modified after indexing, it might be stale
-                                if file_time > indexed_time {
-                                    // File modified after indexing - likely stale
-                                    // Note: We skip hash verification for performance (mtime check is sufficient)
-                                    // This may cause false positives if files were touched without changes,
-                                    // but the warning is non-blocking and vastly better than slow queries
-                                    changed += 1;
-                                }
-                            }
-                        }
-
-                        if changed > 0 && !filter.suppress_output {
-                            output::warn(&format!(
-                                "⚠️  WARNING: {} of {} sampled files changed since indexing. Consider running 'rfx index'.",
-                                changed, checked
-                            ));
-                        }
-                    }
-                }
-            }
+    /// Say on stderr that the index is stale, for a search that returns bare results.
+    /// The content verdict every other answer carries decides: git's branch and commit
+    /// say nothing about the files (a new branch on the same tree is fresh).
+    fn warn_when_stale(&self, filter: &QueryFilter) -> Result<()> {
+        if !filter.suppress_output
+            && let (_, _, Some(warning)) = self.get_index_status()?
+        {
+            output::warn(&format!(
+                "⚠️  {}. Run 'rfx index' to update the index.",
+                warning.reason.trim_end_matches('.')
+            ));
         }
-
         Ok(())
     }
 }

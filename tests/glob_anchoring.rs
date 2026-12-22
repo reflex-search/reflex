@@ -209,7 +209,7 @@ fn repo_with_config(index_toml: &str) -> TempDir {
     let cache = CacheManager::new(root);
     cache.init().unwrap();
     fs::write(root.join(".reflex/config.toml"), index_toml).unwrap();
-    let config = cache.load_index_config().unwrap();
+    let config = cache.effective_index_config(&[]).unwrap();
     index(root, config);
     temp
 }

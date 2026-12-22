@@ -193,3 +193,10 @@ answer was compared with the plain tree's.
 4. B, the class 7 hole, round 1 gaps (unchanged).
 
 Outside the ranking, a user-facing bug: #137.
+
+**H, done the same day.** The probe is `STATES` in `tests/stable_output.rs`, over its
+list of every read command: 9 states, each compared with the same files without git, on
+the fresh index and after an edit. Only `stats` (branch line) and `pulse model` (commit
+date) differ, by design. The language zero needed its own test
+(`tests/zero_result_hints.rs`), which found one more silent widening: `find_references`
+accepted `file`, `include_locks` and `include_generated` and never read them.

@@ -36,6 +36,19 @@
 
 ### Fixed
 
+- **A zero for a language the index leaves out says so.** After `rfx index --languages
+  rust` (or with `languages` in `.reflex/config.toml`), a search for Python code, by
+  `lang`, `file` or `glob`, answered 0 with `can_trust_results: true` and no word that
+  Python is not indexed. It now carries a `hint` and `excluded_reason: "not_indexed"`.
+- **`find_references` and `rfx refs` follow `file`, `include_locks` and
+  `include_generated`** (`--file`, `--include-locks`, `--include-generated`). They
+  accepted the three and ignored them: `rfx refs X --file util` listed the uses in
+  every file.
+- **An AST search with `--no-update` warns only when files changed.** `rfx query --ast
+  --no-update` warned after a `git checkout -b` or a commit of indexed content, on a
+  fresh index. Without git it did not warn when a file had changed.
+- **An update in a repository with no commit reads only what changed.** It ran a full
+  index each time, and logged a git error.
 - **A count says how many files match, and why an index is stale, in both front ends.**
   MCP `mode: "count"` left out `files` for a symbol search (`symbols: true` or `kind`);
   `rfx query --count --json` left out `warning` on a stale index and

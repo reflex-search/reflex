@@ -685,6 +685,50 @@ fn run_seed(seed: u64, steps: usize) -> (usize, usize) {
     (direct, full)
 }
 
+/// Before the first commit git names no commit and no branch: `update_paths` returned to
+/// a full run on every update (until 2026-12-22). The first commit names a branch, which
+/// takes one full run.
+#[test]
+fn a_repository_with_no_commit_is_updated_in_place() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    seed_tree(root);
+    // `seed_tree` commits: start the repository again.
+    fs::remove_dir_all(root.join(".git")).unwrap();
+    git(root, &["init", "-q"]);
+    assert!(reflex::git::has_no_commit(root));
+    let limits = Limits {
+        merge: None,
+        recent: None,
+    };
+    let ix = indexer(root, limits);
+    ix.index(root, false).unwrap();
+
+    write(
+        root,
+        "src/m1.rs",
+        "pub fn func_1() {} // shared_token edited\n",
+    );
+    write(root, "src/new.rs", "pub fn added() {} // shared_token\n");
+    fs::remove_file(root.join("py/pkg/a3.py")).unwrap();
+    let named = ["src/m1.rs", "src/new.rs", "py/pkg/a3.py"].map(PathBuf::from);
+    let updated = ix.try_update_paths(root, &named).unwrap();
+    assert!(updated.is_some(), "a full run for three named files");
+    assert_matches_fresh(root, "no commit");
+
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-qm", "first"]);
+    write(
+        root,
+        "src/m2.rs",
+        "pub fn func_2() {} // shared_token edited\n",
+    );
+    let named = [PathBuf::from("src/m2.rs")];
+    assert!(ix.try_update_paths(root, &named).unwrap().is_none());
+    ix.index(root, false).unwrap();
+    assert_matches_fresh(root, "first commit");
+}
+
 #[test]
 fn updates_match_a_fresh_build() {
     let (mut direct, mut full) = (0, 0);

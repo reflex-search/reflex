@@ -338,6 +338,18 @@ pub fn head_commit_and_branch(root: impl AsRef<Path>) -> Result<(String, String)
     }
 }
 
+/// Whether the repository at `root` has no commit yet: `HEAD` names a branch that
+/// does not exist (`git init`). `rev-parse --verify --quiet` then exits 1 and prints
+/// nothing; any other failure (no repository, a broken one) exits 128.
+pub fn has_no_commit(root: impl AsRef<Path>) -> bool {
+    Command::new("git")
+        .arg("-C")
+        .arg(root.as_ref())
+        .args(["rev-parse", "--verify", "--quiet", "HEAD"])
+        .output()
+        .is_ok_and(|out| out.status.code() == Some(1))
+}
+
 /// Paths that differ between two commits (`git diff --name-only`).
 ///
 /// When HEAD has moved since indexing, these are the tracked paths whose content
@@ -456,7 +468,7 @@ pub fn get_git_state(root: impl AsRef<Path>) -> Result<GitState> {
     })
 }
 
-/// Get git state, or return None if not in a git repository
+/// Get git state, or return None if not in a git repository, or in one with no commit
 ///
 /// This is useful for indexing non-git projects where we fall back to a default branch.
 pub fn get_git_state_optional(root: impl AsRef<Path>) -> Result<Option<GitState>> {
@@ -464,8 +476,9 @@ pub fn get_git_state_optional(root: impl AsRef<Path>) -> Result<Option<GitState>
         return Ok(None);
     }
 
-    match get_git_state(root) {
+    match get_git_state(&root) {
         Ok(state) => Ok(Some(state)),
+        Err(_) if has_no_commit(&root) => Ok(None),
         Err(e) => {
             log::warn!("Failed to get git state: {}", e);
             Ok(None)

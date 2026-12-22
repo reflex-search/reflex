@@ -9,12 +9,14 @@
 //! One reason is chosen, the first that applies:
 //!
 //! 1. the filter names a hidden path (`.github/`, `.gitignore`) — not indexed;
-//! 2. the `file` filter names a path that is not in the index — say why, from disk;
+//! 2. the filter names a language the index leaves out (`rfx index --languages`,
+//!    `[index] languages`): by `lang`, or by the extension in `file` or a `glob`;
+//! 3. the `file` filter names a path that is not in the index — say why, from disk;
 //!    the `glob` filters match no indexed path, or `exclude` leaves out every one —
 //!    say so, with the anchoring rule;
-//! 3. every candidate under the filter was a lock/generated file — say how to widen;
-//! 4. a whole-identifier search has substring hits — say how to see them;
-//! 5. nothing applies — no hint. The generic "check spelling / broaden" text is
+//! 4. every candidate under the filter was a lock/generated file — say how to widen;
+//! 5. a whole-identifier search has substring hits — say how to see them;
+//! 6. nothing applies — no hint. The generic "check spelling / broaden" text is
 //!    enough, and an invented reason is worse than none.
 
 use std::path::Path;
@@ -23,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use super::filter::{QueryFilter, excluded_by_default_hint_text, substring_hint_text};
 use super::open_index::OpenIndex;
-use crate::models::IndexConfig;
+use crate::models::{IndexConfig, Language};
 
 /// Machine-readable cause of a zero result, beside the prose `hint`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,8 +34,9 @@ pub enum ExcludedReason {
     /// The filter names a dot-directory or dotfile, which the index skips
     /// (ripgrep's default) unless `[index] hidden = true`.
     Hidden,
-    /// The `file` filter names a path that is not in the index: deleted, binary,
-    /// ignored, over `max_file_size`, or added since the last index.
+    /// The filter names a language the index leaves out, or the `file` filter a path
+    /// that is not in the index: deleted, binary, ignored, over `max_file_size`, or
+    /// added since the last index.
     NotIndexed,
     /// The `glob` filters match no indexed path, or `exclude` leaves out every one.
     NoPathMatches,
@@ -72,6 +75,12 @@ pub fn explain_zero(
                  matching ripgrep's default. Use grep --hidden for this path, or set \
                  [index] hidden = true in .reflex/config.toml and re-index."
             ),
+        });
+    }
+    if let Some(text) = left_out_language(config, filter) {
+        return Some(ZeroHint {
+            reason: ExcludedReason::NotIndexed,
+            text,
         });
     }
     if let Some(text) = unindexed_target(root, config, open, filter) {
@@ -115,7 +124,27 @@ pub fn hidden_target(filter: &QueryFilter) -> Option<String> {
         .map(str::to_string)
 }
 
-/// Rule 2, globs: no indexed path passes the `glob` and `exclude` filters. A glob
+/// Rule 2: the first language the filter names, by `lang` or by the extension in
+/// `file` or a `glob`, that the index run was told to leave out.
+fn left_out_language(config: &IndexConfig, filter: &QueryFilter) -> Option<String> {
+    let named = filter.file_pattern.iter().chain(&filter.glob_patterns);
+    let lang = filter
+        .language
+        .into_iter()
+        .chain(named.map(|p| Language::from_path(Path::new(p))))
+        .find(|lang| lang.left_out_by(&config.languages))?;
+    let name = |lang: Language| crate::parity::row(lang).map_or("Other", |row| row.name);
+    let indexed: Vec<&str> = config.languages.iter().map(|&l| name(l)).collect();
+    Some(format!(
+        "{} files are not indexed: this index was limited to {}. To index every \
+         language, run `rfx index` without --languages and leave [index] languages \
+         empty in .reflex/config.toml.",
+        name(lang),
+        indexed.join(", ")
+    ))
+}
+
+/// Rule 3, globs: no indexed path passes the `glob` and `exclude` filters. A glob
 /// with `/` is anchored at the index root, so `src/**/*.rs` in a tree whose code
 /// sits under `crates/x/src/` matches nothing; the zero said nothing about it.
 fn globs_match_nothing(open: &OpenIndex, filter: &QueryFilter) -> Option<String> {
@@ -151,7 +180,7 @@ fn globs_match_nothing(open: &OpenIndex, filter: &QueryFilter) -> Option<String>
     })
 }
 
-/// Rule 2: the `file` filter matches no indexed path. Says why, from the disk.
+/// Rule 3: the `file` filter matches no indexed path. Says why, from the disk.
 fn unindexed_target(
     root: &Path,
     config: &IndexConfig,

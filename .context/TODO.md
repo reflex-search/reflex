@@ -20,22 +20,10 @@ before follow-up bugs, and mine again (the method there) after every two or thre
 Round 1 (2026-12-08): 8 code classes and 2 process classes, all checked (#76 – #94).
 Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
 Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G).
-Round 4 (2026-12-22): classes 3 and 4 came back; 3 new classes (H, I, J). In order:
+Round 4 (2026-12-22): classes 3 and 4 came back; 3 new classes (H, I, J). H is checked:
+`tests/stable_output.rs` runs every read command in each repository state (`STATES`), and
+clippy refuses `load_index_config`, which reads no saved languages. In order:
 
-- [ ] **H. A reader judges the index by something other than what the last run wrote**
-  (3 fixes in #130). The check: `tests/repo_states.rs`, each read command in each
-  repository state (no commit, new branch, moved or detached HEAD, worktree,
-  subdirectory, saved `--languages`) gives the plain tree's answer and no warning. Then
-  the open ones:
-  - **a confident zero:** after `rfx index --languages rust` (or `languages` in
-    `config.toml`), a search with `lang: "python"` gives 0, `can_trust_results: true`
-    and no `hint` (`src/query/zero_hint.rs` does not know the languages);
-  - `QueryEngine::check_index_freshness` (`--ast` with `--no-update`) warns "Index not
-    found for branch" after `git checkout -b` and "Index may be stale (commit changed)"
-    after a commit of indexed content, on a fresh index; the content verdict
-    (`get_index_status`) should decide;
-  - `Indexer::update_paths` returns to a full run on every update in a repository with
-    no commit (`head_commit_and_branch` fails) and logs a git error.
 - [ ] **I. A check passes without having looked** (4 cases). `scripts/agent-check.sh`
   exits 0 in silence on a failure it already reported (no test): name it.
   `scripts/ci-done.py` calls `gh pr view`, which a cloud session refuses, and says "not
@@ -404,6 +392,11 @@ Stored paths (2026-12-08, `src/index_path.rs`):
   `/`-spelled text (`bind/{go,py,ts,java,kotlin}.rs`, `pulse/extract/surface/*`).
 
 No silent widening (2026-12-08):
+- A zero over an index limited to some languages says so when the filter names another
+  one. Two zeros still do not (2026-12-22): a search with no filter, and an AST search
+  (`--ast`, `search_ast`), whose answer has no `hint` at all.
+- `every_search_tool_reads_each_argument_it_accepts` (`src/mcp.rs`) covers the 5 search
+  tools; the others read their arguments in shared code it does not follow.
 - `[pulse]` in `.reflex/config.toml` is read with serde, which ignores unknown keys
   (`src/pulse/config.rs`, no `deny_unknown_fields`).
 - `~/.reflex/config.toml`: only `[mcp]` is strict. Other unknown sections get a stderr

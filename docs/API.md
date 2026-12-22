@@ -208,7 +208,7 @@ except `pagination.total` (see below).
 | `results` | array | always | One object per file, sorted by path. |
 | `warnings` | string[] | when the engine changed the query | For example the bracket rewrite, or a regex with no 3-character literal that fell back to scanning every line. |
 | `hint` | string | zero results with a known cause | A sentence that explains the zero. |
-| `excluded_reason` | string | with `hint` | `"whole_identifier"`, `"lock_or_generated"`, `"not_indexed"` or `"hidden"`. |
+| `excluded_reason` | string | with `hint` | `"whole_identifier"`, `"lock_or_generated"`, `"not_indexed"` (a path, or a language the index leaves out), `"no_path_matches"` or `"hidden"`. |
 | `substring_hint_count` | integer | zero-result whole-identifier searches | How many candidate lines contain `q` as a substring. |
 | `excluded_by_default` | integer | zero results where lock or generated files matched | How many candidate files were left out for that reason. |
 
