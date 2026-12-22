@@ -17,6 +17,11 @@
   client that reads the number must read `islands.total_components`. MCP always gives
   `vendored_files` (it was left out when 0). The CLI leaves `warnings` out when there is
   none (it was `[]`).
+- **MCP `gather_context` answers JSON**, the `rfx context --json` answer, with `status`
+  and `can_trust_results`. It answered text, which did not say whether the index was
+  fresh. With no section named it still gives 2 of the 7 (`project_type` and
+  `entry_points`) and a `hint` that names the others. The default `depth` is 1, as in
+  the CLI (it was 2). `rfx context` still prints text without `--json`.
 - **`docs/language-support.md` has an import forms table.** Six columns, decided for
   every language and each held to `get_dependencies` by a probe: internal imports,
   aliases (`import a.b as c`), groups (`use crate::{a, b}`), split lines (a statement

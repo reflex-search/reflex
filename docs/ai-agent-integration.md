@@ -189,7 +189,7 @@ API call, and agents almost never called these:
 | Tool | Use it for |
 |------|------------|
 | `search_ast` | Slow Tree-sitter structural queries; always pass `glob`. |
-| `gather_context` | Project structure, frameworks, entry points. |
+| `gather_context` | Project structure, frameworks, entry points, as JSON (`rfx context --json`). |
 | `check_index_status` | Whether the index matches the files on disk. Every tool updates the index first. |
 | `index_project` | Force an index run. `force: true` rebuilds from scratch. |
 
@@ -331,7 +331,7 @@ content does not make it stale. Inside a git repository, candidates come from
 
 | Response | Freshness fields |
 |----------|------------------|
-| `search_code` (list, `paths` and `count` modes), `list_locations`, `find_references`, `analyze`, `get_dependencies` (every form), `search_ast` | `status`, `can_trust_results`, and `warning` when stale |
+| `search_code` (list, `paths` and `count` modes), `list_locations`, `find_references`, `analyze`, `get_dependencies` (every form), `search_ast`, `gather_context` | `status`, `can_trust_results`, and `warning` when stale |
 | `check_index_status` | `status`, `can_trust_results`, `details`, and the stale fields at the top level |
 
 `status` is `fresh` or `stale`. `check_index_status` also returns

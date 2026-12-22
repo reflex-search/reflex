@@ -548,12 +548,12 @@ fn tool_list() -> Vec<Value> {
         }),
         json!({
             "name": "gather_context",
-            "description": "Project overview: structure, file types, frameworks, entry points, test layout, config files. Pass flags to pick sections (default: all).",
+            "description": "Project overview: structure, file types, frameworks, entry points, test layout, config files. Pass flags to pick sections (default: project_type and entry_points).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "path": {"type": "string", "description": "Subdirectory"},
-                    "depth": {"type": "integer", "description": "Tree depth"},
+                    "depth": {"type": "integer", "description": "Tree depth (default 1)"},
                     "structure": {"type": "boolean"},
                     "file_types": {"type": "boolean"},
                     "project_type": {"type": "boolean"},
@@ -710,21 +710,11 @@ fn make_tool_result(data: Value) -> Value {
 /// Wrap tool data into the MCP `content` envelope, attaching any argument
 /// normalisation warnings (deprecated alias used, duplicate key ignored).
 ///
-/// JSON-object data gets a top-level `warnings` array. Prose data
-/// (`Value::String`, e.g. `gather_context`) is emitted verbatim as
-/// `content[text]`, with the warnings appended as trailing lines. No tool answers a
+/// JSON-object data gets a top-level `warnings` array. No tool answers prose or a
 /// bare array any more (the list answers are wrapped so they carry the freshness
 /// fields); one would keep its shape, with the warnings in a second `content[text]`.
 fn finish_tool_result(data: Value, warnings: Vec<String>) -> Value {
     match data {
-        Value::String(text) => {
-            let text = if warnings.is_empty() {
-                text
-            } else {
-                format!("{}\n\nwarnings: {}", text, warnings.join("; "))
-            };
-            json!({ "content": [{ "type": "text", "text": text }] })
-        }
         Value::Array(_) if !warnings.is_empty() => {
             let mut result = make_tool_result(data);
             if let Some(content) = result["content"].as_array_mut() {
@@ -1590,10 +1580,10 @@ const NO_UPDATE_TOOLS: [&str; 2] = ["index_project", "check_index_status"];
 
 /// Tools whose JSON-object answer carries `status` and `can_trust_results`, added
 /// here when the tool's own answer lacks them (count mode, `list_locations`,
-/// `find_references`, `analyze`, `get_dependencies`, `search_ast`). Every tool that
+/// `find_references`, `analyze`, `get_dependencies`, `search_ast`, `gather_context`). Every tool that
 /// answers from the index answers an object, so the fields have a place: the list
 /// answers wrap their list (`{dependencies}`, `{dependents}`, `{results}`).
-const FRESHNESS_FIELD_TOOLS: [&str; 15] = [
+const FRESHNESS_FIELD_TOOLS: [&str; 16] = [
     "analyze",
     "get_dependencies",
     "get_dependents",
@@ -1609,6 +1599,7 @@ const FRESHNESS_FIELD_TOOLS: [&str; 15] = [
     "find_unused",
     "find_islands",
     "analyze_summary",
+    "gather_context",
 ];
 
 /// Add the freshness verdict to a JSON-object answer that lacks
@@ -1876,8 +1867,7 @@ fn handler_for(name: &str, arguments: &Value) -> Result<&'static str> {
     })
 }
 
-/// Run one tool. Every arm returns the tool's *data* (a JSON object, or a
-/// plain `Value::String` for prose tools such as `gather_context`);
+/// Run one tool. Every arm returns the tool's *data* (a JSON object);
 /// `handle_call_tool` wraps it into the MCP `content` envelope.
 fn dispatch_tool(
     name: &str,
@@ -2798,7 +2788,7 @@ fn dispatch_tool(
             let entry_points = arguments["entry_points"].as_bool().unwrap_or(false);
             let test_layout = arguments["test_layout"].as_bool().unwrap_or(false);
             let config_files = arguments["config_files"].as_bool().unwrap_or(false);
-            let depth = arguments["depth"].as_u64().map(|n| n as usize).unwrap_or(2);
+            let depth = arguments["depth"].as_u64().map(|n| n as usize).unwrap_or(1);
             let path = arguments["path"].as_str().map(|s| s.to_string());
 
             // Build context options
@@ -2812,32 +2802,26 @@ fn dispatch_tool(
                 test_layout,
                 config_files,
                 depth,
-                json: false, // MCP always returns text format
+                json: true,
             };
 
-            // If no context flags specified, return minimal orientation context only.
-            // Requesting all types by default floods agent context windows (2000-5000 tokens).
-            let no_flags_set = opts.is_empty();
-            if no_flags_set {
+            // With no section named, the two an agent needs first: all of them
+            // cost 2,000-5,000 tokens.
+            let no_section_named = opts.is_empty();
+            if no_section_named {
                 opts.project_type = true;
                 opts.entry_points = true;
             }
 
             let cache = CacheManager::new(root);
-            let context = crate::context::generate_context(&cache, &opts)?;
-
-            let hint = if no_flags_set {
-                "\n\n---\nHint: this is the minimal orientation view. Pass any combination of these flags for more detail: structure, file_types, framework, test_layout, config_files."
-            } else {
-                ""
-            };
-
-            // gather_context returns human-readable prose, not JSON. Running it
-            // through make_tool_result would JSON-encode (quote + escape) the text
-            // and change content[text]; instead keep content[text] as the raw
-            // string (REF-215: content[text] only, no structuredContent).
-            let context_text = format!("{}{}", context, hint);
-            Ok(Value::String(context_text))
+            let mut context: Value =
+                serde_json::from_str(&crate::context::generate_context(&cache, &opts)?)?;
+            if no_section_named {
+                context["hint"] = json!(
+                    "2 of 7 sections; set any of structure, file_types, framework, test_layout, config_files to true for more"
+                );
+            }
+            Ok(context)
         }
         "check_index_status" => {
             let cache = CacheManager::new(root);
@@ -4202,7 +4186,7 @@ mod tests {
     }
 
     #[test]
-    fn test_warnings_survive_columnar_and_prose() {
+    fn test_warnings_survive_columnar() {
         let data = to_columnar(sample_search_response());
         let out = finish_tool_result(data, vec!["w1".to_string()]);
         let text: Value =
@@ -4210,8 +4194,6 @@ mod tests {
         assert_eq!(text["warnings"], json!(["w1"]));
         assert!(text["rows"].is_array());
 
-        let out = finish_tool_result(Value::String("prose".into()), vec!["w1".to_string()]);
-        assert_eq!(out["content"][0]["text"], "prose\n\nwarnings: w1");
         let out = finish_tool_result(json!({"a": 1}), vec![]);
         assert_eq!(out["content"][0]["text"], r#"{"a":1}"#);
     }
@@ -4250,9 +4232,6 @@ mod tests {
         let mut data = json!({"status": "missing", "action_required": "index_project"});
         cli_index_action(&mut data);
         assert_eq!(data["action_required"], "rfx index");
-        let mut data = json!("gather_context prose");
-        cli_index_action(&mut data);
-        assert_eq!(data, "gather_context prose");
     }
 
     fn listed_names(listing: &ToolListing) -> Vec<String> {

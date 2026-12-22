@@ -207,8 +207,12 @@ fn generate_json_context(
     }
 
     if opts.structure
-        && let Ok(tree) = structure::generate_tree_json(target_path, opts.depth)
+        && let Ok(mut tree) = structure::generate_tree_json(target_path, opts.depth)
     {
+        // Not the folder's own name: that differs between checkouts, and `.` (the CLI) has none
+        if target_path == cache.workspace_root() {
+            tree["root"] = json!(".");
+        }
         context["structure"] = tree;
     }
 

@@ -26,16 +26,16 @@ Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G
   `src/front_ends.rs`, one row per operation, each front end `Primary`, `Held` to it
   (`Identical` / `Core` / a gap) or `NotOffered(why)`; tests find every `--json`
   command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. It
-  found the MCP `island_id` bug (fixed). Now one PR per gap, each lowering `GAPS`
-  (1 on 2026-12-22: the empty analyze page closed in #124, the default search page in
+  found the MCP `island_id` bug (fixed). Then one PR per gap, each lowering `GAPS`
+  (0 on 2026-12-22: the empty analyze page closed in #124, the default search page in
   #127, `/stats` and `POST /index` in #129, serve `paths=true` in #139, the
-  count in #140, then the analyze summary):
-  - not in `GAPS` (the fixture drops no island): with a size filter on, `rfx analyze
+  count in #140, the analyze summary in #142, then `gather_context`). Left, not in
+  `GAPS`:
+  - the fixture drops no island: with a size filter on, `rfx analyze
     --islands --json` adds `filter`, MCP does not;
-  - not in `GAPS` (the fixture resolves its imports; found 2026-12-22): `rfx analyze
+  - the fixture resolves its imports (found 2026-12-22): `rfx analyze
     --hotspots` / `--circular` / `--unused` / `--islands --json` print the
     low-resolution warning on stderr only, MCP has it in `warnings`;
-  - `gather_context` answers text with 2 sections, `rfx context --json` every section;
   Then the shared function per row (count, paths and the analyze summary have one
   since 2026-12-22, `mcp::*_result`; the CLI's analyze is ~940 lines beside MCP's
   ~310); it is also the front-end check for class F (one rule written in several

@@ -217,7 +217,7 @@ const fn get(path: &'static str) -> Serve {
 }
 
 use Reach::{Held, NotOffered, Primary};
-use Same::{Core, CoreGap, Identical};
+use Same::{Core, Identical};
 
 /// The row of `op`.
 pub fn row(op: Op) -> Row {
@@ -367,11 +367,14 @@ pub fn row(op: Op) -> Row {
         ),
         Op::Context => row(
             Primary(cli(&["context", "--json"])),
+            // Every section, as the CLI's default. With none named, MCP gives 2 and a
+            // `hint` (all of them cost an agent 2,000-5,000 tokens).
             Held(
-                mcp("gather_context", "{}"),
-                CoreGap(
-                    "MCP answers text, 2 sections by default; the CLI answers JSON, every section",
+                mcp(
+                    "gather_context",
+                    r#"{"structure":true,"file_types":true,"project_type":true,"framework":true,"entry_points":true,"test_layout":true,"config_files":true}"#,
                 ),
+                Identical,
             ),
             NotOffered(SERVE_HAS),
         ),
@@ -461,7 +464,7 @@ mod tests {
 
     /// The gaps: held cells whose answer differs for no reason yet. Close one, and
     /// `tests/front_ends.rs` fails until the cell says `Identical`; then lower this.
-    const GAPS: usize = 1;
+    const GAPS: usize = 0;
 
     #[test]
     fn the_gap_count_is_pinned() {

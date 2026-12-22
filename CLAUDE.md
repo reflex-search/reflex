@@ -249,7 +249,7 @@ match `verify_csrf_form_field`. Three modes, each with a case-insensitive varian
 ### Freshness contract
 
 Every MCP answer that reads the index (search, count mode, `list_locations`, `find_references`,
-`analyze`, `get_dependencies`, `search_ast`) and `check_index_status` (also with no index:
+`analyze`, `get_dependencies`, `search_ast`, `gather_context`) and `check_index_status` (also with no index:
 `missing`, `false`) carry `status` and `can_trust_results`. The list answers wrap their list:
 `get_dependencies` → `{dependencies}` (with `reverse` → `{dependents}`), `search_ast` →
 `{results}` (bare arrays until 2026-12-12). The CLI's `--json` answers do too (`rfx query --count`
@@ -310,7 +310,7 @@ the instructions follows the listing (`instructions()`).
 | `get_dependencies` | yes | What a file imports, `{path, line, import_type, resolved_paths, symbols}` per import (as written; the files it reaches; empty fields left out); `reverse: true` = what imports it; `depth: N` = transitive. `rfx deps --json` is this answer (`mcp::call_tool_data`) |
 | `analyze` | yes | Import graph: `kind` = summary / hotspots / circular / unused / islands (hidden with `[mcp] enable_structural_tools = false`) |
 | `search_ast` | `extra_tools` | Tree-sitter AST pattern matching (⚠️ slow — requires `glob`) |
-| `gather_context` | `extra_tools` | Project structure, frameworks, entry points |
+| `gather_context` | `extra_tools` | Project structure, frameworks, entry points: the `rfx context --json` answer; with no section named, `project_type` and `entry_points` and a `hint` |
 | `index_project` | `extra_tools`, `--no-update` | Force an index run (every tool updates first) |
 | `check_index_status` | `extra_tools`, `--no-update` | Report freshness without updating |
 
