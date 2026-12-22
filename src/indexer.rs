@@ -746,17 +746,15 @@ impl PathPolicy {
             code if !code.is_supported() => {
                 (self.mode == IndexMode::Tracked && self.text_tier).then_some(code)
             }
-            code => {
-                if !self.languages.is_empty() && !self.languages.contains(&code) {
-                    log::debug!(
-                        "Skipping {} ({:?} not in configured languages)",
-                        path.display(),
-                        code
-                    );
-                    return None;
-                }
-                Some(code)
+            code if code.left_out_by(&self.languages) => {
+                log::debug!(
+                    "Skipping {} ({:?} not in configured languages)",
+                    path.display(),
+                    code
+                );
+                None
             }
+            code => Some(code),
         }
     }
 
@@ -1387,13 +1385,11 @@ impl Indexer {
         laps.lap("configs");
 
         // Git: still the branch last indexed; a HEAD that moved adds what it changed.
-        let (branch, commit) = if in_git {
-            let Ok((commit, branch)) = crate::git::head_commit_and_branch(root) else {
-                return Ok(None);
-            };
-            (branch, Some(commit))
-        } else {
-            ("_default".to_string(), None)
+        // With no commit yet, a full run files its rows as it does without git.
+        let (branch, commit) = match in_git.then(|| crate::git::head_commit_and_branch(root)) {
+            Some(Ok((commit, branch))) => (branch, Some(commit)),
+            Some(Err(_)) if !crate::git::has_no_commit(root) => return Ok(None),
+            _ => ("_default".to_string(), None),
         };
         // Only the branch whose rows the last run synced (its rows are then
         // updated one by one).

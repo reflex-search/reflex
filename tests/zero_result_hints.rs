@@ -8,7 +8,7 @@
 
 use reflex::mcp::run_mcp_server_io_in;
 use reflex::models::IndexConfig;
-use reflex::{CacheManager, Indexer};
+use reflex::{CacheManager, Indexer, Language};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::Cursor;
@@ -264,4 +264,92 @@ fn an_invalid_glob_is_an_error() {
         let msg = v["error"]["message"].as_str().unwrap();
         assert!(msg.contains("pattern \"src/[a-\""), "{msg}");
     }
+}
+
+/// The index holds Rust only, saved by an index run or set in `config.toml`. A search
+/// for Python answered a trusted 0 with no hint (until 2026-12-22): the reader looked
+/// at `config.toml` without the saved languages, and no rule named a language.
+#[test]
+fn a_language_the_index_leaves_out_is_the_cause() {
+    for saved in [true, false] {
+        let temp = fixture();
+        let root = temp.path();
+        fs::write(root.join("app.py"), "def zeta(): pass\n").unwrap();
+        let cache = CacheManager::new(root);
+        cache.init().unwrap();
+        if saved {
+            cache.set_languages_override(&[Language::Rust]).unwrap();
+        } else {
+            let toml = "[index]\nlanguages = [\"rust\"]\n";
+            fs::write(root.join(".reflex/config.toml"), toml).unwrap();
+        }
+        index(root, cache.effective_index_config(&[]).unwrap());
+
+        for tool in [
+            "search_code",
+            "count_occurrences",
+            "list_locations",
+            "find_references",
+        ] {
+            for filter in [
+                json!({ "lang": "python" }),
+                json!({ "file": "app.py" }),
+                json!({ "glob": ["**/*.py"] }),
+            ] {
+                let mut args = filter.clone();
+                args["pattern"] = json!("zeta");
+                let r = call_tool(root, tool, args);
+                let hint = r["hint"].as_str().unwrap_or("no hint");
+                assert!(
+                    hint.starts_with(
+                        "Python files are not indexed: this index was limited to Rust."
+                    ),
+                    "saved {saved}, {tool} {filter}: {hint}"
+                );
+                assert_eq!(r["excluded_reason"], "not_indexed", "{tool} {filter}: {r}");
+            }
+        }
+
+        // A language the index holds, and the text tier, which the option never limits.
+        for filter in [
+            json!({ "lang": "rust" }),
+            json!({ "lang": "text" }),
+            json!({ "file": "src/" }),
+            json!({}),
+        ] {
+            let mut args = filter.clone();
+            args["pattern"] = json!("zeta");
+            let r = count(root, args);
+            assert!(r.get("hint").is_none(), "{filter}: {r}");
+        }
+    }
+}
+
+/// An AST search returns bare results, so it says on stderr that the index is stale.
+/// It asked git's branch and commit (until 2026-12-22): it warned about a new branch on
+/// the same tree, and said nothing of an edit without git. A fresh index in each
+/// repository state is in `tests/stable_output.rs`.
+#[test]
+fn an_ast_search_without_the_update_warns_when_files_changed() {
+    let temp = fixture();
+    let root = temp.path();
+    index(root, IndexConfig::default());
+    let stderr = || {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_rfx"))
+            .current_dir(root)
+            .args(["query", "(function_item) @f", "--ast", "--lang", "rust"])
+            .args(["--glob", "src/**", "--no-update"])
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stderr).unwrap()
+    };
+    assert!(!stderr().contains("⚠️"), "{}", stderr());
+    fs::write(root.join("src/new.rs"), "fn added() {}\n").unwrap();
+    let warning = stderr();
+    assert!(
+        warning.contains("Files changed since the index was built (1 added)"),
+        "{warning}"
+    );
+    assert!(warning.contains("Run 'rfx index'"), "{warning}");
 }

@@ -611,6 +611,10 @@ impl BackgroundIndexer {
         log::info!("Starting background symbol indexing");
 
         let cache_mgr = CacheManager::new(&self.workspace_path);
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a thread count: the saved languages do not matter"
+        )]
         let config = cache_mgr.load_index_config().unwrap_or_default();
         let num_threads = crate::models::resolve_symbol_thread_count(config.symbol_threads);
         log::info!(

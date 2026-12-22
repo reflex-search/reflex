@@ -852,6 +852,7 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
         &self,
         languages: &[crate::models::Language],
     ) -> Result<crate::models::IndexConfig> {
+        #[expect(clippy::disallowed_methods, reason = "adds the languages here")]
         let mut config = self.load_index_config()?;
         if !languages.is_empty() {
             config.languages = languages.to_vec();

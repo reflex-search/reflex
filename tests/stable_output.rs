@@ -9,6 +9,11 @@
 //! time. Earlier: 826ccde (six outputs). `clippy::iter_over_hash_type` (Cargo.toml)
 //! refuses the `for` loop that caused most of them.
 //!
+//! The answers do not depend on what git says about the tree either: the same cases run
+//! in each repository state (`STATES`), and each answer is the one of the same files
+//! with no repository. Three readers judged the index by git's branch or commit, or by
+//! `config.toml` alone (#130), and `--ast --no-update` warned on a fresh index.
+//!
 //! Every rfx command is run here (`CASES`, `MCP_CASES`, the snapshot test) or named
 //! in `NOT_RUN` with the reason; `every_command_is_run_or_named` holds the lists to
 //! clap and to `tools/list`.
@@ -195,6 +200,15 @@ const CASES: &[&[&str]] = &[
         "--glob",
         "src/**/*.rs",
         "--json",
+    ],
+    &[
+        "query",
+        "(function_item) @fn",
+        "--ast",
+        "--lang",
+        "rust",
+        "--glob",
+        "src/**/*.rs",
     ],
     &["query", "alpha"],
     &["locations", "alpha", "--json"],
@@ -405,11 +419,12 @@ fn write_fixture(root: &Path, reversed: bool) {
     }
 }
 
-/// `rfx index`, then wait (up to 2 minutes) for the symbol pass it starts.
+/// `rfx index`, which warns about nothing here, then wait (up to 2 minutes) for the
+/// symbol pass it starts.
 fn build(root: &Path) {
     let out = rfx(root, &["index", "--quiet"]);
     assert!(
-        out.status.success(),
+        out.status.success() && out.stderr.is_empty(),
         "rfx index: {}",
         String::from_utf8_lossy(&out.stderr)
     );
@@ -492,10 +507,11 @@ fn run_case(root: &Path, args: &[&str]) -> String {
 }
 
 /// Each MCP case's response line from one `rfx mcp` process, by case.
-fn run_mcp(root: &Path) -> Vec<String> {
+fn run_mcp(root: &Path, flags: &[&str]) -> Vec<String> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_rfx"))
         .current_dir(root)
         .arg("mcp")
+        .args(flags)
         .env_remove("RUST_LOG")
         .env("REFLEX_MCP_TIMING", "0")
         .stdin(Stdio::piped())
@@ -577,7 +593,7 @@ fn every_read_command_prints_the_same_bytes() {
         }
         first.push(runs[0].clone());
     }
-    let mcp: Vec<Vec<String>> = (0..3).map(|_| run_mcp(root)).collect();
+    let mcp: Vec<Vec<String>> = (0..3).map(|_| run_mcp(root, &[])).collect();
     for (i, case) in MCP_CASES.iter().enumerate() {
         assert!(
             !mcp[0][i].contains(r#""isError":true"#) && !mcp[0][i].contains(r#""error":"#),
@@ -613,7 +629,7 @@ fn every_read_command_prints_the_same_bytes() {
             first_difference(&mask(before), &mask(&again))
         );
     }
-    for (i, again) in run_mcp(root).iter().enumerate() {
+    for (i, again) in run_mcp(root, &[]).iter().enumerate() {
         assert!(
             mask(again) == mask(&mcp[0][i]),
             "MCP {:?} answered different bytes over a second build of the same tree; {}",
@@ -651,7 +667,7 @@ fn every_read_command_prints_the_same_bytes() {
             first_difference(&in_root(before, root), &in_root(&again, other))
         );
     }
-    for (i, again) in run_mcp(other).iter().enumerate() {
+    for (i, again) in run_mcp(other, &[]).iter().enumerate() {
         assert!(
             in_root(again, other) == in_root(&mcp[0][i], root),
             "MCP {:?} answered different bytes for the same tree written in another order; {}",
@@ -812,4 +828,124 @@ fn every_command_is_run_or_named() {
              MCP_CASES, or name it in MCP_NOT_RUN with the reason"
         );
     }
+}
+
+fn git(root: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(["-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"])
+        .args(args)
+        .output()
+        .expect("git runs");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+fn commit_all(root: &Path) {
+    git(root, &["init", "-q"]);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-qm", "first"]);
+}
+
+/// What git says about a tree that holds the fixture: (name, before the index is
+/// built, after it).
+type State = (&'static str, fn(&Path), fn(&Path));
+
+const STATES: &[State] = &[
+    ("no commit", |r| git(r, &["init", "-q"]), |_| {}),
+    ("first commit", |r| git(r, &["init", "-q"]), commit_all),
+    ("committed", commit_all, |_| {}),
+    ("new branch", commit_all, |r| {
+        git(r, &["checkout", "-qb", "other"])
+    }),
+    ("renamed branch", commit_all, |r| {
+        git(r, &["branch", "-m", "trunk"])
+    }),
+    ("moved HEAD", commit_all, |r| {
+        git(r, &["commit", "-q", "--allow-empty", "-m", "second"])
+    }),
+    ("detached HEAD", commit_all, |r| {
+        git(r, &["checkout", "-q", "--detach"])
+    }),
+    ("subdirectory", |r| commit_all(r.parent().unwrap()), |_| {}),
+    (
+        "worktree",
+        |r| {
+            let main = r.with_file_name("main");
+            std::fs::rename(r, &main).unwrap();
+            commit_all(&main);
+            git(&main, &["worktree", "add", "-q", "-b", "wt", "../repo"]);
+        },
+        |_| {},
+    ),
+];
+
+/// The line of `rfx stats` that names git's branch and commit.
+static BRANCH: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r"Branch:  .*").unwrap());
+
+/// Every case's answer over the fixture in one state: over the fresh index as it is
+/// (`--no-update`), then with the update after an edit, an add and a delete. Without
+/// `pulse model`, which prints the last commit's date.
+fn answers_in(before: fn(&Path), after: fn(&Path)) -> Vec<(String, String)> {
+    let temp = TempDir::new().unwrap();
+    let root = &temp.path().join("repo");
+    write_fixture(root, false);
+    before(root);
+    build(root);
+    after(root);
+
+    let mut answers = Vec::new();
+    let mut run = |when: &str, flags: &[&str]| {
+        for case in CASES.iter().filter(|c| !c.starts_with(&["pulse", "model"])) {
+            let text = run_case(root, &[*case, flags].concat());
+            answers.push((format!("{when}: rfx {case:?}"), text));
+        }
+        for (case, text) in MCP_CASES.iter().zip(run_mcp(root, flags)) {
+            answers.push((format!("{when}: MCP {case:?}"), text));
+        }
+    };
+    run("fresh, --no-update", &["--no-update"]);
+    std::fs::write(root.join("src/a.rs"), "pub fn helper() {} // alpha\n").unwrap();
+    std::fs::write(root.join("src/new.rs"), "pub fn alpha() {}\n").unwrap();
+    std::fs::remove_file(root.join("src/c.rs")).unwrap();
+    run("after an edit", &[]);
+    for (_, text) in &mut answers {
+        let masked = TIME.replace_all(text, "<time>");
+        let masked = BRANCH.replace(&masked, "Branch: <branch>");
+        *text = SIZE.replace_all(&masked, "${1}<size>").into_owned();
+    }
+    answers
+}
+
+/// Each command and MCP call answers from the files: what git says about the same tree
+/// changes no byte of an answer, and prints no warning.
+#[test]
+fn each_repository_state_gives_the_same_answers() {
+    let plain = answers_in(|_| {}, |_| {});
+    std::thread::scope(|scope| {
+        let runs: Vec<_> = STATES
+            .iter()
+            .map(|(name, before, after)| (name, scope.spawn(|| answers_in(*before, *after))))
+            .collect();
+        let mut wrong = Vec::new();
+        for (name, run) in runs {
+            for ((what, want), (_, got)) in plain.iter().zip(&run.join().unwrap()) {
+                if want != got {
+                    wrong.push(format!("{name}, {what}; {}", first_difference(want, got)));
+                }
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "{} differ:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
+    });
 }

@@ -33,7 +33,12 @@
 # `rfx refs --at` on a file 4,000 deep took over 30 s. Step with `bind::up::Climb`
 # (`up`, `prev_sib`, `next_sib`, `prev_named_sib`) on a tree parsed
 # by `bind::up::ParseIndexed::parse_indexed`, which indexes the tree once its climbs add up.
+#
+# What the index holds is `.reflex/config.toml` plus the languages the last run saved
+# (`rfx index --languages`). A reader of the file alone called every index with saved
+# languages stale (5fd4040) and could not explain a zero for a language left out.
 disallowed-methods = [
+  { path = "reflex::cache::CacheManager::load_index_config", reason = "config.toml without the saved languages: use effective_index_config (clippy.toml)" },
   { path = "tree_sitter::Node::parent", reason = "walks down from the root on every call: use bind::up::Climb::up (clippy.toml)" },
   { path = "tree_sitter::Node::prev_sibling", reason = "starts with Node::parent: use bind::up::Climb::prev_sib (clippy.toml)" },
   { path = "tree_sitter::Node::next_sibling", reason = "starts with Node::parent: use bind::up::Climb::next_sib (clippy.toml)" },

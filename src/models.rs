@@ -443,6 +443,13 @@ impl Language {
          *_generated.*, excluded by default)"
     }
 
+    /// Whether an index limited to `languages` (`[index] languages`, `--languages`;
+    /// empty = every language) leaves files of this language out. The option limits
+    /// the parsers: the text tiers and Swift are never left out.
+    pub fn left_out_by(&self, languages: &[Language]) -> bool {
+        self.is_supported() && !languages.is_empty() && !languages.contains(self)
+    }
+
     /// Check if this language has a parser implementation
     ///
     /// Returns true only for languages with working Tree-sitter parsers.

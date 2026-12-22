@@ -134,6 +134,10 @@ impl OpenIndex {
         let cache_dir = cache.path().to_path_buf();
         let snapshot = IndexSnapshot::open(&cache_dir)?;
 
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a thread count: the saved languages do not matter"
+        )]
         let config = cache.load_index_config().unwrap_or_else(|e| {
             log::debug!("Using default index config for query pool: {}", e);
             crate::models::IndexConfig::default()

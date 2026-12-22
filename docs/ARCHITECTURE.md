@@ -424,7 +424,7 @@ tool for most structural questions.
 A zero result is explained rather than left bare (`query::zero_hint::explain_zero`,
 `substring_hint_text`): the substring count for a whole-identifier miss, candidates
 that were only lock or generated files (`excluded_by_default`), or a filter naming a
-hidden or unindexed path (`excluded_reason`). The substring count is gathered during
+hidden or unindexed path, or a language the index leaves out (`excluded_reason`). The substring count is gathered during
 the same search.
 
 ---
