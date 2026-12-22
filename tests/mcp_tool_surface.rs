@@ -664,6 +664,17 @@ fn analyze_warns_on_low_resolution() {
             "{kind}: {v}"
         );
     }
+    // The CLI's summary is the same answer, warnings included.
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_rfx"))
+        .current_dir(temp.path())
+        .args(["analyze", "--json"])
+        .output()
+        .unwrap();
+    let cli: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        cli,
+        call(temp.path(), "analyze", json!({"kind": "summary"}))
+    );
     // A fully resolved graph says nothing.
     let fine = indexed();
     let v = call(fine.path(), "analyze", json!({"kind": "summary"}));
@@ -726,5 +737,9 @@ fn vendored_file_warns_and_summary_counts_vendored() {
 
     let v = call(root, "analyze", json!({"kind": "summary"}));
     assert_eq!(v["vendored_files"], 1, "{v}");
-    assert_eq!(v["islands"], 1, "only main.go: {v}");
+    assert_eq!(
+        v["islands"],
+        json!({"total_components": 1, "multi_file": 0, "singletons": 1}),
+        "only main.go: {v}"
+    );
 }

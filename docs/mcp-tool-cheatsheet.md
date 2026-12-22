@@ -107,7 +107,7 @@ before using it. CLI: `rfx refs X --at path:line --tests`.
 | Goal | Tool | Why |
 |------|------|-----|
 | Project type, entry points, frameworks | `gather_context` (no params; listed with `extra_tools`) | One-shot codebase overview |
-| Dependency health at a glance | `analyze(kind: "summary")` | Returns counts: circular, hotspots, unused, islands |
+| Dependency health at a glance | `analyze(kind: "summary")` | Returns counts: circular, hotspots, unused, islands (`{total_components, multi_file, singletons}`), vendored files |
 | Most-imported (critical) files | `analyze(kind: "hotspots")` | Files ranked by import count — the load-bearing modules |
 | Unused / orphaned files | `analyze(kind: "unused")` | Candidates for deletion (verify entry points aren't included) |
 | Circular dependency cycles | `analyze(kind: "circular")` | Returns cycle arrays: A→B→C→A |

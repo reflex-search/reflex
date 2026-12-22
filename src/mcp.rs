@@ -162,6 +162,30 @@ pub(crate) fn count_result(response: &crate::models::QueryResponse, pattern: &st
     result
 }
 
+/// The import graph in numbers (MCP `analyze` with `kind: "summary"` and `rfx analyze
+/// --json`), without the low-resolution `warnings`, which each front end merges in.
+pub(crate) fn analyze_summary_result(
+    deps_index: &DependencyIndex,
+    min_dependents: usize,
+) -> Result<Value> {
+    let graph = deps_index.import_graph()?;
+    let islands = graph.islands();
+    let multi_file = islands.iter().filter(|i| i.len() >= 2).count();
+    Ok(json!({
+        "circular_dependencies": graph.cycles().len(),
+        "hotspots": graph.hotspots(None, min_dependents).len(),
+        "unused_files": graph.unused().len(),
+        "islands": {
+            "total_components": islands.len(),
+            "multi_file": multi_file,
+            "singletons": islands.len() - multi_file,
+        },
+        "min_dependents": min_dependents,
+        // Searchable, but left out of every count above (`crate::vendor`)
+        "vendored_files": deps_index.vendored_file_count()?,
+    }))
+}
+
 /// Attach the engine's literal-search safety nets to a compact response object.
 ///
 /// The engine (`QueryEngine::search_with_metadata`) owns both messages, so the CLI,
@@ -720,7 +744,7 @@ fn finish_tool_result(data: Value, warnings: Vec<String>) -> Value {
 
 /// Add `warnings` to a JSON-object answer's `warnings[]`. Merge, don't overwrite: a
 /// handler may have already attached its own (a bracket pattern rewritten to a regex).
-fn merge_warnings(data: &mut Value, warnings: Vec<String>) {
+pub(crate) fn merge_warnings(data: &mut Value, warnings: Vec<String>) {
     if !warnings.is_empty()
         && let Some(obj) = data.as_object_mut()
     {
@@ -2762,29 +2786,8 @@ fn dispatch_tool(
                 .map(|n| n as usize)
                 .unwrap_or(2);
 
-            let cache = CacheManager::new(root);
-            let deps_index = DependencyIndex::new(cache);
-
-            let graph = deps_index.import_graph()?;
-            let cycles = graph.cycles();
-            let hotspots = graph.hotspots(None, min_dependents);
-            let unused = graph.unused();
-            let all_islands = graph.islands();
-
-            let mut summary = json!({
-                "circular_dependencies": cycles.len(),
-                "hotspots": hotspots.len(),
-                "unused_files": unused.len(),
-                "islands": all_islands.len(),
-                "min_dependents": min_dependents,
-            });
-            // Searchable, but left out of every count above (`crate::vendor`)
-            let vendored = deps_index.vendored_file_count()?;
-            if vendored > 0 {
-                summary["vendored_files"] = json!(vendored);
-            }
-
-            Ok(summary)
+            let deps_index = DependencyIndex::new(CacheManager::new(root));
+            analyze_summary_result(&deps_index, min_dependents)
         }
         "gather_context" => {
             // Parse optional parameters

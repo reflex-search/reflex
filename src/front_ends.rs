@@ -217,7 +217,7 @@ const fn get(path: &'static str) -> Serve {
 }
 
 use Reach::{Held, NotOffered, Primary};
-use Same::{Core, CoreGap, Identical, ShapeGap};
+use Same::{Core, CoreGap, Identical};
 
 /// The row of `op`.
 pub fn row(op: Op) -> Row {
@@ -330,13 +330,7 @@ pub fn row(op: Op) -> Row {
             NotOffered(SERVE_HAS),
         ),
         Op::AnalyzeSummary => row(
-            Held(
-                cli(&["analyze", "--json"]),
-                ShapeGap(
-                    "the CLI's `islands` is an object (MCP: the count); the CLI adds \
-                     `vendored_files` when 0 and an empty `warnings`",
-                ),
-            ),
+            Held(cli(&["analyze", "--json"]), Identical),
             Primary(mcp("analyze", r#"{"kind":"summary"}"#)),
             NotOffered(SERVE_HAS),
         ),
@@ -467,7 +461,7 @@ mod tests {
 
     /// The gaps: held cells whose answer differs for no reason yet. Close one, and
     /// `tests/front_ends.rs` fails until the cell says `Identical`; then lower this.
-    const GAPS: usize = 2;
+    const GAPS: usize = 1;
 
     #[test]
     fn the_gap_count_is_pinned() {
