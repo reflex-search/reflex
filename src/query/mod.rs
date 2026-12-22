@@ -3180,7 +3180,7 @@ impl QueryEngine {
         let some_if_any = |v: Vec<String>| if v.is_empty() { None } else { Some(v) };
         let warning = IndexWarning {
             reason,
-            action_required: "index_project".to_string(),
+            action_required: "rfx index".to_string(),
             files_modified: some_if_any(changes.modified.clone()),
             files_added: some_if_any(changes.added.clone()),
             files_deleted: some_if_any(changes.deleted.clone()),
@@ -4188,7 +4188,7 @@ mod status_cache {
                     .to_string(),
             };
 
-            let warning = IndexWarning::new(reason, "index_project");
+            let warning = IndexWarning::new(reason, "rfx index");
             return Ok(Snapshot {
                 decided: Some((IndexStatus::Stale, false, Some(warning))),
                 details: None,
@@ -4208,7 +4208,7 @@ mod status_cache {
                 "The index was built by other parser code; its imports and symbols \
                  may differ from this version's until it is rebuilt."
                     .to_string(),
-                "index_project",
+                "rfx index",
             );
             return Ok(Snapshot {
                 decided: Some((IndexStatus::Stale, false, Some(warning))),

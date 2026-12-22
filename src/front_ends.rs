@@ -14,7 +14,7 @@
 //!   `rfx serve` route, and fail on one that no row names. They also check that each
 //!   request parses.
 //! - `tests/front_ends.rs` sends each row's requests to its front ends and holds each
-//!   [`Reach::Held`] cell to its rule. A gap is checked too, so a fixed gap is seen;
+//!   [`Reach::Held`] cell to its rule: with matches, with none, and on a stale index. A gap is checked too, so a fixed gap is seen;
 //!   the number of gaps is pinned (`GAPS`).
 //!
 //! The requests name the fixture of `tests/front_ends.rs`: `alpha` (a function, its

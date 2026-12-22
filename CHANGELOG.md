@@ -22,6 +22,10 @@
   fresh. With no section named it still gives 2 of the 7 (`project_type` and
   `entry_points`) and a `hint` that names the others. The default `depth` is 1, as in
   the CLI (it was 2). `rfx context` still prints text without `--json`.
+- **`action_required` in a stale answer is `rfx index` in the CLI's `--json`, `rfx serve`
+  and the library.** `rfx query`, `analyze`, `context`, `stats`, `list-files` and `/query` named `index_project`, an MCP tool
+  their reader cannot call; `rfx refs`, `locations` and `deps` already said `rfx index`.
+  MCP still names `index_project` when it lists that tool (`rfx mcp --no-update`).
 - **`docs/language-support.md` has an import forms table.** Six columns, decided for
   every language and each held to `get_dependencies` by a probe: internal imports,
   aliases (`import a.b as c`), groups (`use crate::{a, b}`), split lines (a statement

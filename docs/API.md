@@ -326,7 +326,7 @@ A real stale response after editing one file and adding another:
   "can_trust_results": false,
   "warning": {
     "reason": "Files changed since the index was built (1 modified, 1 added) — these results may not reflect them",
-    "action_required": "index_project",
+    "action_required": "rfx index",
     "files_modified": ["rust/structs.rs"],
     "files_added": ["rust/zz_probe.rs"],
     "changed_count": 2,
@@ -346,8 +346,7 @@ A real stale response after editing one file and adding another:
 
 - `files_modified`, `files_added` and `files_deleted` are path lists, each left
   out when empty and capped at 100. `truncated: true` appears when a list was cut.
-- `action_required` names the MCP tool (`index_project`). Over HTTP, call
-  `POST /index`.
+- `action_required` is `rfx index`. Over HTTP, `POST /index` does the same.
 - The verdict is cached for 1 second per workspace (`REFLEX_FRESHNESS_TTL_MS`;
   `0` turns the cache off).
 - There is no `"missing"` status. A query with no index returns `404`

@@ -22,13 +22,11 @@ Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
 Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G).
 Round 4 (2026-12-22): classes 3 and 4 came back; 3 new classes (H, I, J). H is checked:
 `tests/stable_output.rs` runs every read command in each repository state (`STATES`), and
-clippy refuses `load_index_config`, which reads no saved languages. In order:
+clippy refuses `load_index_config`, which reads no saved languages. I is checked: each
+exit 0 of `scripts/agent-check.sh` says what it is, `scripts/ci-done.py` reads the REST API
+and ends the wait on an error, and `tests/front_ends.rs` sends each row's requests with
+matches, with none and on a stale index. In order:
 
-- [ ] **I. A check passes without having looked** (4 cases). `scripts/agent-check.sh`
-  exits 0 in silence on a failure it already reported (no test): name it.
-  `scripts/ci-done.py` calls `gh pr view`, which a cloud session refuses, and says "not
-  yet" until the deadline: read the REST API, and end the wait on an error. The
-  front-end table: a zero and a stale case per row, as the counts and paths have.
 - [ ] **A. Front ends answer the same request differently** (5 PRs: #99, #100, #106,
   #108, #109). `GAPS` is 0; two differences and step 2 are left. Step 1 (the
   structure, #122): `src/front_ends.rs`, one row per operation, each front end `Primary`, `Held` to it
@@ -414,6 +412,11 @@ Checks inside the agent's loop (2026-12-09, `scripts/agent-check.sh`):
   start is reported and the agent stops).
 - The hook reaches sessions that start after it is merged; a running session needs
   `/hooks` or a restart.
+
+A test with a race (2026-12-22): `tests/auto_update.rs`
+`a_settled_verdict_needs_every_updated_path_to_match` fails when its update takes over
+1 s (nine test files at once), because `settle_update` answers false once the 1 s
+freshness window has passed. Its last `!settle_update` passes for the same reason.
 
 Waits with a deadline (2026-12-09, `scripts/wait-guard.py`, `scripts/wait-for.sh`):
 - The guard reads shell text with regexes and a small word splitter, not a shell

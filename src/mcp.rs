@@ -1763,22 +1763,23 @@ fn call_tool_inner(
     if FRESHNESS_FIELD_TOOLS.contains(&name) {
         add_freshness_fields(&mut data, root);
     }
-    if !index_tool {
-        cli_index_action(&mut data);
+    if index_tool {
+        name_index_tool(&mut data);
     }
     warnings.extend(graph_warnings(handler, &arguments, root));
 
     Ok((data, warnings))
 }
 
-/// Point `action_required` (top level, or in the stale `warning`) at `rfx index`
-/// when `tools/list` does not show `index_project`: Claude Code cannot call it.
-fn cli_index_action(data: &mut Value) {
+/// Point `action_required` (top level, or in the stale `warning`) at `index_project`
+/// when `tools/list` shows it. Else it stays `rfx index`: Claude Code cannot call an
+/// unlisted tool.
+fn name_index_tool(data: &mut Value) {
     for pointer in ["/action_required", "/warning/action_required"] {
         if let Some(action) = data.pointer_mut(pointer)
-            && action == "index_project"
+            && action == "rfx index"
         {
-            *action = json!("rfx index");
+            *action = json!("index_project");
         }
     }
 }
@@ -2830,7 +2831,7 @@ fn dispatch_tool(
                 let result = json!({
                     "status": "missing",
                     "can_trust_results": false,
-                    "action_required": "index_project"
+                    "action_required": "rfx index"
                 });
                 return Ok(result);
             }
@@ -2850,7 +2851,6 @@ fn dispatch_tool(
                     "status": status_str,
                     "can_trust_results": report.can_trust_results,
                     "reason": w.reason,
-                    // Name the MCP tool, not the CLI. An agent cannot run `rfx index`.
                     "action_required": w.action_required
                 });
                 for (key, list) in [
@@ -4250,7 +4250,8 @@ mod tests {
     }
 
     /// Claude Code cannot call a tool `tools/list` does not show: with
-    /// `index_project` unlisted, the advice and `action_required` name the CLI.
+    /// `index_project` unlisted, the advice names the CLI. Listed, `action_required`
+    /// names the tool.
     #[test]
     fn test_unlisted_index_tool_advice_names_the_cli() {
         let e: anyhow::Error = crate::errors::ReflexError::IndexNotFound.into();
@@ -4263,12 +4264,12 @@ mod tests {
         assert!(msg.contains("Run `rfx index --force`"), "{msg}");
         assert!(!msg.contains("index_project"), "{msg}");
 
-        let mut data = json!({"status": "stale", "warning": {"action_required": "index_project"}});
-        cli_index_action(&mut data);
-        assert_eq!(data["warning"]["action_required"], "rfx index");
-        let mut data = json!({"status": "missing", "action_required": "index_project"});
-        cli_index_action(&mut data);
-        assert_eq!(data["action_required"], "rfx index");
+        let mut data = json!({"status": "stale", "warning": {"action_required": "rfx index"}});
+        name_index_tool(&mut data);
+        assert_eq!(data["warning"]["action_required"], "index_project");
+        let mut data = json!({"status": "missing", "action_required": "rfx index"});
+        name_index_tool(&mut data);
+        assert_eq!(data["action_required"], "index_project");
     }
 
     fn listed_names(listing: &ToolListing) -> Vec<String> {
