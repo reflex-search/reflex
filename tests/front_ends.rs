@@ -214,16 +214,6 @@ fn core(op: Op, v: &Value) -> Value {
             json!({"hits": hits(v), "total": v["pagination"]["total"], "trust": trust})
         }
         Op::Ast => json!({"hits": hits(v), "trust": trust}),
-        Op::AnalyzeSummary => {
-            let islands = &v["islands"];
-            json!({
-                "circular": v["circular_dependencies"],
-                "hotspots": v["hotspots"],
-                "unused": v["unused_files"],
-                "islands": islands.get("total_components").unwrap_or(islands),
-                "trust": trust,
-            })
-        }
         Op::Hotspots | Op::Circular | Op::Unused | Op::Islands => {
             json!({"results": v["results"], "total": v["pagination"]["total"], "trust": trust})
         }
@@ -242,6 +232,7 @@ fn core(op: Op, v: &Value) -> Value {
         | Op::TransitiveDependencies
         | Op::Freshness
         | Op::Health
+        | Op::AnalyzeSummary
         | Op::ListFiles
         | Op::IndexCompact
         | Op::Ask

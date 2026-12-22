@@ -12,6 +12,11 @@
 - **`rfx query --count --json` gives the MCP `mode: "count"` answer**: it adds `files`
   (how many files match) and `pattern`. `count`, `status` and `can_trust_results` are
   unchanged.
+- **MCP `analyze` with `kind: "summary"` and `rfx analyze --json` give one answer.**
+  MCP `islands` is now the CLI's object, `{total_components, multi_file, singletons}`: a
+  client that reads the number must read `islands.total_components`. MCP always gives
+  `vendored_files` (it was left out when 0). The CLI leaves `warnings` out when there is
+  none (it was `[]`).
 - **`docs/language-support.md` has an import forms table.** Six columns, decided for
   every language and each held to `get_dependencies` by a probe: internal imports,
   aliases (`import a.b as c`), groups (`use crate::{a, b}`), split lines (a statement

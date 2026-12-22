@@ -139,6 +139,15 @@ fn handle_analyze_summary(
     as_json: bool,
     pretty_json: bool,
 ) -> Result<()> {
+    if as_json {
+        let mut summary = crate::mcp::analyze_summary_result(deps_index, min_dependents)?;
+        crate::mcp::merge_warnings(
+            &mut summary,
+            deps_index.low_resolution_warnings().unwrap_or_default(),
+        );
+        return super::print_json_with_status(summary, pretty_json);
+    }
+
     // Gather counts, from one read of the import graph
     let graph = deps_index.import_graph()?;
     let cycles = graph.cycles();
@@ -153,24 +162,7 @@ fn handle_analyze_summary(
     let multi_file_islands = all_islands.iter().filter(|i| i.len() >= 2).count();
     let singleton_islands = all_islands.len() - multi_file_islands;
 
-    if as_json {
-        // JSON output
-        let summary = serde_json::json!({
-            "circular_dependencies": cycles.len(),
-            "hotspots": hotspots.len(),
-            "unused_files": unused.len(),
-            "islands": {
-                "total_components": all_islands.len(),
-                "multi_file": multi_file_islands,
-                "singletons": singleton_islands,
-            },
-            "min_dependents": min_dependents,
-            "vendored_files": vendored,
-            "warnings": deps_index.low_resolution_warnings().unwrap_or_default(),
-        });
-
-        super::print_json_with_status(summary, pretty_json)?;
-    } else if count_only {
+    if count_only {
         // Just show counts without any extra formatting
         println!("{} circular dependencies", cycles.len());
         println!(
