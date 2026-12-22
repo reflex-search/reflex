@@ -217,7 +217,6 @@ fn core(op: Op, v: &Value) -> Value {
         Op::Hotspots | Op::Circular | Op::Unused | Op::Islands => {
             json!({"results": v["results"], "total": v["pagination"]["total"], "trust": trust})
         }
-        Op::Context => json!({"project_type": v["project_type"]}),
         Op::Stats | Op::Index => json!({
             "total_files": v["total_files"],
             "files": v["files_by_language"],
@@ -233,6 +232,7 @@ fn core(op: Op, v: &Value) -> Value {
         | Op::Freshness
         | Op::Health
         | Op::AnalyzeSummary
+        | Op::Context
         | Op::ListFiles
         | Op::IndexCompact
         | Op::Ask
@@ -305,6 +305,27 @@ fn each_front_end_gives_the_primary_answer() {
     }
     assert!(checked >= 20, "only {checked} held cells were checked");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// With no section named, MCP gives the CLI's answer for 2 sections and a `hint` that
+/// names the others.
+#[test]
+fn the_default_context_is_two_sections_and_a_hint() {
+    let temp = fixture();
+    let mut got = run_mcp(
+        temp.path(),
+        Mcp {
+            tool: "gather_context",
+            args: "{}",
+        },
+    );
+    let hint = got.as_object_mut().unwrap().remove("hint").unwrap();
+    assert!(hint.as_str().unwrap().contains("test_layout"), "{hint}");
+    let want = run_cli(
+        temp.path(),
+        Cli(&["context", "--project-type", "--entry-points", "--json"]),
+    );
+    assert_eq!(got, want);
 }
 
 /// The table's analyze rows ask for a full page; an empty page takes other branches

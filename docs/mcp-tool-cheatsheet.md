@@ -151,7 +151,7 @@ and builds it when there is none; after an edit, a checkout or a rebase, just se
 | `search_code` | 🟡 Medium | Full results with previews | `pattern` |
 | `search_code` with `regex: true` | 🟡 Medium | Full results with previews | `pattern` |
 | `find_references` | 🟡 Medium | Definition + every usage, each with its caller; with `at`, one definition's uses; with `at` + `tests: true`, the tests that run it | `pattern` |
-| `gather_context` | 🟡 Medium | Project structure summary | — |
+| `gather_context` | 🟡 Medium | Project structure summary, as JSON; 2 sections unless you name some | — |
 | `get_dependencies` | 🟡 Medium | Imports of one file; with `reverse: true`, files importing it; with `depth: N`, `{dependencies: [{path, depth}]}` | `path` |
 | `analyze` | 🟡 Medium | `summary` counts, `hotspots`, `circular` cycles, `unused` files or `islands` | `kind` |
 | `index_project` | 🔴 Slow (write) | Status + stats | — |
