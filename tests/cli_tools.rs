@@ -1876,3 +1876,63 @@ fn refs_tests_keeps_a_test_that_can_reach_the_target_past_the_depth() {
         assert_eq!(kept, want, "{n}: {walk}");
     }
 }
+
+/// `rfx analyze` prints its text from the JSON answer MCP gives too
+/// (`mcp::analyze_list_result`): each list as a tree and a table, the count on stderr.
+#[test]
+fn analyze_lists_as_text() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    for (path, text) in [
+        ("a1.ts", "import { two } from './a2';\n"),
+        ("a2.ts", "export const two = 2;\n"),
+        ("a3.ts", "import { two } from './a2';\n"),
+        ("c1.ts", "import { d } from './c2';\nexport const c = 1;\n"),
+        ("c2.ts", "import { c } from './c1';\nexport const d = 1;\n"),
+        ("alone.ts", "export const e = 1;\n"),
+    ] {
+        std::fs::write(root.join(path), text).unwrap();
+    }
+    const LEFT_OUT: &str = " (1 component(s) excluded by size filter 2-3; use \
+                            --min-island-size/--max-island-size to adjust)";
+    let islands_end = format!("\nFound 2 island(s){LEFT_OUT}\n");
+    let islands_page_2 = format!("\nShowing 1/2 islands{LEFT_OUT}\n");
+    let islands_none = format!("No islands at offset 9{LEFT_OUT}\n");
+    let islands_count = format!("Found 2 islands{LEFT_OUT}\n");
+    let page_end = "\nFound 1 unused files (3 total)\nUse --limit and --offset to paginate\n";
+    // The arguments after `analyze`, stdout, stderr.
+    #[rustfmt::skip]
+    let cases: &[(&str, &str, &str)] = &[
+        ("--circular", "Circular Dependencies Found:\n\nCycle 1:\n  → c1.ts\n  → c2.ts\n  → c1.ts (cycle completes)\n", "\nFound 1 cycles\n"),
+        ("--circular --format table", "Cycle  Files in Cycle\n-----  --------------\n1      c1.ts → c2.ts\n", "\nFound 1 cycles\n"),
+        ("--hotspots", "Hotspots (Most-Imported Files):\n  1. a2.ts (2 imports)\n", "\nFound 1 hotspots\n"),
+        ("--hotspots --format table", "Rank  Imports  File\n----  -------  ----\n1     2        a2.ts\n", "\nFound 1 hotspots\n"),
+        ("--unused --limit 1 --offset 1", "Unused Files (No Incoming Dependencies):\n  1. a3.ts\n", page_end),
+        ("--unused --format table --limit 1", "Path\n----\na1.ts\n", page_end),
+        ("--islands", "Islands (Disconnected Components):\n\nIsland 1 (3 files):\n  ├─ a1.ts\n  ├─ a2.ts\n  ├─ a3.ts\n\nIsland 2 (2 files):\n  ├─ c1.ts\n  ├─ c2.ts\n", &islands_end),
+        ("--islands --format table --sort asc", "Island  Size  Files\n------  ----  -----\n1       2     c1.ts, c2.ts\n2       3     a1.ts, a2.ts, a3.ts\n", &islands_end),
+        ("--islands --offset 1", "Islands (Disconnected Components):\n\nIsland 2 (2 files):\n  ├─ c1.ts\n  ├─ c2.ts\n", &islands_page_2),
+        ("--islands --offset 9", &islands_none, ""),
+        ("--islands --count", &islands_count, ""),
+        ("--hotspots --min-dependents 9", "No hotspots found.\n", ""),
+        ("--circular --offset 9", "No circular dependencies found at offset 9.\n", ""),
+    ];
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    for (args, want_out, want_err) in cases {
+        let args: Vec<&str> = std::iter::once("analyze").chain(args.split(' ')).collect();
+        let out = rfx(root, &args);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(
+            (stdout.as_ref(), stderr(&out).as_str()),
+            (*want_out, *want_err),
+            "rfx {args:?}"
+        );
+    }
+    let out = rfx(root, &["analyze", "--unused", "--sort", "size"]);
+    assert!(
+        !out.status.success() && stderr(&out).contains("Invalid sort order 'size'"),
+        "{}",
+        stderr(&out)
+    );
+}

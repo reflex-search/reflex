@@ -17,7 +17,7 @@ pub(super) fn handle_analyze(
     pretty_json: bool,
     count_only: bool,
     all: bool,
-    plain: bool,
+    _plain: bool,
     _glob_patterns: Vec<String>,
     _exclude_patterns: Vec<String>,
     _force: bool,
@@ -26,6 +26,7 @@ pub(super) fn handle_analyze(
     sort: Option<String>,
 ) -> Result<()> {
     use crate::dependency::DependencyIndex;
+    use crate::mcp::{GraphList, analyze_list_result, merge_warnings};
 
     log::info!("Starting analyze command");
 
@@ -46,7 +47,8 @@ pub(super) fn handle_analyze(
     let deps_index = DependencyIndex::new(cache);
 
     // On stderr, so stdout stays parseable in every format
-    for warning in deps_index.low_resolution_warnings().unwrap_or_default() {
+    let warnings = deps_index.low_resolution_warnings().unwrap_or_default();
+    for warning in &warnings {
         eprintln!("Warning: {warning}");
     }
 
@@ -73,59 +75,35 @@ pub(super) fn handle_analyze(
         );
     }
 
-    // Run specific analyses based on flags
-    if circular {
-        handle_deps_circular(
-            &deps_index,
-            format,
-            pretty_json,
-            final_limit,
-            offset,
-            count_only,
-            plain,
-            sort.clone(),
-        )?;
-    }
-
-    if hotspots {
-        handle_deps_hotspots(
-            &deps_index,
-            format,
-            pretty_json,
-            final_limit,
-            offset,
-            min_dependents,
-            count_only,
-            plain,
-            sort.clone(),
-        )?;
-    }
-
-    if unused {
-        handle_deps_unused(
-            &deps_index,
-            format,
-            pretty_json,
-            final_limit,
-            offset,
-            count_only,
-            plain,
-        )?;
-    }
-
-    if islands {
-        handle_deps_islands(
-            &deps_index,
-            format,
-            pretty_json,
-            final_limit,
-            offset,
-            min_island_size,
-            max_island_size,
-            count_only,
-            plain,
-            sort.clone(),
-        )?;
+    let lists = [
+        (circular, GraphList::Circular),
+        (hotspots, GraphList::Hotspots { min_dependents }),
+        (unused, GraphList::Unused),
+        (
+            islands,
+            GraphList::Islands {
+                min_size: min_island_size,
+                max_size: max_island_size,
+            },
+        ),
+    ];
+    for (asked, list) in lists {
+        if !asked {
+            continue;
+        }
+        let offset = offset.unwrap_or(0);
+        let page = analyze_list_result(&deps_index, list, final_limit, offset, sort.as_deref())?;
+        if format == "json" {
+            let mut answer = if count_only {
+                serde_json::json!({"count": page["pagination"]["total"]})
+            } else {
+                page
+            };
+            merge_warnings(&mut answer, warnings.clone());
+            super::print_json_with_status(answer, pretty_json)?;
+        } else {
+            print_graph_list(list, &page, format, count_only)?;
+        }
     }
 
     Ok(())
@@ -413,675 +391,128 @@ pub(super) fn handle_deps(
     Ok(())
 }
 
-/// An empty `rfx analyze --json` page: the keys of a full page, as MCP's `analyze`
-/// answers it (`src/front_ends.rs`).
-fn empty_page(total: usize, offset: usize, limit: Option<usize>) -> serde_json::Value {
-    serde_json::json!({
-        "pagination": {
-            "total": total,
-            "count": 0,
-            "offset": offset,
-            "limit": limit,
-            "has_more": offset < total,
-        },
-        "results": [],
-    })
-}
-
-/// Handle --circular flag (detect cycles)
-#[allow(clippy::too_many_arguments)]
-fn handle_deps_circular(
-    deps_index: &crate::dependency::DependencyIndex,
+/// One `analyze` list as text, from its JSON answer. The results go to stdout, the
+/// count under them to stderr.
+fn print_graph_list(
+    list: crate::mcp::GraphList,
+    page: &serde_json::Value,
     format: &str,
-    pretty_json: bool,
-    limit: Option<usize>,
-    offset: Option<usize>,
     count_only: bool,
-    _plain: bool,
-    sort: Option<String>,
 ) -> Result<()> {
-    let mut all_cycles = deps_index.detect_circular_dependencies()?;
+    use crate::mcp::GraphList::{Circular, Hotspots, Islands, Unused};
 
-    // Apply sorting (default: descending - longest cycles first)
-    let sort_order = sort.as_deref().unwrap_or("desc");
-    match sort_order {
-        "asc" => {
-            // Ascending: shortest cycles first
-            all_cycles.sort_by_key(|cycle| cycle.len());
-        }
-        "desc" => {
-            // Descending: longest cycles first (default)
-            all_cycles.sort_by_key(|cycle| std::cmp::Reverse(cycle.len()));
-        }
-        _ => {
-            anyhow::bail!("Invalid sort order '{}'. Supported: asc, desc", sort_order);
-        }
-    }
-
-    let total_count = all_cycles.len();
-    let as_json = format == "json";
-
-    if count_only {
-        if as_json {
-            super::print_json_with_status(serde_json::json!({"count": total_count}), pretty_json)?;
-        } else {
-            println!("Found {} circular dependencies", total_count);
-        }
-        return Ok(());
-    }
-
-    if all_cycles.is_empty() {
-        if as_json {
-            super::print_json_with_status(empty_page(0, offset.unwrap_or(0), limit), pretty_json)?;
-        } else {
-            println!("No circular dependencies found.");
-        }
-        return Ok(());
-    }
-
-    // Apply offset pagination
-    let offset_val = offset.unwrap_or(0);
-    let mut cycles: Vec<_> = all_cycles.into_iter().skip(offset_val).collect();
-
-    // Apply limit
-    if let Some(lim) = limit {
-        cycles.truncate(lim);
-    }
-
-    if cycles.is_empty() {
-        if as_json {
-            super::print_json_with_status(empty_page(total_count, offset_val, limit), pretty_json)?;
-        } else {
-            println!("No circular dependencies found at offset {}.", offset_val);
-        }
-        return Ok(());
-    }
-
-    let count = cycles.len();
-    let has_more = offset_val + count < total_count;
-
-    match format {
-        "json" => {
-            let file_ids: Vec<i64> = cycles.iter().flat_map(|c| c.iter()).copied().collect();
-            let paths = deps_index.get_file_paths(&file_ids)?;
-
-            let results: Vec<_> = cycles
-                .iter()
-                .map(|cycle| {
-                    let cycle_paths: Vec<_> = cycle
-                        .iter()
-                        .filter_map(|id| paths.get(id).cloned())
-                        .collect();
-                    serde_json::json!({
-                        "paths": cycle_paths,
-                    })
-                })
-                .collect();
-
-            let output = serde_json::json!({
-                "pagination": {
-                    "total": total_count,
-                    "count": count,
-                    "offset": offset_val,
-                    "limit": limit,
-                    "has_more": has_more,
-                },
-                "results": results,
-            });
-
-            super::print_json_with_status(output, pretty_json)?;
-        }
-        "tree" => {
-            println!("Circular Dependencies Found:");
-            let file_ids: Vec<i64> = cycles.iter().flat_map(|c| c.iter()).copied().collect();
-            let paths = deps_index.get_file_paths(&file_ids)?;
-
-            for (idx, cycle) in cycles.iter().enumerate() {
-                println!("\nCycle {}:", idx + 1);
-                for id in cycle {
-                    if let Some(path) = paths.get(id) {
-                        println!("  → {}", path);
-                    }
-                }
-                // Show cycle completion
-                if let Some(first_id) = cycle.first()
-                    && let Some(path) = paths.get(first_id)
-                {
-                    println!("  → {} (cycle completes)", path);
-                }
-            }
-            if total_count > count {
-                eprintln!("\nFound {} cycles ({} total)", count, total_count);
-                if has_more {
-                    eprintln!("Use --limit and --offset to paginate");
-                }
-            } else {
-                eprintln!("\nFound {} cycles", count);
-            }
-        }
-        "table" => {
-            println!("Cycle  Files in Cycle");
-            println!("-----  --------------");
-            let file_ids: Vec<i64> = cycles.iter().flat_map(|c| c.iter()).copied().collect();
-            let paths = deps_index.get_file_paths(&file_ids)?;
-
-            for (idx, cycle) in cycles.iter().enumerate() {
-                let cycle_str = cycle
-                    .iter()
-                    .filter_map(|id| paths.get(id).map(|p| p.as_str()))
-                    .collect::<Vec<_>>()
-                    .join(" → ");
-                println!("{:<5}  {}", idx + 1, cycle_str);
-            }
-            if total_count > count {
-                eprintln!("\nFound {} cycles ({} total)", count, total_count);
-                if has_more {
-                    eprintln!("Use --limit and --offset to paginate");
-                }
-            } else {
-                eprintln!("\nFound {} cycles", count);
-            }
-        }
-        _ => {
-            anyhow::bail!("Unknown format '{}'. Supported: json, tree, table", format);
-        }
-    }
-
-    Ok(())
-}
-
-/// Handle --hotspots flag (most-imported files)
-#[allow(clippy::too_many_arguments)]
-fn handle_deps_hotspots(
-    deps_index: &crate::dependency::DependencyIndex,
-    format: &str,
-    pretty_json: bool,
-    limit: Option<usize>,
-    offset: Option<usize>,
-    min_dependents: usize,
-    count_only: bool,
-    _plain: bool,
-    sort: Option<String>,
-) -> Result<()> {
-    // Get all hotspots without limit first to track total count
-    let mut all_hotspots = deps_index.find_hotspots(None, min_dependents)?;
-
-    // Apply sorting (default: descending - most imports first)
-    let sort_order = sort.as_deref().unwrap_or("desc");
-    match sort_order {
-        "asc" => {
-            // Ascending: least imports first
-            all_hotspots.sort_by_key(|a| a.1);
-        }
-        "desc" => {
-            // Descending: most imports first (default)
-            all_hotspots.sort_by_key(|a| std::cmp::Reverse(a.1));
-        }
-        _ => {
-            anyhow::bail!("Invalid sort order '{}'. Supported: asc, desc", sort_order);
-        }
-    }
-
-    let total_count = all_hotspots.len();
-    let as_json = format == "json";
-
-    if count_only {
-        if as_json {
-            super::print_json_with_status(serde_json::json!({"count": total_count}), pretty_json)?;
-        } else {
-            println!(
-                "Found {} hotspots with {}+ dependents",
-                total_count, min_dependents
-            );
-        }
-        return Ok(());
-    }
-
-    if all_hotspots.is_empty() {
-        if as_json {
-            super::print_json_with_status(empty_page(0, offset.unwrap_or(0), limit), pretty_json)?;
-        } else {
-            println!("No hotspots found.");
-        }
-        return Ok(());
-    }
-
-    // Apply offset pagination
-    let offset_val = offset.unwrap_or(0);
-    let mut hotspots: Vec<_> = all_hotspots.into_iter().skip(offset_val).collect();
-
-    // Apply limit
-    if let Some(lim) = limit {
-        hotspots.truncate(lim);
-    }
-
-    if hotspots.is_empty() {
-        if as_json {
-            super::print_json_with_status(empty_page(total_count, offset_val, limit), pretty_json)?;
-        } else {
-            println!("No hotspots found at offset {}.", offset_val);
-        }
-        return Ok(());
-    }
-
-    let count = hotspots.len();
-    let has_more = offset_val + count < total_count;
-
-    let file_ids: Vec<i64> = hotspots.iter().map(|(id, _)| *id).collect();
-    let paths = deps_index.get_file_paths(&file_ids)?;
-
-    match format {
-        "json" => {
-            let results: Vec<_> = hotspots
-                .iter()
-                .filter_map(|(id, import_count)| {
-                    paths.get(id).map(|path| {
-                        serde_json::json!({
-                            "path": path,
-                            "import_count": import_count,
-                        })
-                    })
-                })
-                .collect();
-
-            let output = serde_json::json!({
-                "pagination": {
-                    "total": total_count,
-                    "count": count,
-                    "offset": offset_val,
-                    "limit": limit,
-                    "has_more": has_more,
-                },
-                "results": results,
-            });
-
-            super::print_json_with_status(output, pretty_json)?;
-        }
-        "tree" => {
-            println!("Hotspots (Most-Imported Files):");
-            for (idx, (id, import_count)) in hotspots.iter().enumerate() {
-                if let Some(path) = paths.get(id) {
-                    println!("  {}. {} ({} imports)", idx + 1, path, import_count);
-                }
-            }
-            if total_count > count {
-                eprintln!("\nFound {} hotspots ({} total)", count, total_count);
-                if has_more {
-                    eprintln!("Use --limit and --offset to paginate");
-                }
-            } else {
-                eprintln!("\nFound {} hotspots", count);
-            }
-        }
-        "table" => {
-            println!("Rank  Imports  File");
-            println!("----  -------  ----");
-            for (idx, (id, import_count)) in hotspots.iter().enumerate() {
-                if let Some(path) = paths.get(id) {
-                    println!("{:<4}  {:<7}  {}", idx + 1, import_count, path);
-                }
-            }
-            if total_count > count {
-                eprintln!("\nFound {} hotspots ({} total)", count, total_count);
-                if has_more {
-                    eprintln!("Use --limit and --offset to paginate");
-                }
-            } else {
-                eprintln!("\nFound {} hotspots", count);
-            }
-        }
-        _ => {
-            anyhow::bail!("Unknown format '{}'. Supported: json, tree, table", format);
-        }
-    }
-
-    Ok(())
-}
-
-/// Handle --unused flag (orphaned files)
-fn handle_deps_unused(
-    deps_index: &crate::dependency::DependencyIndex,
-    format: &str,
-    pretty_json: bool,
-    limit: Option<usize>,
-    offset: Option<usize>,
-    count_only: bool,
-    _plain: bool,
-) -> Result<()> {
-    let all_unused = deps_index.find_unused_files()?;
-    let total_count = all_unused.len();
-    let as_json = format == "json";
-
-    if count_only {
-        if as_json {
-            super::print_json_with_status(serde_json::json!({"count": total_count}), pretty_json)?;
-        } else {
-            println!("Found {} unused files", total_count);
-        }
-        return Ok(());
-    }
-
-    if all_unused.is_empty() {
-        if as_json {
-            super::print_json_with_status(empty_page(0, offset.unwrap_or(0), limit), pretty_json)?;
-        } else {
-            println!("No unused files found (all files have incoming dependencies).");
-        }
-        return Ok(());
-    }
-
-    // Apply offset pagination
-    let offset_val = offset.unwrap_or(0);
-    let mut unused: Vec<_> = all_unused.into_iter().skip(offset_val).collect();
-
-    if unused.is_empty() {
-        if as_json {
-            super::print_json_with_status(empty_page(total_count, offset_val, limit), pretty_json)?;
-        } else {
-            println!("No unused files found at offset {}.", offset_val);
-        }
-        return Ok(());
-    }
-
-    // Apply limit
-    if let Some(lim) = limit {
-        unused.truncate(lim);
-    }
-
-    let count = unused.len();
-    let has_more = offset_val + count < total_count;
-
-    let paths = deps_index.get_file_paths(&unused)?;
-
-    match format {
-        "json" => {
-            // Return flat array of path strings (no "path" key wrapper)
-            let results: Vec<String> = unused
-                .iter()
-                .filter_map(|id| paths.get(id).cloned())
-                .collect();
-
-            let output = serde_json::json!({
-                "pagination": {
-                    "total": total_count,
-                    "count": count,
-                    "offset": offset_val,
-                    "limit": limit,
-                    "has_more": has_more,
-                },
-                "results": results,
-            });
-
-            super::print_json_with_status(output, pretty_json)?;
-        }
-        "tree" => {
-            println!("Unused Files (No Incoming Dependencies):");
-            for (idx, id) in unused.iter().enumerate() {
-                if let Some(path) = paths.get(id) {
-                    println!("  {}. {}", idx + 1, path);
-                }
-            }
-            if total_count > count {
-                eprintln!("\nFound {} unused files ({} total)", count, total_count);
-                if has_more {
-                    eprintln!("Use --limit and --offset to paginate");
-                }
-            } else {
-                eprintln!("\nFound {} unused files", count);
-            }
-        }
-        "table" => {
-            println!("Path");
-            println!("----");
-            for id in &unused {
-                if let Some(path) = paths.get(id) {
-                    println!("{}", path);
-                }
-            }
-            if total_count > count {
-                eprintln!("\nFound {} unused files ({} total)", count, total_count);
-                if has_more {
-                    eprintln!("Use --limit and --offset to paginate");
-                }
-            } else {
-                eprintln!("\nFound {} unused files", count);
-            }
-        }
-        _ => {
-            anyhow::bail!("Unknown format '{}'. Supported: json, tree, table", format);
-        }
-    }
-
-    Ok(())
-}
-
-/// Handle --islands flag (disconnected components)
-#[allow(clippy::too_many_arguments)]
-fn handle_deps_islands(
-    deps_index: &crate::dependency::DependencyIndex,
-    format: &str,
-    pretty_json: bool,
-    limit: Option<usize>,
-    offset: Option<usize>,
-    min_island_size: usize,
-    max_island_size: Option<usize>,
-    count_only: bool,
-    _plain: bool,
-    sort: Option<String>,
-) -> Result<()> {
-    let all_islands = deps_index.find_islands()?;
-    let total_components = all_islands.len();
-
-    // Get total file count from the cache for percentage calculation
-    let cache = deps_index.get_cache();
-    let total_files = cache.stats()?.total_files;
-
-    // Calculate max_island_size default: min of 500 or 50% of total files
-    let max_size = max_island_size.unwrap_or_else(|| {
-        let fifty_percent = (total_files as f64 * 0.5) as usize;
-        fifty_percent.min(500)
-    });
-
-    // Filter islands by size
-    let mut islands: Vec<_> = all_islands
-        .into_iter()
-        .filter(|island| {
-            let size = island.len();
-            size >= min_island_size && size <= max_size
-        })
-        .collect();
-
-    // Apply sorting (default: descending - largest islands first)
-    let sort_order = sort.as_deref().unwrap_or("desc");
-    match sort_order {
-        "asc" => {
-            // Ascending: smallest islands first
-            islands.sort_by_key(|island| island.len());
-        }
-        "desc" => {
-            // Descending: largest islands first (default)
-            islands.sort_by_key(|island| std::cmp::Reverse(island.len()));
-        }
-        _ => {
-            anyhow::bail!("Invalid sort order '{}'. Supported: asc, desc", sort_order);
-        }
-    }
-
-    let filtered_count = total_components - islands.len();
-    let as_json = format == "json";
-
-    // Build a human-readable filter note for non-JSON output
-    let filter_note = if filtered_count > 0 {
+    let number = |v: &serde_json::Value| v.as_u64().unwrap_or(0);
+    let total = number(&page["pagination"]["total"]);
+    let offset = number(&page["pagination"]["offset"]);
+    let results = page["results"].as_array().map_or(&[][..], Vec::as_slice);
+    let count = results.len() as u64;
+    let filter = &page["filter"];
+    let filter_note = if filter.is_null() {
+        String::new()
+    } else {
         format!(
             " ({} component(s) excluded by size filter {}-{}; use --min-island-size/--max-island-size to adjust)",
-            filtered_count, min_island_size, max_size
+            filter["excluded_count"], filter["min_size"], filter["max_size"]
         )
-    } else {
-        String::new()
     };
 
     if count_only {
-        if as_json {
-            super::print_json_with_status(
-                serde_json::json!({"count": islands.len()}),
-                pretty_json,
-            )?;
-        } else if filtered_count > 0 {
-            println!("Found {} islands{}", islands.len(), filter_note);
-        } else {
-            println!("Found {} islands", islands.len());
+        match list {
+            Circular => println!("Found {total} circular dependencies"),
+            Hotspots { min_dependents } => {
+                println!("Found {total} hotspots with {min_dependents}+ dependents")
+            }
+            Unused => println!("Found {total} unused files"),
+            Islands { .. } => println!("Found {total} islands{filter_note}"),
+        }
+        return Ok(());
+    }
+    if results.is_empty() {
+        match list {
+            Circular if total == 0 => println!("No circular dependencies found."),
+            Circular => println!("No circular dependencies found at offset {offset}."),
+            Hotspots { .. } if total == 0 => println!("No hotspots found."),
+            Hotspots { .. } => println!("No hotspots found at offset {offset}."),
+            Unused if total == 0 => {
+                println!("No unused files found (all files have incoming dependencies).")
+            }
+            Unused => println!("No unused files found at offset {offset}."),
+            Islands { .. } if offset < total && filter.is_null() => println!("No islands found."),
+            Islands { .. } if offset < total => println!("No islands found{filter_note}"),
+            Islands { .. } if !filter.is_null() => {
+                println!("No islands at offset {offset}{filter_note}")
+            }
+            Islands { .. } => println!("No islands found at offset {offset}."),
         }
         return Ok(());
     }
 
-    // Apply offset pagination first
-    let offset_val = offset.unwrap_or(0);
-    if offset_val > 0 && offset_val < islands.len() {
-        islands = islands.into_iter().skip(offset_val).collect();
-    } else if offset_val >= islands.len() {
-        if as_json {
-            super::print_json_with_status(
-                empty_page(islands.len(), offset_val, limit),
-                pretty_json,
-            )?;
-        } else if filtered_count > 0 {
-            println!("No islands at offset {}{}", offset_val, filter_note);
-        } else {
-            println!("No islands found at offset {}.", offset_val);
-        }
-        return Ok(());
+    let table = match format {
+        "tree" => false,
+        "table" => true,
+        _ => anyhow::bail!("Unknown format '{}'. Supported: json, tree, table", format),
+    };
+    match (list, table) {
+        (Circular, false) => println!("Circular Dependencies Found:"),
+        (Circular, true) => println!("Cycle  Files in Cycle\n-----  --------------"),
+        (Hotspots { .. }, false) => println!("Hotspots (Most-Imported Files):"),
+        (Hotspots { .. }, true) => println!("Rank  Imports  File\n----  -------  ----"),
+        (Unused, false) => println!("Unused Files (No Incoming Dependencies):"),
+        (Unused, true) => println!("Path\n----"),
+        (Islands { .. }, false) => println!("Islands (Disconnected Components):"),
+        (Islands { .. }, true) => println!("Island  Size  Files\n------  ----  -----"),
     }
-
-    // Apply limit to number of islands
-    if let Some(lim) = limit {
-        islands.truncate(lim);
-    }
-
-    if islands.is_empty() {
-        if as_json {
-            super::print_json_with_status(
-                empty_page(total_components - filtered_count, offset_val, limit),
-                pretty_json,
-            )?;
-        } else if filtered_count > 0 {
-            println!("No islands found{}", filter_note);
-        } else {
-            println!("No islands found.");
-        }
-        return Ok(());
-    }
-
-    // Get all file IDs from all islands and track pagination
-    let visible_total = total_components - filtered_count;
-    let count = islands.len();
-    let has_more = offset_val + count < visible_total;
-
-    let file_ids: Vec<i64> = islands
-        .iter()
-        .flat_map(|island| island.iter())
-        .copied()
-        .collect();
-    let paths = deps_index.get_file_paths(&file_ids)?;
-
-    match format {
-        "json" => {
-            let results: Vec<_> = islands
-                .iter()
-                .enumerate()
-                .map(|(idx, island)| {
-                    let island_paths: Vec<_> = island
-                        .iter()
-                        .filter_map(|id| paths.get(id).cloned())
-                        .collect();
-                    serde_json::json!({
-                        "island_id": idx + offset_val + 1,
-                        "size": island.len(),
-                        "paths": island_paths,
-                    })
-                })
-                .collect();
-
-            let mut output = serde_json::json!({
-                "pagination": {
-                    "total": visible_total,
-                    "count": count,
-                    "offset": offset_val,
-                    "limit": limit,
-                    "has_more": has_more,
-                },
-                "results": results,
-            });
-
-            // Include filter info in JSON when size filtering is active
-            if filtered_count > 0 {
-                output["filter"] = serde_json::json!({
-                    "min_size": min_island_size,
-                    "max_size": max_size,
-                    "excluded_count": filtered_count,
-                    "total_components": total_components,
-                });
-            }
-
-            super::print_json_with_status(output, pretty_json)?;
-        }
-        "tree" => {
-            println!("Islands (Disconnected Components):");
-            for (idx, island) in islands.iter().enumerate() {
-                println!(
-                    "\nIsland {} ({} files):",
-                    idx + offset_val + 1,
-                    island.len()
-                );
-                for id in island {
-                    if let Some(path) = paths.get(id) {
-                        println!("  ├─ {}", path);
-                    }
+    for (n, result) in (1..).zip(results) {
+        let path = result["path"].as_str().or(result.as_str()).unwrap_or("");
+        let paths: Vec<&str> = result["paths"]
+            .as_array()
+            .map(|p| p.iter().filter_map(|p| p.as_str()).collect())
+            .unwrap_or_default();
+        let (imports, id, size) = (
+            number(&result["import_count"]),
+            number(&result["island_id"]),
+            number(&result["size"]),
+        );
+        match (list, table) {
+            (Circular, false) => {
+                println!("\nCycle {n}:");
+                for path in &paths {
+                    println!("  → {path}");
+                }
+                if let Some(first) = paths.first() {
+                    println!("  → {first} (cycle completes)");
                 }
             }
-            if visible_total > count {
-                eprintln!(
-                    "\nShowing {}/{} islands{}",
-                    count, visible_total, filter_note
-                );
-                if has_more {
-                    eprintln!("Use --limit and --offset to paginate");
+            (Circular, true) => println!("{n:<5}  {}", paths.join(" → ")),
+            (Hotspots { .. }, false) => println!("  {n}. {path} ({imports} imports)"),
+            (Hotspots { .. }, true) => println!("{n:<4}  {imports:<7}  {path}"),
+            (Unused, false) => println!("  {n}. {path}"),
+            (Unused, true) => println!("{path}"),
+            (Islands { .. }, false) => {
+                println!("\nIsland {id} ({size} files):");
+                for path in &paths {
+                    println!("  ├─ {path}");
                 }
-            } else {
-                eprintln!("\nFound {} island(s){}", count, filter_note);
             }
-        }
-        "table" => {
-            println!("Island  Size  Files");
-            println!("------  ----  -----");
-            for (idx, island) in islands.iter().enumerate() {
-                let island_files = island
-                    .iter()
-                    .filter_map(|id| paths.get(id).map(|p| p.as_str()))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                println!(
-                    "{:<6}  {:<4}  {}",
-                    idx + offset_val + 1,
-                    island.len(),
-                    island_files
-                );
-            }
-            if visible_total > count {
-                eprintln!(
-                    "\nShowing {}/{} islands{}",
-                    count, visible_total, filter_note
-                );
-                if has_more {
-                    eprintln!("Use --limit and --offset to paginate");
-                }
-            } else {
-                eprintln!("\nFound {} island(s){}", count, filter_note);
-            }
-        }
-        _ => {
-            anyhow::bail!("Unknown format '{}'. Supported: json, tree, table", format);
+            (Islands { .. }, true) => println!("{id:<6}  {size:<4}  {}", paths.join(", ")),
         }
     }
 
+    let what = match list {
+        Circular => "cycles",
+        Hotspots { .. } => "hotspots",
+        Unused => "unused files",
+        Islands { .. } => "island(s)",
+    };
+    match list {
+        Islands { .. } if total > count => {
+            eprintln!("\nShowing {count}/{total} islands{filter_note}")
+        }
+        _ if total > count => eprintln!("\nFound {count} {what} ({total} total)"),
+        _ => eprintln!("\nFound {count} {what}{filter_note}"),
+    }
+    if page["pagination"]["has_more"] == true {
+        eprintln!("Use --limit and --offset to paginate");
+    }
     Ok(())
 }

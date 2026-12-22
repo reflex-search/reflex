@@ -23,8 +23,10 @@ use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
 /// `alpha`: a function, two calls, a comment, a string and the README. `many`: 250
-/// lines of text (past the default page, `DEFAULT_PAGE`). TypeScript `a1 → a2 ← a3` (a hotspot), `b1 → b2`,
-/// `c1 ⇄ c2` (a cycle) and `src/lib.rs → src/util.rs`: four islands.
+/// lines of text (past the default page, `DEFAULT_PAGE`). TypeScript `a1 → a2 ← a3` (a
+/// hotspot), `b1 → b2`, `c1 ⇄ c2` (a cycle) and `src/lib.rs → src/util.rs`: four islands.
+/// `lost.ts` is alone (the size filter of the islands leaves it out), and its 120 imports
+/// reach no file (the low-resolution warning).
 fn fixture() -> TempDir {
     let temp = TempDir::new().unwrap();
     let root = temp.path();
@@ -59,6 +61,10 @@ fn fixture() -> TempDir {
         std::fs::write(root.join(path), text).unwrap();
     }
     std::fs::write(root.join("many.txt"), "many\n".repeat(250)).unwrap();
+    let lost: String = (0..120)
+        .map(|i| format!("import x{i} from './nowhere{i}';\n"))
+        .collect();
+    std::fs::write(root.join("lost.ts"), lost).unwrap();
     index(root);
     temp
 }
