@@ -199,6 +199,38 @@ fn locations_text_is_one_line_per_file() {
     );
 }
 
+/// `rfx refs` took `--file`, `--include-generated` and `--include-locks` and searched as
+/// if they were not there (until 2026-12-22).
+#[test]
+fn refs_follows_the_path_and_tier_filters() {
+    let temp = indexed_fixture();
+    let root = temp.path();
+    std::fs::write(
+        root.join("src/a_generated.rs"),
+        "pub fn made() -> u32 {\n    crate::alpha()\n}\n",
+    )
+    .unwrap();
+    let lines = |args: &[&str]| -> Vec<String> {
+        let v = json_out(root, &[&["refs", "alpha", "--json"], args].concat());
+        let refs = v["references"].as_array().unwrap();
+        refs.iter()
+            .map(|r| format!("{}:{}", r["path"].as_str().unwrap(), r["line"]))
+            .collect()
+    };
+    assert_eq!(lines(&["--file", "util"]), ["src/util.rs:6"]);
+    assert_eq!(
+        lines(&["--include-generated"]),
+        [
+            "src/a_generated.rs:2",
+            "src/lib.rs:3",
+            "src/lib.rs:9",
+            "src/util.rs:6"
+        ]
+    );
+    let count = rfx(root, &["refs", "alpha", "--file", "util", "--count"]);
+    assert_eq!(stdout(&count), "1\n");
+}
+
 #[test]
 fn json_objects_carry_the_freshness_fields() {
     let temp = indexed_fixture();

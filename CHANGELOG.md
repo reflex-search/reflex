@@ -36,6 +36,10 @@
 
 ### Fixed
 
+- **`find_references` and `rfx refs` follow `file`, `include_locks` and
+  `include_generated`** (`--file`, `--include-locks`, `--include-generated`). They
+  accepted the three and ignored them: `rfx refs X --file util` listed the uses in
+  every file.
 - **A count says how many files match, and why an index is stale, in both front ends.**
   MCP `mode: "count"` left out `files` for a symbol search (`symbols: true` or `kind`);
   `rfx query --count --json` left out `warning` on a stale index and
