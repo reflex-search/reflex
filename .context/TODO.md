@@ -20,10 +20,30 @@ before follow-up bugs, and mine again (the method there) after every two or thre
 Round 1 (2026-12-08): 8 code classes and 2 process classes, all checked (#76 – #94).
 Round 2 (2026-12-14): classes 4 and 7 came back; 4 new classes.
 Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G).
+Round 4 (2026-12-22): classes 3 and 4 came back; 3 new classes (H, I, J). In order:
 
+- [ ] **H. A reader judges the index by something other than what the last run wrote**
+  (3 fixes in #130). The check: `tests/repo_states.rs`, each read command in each
+  repository state (no commit, new branch, moved or detached HEAD, worktree,
+  subdirectory, saved `--languages`) gives the plain tree's answer and no warning. Then
+  the open ones:
+  - **a confident zero:** after `rfx index --languages rust` (or `languages` in
+    `config.toml`), a search with `lang: "python"` gives 0, `can_trust_results: true`
+    and no `hint` (`src/query/zero_hint.rs` does not know the languages);
+  - `QueryEngine::check_index_freshness` (`--ast` with `--no-update`) warns "Index not
+    found for branch" after `git checkout -b` and "Index may be stale (commit changed)"
+    after a commit of indexed content, on a fresh index; the content verdict
+    (`get_index_status`) should decide;
+  - `Indexer::update_paths` returns to a full run on every update in a repository with
+    no commit (`head_commit_and_branch` fails) and logs a git error.
+- [ ] **I. A check passes without having looked** (4 cases). `scripts/agent-check.sh`
+  exits 0 in silence on a failure it already reported (no test): name it.
+  `scripts/ci-done.py` calls `gh pr view`, which a cloud session refuses, and says "not
+  yet" until the deadline: read the REST API, and end the wait on an error. The
+  front-end table: a zero and a stale case per row, as the counts and paths have.
 - [ ] **A. Front ends answer the same request differently** (5 PRs: #99, #100, #106,
-  #108, #109). In progress. Step 1 (the structure, #122):
-  `src/front_ends.rs`, one row per operation, each front end `Primary`, `Held` to it
+  #108, #109). `GAPS` is 0; two differences and step 2 are left. Step 1 (the
+  structure, #122): `src/front_ends.rs`, one row per operation, each front end `Primary`, `Held` to it
   (`Identical` / `Core` / a gap) or `NotOffered(why)`; tests find every `--json`
   command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. It
   found the MCP `island_id` bug (fixed). Then one PR per gap, each lowering `GAPS`
@@ -40,18 +60,14 @@ Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G
   since 2026-12-22, `mcp::*_result`; the CLI's analyze is ~940 lines beside MCP's
   ~310); it is also the front-end check for class F (one rule written in several
   places).
-- [ ] **Branch-scoped readers left after the `stats()` fix** (found 2026-12-16):
-  `QueryEngine::check_index_freshness` (runs with `--no-update` only) compares the tree
-  to the current branch's row, so on a fresh index it warns "Index not found for
-  branch" after `git checkout -b` on the same tree and "Index may be stale (commit
-  changed)" after a commit of indexed content; the content verdict
-  (`get_index_status`) should decide. `Indexer::update_paths` returns to a full run on
-  every update in a repository with no commit (`head_commit_and_branch` fails).
 - [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
   starts: open PRs and recent merges that touch its files; mark it here as in progress
   with its branch.
 - [ ] **Class 7 hole:** `iter_over_hash_type` sees `for` loops only (#117; "Determinism"
   below).
+- [ ] **#137, a user-facing bug, outside the ranking:** the default models of `rfx ask`
+  are retired (Anthropic) or end 2027-01-14 (OpenAI). The reporter offers a PR. The ids
+  are written in `providers/mod.rs` and again in each provider: leave one source.
 - [ ] **Round 1 gaps, no new evidence:** `clippy::string_slice` outside `bind/` (137
   slices), no real fuzzer, the `bind` → `mcp` import (`bind/walk.rs`), the `unwrap`
   ban, misread requests (no check found).

@@ -143,3 +143,53 @@ crash was taken as "start the next item"). Both are memory notes.
 3. A: the 4 gaps, then step 2, which also checks F for the front ends.
 4. B.
 5. Round 1 gaps (unchanged).
+
+## Round 4 (2026-12-22, Reflex 2.8.4, `4c9c210`)
+
+Sources: one session's transcript (the cloud session `c2b01560`, from 2026-12-21; the
+other sessions' transcripts are on the user's computer and were not read), 8 fix commits
+on `main` since round 3 (`f8c1945`, `5fd4040`, `ede806a`, `03fe9fb`, `e6b5357`,
+`0086df8`, `5010977`, `b2d5581`), 12 merged PRs (#130,
+#131, #133 – #136, #138 – #143), 1 release (2.8.4), 1 outside issue (#137). Corrections
+in the user's messages: 1, process ("don't ask me again to merge on green").
+
+New in this round: a probe, not only reading. 17 read commands, with and without
+`--no-update`, ran in 12 repository states (no git, no commit, first commit, new branch,
+moved HEAD, detached HEAD, worktree, subdirectory of a repository, renamed branch, saved
+`--languages` with and without git), then again after an edit, an add and a delete. Each
+answer was compared with the plain tree's.
+
+### Did each check hold?
+
+| # | Class | After the check landed |
+| --- | --- | --- |
+| 1, E | One language, import forms | Held. The import probes found 2 gaps before a user did (#135); both closed (#136). |
+| 2 | Windows paths | Held (0). |
+| 3 | Tool text drift | **Came back once:** the `gather_context` description said "default: all"; it gave 2 sections of 7. Found by hand (#143). `routing.rs` holds the routing sentences, not the tools' descriptions. |
+| 4 | Silent wrong answers | **Came back:** `rfx stats` said 0 files on a fresh index (`ede806a`); a language the index leaves out gives a confident zero (class H, open). |
+| 5 | Clippy too late | Held. An old local toolchain (1.97 against CI's 1.100) gave one false error in `bind/ruby.rs`. |
+| 6, 8 | Working dir, panics | Held (0). |
+| 7 | Output order, stable output | Held for order. MCP `gather_context` gave the checkout folder's name as the tree's `root`; the front-end table found it (#143). |
+| A | Front ends differ | Done for the counted gaps: `GAPS` 4 → 0 in 4 PRs (#139, #140, #142, #143). #141 fixed a difference the table could not see (class I). |
+| B | Work done twice | Held (0) with the check done by hand before each item. |
+| C | Goal lost across compaction | Held, across a handoff to a cloud session and a compaction. |
+| F | One rule in several places | 4 more copies became one function (`paths_only_result`, `count_result`, `analyze_summary_result`, `languages_or_saved`). |
+| G | Merge before every job passed | Held: every merge on `GREEN`. macOS `CANCELLED` with no runner (#140) was seen and rerun. |
+| — | Release, hung waits | Held (0, 0). |
+
+### New classes
+
+| | Class | Evidence | Proposed check |
+| --- | --- | --- | --- |
+| H | A reader judges the index by something other than what the last run wrote | 3 fixes in #130: the server runs did not save their languages (`f8c1945`); the freshness check read `config.toml` without the saved languages, so every answer stayed `stale` (`5fd4040`); `stats` counted the rows of git's current branch, 0 after `checkout -b` (`ede806a`). Open, all confirmed by the probe: `--ast --no-update` prints "Index not found for branch" on a fresh index (`check_index_freshness`); a repository with no commit logs a git error and runs a full index on every update; **`rfx index --languages rust`, then a search with `lang: "python"`: 0 results, `can_trust_results: true`, no `hint`** (the same with `languages` in `config.toml`; CLI and MCP). `zero_hint` does not know the languages. | The probe as a test (`tests/repo_states.rs`): each read command in each state gives the plain tree's answer and no warning. A new state is one function. Then the 3 open ones, and a zero over a left-out language says so. |
+| I | A check passes without having looked | 4: `agent-check.sh` exits 0 in silence on a failure it already reported, read once as a pass (2026-12-21; the script has no test); `wait-for.sh` ended with `done` and no answer (`0086df8`); `ci-done.py` calls `gh pr view`, which a cloud session refuses, and says "not yet" until the deadline; the front-end table asks one request per row, on a fresh index with matches, so #141 and two `analyze` differences passed it. | `agent-check.sh` names the failure it skips, with a test; `ci-done.py` reads the REST API, and an error that is not "not yet" ends the wait; the table's rows get a zero and a stale case (the counts and paths have them). |
+| J | A fact from outside the repository expires | 1 (#137, an outside report): the Anthropic default of `rfx ask`, `claude-3-5-haiku-20241022`, is retired, and OpenAI's `gpt-4o-mini` ends 2027-01-14. Not checked here against the providers' pages. | None yet (one case). The fix leaves one source for the default ids: they are written in `providers/mod.rs` and again in each provider. |
+
+### Ranking (2026-12-22)
+
+1. H (most evidence, and one confident zero is live).
+2. I (cheap: two scripts and their tests).
+3. A's rest: the two `analyze` differences and one function per list.
+4. B, the class 7 hole, round 1 gaps (unchanged).
+
+Outside the ranking, a user-facing bug: #137.
