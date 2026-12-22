@@ -27,9 +27,9 @@ Round 3 (2026-12-16): class 2 came back once (test code); 3 new classes (E, F, G
   (`Identical` / `Core` / a gap) or `NotOffered(why)`; tests find every `--json`
   command, MCP tool and serve route; `tests/front_ends.rs` compares the answers. It
   found the MCP `island_id` bug (fixed). Now one PR per gap, each lowering `GAPS`
-  (3 on 2026-12-22: the empty analyze page closed in #124, the default search page in
-  #127, `/stats` and `POST /index` in #129, then serve `paths=true`):
-  - MCP count adds `pattern` and `files`;
+  (2 on 2026-12-22: the empty analyze page closed in #124, the default search page in
+  #127, `/stats` and `POST /index` in #129, serve `paths=true` in #139, then the
+  count):
   - `rfx analyze --json` summary: `islands` an object (MCP a count), `vendored_files`,
     empty `warnings`;
   - not in `GAPS` (the fixture drops no island): with a size filter on, `rfx analyze

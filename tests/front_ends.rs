@@ -214,7 +214,6 @@ fn core(op: Op, v: &Value) -> Value {
             json!({"hits": hits(v), "total": v["pagination"]["total"], "trust": trust})
         }
         Op::Ast => json!({"hits": hits(v), "trust": trust}),
-        Op::Count => json!({"count": v["count"], "trust": trust}),
         Op::AnalyzeSummary => {
             let islands = &v["islands"];
             json!({
@@ -234,7 +233,8 @@ fn core(op: Op, v: &Value) -> Value {
             "files": v["files_by_language"],
             "lines": v["lines_by_language"],
         }),
-        Op::Paths
+        Op::Count
+        | Op::Paths
         | Op::FindReferences
         | Op::ListLocations
         | Op::Dependencies
@@ -376,4 +376,78 @@ fn an_empty_analyze_page_is_identical() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// The table's count row asks a fresh index for text that matches. A symbol search, a
+/// zero with a known cause and a stale index take other branches: MCP left out `files`
+/// for the first, the CLI `excluded_by_default` and `warning` for the others. A count
+/// has no page, so `--offset` changes nothing.
+#[test]
+fn a_count_of_symbols_a_zero_and_a_stale_index_is_identical() {
+    type Case = (&'static [&'static str], &'static str, &'static str);
+    const SYMBOLS: Case = (
+        &[
+            "query",
+            "alpha",
+            "--symbols",
+            "--count",
+            "--offset",
+            "1",
+            "--json",
+        ],
+        r#"{"pattern":"alpha","symbols":true,"mode":"count"}"#,
+        "files",
+    );
+    const ZERO: Case = (
+        &["query", "pinned_word", "--count", "--json"],
+        r#"{"pattern":"pinned_word","mode":"count"}"#,
+        "excluded_by_default",
+    );
+    const STALE: Case = (
+        &["query", "alpha", "--count", "--json", "--no-update"],
+        r#"{"pattern":"alpha","mode":"count"}"#,
+        "warning",
+    );
+    let check = |root: &Path, (args, mcp_args, field): Case| {
+        let cli = run_cli(root, Cli(args));
+        let mcp = run_mcp(
+            root,
+            Mcp {
+                tool: "search_code",
+                args: mcp_args,
+            },
+        );
+        assert!(!cli[field].is_null(), "rfx {args:?}: no {field}: {cli}");
+        assert_eq!(cli, mcp, "rfx {args:?} (left) vs MCP (right)");
+    };
+    let temp = fixture();
+    let root = temp.path();
+    std::fs::write(root.join("Cargo.lock"), "name = \"pinned_word\"\n").unwrap();
+    // This command updates the index first; the in-process MCP server does not.
+    let ast = run_cli(
+        root,
+        Cli(&[
+            "query",
+            "(function_item) @f",
+            "--ast",
+            "--lang",
+            "rust",
+            "--glob",
+            "src/**/*.rs",
+            "--count",
+            "--json",
+        ]),
+    );
+    assert_eq!(
+        (&ast["count"], &ast["files"], &ast["pattern"]),
+        (&json!(4), &json!(2), &json!("(function_item) @f")),
+        "{ast}"
+    );
+    check(root, SYMBOLS);
+    check(root, ZERO);
+
+    // Its own workspace: this process remembers the first one's verdict for 1 s.
+    let temp = fixture();
+    std::fs::write(temp.path().join("new.md"), "new\n").unwrap();
+    check(temp.path(), STALE);
 }

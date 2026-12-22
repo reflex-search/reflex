@@ -142,6 +142,25 @@ pub(crate) fn paths_only_result(response: &crate::models::QueryResponse) -> serd
     result
 }
 
+/// The count answer (MCP `mode: "count"` and `rfx query --count --json`):
+/// `{status, can_trust_results, count, files, pattern}`, with `warning`, `warnings` and
+/// `hint` as in [`paths_only_result`].
+pub(crate) fn count_result(response: &crate::models::QueryResponse, pattern: &str) -> Value {
+    let mut result = json!({
+        "status": response.status,
+        "can_trust_results": response.can_trust_results,
+        "count": exact_total_or_count(response),
+        // A symbol search has its results, one group per file, and no `file_count`.
+        "files": response.file_count.unwrap_or(response.results.len()),
+        "pattern": pattern,
+    });
+    if let Some(warning) = &response.warning {
+        result["warning"] = json!(warning);
+    }
+    annotate_literal_result(&mut result, response);
+    result
+}
+
 /// Attach the engine's literal-search safety nets to a compact response object.
 ///
 /// The engine (`QueryEngine::search_with_metadata`) owns both messages, so the CLI,
@@ -2122,13 +2141,7 @@ fn dispatch_tool(
                 let cache = CacheManager::new(root);
                 let engine = engine_in(cache, update);
                 let response = engine.search_with_metadata(&pattern, count_filter.clone())?;
-                let mut result =
-                    json!({"count": exact_total_or_count(&response), "pattern": pattern});
-                if let Some(files) = response.file_count {
-                    result["files"] = json!(files);
-                }
-                annotate_literal_result(&mut result, &response);
-                return Ok(result);
+                return Ok(count_result(&response, &pattern));
             }
 
             let filter = QueryFilter {
