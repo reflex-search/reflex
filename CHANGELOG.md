@@ -9,6 +9,9 @@
   `has_more` (only there when a `limit` cut the list). `total_files` counts the paths
   in the answer. The first match of each file, `pagination.total` and
   `dependencies=true` need a request without `paths=true`, whose answer is unchanged.
+- **`rfx query --count --json` gives the MCP `mode: "count"` answer**: it adds `files`
+  (how many files match) and `pattern`. `count`, `status` and `can_trust_results` are
+  unchanged.
 - **`docs/language-support.md` has an import forms table.** Six columns, decided for
   every language and each held to `get_dependencies` by a probe: internal imports,
   aliases (`import a.b as c`), groups (`use crate::{a, b}`), split lines (a statement
@@ -23,6 +26,11 @@
 
 ### Fixed
 
+- **A count says how many files match, and why an index is stale, in both front ends.**
+  MCP `mode: "count"` left out `files` for a symbol search (`symbols: true` or `kind`);
+  `rfx query --count --json` left out `warning` on a stale index and
+  `excluded_by_default` on a zero. `--offset` no longer lowers an AST count
+  (`--ast --count`): a count has no page.
 - **Ruby `require_relative` reaches its file in an app.** It reached its file only in a
   gem (a `.gemspec`). An app with only a `Gemfile`, as Rails has, got no edge for any
   `require_relative`, so `rfx deps` and `analyze` saw no imports between its files.

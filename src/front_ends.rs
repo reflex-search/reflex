@@ -252,7 +252,7 @@ pub fn row(op: Op) -> Row {
             Primary(cli(&["query", "alpha", "--count", "--json"])),
             Held(
                 mcp("search_code", r#"{"pattern":"alpha","mode":"count"}"#),
-                ShapeGap("MCP adds `pattern` and `files`"),
+                Identical,
             ),
             NotOffered("/query has no count mode"),
         ),
@@ -467,7 +467,7 @@ mod tests {
 
     /// The gaps: held cells whose answer differs for no reason yet. Close one, and
     /// `tests/front_ends.rs` fails until the cell says `Identical`; then lower this.
-    const GAPS: usize = 3;
+    const GAPS: usize = 2;
 
     #[test]
     fn the_gap_count_is_pinned() {

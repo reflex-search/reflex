@@ -512,8 +512,10 @@ CLI results are grouped by file. This is a real response to
   `excluded_reason`, `excluded_by_default`, `substring_hint_count`, `timings`.
 - With no index, stdout is `{"error": "Index not found. Run 'rfx index' to build the search index.", "query_too_broad": false}`
   and the exit code is 1.
-- `--count --json` returns `{"count": N, "status": …, "can_trust_results": …}`, plus
-  `warnings` / `hint` when they apply and `timings` with `--timing`.
+- `--count --json` returns `{"count": N, "files": N, "pattern": …, "status": …,
+  "can_trust_results": …}`, the MCP `mode: "count"` answer: `warning` when stale,
+  `warnings`, `hint`, `excluded_reason` and `excluded_by_default` when they apply.
+  `--timing` adds `timings`.
 - The other commands that read the index (`rfx deps`, `rfx analyze`, `rfx list-files`,
   `rfx stats`, `rfx context`) add `status`, `can_trust_results` and, when stale,
   `warning` to their `--json` object.

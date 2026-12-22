@@ -312,7 +312,7 @@ pub(super) fn handle_query(
         glob_patterns: glob_patterns.clone(),
         exclude_patterns,
         paths_only,
-        offset,
+        offset: offset.filter(|_| !count_only), // A count has no page
         force,
         suppress_output: as_json, // Suppress warnings in JSON mode
         include_dependencies,
@@ -475,26 +475,25 @@ pub(super) fn handle_query(
                 .unwrap_or((IndexStatus::Stale, false)),
         };
         if count_only {
-            // Count-only JSON mode: output simple count object
-            // `--count` runs without a limit, so the total is exact; the fallback
-            // only guards the type.
-            // No time unless asked (`--timing`): the same query prints the same bytes.
-            let mut count_response = serde_json::json!({
-                "count": total_results.unwrap_or(flat_results.len()),
-            });
+            // The MCP `mode: "count"` answer. No time unless asked (`--timing`): the same
+            // query prints the same bytes.
+            let mut count_response = match &query_response {
+                Some(r) => crate::mcp::count_result(r, &pattern),
+                // An AST search has no response, and MCP has no AST count.
+                None => {
+                    let files: std::collections::HashSet<&str> =
+                        flat_results.iter().map(|r| r.path.as_str()).collect();
+                    serde_json::json!({
+                        "status": fresh_status,
+                        "can_trust_results": fresh_trusted,
+                        "count": flat_results.len(),
+                        "files": files.len(),
+                        "pattern": pattern,
+                    })
+                }
+            };
             if let Some(t) = query_response.as_ref().and_then(|r| r.timings.as_ref()) {
                 count_response["timings"] = serde_json::json!(t);
-            }
-            count_response["status"] = serde_json::json!(fresh_status);
-            count_response["can_trust_results"] = serde_json::json!(fresh_trusted);
-            if !engine_warnings.is_empty() {
-                count_response["warnings"] = serde_json::json!(engine_warnings);
-            }
-            if let Some(h) = &engine_hint {
-                count_response["hint"] = serde_json::json!(h);
-            }
-            if let Some(reason) = query_response.as_ref().and_then(|r| r.excluded_reason) {
-                count_response["excluded_reason"] = serde_json::json!(reason);
             }
             let json_output = if pretty_json {
                 serde_json::to_string_pretty(&count_response)?
