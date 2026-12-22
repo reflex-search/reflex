@@ -378,12 +378,12 @@ fn an_empty_analyze_page_is_identical() {
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
-/// The table's count row asks a fresh index for text that matches. A symbol search, a
-/// zero with a known cause and a stale index take other branches: MCP left out `files`
-/// for the first, the CLI `excluded_by_default` and `warning` for the others. A count
-/// has no page, so `--offset` changes nothing.
+/// The table's count and paths rows ask a fresh index for text that matches. A symbol
+/// search, a zero with a known cause and a stale index take other branches: MCP left out
+/// `files` for the first, the CLI `excluded_by_default` and `warning` for the others. A
+/// count has no page, so `--offset` changes nothing.
 #[test]
-fn a_count_of_symbols_a_zero_and_a_stale_index_is_identical() {
+fn counts_and_paths_of_symbols_a_zero_and_a_stale_index_are_identical() {
     type Case = (&'static [&'static str], &'static str, &'static str);
     const SYMBOLS: Case = (
         &[
@@ -406,6 +406,16 @@ fn a_count_of_symbols_a_zero_and_a_stale_index_is_identical() {
     const STALE: Case = (
         &["query", "alpha", "--count", "--json", "--no-update"],
         r#"{"pattern":"alpha","mode":"count"}"#,
+        "warning",
+    );
+    const PATHS_ZERO: Case = (
+        &["query", "pinned_word", "--paths", "--json"],
+        r#"{"pattern":"pinned_word","paths":true}"#,
+        "excluded_by_default",
+    );
+    const PATHS_STALE: Case = (
+        &["query", "alpha", "--paths", "--json", "--no-update"],
+        r#"{"pattern":"alpha","paths":true}"#,
         "warning",
     );
     let check = |root: &Path, (args, mcp_args, field): Case| {
@@ -445,9 +455,11 @@ fn a_count_of_symbols_a_zero_and_a_stale_index_is_identical() {
     );
     check(root, SYMBOLS);
     check(root, ZERO);
+    check(root, PATHS_ZERO);
 
     // Its own workspace: this process remembers the first one's verdict for 1 s.
     let temp = fixture();
     std::fs::write(temp.path().join("new.md"), "new\n").unwrap();
     check(temp.path(), STALE);
+    check(temp.path(), PATHS_STALE);
 }

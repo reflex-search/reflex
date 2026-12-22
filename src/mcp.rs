@@ -118,7 +118,8 @@ fn parse_language(lang: Option<String>) -> Option<Language> {
     lang.as_deref().and_then(Language::from_name)
 }
 
-/// The `paths: true` response (MCP and `rfx serve`): file paths only, no preview rows.
+/// The `paths: true` response (MCP, `rfx serve` and `rfx query --paths --json`): file
+/// paths only, no preview rows.
 ///
 /// `{status, can_trust_results, paths, total_files}`; `has_more` appears only
 /// when a `limit` cut the list, `warning` only when the index is stale, and
