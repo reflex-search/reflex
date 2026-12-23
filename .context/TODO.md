@@ -28,8 +28,22 @@ and ends the wait on an error, and `tests/front_ends.rs` sends each row's reques
 matches, with none and on a stale index.
 A is checked: `src/front_ends.rs` holds each front end to one answer per operation
 (`GAPS` is 0), and the count, the paths, the summary and the lists of `analyze` each have
-one function (`mcp::*_result`) that every front end calls. In order:
+one function (`mcp::*_result`) that every front end calls.
+Round 5 (2026-12-23): class 2 (line endings) and class 4 came back; 2 new classes (K, L).
+In order:
 
+- [ ] **K. An input is accepted, and a mode ignores it.** Live in the shared core:
+  - symbols + `ignore_case`: `realmid` does not find `RealmId`, a trusted zero;
+  - AST + `file`: results from every file;
+  - `refs --tests --count` counts every use; `refs --at --tests --count` prints `null`;
+  - symbols + `include_generated`: a zero with no hint, after a hint that says to pass it;
+  - `limit` / `offset` with `at` or `tests` do nothing.
+  Check: a table of mode × input, each cell `Changes`, `Refused` or `NoEffect(why)`, run
+  on a fixture. Also give each `rfx …` example of the docs to clap (one is wrong:
+  `rfx deps … --limit 5` in `docs/DEPENDENCIES.md`).
+- [ ] **Line endings** (3 fixes, one file each): `*.rs text eol=lf` in `.gitattributes`.
+- [ ] **L. macOS gets no runner** (17 of the last 110 jobs, 0 steps). `ci-done.py` says
+  `NO RUNNER`; the user decides how many reruns need no question.
 - [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
   starts: open PRs and recent merges that touch its files; mark it here as in progress
   with its branch.
