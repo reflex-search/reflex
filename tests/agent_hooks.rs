@@ -489,7 +489,7 @@ fn pull(state: &str, mergeable: Value) -> Value {
 const REQUIRED: [&str; 3] = [
     "Test (ubuntu-latest)",
     "Test (windows-latest)",
-    "Test (macos-latest)",
+    "Test (macos-15-intel)",
 ];
 
 fn all_green() -> Vec<Value> {
@@ -521,9 +521,9 @@ fn ci_done_answers_only_when_every_required_job_is_done() {
     let mut rerun = all_green();
     rerun.pop(); // the macOS rerun: out of the list for a while
     let mut queued = all_green();
-    queued[2] = run("Test (macos-latest)", "queued", Value::Null);
+    queued[2] = run("Test (macos-15-intel)", "queued", Value::Null);
     let mut no_runner = all_green();
-    no_runner[2] = run("Test (macos-latest)", "completed", json!("cancelled"));
+    no_runner[2] = run("Test (macos-15-intel)", "completed", json!("cancelled"));
     let status = |state: &str| vec![json!({"context": "ext", "state": state})];
 
     // `Ok`: the line on stdout, exit 0. `Err`: not yet, why on stderr, exit 1.
@@ -543,10 +543,10 @@ fn ci_done_answers_only_when_every_required_job_is_done() {
         ("old head", "f14f64c", open.clone(), all_green(), vec![], Err("the head is")),
         ("conflict", "60d9215", pull("open", json!(false)), vec![], vec![], Ok("CONFLICTING")),
         ("rerun out of the list", "60d9215", open.clone(), rerun, vec![],
-            Err("not listed: Test (macos-latest)")),
-        ("queued", "60d9215", open.clone(), queued, vec![], Err("running: Test (macos-latest)")),
+            Err("not listed: Test (macos-15-intel)")),
+        ("queued", "60d9215", open.clone(), queued, vec![], Err("running: Test (macos-15-intel)")),
         ("no runner", "60d9215", open.clone(), no_runner, vec![],
-            Ok("FAILED Test (macos-latest) (CANCELLED)")),
+            Ok("FAILED Test (macos-15-intel) (CANCELLED)")),
         ("a failed status", "60d9215", open.clone(), all_green(), status("failure"),
             Ok("FAILED ext (FAILURE)")),
         ("a pending status", "60d9215", open, all_green(), status("pending"),

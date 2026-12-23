@@ -263,3 +263,12 @@ New in this round, three probes:
 4. B, the class 7 hole, round 1 gaps (unchanged).
 
 Outside the ranking: #137 (OpenAI's part ends 2027-01-14).
+
+**L, the cause found the same day.** GitHub's own note on each cancelled job: "not acquired
+by Runner of type hosted even after multiple attempts … capacity constraints, jobs
+targeting macOS arm64 runners". It tries for 15 minutes and gives up: 13 of the 30
+`macos-latest` jobs of 2026-12-22 and 23. `macos-15-intel` got a runner in 10 of 10 release
+jobs (2026-12-14 – 17, before the worst days), also in the 2 runs where `macos-15` got
+none. So the test job moved to Intel, and `ci-done.py` needs no new answer. What it
+costs: no test runs on an Apple chip. Counting the reruns and asking for each one was the
+wrong fix.

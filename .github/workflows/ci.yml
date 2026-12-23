@@ -16,7 +16,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         include:
-          - os: macos-latest
+          # Intel: GitHub is short of Apple-chip runners. 13 of 30 `macos-latest` jobs
+          # got none on 2026-12-22 and 23, and each was cancelled after 15 minutes.
+          - os: macos-15-intel
             optional: true
 
     steps:
