@@ -214,4 +214,5 @@ lines, CLI 650) and had drifted twice (`warnings`, `filter`). `mcp::analyze_list
 is the one function; the CLI prints its text from that answer (about 740 lines less). Old
 and new binaries were compared over 900 requests on 3 trees: the text changed only for
 `--unused` with `--limit 0` and with an unknown `--sort`. Reading the CLI for it found
-`--glob`, `--exclude` and `--force` accepted and ignored (`TODO.md`, No silent widening).
+`--glob`, `--exclude` and `--force` accepted and ignored. `cli::flag_tests` now refuses a
+flag nothing reads.

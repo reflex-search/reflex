@@ -133,6 +133,17 @@ pub fn build_glob_set(patterns: &[String], what: &str) -> Option<globset::GlobSe
     }
 }
 
+/// Whether a path passes the `glob` and `exclude` patterns: any glob (no globs = every
+/// path) and no exclude.
+pub(crate) fn path_filter(globs: &[String], excludes: &[String]) -> impl Fn(&str) -> bool {
+    let include = build_glob_set(globs, "glob");
+    let exclude = build_glob_set(excludes, "exclude");
+    move |path| {
+        include.as_ref().is_none_or(|set| set.is_match(path))
+            && !exclude.as_ref().is_some_and(|set| set.is_match(path))
+    }
+}
+
 /// Refuse a `glob` or `exclude` pattern that does not compile. Skipped, an invalid
 /// exclude left out nothing (every file was searched), and an invalid glob beside a
 /// valid one was ignored; the only word was a log line.

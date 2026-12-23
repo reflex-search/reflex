@@ -1261,6 +1261,11 @@ pub struct ImportGraph {
 }
 
 impl ImportGraph {
+    /// The graph's files, `(id, path)`: code that is not vendored.
+    pub fn files(&self) -> &[(i64, String)] {
+        &self.code_files
+    }
+
     fn load(conn: &Connection) -> Result<Self> {
         // Every file's walk position (an edge can end at any non-vendored file)
         let mut stmt = conn.prepare("SELECT id, walk_seq FROM files")?;

@@ -89,7 +89,14 @@ pub fn explain_zero(
             text,
         });
     }
-    if let Some(text) = globs_match_nothing(open, filter) {
+    if let Some(text) = globs_match_nothing(
+        &filter.glob_patterns,
+        &filter.exclude_patterns,
+        "indexed path",
+        open.snapshot
+            .live_ids()
+            .filter_map(|id| open.snapshot.get_file_path(id)),
+    ) {
         return Some(ZeroHint {
             reason: ExcludedReason::NoPathMatches,
             text,
@@ -147,36 +154,30 @@ fn left_out_language(config: &IndexConfig, filter: &QueryFilter) -> Option<Strin
 /// Rule 3, globs: no indexed path passes the `glob` and `exclude` filters. A glob
 /// with `/` is anchored at the index root, so `src/**/*.rs` in a tree whose code
 /// sits under `crates/x/src/` matches nothing; the zero said nothing about it.
-fn globs_match_nothing(open: &OpenIndex, filter: &QueryFilter) -> Option<String> {
-    if filter.glob_patterns.is_empty() && filter.exclude_patterns.is_empty() {
+/// `what` names one of the `paths`: "indexed path".
+pub(crate) fn globs_match_nothing<'a>(
+    globs: &[String],
+    excludes: &[String],
+    what: &str,
+    paths: impl Iterator<Item = &'a str>,
+) -> Option<String> {
+    if globs.is_empty() && excludes.is_empty() {
         return None;
     }
-    let include = super::result::build_glob_set(&filter.glob_patterns, "glob");
-    let exclude = super::result::build_glob_set(&filter.exclude_patterns, "exclude");
+    let included_by = super::result::path_filter(globs, &[]);
+    let passes = super::result::path_filter(globs, excludes);
     let mut included = false;
-    for id in open.snapshot.live_ids() {
-        let Some(path) = open.snapshot.get_file_path(id) else {
-            continue;
-        };
-        if include.as_ref().is_some_and(|set| !set.is_match(path)) {
-            continue;
-        }
-        included = true;
-        if !exclude.as_ref().is_some_and(|set| set.is_match(path)) {
+    for path in paths {
+        if passes(path) {
             return None;
         }
+        included = included || included_by(path);
     }
     const ANCHOR: &str = "a pattern with \"/\" is anchored at the index root (\"src/**/*.rs\"); \"**/src/**/*.rs\" matches under any src/ directory.";
-    Some(if included || filter.glob_patterns.is_empty() {
-        format!(
-            "The exclude patterns {:?} leave out every indexed path the search covers.",
-            filter.exclude_patterns
-        )
+    Some(if included || globs.is_empty() {
+        format!("The exclude patterns {excludes:?} leave out every {what} the search covers.")
     } else {
-        format!(
-            "No indexed path matches the glob patterns {:?}: {ANCHOR}",
-            filter.glob_patterns
-        )
+        format!("No {what} matches the glob patterns {globs:?}: {ANCHOR}")
     })
 }
 
