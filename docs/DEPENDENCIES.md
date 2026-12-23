@@ -189,12 +189,18 @@ rfx analyze --circular                      # circular dependencies
 rfx analyze --hotspots --min-dependents 5   # most-imported files
 rfx analyze --unused                        # files nothing imports
 rfx analyze --islands                       # disconnected components
-rfx analyze --circular --glob "src/**"      # limit to a subtree
+rfx analyze --circular --glob "src/**"      # cycles with a file under src/
+rfx analyze --unused --exclude "tests/**"   # leave a subtree out
 rfx analyze --hotspots --count              # count only
 ```
 
-Output: `--format tree|table`, `--json`, `--pretty`; paging with `--limit`, `--offset`, `--all`;
-`--sort asc|desc`.
+Output: `--format tree|table|json`, `--json`, `--pretty`; paging with `--limit`, `--offset`,
+`--all`; `--sort asc|desc`.
+
+`--glob` and `--exclude` choose results, not edges. A cycle or an island is listed whole when
+one of its files passes, and an import count is the count in the whole graph. They need one of
+the four list flags: the summary refuses them. Patterns that match no file of the graph give
+an empty list with a `hint`.
 
 ### MCP tools
 

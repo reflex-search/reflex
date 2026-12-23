@@ -203,21 +203,25 @@ pub(crate) enum GraphList {
 
 /// One page of an `analyze` list: the MCP answer and `rfx analyze --json`, without the
 /// low-resolution `warnings`, which each front end merges in. The CLI's text is printed
-/// from it too. No `limit` = every result.
+/// from it too. No `limit` = every result. `globs` and `excludes` choose results, not
+/// edges: a cycle or an island is listed whole when one of its files passes, and an
+/// import count is the count in the whole graph.
 pub(crate) fn analyze_list_result(
     deps_index: &DependencyIndex,
     list: GraphList,
     limit: Option<usize>,
     offset: usize,
     sort: Option<&str>,
+    globs: &[String],
+    excludes: &[String],
 ) -> Result<Value> {
     let ascending = match sort.unwrap_or("desc") {
         "asc" => true,
         "desc" => false,
         other => anyhow::bail!("Invalid sort order '{other}'. Supported: asc, desc"),
     };
+    crate::query::check_glob_patterns(globs, excludes)?;
     let graph = deps_index.import_graph()?;
-    let mut filter = None;
     // Each result's files, and the number the list is sorted by.
     let mut all: Vec<(usize, Vec<i64>)> = match list {
         GraphList::Circular => graph.cycles().into_iter().map(|c| (c.len(), c)).collect(),
@@ -227,29 +231,45 @@ pub(crate) fn analyze_list_result(
             .map(|(id, importers)| (importers, vec![id]))
             .collect(),
         GraphList::Unused => graph.unused().into_iter().map(|id| (0, vec![id])).collect(),
-        GraphList::Islands { min_size, max_size } => {
-            let islands = graph.islands();
-            let total_components = islands.len();
-            let max_size = match max_size {
-                Some(max) => max,
-                None => (deps_index.get_cache().stats()?.total_files / 2).min(500),
-            };
-            let kept: Vec<_> = islands
-                .into_iter()
-                .map(|i| (i.len(), i))
-                .filter(|(size, _)| (min_size..=max_size).contains(size))
-                .collect();
-            if kept.len() < total_components {
-                filter = Some(json!({
-                    "min_size": min_size,
-                    "max_size": max_size,
-                    "excluded_count": total_components - kept.len(),
-                    "total_components": total_components,
-                }));
-            }
-            kept
-        }
+        GraphList::Islands { .. } => graph.islands().into_iter().map(|i| (i.len(), i)).collect(),
     };
+    let mut hint = None;
+    if !globs.is_empty() || !excludes.is_empty() {
+        let passes = crate::query::path_filter(globs, excludes);
+        let ids: Vec<i64> = all.iter().flat_map(|(_, files)| files).copied().collect();
+        let paths = deps_index.get_file_paths(&ids)?;
+        all.retain(|(_, files)| {
+            files
+                .iter()
+                .any(|id| paths.get(id).is_some_and(|p| passes(p)))
+        });
+        if all.is_empty() {
+            let files = graph.files().iter().map(|(_, path)| path.as_str());
+            hint = crate::query::globs_match_nothing(
+                globs,
+                excludes,
+                "file of the import graph",
+                files,
+            );
+        }
+    }
+    let mut filter = None;
+    if let GraphList::Islands { min_size, max_size } = list {
+        let total_components = all.len();
+        let max_size = match max_size {
+            Some(max) => max,
+            None => (deps_index.get_cache().stats()?.total_files / 2).min(500),
+        };
+        all.retain(|(size, _)| (min_size..=max_size).contains(size));
+        if all.len() < total_components {
+            filter = Some(json!({
+                "min_size": min_size,
+                "max_size": max_size,
+                "excluded_count": total_components - all.len(),
+                "total_components": total_components,
+            }));
+        }
+    }
     // Both sorts are stable: equal numbers keep the graph's order.
     if ascending {
         all.sort_by_key(|(n, _)| *n);
@@ -294,6 +314,9 @@ pub(crate) fn analyze_list_result(
     });
     if let Some(filter) = filter {
         answer["filter"] = filter;
+    }
+    if let Some(hint) = hint {
+        answer["hint"] = json!(hint);
     }
     Ok(answer)
 }
@@ -2600,6 +2623,8 @@ fn dispatch_tool(
                 Some(number("limit").unwrap_or(200)),
                 number("offset").unwrap_or(0),
                 arguments["sort"].as_str(),
+                &[],
+                &[],
             )
         }
         "analyze_summary" => {

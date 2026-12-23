@@ -36,6 +36,16 @@
     empty page too.
   - `rfx analyze --unused` refuses an unknown `--sort`, and with `--limit 0` prints one
     line, as the other lists do.
+- **`rfx analyze` reads `--glob` and `--exclude`.** Both were accepted and ignored: the
+  answer was the whole graph's.
+  - They choose results, not edges: a cycle or an island is listed whole when one of its
+    files passes, and an import count is the count in the whole graph. Patterns that match
+    no file of the graph give a `hint`.
+  - They need `--circular`, `--hotspots`, `--unused` or `--islands`; the summary refuses
+    them.
+  - `--force` is gone from `rfx analyze`. It never did anything there.
+  - `rfx analyze --format json` without a list flag prints JSON (it printed the text).
+    `rfx analyze` and `rfx deps` refuse an unknown `--format` in every case.
 - **`docs/language-support.md` has an import forms table.** Six columns, decided for
   every language and each held to `get_dependencies` by a probe: internal imports,
   aliases (`import a.b as c`), groups (`use crate::{a, b}`), split lines (a statement

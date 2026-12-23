@@ -11,6 +11,8 @@ pub mod zero_hint;
 pub use filter::{
     DEFAULT_PAGE, LiteralPattern, QueryFilter, prepare_literal_pattern, substring_hint_text,
 };
+pub(crate) use result::{check_glob_patterns, path_filter};
+pub(crate) use zero_hint::globs_match_nothing;
 pub use zero_hint::{ExcludedReason, ZeroHint};
 
 use anyhow::{Context, Result};

@@ -379,10 +379,11 @@ No silent widening (2026-12-08):
   (`--ast`, `search_ast`), whose answer has no `hint` at all.
 - `every_search_tool_reads_each_argument_it_accepts` (`src/mcp.rs`) covers the 5 search
   tools; the others read their arguments in shared code it does not follow.
-- `rfx analyze` accepts `--glob`, `--exclude` and `--force` and ignores them (found
-  2026-12-22; its help says `--circular --glob "src/**"` limits to `src/`), and its
-  summary ignores `--format json`. `--all` says "equivalent to `--limit 0`", which gives
-  an empty page.
+- `every_flag_is_read` (`src/cli/mod.rs`, 2026-12-22) finds a CLI flag that nothing reads,
+  not one that only a mode of its command reads: the `rfx analyze` summary ignores
+  `--limit`, `--offset`, `--all` and `--sort`.
+- MCP `analyze` has no `glob` / `exclude` (it refuses them, as every unknown key); the
+  CLI has them since 2026-12-22.
 - `[pulse]` in `.reflex/config.toml` is read with serde, which ignores unknown keys
   (`src/pulse/config.rs`, no `deny_unknown_fields`).
 - `~/.reflex/config.toml`: only `[mcp]` is strict. Other unknown sections get a stderr

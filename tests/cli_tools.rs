@@ -1936,3 +1936,134 @@ fn analyze_lists_as_text() {
         stderr(&out)
     );
 }
+
+/// `rfx analyze --glob` / `--exclude` were accepted and ignored: the answer was the
+/// whole graph's.
+#[test]
+fn analyze_reads_its_path_filters() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    for (path, text) in [
+        ("src/a.ts", "import { b } from '../lib/b';\n"),
+        (
+            "src/c.ts",
+            "import { b } from '../lib/b';\nimport { d } from '../lib/d';\nexport const c = 1;\n",
+        ),
+        ("lib/b.ts", "export const b = 1;\n"),
+        (
+            "lib/d.ts",
+            "import { c } from '../src/c';\nexport const d = 1;\n",
+        ),
+        (
+            "tools/x.ts",
+            "import { y } from './y';\nimport { g } from '../gen/g_generated';\n",
+        ),
+        ("tools/w.ts", "import { g } from '../gen/g_generated';\n"),
+        // A generated file is no node of the graph, but imports reach it
+        ("gen/g_generated.ts", "export const g = 1;\n"),
+        ("tools/y.ts", "export const y = 1;\n"),
+        ("notes/n.md", "text\n"),
+    ] {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let out = rfx(root, &["index", "--quiet"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let run = |args: &str| {
+        let args: Vec<&str> = ["analyze", "--json"]
+            .into_iter()
+            .chain(args.split(' '))
+            .collect();
+        let out = rfx(root, &args);
+        assert!(out.status.success(), "{args:?}: {}", stderr(&out));
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+
+    let cycle = json!([{"paths": ["lib/d.ts", "src/c.ts"]}]);
+    let sorted = |mut v: Value| {
+        for row in v.as_array_mut().unwrap() {
+            row["paths"]
+                .as_array_mut()
+                .unwrap()
+                .sort_by_key(|p| p.to_string());
+        }
+        v
+    };
+    for (args, want) in [
+        ("--unused", json!(["src/a.ts", "tools/w.ts", "tools/x.ts"])),
+        ("--unused --glob src/**", json!(["src/a.ts"])),
+        (
+            "--unused --exclude src/**",
+            json!(["tools/w.ts", "tools/x.ts"]),
+        ),
+        ("--unused --glob *.ts --exclude tools/", json!(["src/a.ts"])),
+        // The count of the whole graph: both importers are outside lib/
+        (
+            "--hotspots --glob lib/**",
+            json!([{"path": "lib/b.ts", "import_count": 2}]),
+        ),
+        (
+            "--hotspots --exclude lib/**",
+            json!([{"path": "gen/g_generated.ts", "import_count": 2}]),
+        ),
+        ("--hotspots --glob tools/**", json!([])),
+    ] {
+        assert_eq!(run(args)["results"], want, "{args}");
+    }
+    // One file is enough, and the cycle is whole
+    for args in ["--circular --glob src/**", "--circular --exclude src/**"] {
+        assert_eq!(sorted(run(args)["results"].clone()), cycle, "{args}");
+    }
+    assert_eq!(run("--circular --glob tools/**")["results"], json!([]));
+    let mut islands = run("--islands --glob tools/**");
+    islands["results"] = sorted(islands["results"].clone());
+    assert_eq!(
+        islands["results"][0]["paths"],
+        json!([
+            "gen/g_generated.ts",
+            "tools/w.ts",
+            "tools/x.ts",
+            "tools/y.ts"
+        ])
+    );
+    assert_eq!(islands["pagination"]["total"], 1);
+    // The size filter counts only the islands the patterns ask for
+    assert!(islands.get("filter").is_none(), "{islands}");
+
+    // A zero the patterns caused says so, in every form
+    for args in [
+        "--unused --glob crates/**",
+        "--unused --glob notes/**",
+        "--unused --count --glob crates/**",
+        "--islands --exclude *.ts",
+    ] {
+        assert!(
+            run(args)["hint"]
+                .as_str()
+                .is_some_and(|h| h.contains("import graph")),
+            "{args}"
+        );
+    }
+    assert!(run("--hotspots --glob tools/**").get("hint").is_none());
+    let text = rfx(root, &["analyze", "--unused", "--glob", "crates/**"]);
+    assert!(
+        stderr(&text).contains("Hint: No file of the import graph"),
+        "{}",
+        stderr(&text)
+    );
+
+    for refused in [
+        &["analyze", "--glob", "src/**"][..],
+        &["analyze", "--exclude", "src/**"],
+        &["analyze", "--unused", "--glob", "a{b"],
+        &["analyze", "--format", "xml"],
+        &["analyze", "--unused", "--limit", "0", "--format", "xml"],
+        &["deps", "src/a.ts", "--format", "xml"],
+        &["analyze", "--unused", "--force"],
+    ] {
+        assert!(!rfx(root, refused).status.success(), "{refused:?}");
+    }
+    let summary = rfx(root, &["analyze", "--format", "json"]);
+    assert!(serde_json::from_slice::<Value>(&summary.stdout).is_ok());
+}

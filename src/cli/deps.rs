@@ -17,10 +17,8 @@ pub(super) fn handle_analyze(
     pretty_json: bool,
     count_only: bool,
     all: bool,
-    _plain: bool,
-    _glob_patterns: Vec<String>,
-    _exclude_patterns: Vec<String>,
-    _force: bool,
+    globs: Vec<String>,
+    excludes: Vec<String>,
     limit: Option<usize>,
     offset: Option<usize>,
     sort: Option<String>,
@@ -70,7 +68,7 @@ pub(super) fn handle_analyze(
             &deps_index,
             min_dependents,
             count_only,
-            as_json,
+            format == "json",
             pretty_json,
         );
     }
@@ -92,10 +90,22 @@ pub(super) fn handle_analyze(
             continue;
         }
         let offset = offset.unwrap_or(0);
-        let page = analyze_list_result(&deps_index, list, final_limit, offset, sort.as_deref())?;
+        let page = analyze_list_result(
+            &deps_index,
+            list,
+            final_limit,
+            offset,
+            sort.as_deref(),
+            &globs,
+            &excludes,
+        )?;
         if format == "json" {
             let mut answer = if count_only {
-                serde_json::json!({"count": page["pagination"]["total"]})
+                let mut count = serde_json::json!({"count": page["pagination"]["total"]});
+                if let Some(hint) = page.get("hint") {
+                    count["hint"] = hint.clone();
+                }
+                count
             } else {
                 page
             };
@@ -103,6 +113,9 @@ pub(super) fn handle_analyze(
             super::print_json_with_status(answer, pretty_json)?;
         } else {
             print_graph_list(list, &page, format, count_only)?;
+            if let Some(hint) = page["hint"].as_str() {
+                eprintln!("Hint: {hint}");
+            }
         }
     }
 
@@ -291,7 +304,7 @@ pub(super) fn handle_deps(
                 }
                 eprintln!("\nFound {} dependents", dependents.len());
             }
-            "table" => {
+            _ => {
                 println!("ID     Path");
                 println!("-----  ----");
                 for id in &dependents {
@@ -300,9 +313,6 @@ pub(super) fn handle_deps(
                     }
                 }
                 eprintln!("\nFound {} dependents", dependents.len());
-            }
-            _ => {
-                anyhow::bail!("Unknown format '{}'. Supported: json, tree, table", format);
             }
         }
     } else {
@@ -328,7 +338,7 @@ pub(super) fn handle_deps(
                     }
                     eprintln!("\nFound {} dependencies", deps.len());
                 }
-                "table" => {
+                _ => {
                     println!("Path                          Type       Line");
                     println!("----------------------------  ---------  ----");
                     for dep in &deps {
@@ -344,9 +354,6 @@ pub(super) fn handle_deps(
                         );
                     }
                     eprintln!("\nFound {} dependencies", deps.len());
-                }
-                _ => {
-                    anyhow::bail!("Unknown format '{}'. Supported: json, tree, table", format);
                 }
             }
         } else {
@@ -367,7 +374,7 @@ pub(super) fn handle_deps(
                     }
                     eprintln!("\nFound {} transitive dependencies", transitive.len());
                 }
-                "table" => {
+                _ => {
                     println!("Depth  File ID  Path");
                     println!("-----  -------  ----");
                     // "File ID" is the id a full build gives the file (its 1-based
@@ -380,9 +387,6 @@ pub(super) fn handle_deps(
                         }
                     }
                     eprintln!("\nFound {} transitive dependencies", transitive.len());
-                }
-                _ => {
-                    anyhow::bail!("Unknown format '{}'. Supported: json, tree, table", format);
                 }
             }
         }
@@ -447,11 +451,7 @@ fn print_graph_list(
         return Ok(());
     }
 
-    let table = match format {
-        "tree" => false,
-        "table" => true,
-        _ => anyhow::bail!("Unknown format '{}'. Supported: json, tree, table", format),
-    };
+    let table = format == "table";
     match (list, table) {
         (Circular, false) => println!("Circular Dependencies Found:"),
         (Circular, true) => println!("Cycle  Files in Cycle\n-----  --------------"),

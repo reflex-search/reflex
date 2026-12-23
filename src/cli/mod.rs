@@ -532,7 +532,8 @@ pub enum Command {
     ///   rfx analyze --unused                       # Orphaned files
     ///   rfx analyze --islands                      # Disconnected components
     ///   rfx analyze --hotspots --count             # Just show count
-    ///   rfx analyze --circular --glob "src/**"     # Limit to src/
+    ///   rfx analyze --circular --glob "src/**"     # Cycles with a file in src/
+    #[command(group(clap::ArgGroup::new("list").args(["circular", "hotspots", "unused", "islands"]).multiple(true)))]
     Analyze {
         /// Show circular dependencies
         #[arg(long)]
@@ -562,8 +563,8 @@ pub enum Command {
         #[arg(long, requires = "islands")]
         max_island_size: Option<usize>,
 
-        /// Output format: tree (default), table
-        #[arg(short = 'f', long, default_value = "tree")]
+        /// Output format
+        #[arg(short = 'f', long, default_value = "tree", value_parser = ["tree", "table", "json"])]
         format: String,
 
         /// Output as JSON
@@ -579,7 +580,6 @@ pub enum Command {
         count: bool,
 
         /// Return all results (no limit)
-        /// Equivalent to --limit 0, convenience flag for unlimited results
         #[arg(short = 'a', long)]
         all: bool,
 
@@ -587,20 +587,16 @@ pub enum Command {
         #[arg(long)]
         plain: bool,
 
-        /// Include files matching glob pattern (can be repeated)
-        /// Example: --glob "src/**/*.rs" --glob "tests/**/*.rs"
-        #[arg(short = 'g', long)]
+        /// List only the results with a file that matches the glob pattern (can be repeated)
+        /// A cycle or an island is listed whole; import counts are those of the whole graph
+        /// Example: --unused --glob "src/**/*.rs" --glob "tests/**/*.rs"
+        #[arg(short = 'g', long, requires = "list")]
         glob: Vec<String>,
 
-        /// Exclude files matching glob pattern (can be repeated)
-        /// Example: --exclude "target/**" --exclude "*.gen.rs"
-        #[arg(short = 'x', long)]
+        /// Leave out the results whose every file matches the glob pattern (can be repeated)
+        /// Example: --unused --exclude "tests/**" --exclude "*.gen.rs"
+        #[arg(short = 'x', long, requires = "list")]
         exclude: Vec<String>,
-
-        /// Force execution of potentially expensive queries
-        /// Bypasses broad query detection
-        #[arg(long)]
-        force: bool,
 
         /// Maximum number of results (default 200)
         #[arg(short = 'n', long)]
@@ -638,8 +634,8 @@ pub enum Command {
         #[arg(short, long, default_value = "1")]
         depth: usize,
 
-        /// Output format: tree (default), table
-        #[arg(short = 'f', long, default_value = "tree")]
+        /// Output format
+        #[arg(short = 'f', long, default_value = "tree", value_parser = ["tree", "table", "json"])]
         format: String,
 
         /// Output as JSON
@@ -1678,10 +1674,9 @@ impl Cli {
                 pretty,
                 count,
                 all,
-                plain,
+                plain: _, // not read: the text has no colors
                 glob,
                 exclude,
-                force,
                 limit,
                 offset,
                 sort,
@@ -1698,10 +1693,8 @@ impl Cli {
                 pretty,
                 count,
                 all,
-                plain,
                 glob,
                 exclude,
-                force,
                 limit,
                 offset,
                 sort,
@@ -1847,6 +1840,62 @@ impl Cli {
                 LlmSubcommand::Status => llm::handle_llm_status(),
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod flag_tests {
+    /// Every flag clap accepts is read. The compiler refuses a variable nothing reads,
+    /// so an ignored flag needs one of three spellings, refused here: a handler
+    /// parameter `_name: T`, a binding `name: _` (allowed with its reason in a comment)
+    /// or a `..` in the dispatch of `execute`. `rfx analyze` took `--glob`, `--exclude`
+    /// and `--force` that way, and answered for the whole graph. A flag only one mode of
+    /// a command reads (`rfx analyze --limit` without a list) is not seen.
+    fn ignored_flags(source: &str) -> Vec<String> {
+        let handlers = source.split("#[cfg(test)]\nmod ").next().unwrap_or("");
+        let param = regex::Regex::new(r"^\s*_\w+: ").unwrap();
+        let binding = regex::Regex::new(r"^\s*\w+: _,?\s*$|^\s*let _ = \w+;").unwrap();
+        let dispatch = handlers.find("pub fn execute(").unwrap_or(handlers.len());
+        let mut found: Vec<String> = handlers
+            .lines()
+            .filter(|l| param.is_match(l) || binding.is_match(l))
+            .map(|l| l.trim().to_string())
+            .collect();
+        found.extend(
+            handlers[dispatch..]
+                .lines()
+                .map(str::trim)
+                .filter(|l| *l == ".." || l.contains(".. }) =>"))
+                .map(str::to_string),
+        );
+        found
+    }
+
+    #[test]
+    fn every_flag_is_read() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/cli");
+        let mut files = 0;
+        for entry in crate::walk_order::read_dir(&dir).unwrap().flatten() {
+            let source = std::fs::read_to_string(entry.path()).unwrap();
+            files += 1;
+            assert_eq!(
+                ignored_flags(&source),
+                Vec::<String>::new(),
+                "{} takes a flag that nothing reads: use it, or remove it from the command",
+                entry.path().display()
+            );
+        }
+        assert!(files > 5, "{files} files in {}", dir.display());
+        for ignored in [
+            "fn handle(\n    _force: bool,\n)",
+            "fn handle(force: bool) {\n    let _ = force;\n}",
+            "pub fn execute() {\n    force: _,\n}",
+            "pub fn execute() {\n    glob,\n    ..\n}",
+            "pub fn execute() {\n    Some(Command::Stats { json, .. }) => f(json),\n}",
+        ] {
+            assert_eq!(ignored_flags(ignored).len(), 1, "{ignored}");
+        }
+        assert!(ignored_flags("    plain: _, // no colors\n").is_empty());
     }
 }
 
