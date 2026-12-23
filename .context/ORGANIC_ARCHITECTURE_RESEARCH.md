@@ -216,3 +216,50 @@ and new binaries were compared over 900 requests on 3 trees: the text changed on
 `--unused` with `--limit 0` and with an unknown `--sort`. Reading the CLI for it found
 `--glob`, `--exclude` and `--force` accepted and ignored. `cli::flag_tests` now refuses a
 flag nothing reads.
+
+## Round 5 (2026-12-23, Reflex 2.8.4 + `e455424`)
+
+Sources: the same cloud session's transcript since round 4 (the sessions on the user's
+computer were not read), 7 fix commits on `main` (`06197f2`, `d5ed0f3`, `0006a25`,
+`d43d5b2`, `deb5a99`, `9d7d466`, `ece53c7`), 4 merged fix PRs (#145 – #148), no release.
+Corrections in the user's messages: 0.
+
+New in this round, three probes:
+- **Flags.** Every CLI flag was added to every mode of its command (690 cells) and every
+  MCP argument to every mode of its tool (235 calls), on a small tree. A cell whose answer
+  did not change was read by hand: 245 CLI cells, most harmless (`--pretty` on text).
+- **Examples.** Every `rfx …` line in the docs, the skill and the help (161) was given to
+  clap. One is wrong: `rfx deps … --limit 5` (`docs/DEPENDENCIES.md`, Use Case 6).
+- **CI.** The jobs of the last 100 `ci.yml` runs (2026-12-12 – 2026-12-23).
+
+### Did each check hold?
+
+| # | Class | After the check landed |
+| --- | --- | --- |
+| 1, E | One language, import forms | Held (0). |
+| 2 | Windows paths and line endings | **Came back, third time for line endings**, in test code: `every_flag_is_read` looked for `\n` in a source checked out with `\r\n` (`ece53c7`; before it `cbe2d9a`, `b87e3a4`). Each fix was for one file. |
+| 3 | Tool text drift | One dead example in the docs (above); no check gives examples to clap. |
+| 4 | Silent wrong answers | **Came back** as class K. |
+| 5 – 8 | Clippy late, working dir, output order, panics | Held (0). |
+| A, F | Front ends differ, one rule in several places | Done: the `analyze` lists have one function (#147). All of K's faults are the same in each front end: they are in the shared core. |
+| B | Work done twice | Held, by hand. #149 (another session) touches `CLAUDE.md` only. |
+| C, G | Goal lost, merge too early | Held (0, 0). |
+| H, I | Index judged wrong, checks that do not look | Held (0 new). |
+| — | Release, hung waits | No release; held. |
+
+### New classes
+
+| | Class | Evidence | Proposed check |
+| --- | --- | --- | --- |
+| K | An input is accepted, and a mode ignores it | Fixed since round 4: `find_references` with `file` and `include_*` (`06197f2`); `analyze` with `--glob`, `--exclude`, `--force`, `--sort` (`deb5a99`, `9d7d466`). Live, confirmed 2026-12-23: **(1)** symbols + `ignore_case`: `realmid` does not find `RealmId`, 0 results, `can_trust_results: true` (CLI, MCP, serve); **(2)** AST + `file`: results from every file (CLI, MCP); **(3)** `refs --tests --count` counts every use, not those in tests: 5 for 2 (CLI, MCP); **(4)** `refs --at --tests --count` prints `null` (CLI); MCP returns the walk; **(5)** symbols + `include_generated`: a zero with no hint, though the hint without the flag says to pass it (CLI, MCP, serve); **(6)** `limit` / `offset` with `at` or `tests` are ignored (more rows than asked, none missing). `every_flag_is_read` and `every_search_tool_reads_each_argument_it_accepts` see a flag nothing reads, not one a mode drops. | The probe as a test: a table of mode × input. Each cell says `Changes` (the answer on the fixture differs), `Refused`, or `NoEffect(why)`; a new flag or mode does not pass until its cells are decided. |
+| L | macOS gets no runner | 17 of 110 macOS jobs were cancelled with 0 steps, 10 of them on 2026-12-22 and 23. #146 and #148 needed 2 reruns each; the user was asked for the third try both times. | `ci-done.py` names it (`NO RUNNER`, not `FAILED`), and a rule for how many reruns need no question. The user's decision. |
+
+### Ranking (2026-12-23)
+
+1. K (most evidence; three confident wrong answers are live).
+2. Line endings: `*.rs text eol=lf` in `.gitattributes`. Tried on a clone with
+   `core.autocrlf=true`: 302 `.rs` files with `\r\n` today, 0 with the line.
+3. L (cheap; a decision first).
+4. B, the class 7 hole, round 1 gaps (unchanged).
+
+Outside the ranking: #137 (OpenAI's part ends 2027-01-14).
