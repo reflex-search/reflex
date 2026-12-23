@@ -1852,6 +1852,7 @@ mod flag_tests {
     /// and `--force` that way, and answered for the whole graph. A flag only one mode of
     /// a command reads (`rfx analyze --limit` without a list) is not seen.
     fn ignored_flags(source: &str) -> Vec<String> {
+        let source = source.replace("\r\n", "\n");
         let handlers = source.split("#[cfg(test)]\nmod ").next().unwrap_or("");
         let param = regex::Regex::new(r"^\s*_\w+: ").unwrap();
         let binding = regex::Regex::new(r"^\s*\w+: _,?\s*$|^\s*let _ = \w+;").unwrap();
@@ -1878,6 +1879,8 @@ mod flag_tests {
         for entry in crate::walk_order::read_dir(&dir).unwrap().flatten() {
             let source = std::fs::read_to_string(entry.path()).unwrap();
             files += 1;
+            // As git checks it out on Windows
+            let source = source.replace("\r\n", "\n").replace('\n', "\r\n");
             assert_eq!(
                 ignored_flags(&source),
                 Vec::<String>::new(),
