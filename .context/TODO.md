@@ -42,8 +42,13 @@ In order:
   on a fixture. Also give each `rfx …` example of the docs to clap (one is wrong:
   `rfx deps … --limit 5` in `docs/DEPENDENCIES.md`).
 - [ ] **Line endings** (3 fixes, one file each): `*.rs text eol=lf` in `.gitattributes`.
-- [ ] **L. macOS gets no runner** (17 of the last 110 jobs, 0 steps). `ci-done.py` says
-  `NO RUNNER`; the user decides how many reruns need no question.
+- [ ] **L's rest.** CI tests macOS on an Intel runner since 2026-12-23 (`ci.yml`): GitHub
+  is short of Apple-chip ones. Go back to `macos-latest` when the shortage ends, or
+  before GitHub retires the Intel image. Still on Apple-chip runners: the release build
+  and the Pulse workflows (2 of 10 release jobs got none).
+- [ ] **A timing test that measures once:** `test_fulltext_query_performance` failed on
+  `main` (183 ms, limit 150; 1 of 30 CI runs; 6 ms alone, 18 ms at most beside the other
+  nine on a dev machine). Run the step with `--test-threads=1`, as the latency budget is.
 - [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
   starts: open PRs and recent merges that touch its files; mark it here as in progress
   with its branch.
