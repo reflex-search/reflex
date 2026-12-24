@@ -82,7 +82,7 @@ nearest valid parameter, as is a wrong value or a parameter other than `glob` /
 | `regex` | bool | `false` | Treat `q` as a regular expression (`grep -E`). |
 | `symbols` | bool | `false` | Return symbol definitions only (functions, structs, classes, ...), not every occurrence. |
 | `kind` | string | none | Keep only symbols of this kind, e.g. `function`, `struct`. Case-insensitive. Turns on `symbols`. |
-| `exact` | bool | `false` | Symbol searches only: keep symbols whose name equals `q` exactly. No effect on full-text searches. |
+| `exact` | bool | `false` | Symbol searches only: keep symbols whose name equals `q` (in any case with `ignore_case`). No effect on full-text searches. |
 | `expand` | bool | `false` | For symbol matches, set `preview` to the symbol's full body (`span.start_line` to `span.end_line`). |
 | `lang` | string | none | Only files of this language. See [Languages](#languages). |
 | `file` | string | none | Only files whose path contains this substring. |

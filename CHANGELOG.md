@@ -2,6 +2,11 @@
 
 ### Changed
 
+- **`rfx query --ast` refuses `--symbols`, `--regex`, `--contains`, `--ignore-case` and
+  `--exact`.** An AST pattern is not text, so each was accepted and ignored.
+- **`find_references` / `rfx refs` with `at` or `tests` read `limit` and `offset`.** They
+  listed every use. `pagination` then counts the uses kept. A walk (`at` with `tests`)
+  still lists every test, and says so in `warnings`.
 - **`rfx serve` `/query?paths=true` answers `{status, can_trust_results, paths,
   total_files}`**, as MCP `search_code` with `paths: true` and `rfx query --paths
   --json` do. It answered the full search shape, one match per file. A client that
@@ -60,6 +65,21 @@
 
 ### Fixed
 
+- **Inputs that a mode accepted and ignored.** `tests/input_effects.rs` now tries every
+  argument and flag of 33 modes of the search and graph commands: each changes the
+  answer, is refused, or has a written reason.
+  - A symbol search with `ignore_case` (`-i --symbols`) finds a name in any case:
+    `realmid` finds `RealmId`. It answered 0 results, trusted.
+  - `search_ast` / `rfx query --ast` with `file` searches only the files it names. It
+    answered from every file. `--ast --json` reads `--context` and `--dependencies`.
+  - `rfx refs X --tests --count` counts the uses in tests (it counted every use), and
+    `rfx refs X --at FILE:LINE --tests --count` prints the number of tests (it printed
+    `null`).
+  - A symbol search with `paths` (`--symbols --paths`) lists every file. It left out each
+    file that names the symbol in a comment before its definition.
+  - A symbol search over lock, generated or text files says that they have no symbols.
+    It answered a plain zero, and its hint named `include_generated`, which does not help.
+  - `rfx query -C N` without `--json` says that context lines are only in the JSON answer.
 - **A zero for a language the index leaves out says so.** After `rfx index --languages
   rust` (or with `languages` in `.reflex/config.toml`), a search for Python code, by
   `lang`, `file` or `glob`, answered 0 with `can_trust_results: true` and no word that

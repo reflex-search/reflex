@@ -105,7 +105,10 @@ pub fn explain_zero(
     if excluded_scoped > 0 {
         return Some(ZeroHint {
             reason: ExcludedReason::LockOrGenerated,
-            text: excluded_by_default_hint_text(excluded_scoped),
+            text: excluded_by_default_hint_text(
+                excluded_scoped,
+                filter.symbols_mode || filter.kind.is_some(),
+            ),
         });
     }
     match substring_only {

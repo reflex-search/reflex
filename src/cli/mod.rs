@@ -179,7 +179,7 @@ pub enum Command {
         ///   Fast (2-50ms):    rfx query "fetch" --symbols --kind function --lang python
         ///   Slow (500ms-2s):  rfx query "(function_definition) @fn" --ast --lang python
         ///   Faster with glob: rfx query "(class_declaration) @class" --ast --lang typescript --glob "src/**/*.ts"
-        #[arg(long)]
+        #[arg(long, conflicts_with_all = ["symbols", "regex", "contains", "ignore_case", "exact"])]
         ast: bool,
 
         /// Use regex pattern matching
@@ -336,8 +336,8 @@ pub enum Command {
         #[arg(long)]
         no_truncate: bool,
 
-        /// Number of context lines to show before and after each match (max: 10)
-        /// Example: -C 3 shows 3 lines before and after each match
+        /// Number of context lines before and after each match (max: 10), in the --json
+        /// answer. Example: --json -C 3
         #[arg(short = 'C', long, value_name = "N")]
         context: Option<usize>,
 
