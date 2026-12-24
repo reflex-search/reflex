@@ -44,7 +44,7 @@ impl OutputMode<'_> {
 
 /// A completion request with a separate system prompt and an explicit output contract.
 ///
-/// Used by Pulse. `rfx ask` still uses [`LlmProvider::complete`].
+/// Pulse builds it; `rfx ask` gets one from [`LlmProvider::complete`].
 #[derive(Debug, Clone, Copy)]
 pub struct CompletionRequest<'a> {
     pub system: &'a str,
@@ -80,6 +80,20 @@ pub struct CompletionResponse {
     pub usage: Option<Usage>,
     pub stop: StopReason,
     pub model: String,
+}
+
+/// The token limit of an `rfx ask` request.
+const ASK_MAX_TOKENS: u32 = 4000;
+
+/// How much larger the token limit of the one retry is, when a limit cut the answer.
+pub const MORE_ROOM: u32 = 4;
+
+impl CompletionResponse {
+    /// True when the token limit left nothing usable: cut JSON never parses, and a model
+    /// that thinks can spend the whole limit before it answers.
+    pub fn needs_more_room(&self, json: bool) -> bool {
+        self.stop == StopReason::MaxTokens && (json || self.text.trim().is_empty())
+    }
 }
 
 /// Classification of a provider failure. Fatal kinds will not succeed on retry.
@@ -137,27 +151,50 @@ pub struct ProviderCaps {
 #[allow(clippy::double_must_use)]
 #[async_trait]
 pub trait LlmProvider: Send + Sync {
-    /// Send a prompt and get response
+    /// Send one prompt and get the text of the answer. `rfx ask` uses this.
     ///
-    /// # Arguments
-    ///
-    /// * `prompt` - The prompt to send to the LLM
-    /// * `json_mode` - Whether to request JSON structured output (true) or plain text (false)
-    ///
-    /// When `json_mode` is true, the response should be valid JSON matching the QueryResponse schema.
-    /// When `json_mode` is false, the response can be plain text (used for answer generation).
-    async fn complete(&self, prompt: &str, json_mode: bool) -> Result<String>;
+    /// `json_mode` asks for a JSON object (query generation); without it the answer is
+    /// free text. Built on [`Self::complete_request`], so `rfx ask` and Pulse send the
+    /// same fields: a provider has no second request body to keep right.
+    async fn complete(&self, prompt: &str, json_mode: bool) -> Result<String> {
+        let mut req = CompletionRequest {
+            system: "",
+            user: prompt,
+            output: if json_mode {
+                OutputMode::JsonObject
+            } else {
+                OutputMode::Text
+            },
+            max_tokens: ASK_MAX_TOKENS,
+            temperature: 0.1,
+            tag: "ask",
+        };
+        let mut resp = self.complete_request(&req).await?;
+        if resp.needs_more_room(json_mode) {
+            req.max_tokens = req.max_tokens.saturating_mul(MORE_ROOM);
+            resp = self.complete_request(&req).await?;
+        }
+        if resp.text.trim().is_empty() {
+            anyhow::bail!(
+                "{} ({}) gave no answer: {}",
+                self.name(),
+                self.model(),
+                match resp.stop {
+                    StopReason::End => "the response has no text".to_string(),
+                    StopReason::MaxTokens =>
+                        format!("it used all {} tokens before it answered", req.max_tokens),
+                    StopReason::Other(reason) => format!("it stopped with '{reason}'"),
+                }
+            );
+        }
+        Ok(resp.text)
+    }
 
     /// Get provider name (for logging and error messages)
     fn name(&self) -> &str;
 
-    /// Get default model identifier
-    fn default_model(&self) -> &str;
-
-    /// The model this instance actually calls (configured, else default).
-    fn model(&self) -> &str {
-        self.default_model()
-    }
+    /// The model this instance calls (configured, else [`default_model_for`]).
+    fn model(&self) -> &str;
 
     /// Native capabilities. The default claims none.
     fn caps(&self) -> ProviderCaps {
@@ -165,33 +202,43 @@ pub trait LlmProvider: Send + Sync {
     }
 
     /// Send a structured request.
-    ///
-    /// The default joins system and user into one prompt and calls [`Self::complete`],
-    /// so providers without native support still work (no usage, no schema enforcement).
-    async fn complete_request(&self, req: &CompletionRequest<'_>) -> Result<CompletionResponse> {
-        let prompt = if req.system.is_empty() {
-            req.user.to_string()
-        } else {
-            format!("{}\n\n{}", req.system, req.user)
-        };
-        let text = self.complete(&prompt, req.output.is_json()).await?;
-        Ok(CompletionResponse {
-            text,
-            usage: None,
-            stop: StopReason::End,
-            model: self.model().to_string(),
-        })
-    }
+    async fn complete_request(&self, req: &CompletionRequest<'_>) -> Result<CompletionResponse>;
 }
 
-/// Default model name for a provider, for display when no model is configured.
+/// The models Reflex names, per provider. The first is the default when the user sets
+/// none, and the one the setup wizard recommends; the others are the wizard's list when
+/// the provider's own list cannot be fetched.
+///
+/// The only place a model id is written (`model_ids_are_written_in_one_table`). Before you
+/// change it, read the provider's deprecations page. Checked 2026-12-24.
+const MODELS: &[(&str, &[&str])] = &[
+    ("openai", &["gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra"]),
+    (
+        "anthropic",
+        &["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"],
+    ),
+    ("openrouter", &["anthropic/claude-haiku-5.5"]),
+];
+
+/// The models Reflex names for a provider, default first. Empty for `openai-compatible`
+/// (only its user knows what the endpoint serves) and for an unknown provider.
+pub fn known_models(provider_name: &str) -> &'static [&'static str] {
+    MODELS
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(provider_name))
+        .map_or(&[], |(_, models)| models)
+}
+
+/// The model a provider calls when none is configured. Empty when there is none.
 pub fn default_model_for(provider_name: &str) -> &'static str {
-    match provider_name.to_lowercase().as_str() {
-        "openai" => "gpt-4o-mini",
-        "anthropic" => "claude-3-5-haiku-20241022",
-        "openrouter" => "anthropic/claude-sonnet-4",
-        "openai-compatible" | "openai_compatible" => "",
-        _ => "",
+    known_models(provider_name).first().copied().unwrap_or("")
+}
+
+/// Put the default model first, where the setup wizard shows "(recommended)".
+fn default_first(provider_name: &str, ids: &mut [String]) {
+    let default = default_model_for(provider_name);
+    if let Some(pos) = ids.iter().position(|id| id == default) {
+        ids[..=pos].rotate_right(1);
     }
 }
 
@@ -263,15 +310,121 @@ mod tests {
         assert_eq!(provider.unwrap().name(), "openai");
     }
 
+    /// A provider with no model configured calls the table's default.
     #[test]
-    fn test_default_model_for_known_providers() {
-        assert_eq!(default_model_for("openai"), "gpt-4o-mini");
-        assert_eq!(default_model_for("OpenAI"), "gpt-4o-mini");
-        assert_eq!(default_model_for("anthropic"), "claude-3-5-haiku-20241022");
-        assert_eq!(default_model_for("openrouter"), "anthropic/claude-sonnet-4");
-        assert_eq!(default_model_for("openai-compatible"), "");
-        assert_eq!(default_model_for("openai_compatible"), "");
-        assert_eq!(default_model_for("unknown"), "");
+    fn each_provider_calls_the_default_of_the_table() {
+        for name in ["openai", "anthropic", "openrouter", "OpenAI"] {
+            let provider = create_provider(name, "k".into(), None, None, 300).unwrap();
+            assert!(!default_model_for(name).is_empty(), "{name}");
+            assert_eq!(provider.model(), default_model_for(name));
+        }
+        for name in ["openai-compatible", "openai_compatible", "unknown"] {
+            assert_eq!(default_model_for(name), "");
+        }
+    }
+
+    #[test]
+    fn the_default_model_is_listed_first() {
+        let ids = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let default = default_model_for("anthropic");
+        let mut with = ids(&["a", "b", default, "c"]);
+        default_first("anthropic", &mut with);
+        assert_eq!(with, ids(&[default, "a", "b", "c"]));
+        let mut without = ids(&["a", "b"]);
+        default_first("anthropic", &mut without);
+        assert_eq!(without, ids(&["a", "b"]));
+    }
+
+    /// Model ids go out of service. Written in 4 files, a default was retired in one and
+    /// recommended in another (#137). Outside `MODELS`, only a doc comment (the help text)
+    /// may quote one, and only one that the table has.
+    #[test]
+    fn model_ids_are_written_in_one_table() {
+        let id =
+            regex::Regex::new(r#""((?:[a-z]+/)?(?:gpt-|claude-(?:[a-z]+-)?)\d[^"]*)""#).unwrap();
+        let known: Vec<&str> = MODELS.iter().flat_map(|(_, m)| m.iter().copied()).collect();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let (mut seen_table, mut wrong) = (false, Vec::new());
+        for entry in crate::walk_order::walk_builder(&root).build().flatten() {
+            let path = entry.path();
+            if path.extension().is_none_or(|e| e != "rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(path).unwrap();
+            let code = text.split("#[cfg(test)]\nmod tests").next().unwrap();
+            let table = path.ends_with("semantic/providers/mod.rs");
+            for (n, line) in code.lines().enumerate() {
+                for found in id.captures_iter(line) {
+                    let quoted = known.contains(&&found[1]) && line.trim_start().starts_with("//");
+                    seen_table |= table;
+                    if !table && !quoted {
+                        wrong.push(format!("{}:{}: {}", path.display(), n + 1, &found[1]));
+                    }
+                }
+            }
+        }
+        assert!(
+            seen_table,
+            "the pattern no longer finds the ids of `MODELS`"
+        );
+        assert!(wrong.is_empty(), "use `known_models`: {wrong:#?}");
+    }
+
+    /// Answers each request with the next scripted (text, stop) and records its limit.
+    struct Scripted(
+        std::sync::Mutex<Vec<(&'static str, StopReason)>>,
+        std::sync::Mutex<Vec<u32>>,
+    );
+
+    #[async_trait]
+    impl LlmProvider for Scripted {
+        fn name(&self) -> &str {
+            "scripted"
+        }
+        fn model(&self) -> &str {
+            "m"
+        }
+        async fn complete_request(
+            &self,
+            req: &CompletionRequest<'_>,
+        ) -> Result<CompletionResponse> {
+            self.1.lock().unwrap().push(req.max_tokens);
+            let (text, stop) = self.0.lock().unwrap().remove(0);
+            Ok(CompletionResponse {
+                text: text.into(),
+                usage: None,
+                stop,
+                model: "m".into(),
+            })
+        }
+    }
+
+    async fn ask(json: bool, script: &[(&'static str, StopReason)]) -> (Result<String>, Vec<u32>) {
+        let p = Scripted(std::sync::Mutex::new(script.to_vec()), Default::default());
+        let answer = p.complete("q", json).await;
+        (answer, p.1.into_inner().unwrap())
+    }
+
+    /// A model that thinks can spend the whole limit before it answers.
+    #[tokio::test]
+    async fn an_answer_cut_by_the_limit_is_asked_again_with_more_room() {
+        use StopReason::{End, MaxTokens, Other};
+        let more = vec![ASK_MAX_TOKENS, ASK_MAX_TOKENS * MORE_ROOM];
+
+        let (answer, limits) = ask(false, &[("", MaxTokens), ("yes", End)]).await;
+        assert_eq!((answer.unwrap().as_str(), limits), ("yes", more.clone()));
+        let (answer, limits) = ask(true, &[("{\"a\":", MaxTokens), ("{}", End)]).await;
+        assert_eq!((answer.unwrap().as_str(), limits), ("{}", more));
+        // Cut free text is still an answer.
+        let (answer, limits) = ask(false, &[("half", MaxTokens)]).await;
+        assert_eq!((answer.unwrap().as_str(), limits.len()), ("half", 1));
+
+        let (answer, _) = ask(false, &[("", MaxTokens), ("", MaxTokens)]).await;
+        let said = answer.unwrap_err().to_string();
+        assert!(said.contains("used all 16000 tokens"), "{said}");
+        let (answer, _) = ask(false, &[("", Other("refusal".into()))]).await;
+        let said = answer.unwrap_err().to_string();
+        assert!(said.contains("stopped with 'refusal'"), "{said}");
     }
 
     #[test]

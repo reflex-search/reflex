@@ -67,6 +67,16 @@ pub struct PlannedUpdate {
     snapshot: Arc<status_cache::Snapshot>,
 }
 
+impl PlannedUpdate {
+    /// The same check, dated now. For tests of what [`settle_update`] compares: an update
+    /// slower than the memo window (a busy CI runner) makes it answer false on its own.
+    #[doc(hidden)]
+    pub fn dated_now(mut self) -> Self {
+        Arc::make_mut(&mut self.snapshot).checked_at = std::time::Instant::now();
+        self
+    }
+}
+
 /// [`update_plan`], keeping the check for [`settle_update`].
 pub fn plan_update(cache: &CacheManager) -> Result<PlannedUpdate> {
     let (plan, snapshot) = status_cache::update_plan(cache)?;
@@ -4014,6 +4024,7 @@ mod status_cache {
 
     /// What one freshness computation found. The verdict is derived per caller
     /// (`QueryEngine::index_report_for`), because its wording depends on scope.
+    #[derive(Clone)]
     pub struct Snapshot {
         /// A verdict that does not depend on the working tree at all (a cache
         /// written by another build). `None` means: judge by `changes`.

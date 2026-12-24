@@ -21,21 +21,10 @@ const PROVIDERS: &[&str] = &["openai", "anthropic", "openrouter", "openai-compat
 
 // OpenAI and Anthropic model lists are fetched dynamically from each provider's
 // /v1/models endpoint at wizard runtime (see fetch_openai_models_blocking,
-// fetch_anthropic_models_blocking). These small fallback lists are only used
-// when the live fetch fails (offline, key revoked, regional outage), so the
-// wizard remains usable without a network connection.
-const OPENAI_FALLBACK_MODELS: &[&str] = &[
-    "gpt-5.1",
-    "gpt-5.1-mini",
-    "gpt-5",
-    "gpt-5-mini",
-    "gpt-4.1",
-    "gpt-4.1-mini",
-    "gpt-4o",
-    "gpt-4o-mini",
-];
-const ANTHROPIC_FALLBACK_MODELS: &[&str] =
-    &["claude-sonnet-4-5", "claude-haiku-4-5", "claude-sonnet-4"];
+// fetch_anthropic_models_blocking). `known_models` is only used when the live
+// fetch fails (offline, key revoked, regional outage), so the wizard remains
+// usable without a network connection.
+use crate::semantic::providers::known_models;
 use crate::semantic::providers::openrouter::OpenRouterModel;
 
 /// Sort strategies for OpenRouter provider routing
@@ -1241,7 +1230,7 @@ fn run_wizard_loop(
                     }
                     Err(e) => {
                         log::warn!("OpenAI /v1/models fetch failed, using fallback list: {}", e);
-                        wizard.fetched_dynamic_models = OPENAI_FALLBACK_MODELS
+                        wizard.fetched_dynamic_models = known_models("openai")
                             .iter()
                             .map(|s| s.to_string())
                             .collect();
@@ -1268,7 +1257,7 @@ fn run_wizard_loop(
                             "Anthropic /v1/models fetch failed, using fallback list: {}",
                             e
                         );
-                        wizard.fetched_dynamic_models = ANTHROPIC_FALLBACK_MODELS
+                        wizard.fetched_dynamic_models = known_models("anthropic")
                             .iter()
                             .map(|s| s.to_string())
                             .collect();

@@ -48,7 +48,11 @@ pub fn classify_transport(provider: &str, err: &reqwest::Error) -> ProviderError
         kind,
         status: None,
         retry_after: None,
-        body: err.to_string(),
+        body: if err.is_timeout() {
+            format!("{err}: timed out. Set REFLEX_LLM_TIMEOUT_SECONDS to increase the limit.")
+        } else {
+            err.to_string()
+        },
     }
 }
 
@@ -188,12 +192,28 @@ impl ChatFormat {
     }
 }
 
-/// OpenAI reasoning models (gpt-5*, o1/o3/o4…) take `max_completion_tokens` and reject
-/// a non-default `temperature`.
+/// The generation in a `gpt-N…` id: `gpt-6.2-sol` → 6. `None` for `gpt-oss`, `gpt-image-1`.
+pub fn gpt_major(model: &str) -> Option<u32> {
+    let rest = model.strip_prefix("gpt-")?;
+    let end = rest
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(rest.len());
+    rest[..end].parse().ok()
+}
+
+/// OpenAI reasoning models (GPT-5 and every later generation, o1/o3/o4…) take
+/// `max_completion_tokens` and reject a non-default `temperature`.
 pub fn is_openai_reasoning_model(model: &str) -> bool {
     let m = model.rsplit('/').next().unwrap_or(model);
-    m.starts_with("gpt-5")
+    // Azure writes GPT-3.5 as `gpt-35-turbo`.
+    gpt_major(m).is_some_and(|major| major >= 5 && major != 35)
         || (m.starts_with('o') && m[1..].starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// Current Claude models reject a non-default `temperature`, through OpenRouter too.
+fn is_claude(model: &str) -> bool {
+    let m = model.rsplit('/').next().unwrap_or(model);
+    m.starts_with("claude-")
 }
 
 /// Build a chat-completions body.
@@ -210,7 +230,9 @@ pub fn chat_body(model: &str, req: &CompletionRequest<'_>, format: ChatFormat) -
         body["max_completion_tokens"] = json!(req.max_tokens);
     } else {
         body["max_tokens"] = json!(req.max_tokens);
-        body["temperature"] = json!(req.temperature);
+        if !is_claude(model) {
+            body["temperature"] = json!(req.temperature);
+        }
     }
 
     match (format, req.output) {
@@ -500,7 +522,17 @@ mod tests {
 
     #[test]
     fn chat_body_reasoning_models() {
-        for m in ["gpt-5", "gpt-5-mini", "o3", "o4-mini", "openai/gpt-5"] {
+        for m in [
+            "gpt-5",
+            "gpt-5-mini",
+            "gpt-6-luna",
+            "gpt-6.2-sol",
+            "gpt-10",
+            "o3",
+            "o4-mini",
+            "openai/gpt-5",
+            "openai/gpt-6-luna",
+        ] {
             assert!(is_openai_reasoning_model(m), "{m}");
             let b = chat_body(m, &req(OutputMode::Text), ChatFormat::None);
             assert_eq!(b["max_completion_tokens"], 900);
@@ -512,9 +544,21 @@ mod tests {
             "anthropic/claude-sonnet-4",
             "openrouter/auto",
             "qwen",
+            "gpt-35-turbo",
+            "gpt-oss:20b",
         ] {
             assert!(!is_openai_reasoning_model(m), "{m}");
         }
+    }
+
+    /// A Claude model through OpenRouter: `max_tokens`, and no `temperature`.
+    #[test]
+    fn chat_body_sends_claude_no_temperature() {
+        let r = req(OutputMode::Text);
+        let claude = chat_body("anthropic/claude-haiku-5.5", &r, ChatFormat::None);
+        assert_eq!(claude["max_tokens"], 900);
+        assert!(claude.get("temperature").is_none(), "{claude}");
+        assert!(chat_body("qwen", &r, ChatFormat::None)["temperature"].is_number());
     }
 
     #[test]

@@ -121,10 +121,6 @@ impl LlmProvider for MockLlmProvider {
         "mock"
     }
 
-    fn default_model(&self) -> &str {
-        "mock-model"
-    }
-
     fn model(&self) -> &str {
         &self.model
     }
@@ -282,7 +278,6 @@ mod tests {
         // Exactly one call — no retries, no network
         assert_eq!(mock.call_count(), 1);
         assert_eq!(mock.name(), "mock");
-        assert_eq!(mock.default_model(), "mock-model");
     }
 
     // ── Test 4: responses cycle when exhausted ────────────────────────────────

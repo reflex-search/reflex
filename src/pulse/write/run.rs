@@ -20,7 +20,8 @@ use super::cache::{CacheEntry, KeyMaterial, WriteCache};
 use super::provider::LlmHandle;
 use super::{ForceScope, LlmMode};
 use crate::semantic::providers::{
-    CompletionRequest, LlmProvider, OutputMode, ProviderError, ProviderErrorKind, StopReason, Usage,
+    CompletionRequest, LlmProvider, MORE_ROOM, OutputMode, ProviderError, ProviderErrorKind,
+    StopReason, Usage,
 };
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -704,13 +705,10 @@ async fn execute(
                     );
                 }
                 // Truncated JSON never parses, and a reasoning model may spend the whole
-                // budget before answering: retry once with twice the room.
-                if resp.stop == StopReason::MaxTokens
-                    && (task.output != OutputSpec::Text || resp.text.trim().is_empty())
-                    && !grown
-                {
+                // budget before answering: retry once with more room.
+                if resp.needs_more_room(task.output != OutputSpec::Text) && !grown {
                     grown = true;
-                    max_tokens = max_tokens.saturating_mul(2);
+                    max_tokens = max_tokens.saturating_mul(MORE_ROOM);
                     shared.retries.fetch_add(1, Ordering::SeqCst);
                     continue;
                 }

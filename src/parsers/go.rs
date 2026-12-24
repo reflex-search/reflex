@@ -274,6 +274,389 @@ fn extract_preview(source: &str, node: &tree_sitter::Node) -> String {
     crate::parsers::preview::extract_preview_for_node(source, node)
 }
 
+// ============================================================================
+// Dependency Extraction
+// ============================================================================
+
+use crate::models::ImportType;
+use crate::parsers::{DependencyExtractor, ImportInfo};
+
+const SYMQ_0: &str = r#"
+        (function_declaration
+            name: (identifier) @name) @function
+    "#;
+const SYMQ_1: &str = r#"
+        (type_declaration
+            (type_spec
+                name: (type_identifier) @name
+                type: (struct_type))) @struct
+    "#;
+const SYMQ_2: &str = r#"
+        (type_declaration
+            (type_spec
+                name: (type_identifier) @name
+                type: (interface_type))) @interface
+    "#;
+const SYMQ_3: &str = r#"
+        (method_declaration
+            receiver: (parameter_list
+                (parameter_declaration
+                    type: [(type_identifier) (pointer_type (type_identifier))] @receiver_type))
+            name: (field_identifier) @method_name) @method
+    "#;
+const SYMQ_4: &str = r#"
+        (const_declaration
+            (const_spec
+                name: (identifier) @name)) @const
+    "#;
+const SYMQ_5: &str = r#"
+        (var_spec
+            name: (identifier) @name) @var
+
+        (short_var_declaration
+            left: (expression_list (identifier) @name)) @short_var
+    "#;
+
+/// Every symbol query of this module, run as ONE query per file (see
+/// `crate::parsers::LanguageQueries`).
+static SYMBOL_QUERIES: crate::parsers::LanguageQueries =
+    crate::parsers::LanguageQueries::new(&[SYMQ_0, SYMQ_1, SYMQ_2, SYMQ_3, SYMQ_4, SYMQ_5]);
+
+/// Go dependency extractor
+pub struct GoDependencyExtractor;
+
+impl DependencyExtractor for GoDependencyExtractor {
+    fn extract_dependencies(source: &str) -> Result<Vec<ImportInfo>> {
+        let mut parser = Parser::new();
+        let language = tree_sitter_go::LANGUAGE;
+
+        parser
+            .set_language(&language.into())
+            .context("Failed to set Go language")?;
+
+        let tree = parser
+            .parse_indexed(source)
+            .context("Failed to parse Go source")?;
+
+        let root_node = tree.root_node();
+
+        let mut imports = Vec::new();
+
+        // Extract import statements
+        imports.extend(extract_go_imports(source, &root_node)?);
+
+        Ok(imports)
+    }
+}
+
+/// Extract Go import statements
+fn extract_go_imports(source: &str, root: &tree_sitter::Node) -> Result<Vec<ImportInfo>> {
+    let language = tree_sitter_go::LANGUAGE;
+
+    // One spec per import, alone (`import "fmt"`) or in a group (`import ( ... )`).
+    // The line is the path's: in a group, the line of `import (` is not any
+    // import's line. A path is a quoted or a raw (backquoted) string.
+    let query_str = r#"
+        (import_spec
+            path: [(interpreted_string_literal) (raw_string_literal)] @import_path)
+    "#;
+
+    static QUERY_1: crate::parsers::CachedQuery = crate::parsers::CachedQuery::new();
+    let query = crate::parsers::cached_query(&QUERY_1, language, query_str)
+        .context("Failed to create Go import query")?;
+
+    let mut cursor = QueryCursor::new();
+    let mut matches = cursor.matches(query, *root, source.as_bytes());
+
+    let mut imports = Vec::new();
+
+    while let Some(match_) = matches.next() {
+        for capture in match_.captures {
+            let node = capture.node;
+            // Remove the quotes or backquotes of the string literal
+            let raw_path = node.utf8_text(source.as_bytes()).unwrap_or("");
+            let path = raw_path.trim_matches(['"', '`']).to_string();
+            imports.push(ImportInfo {
+                import_type: classify_go_import(&path),
+                imported_path: path,
+                line_number: node.start_position().row + 1,
+                imported_symbols: None, // Go imports entire packages, not selective symbols
+            });
+        }
+    }
+
+    Ok(imports)
+}
+
+/// Find and parse go.mod to extract module name
+/// Returns None if go.mod not found or module name can't be parsed
+pub fn find_go_module_name(root: &std::path::Path) -> Option<String> {
+    // Look for go.mod in root directory
+    let go_mod_path = root.join("go.mod");
+    if !go_mod_path.exists() {
+        return None;
+    }
+
+    // Read go.mod and extract module name
+    let content = std::fs::read_to_string(&go_mod_path).ok()?;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("module ") {
+            // Extract module name: "module k8s.io/kubernetes" -> "k8s.io/kubernetes"
+            let module_name = trimmed.strip_prefix("module ").unwrap_or("").trim();
+            return Some(module_name.to_string());
+        }
+    }
+
+    None
+}
+
+/// Reclassify a Go import based on the module prefix
+/// This should be called by the indexer after extraction to correctly identify internal imports
+pub fn reclassify_go_import(import_path: &str, module_prefix: Option<&str>) -> ImportType {
+    classify_go_import_impl(import_path, module_prefix)
+}
+
+/// Classify a Go import as internal, external, or stdlib
+fn classify_go_import(import_path: &str) -> ImportType {
+    classify_go_import_impl(import_path, None)
+}
+
+/// Internal implementation of Go import classification
+fn classify_go_import_impl(import_path: &str, module_prefix: Option<&str>) -> ImportType {
+    // An import inside a module of the workspace is Internal. Only on a path
+    // boundary: `k8s.io/apiserver` is not in `k8s.io/api`, and a module that merely
+    // shares a domain (`k8s.io/klog` beside `k8s.io/kubernetes`) is not ours.
+    if let Some(prefix) = module_prefix
+        && in_module(import_path, prefix)
+    {
+        return ImportType::Internal;
+    }
+    // Relative imports (./ or ../) - rare in Go but possible
+    if import_path.starts_with("./") || import_path.starts_with("../") {
+        return ImportType::Internal;
+    }
+
+    // Internal imports often start with company domain or project path
+    // Check for common patterns like github.com/your-org/project
+    // For now, we'll consider anything that looks like a full URL path as external
+    // and short stdlib-like paths as stdlib
+
+    // Go standard library modules (common ones)
+    const STDLIB_MODULES: &[&str] = &[
+        "fmt",
+        "io",
+        "os",
+        "path",
+        "strings",
+        "bytes",
+        "bufio",
+        "errors",
+        "context",
+        "sync",
+        "time",
+        "encoding/json",
+        "encoding/xml",
+        "encoding/csv",
+        "net/http",
+        "net/url",
+        "net",
+        "crypto",
+        "crypto/tls",
+        "crypto/sha256",
+        "database/sql",
+        "log",
+        "math",
+        "regexp",
+        "strconv",
+        "sort",
+        "reflect",
+        "runtime",
+        "testing",
+        "flag",
+        "filepath",
+        "unicode",
+        "html",
+        "text/template",
+    ];
+
+    // Check if it's a stdlib module
+    if STDLIB_MODULES.contains(&import_path) {
+        return ImportType::Stdlib;
+    }
+
+    // If it contains a domain (has dots and slashes), it's external
+    if import_path.contains('/') && import_path.split('/').next().unwrap_or("").contains('.') {
+        return ImportType::External;
+    }
+
+    // Short paths without domains are likely stdlib
+    if !import_path.contains('/') || import_path.split('/').count() <= 2 {
+        return ImportType::Stdlib;
+    }
+
+    // Everything else is external
+    ImportType::External
+}
+
+// ============================================================================
+// Monorepo Support & Path Resolution
+// ============================================================================
+
+/// Represents a Go module with its location
+#[derive(Debug, Clone)]
+pub struct GoModule {
+    /// Module name (e.g., "k8s.io/kubernetes", "github.com/myorg/myproject")
+    pub name: String,
+    /// Project root relative to index root (e.g., "services/api")
+    pub project_root: String,
+    /// Absolute path to project root
+    pub abs_project_root: std::path::PathBuf,
+}
+
+/// Whether `path` is in a `vendor/` directory below `index_root`.
+pub(crate) fn in_vendor_dir(index_root: &std::path::Path, path: &std::path::Path) -> bool {
+    crate::index_path::dirs_under(index_root, path).any(|d| d == "vendor")
+}
+
+/// Recursively find all go.mod files in the repository, respecting .gitignore
+pub fn find_all_go_mods(index_root: &std::path::Path) -> Result<Vec<std::path::PathBuf>> {
+    let mut go_mod_files = Vec::new();
+
+    let walker = crate::walk_order::walk_builder(index_root)
+        .follow_links(false)
+        .git_ignore(true)
+        .build();
+
+    for entry in walker {
+        let entry = entry?;
+        let path = entry.path();
+
+        if !path.is_file() {
+            continue;
+        }
+
+        let filename = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+
+        // Look for go.mod files
+        if filename == "go.mod" {
+            if in_vendor_dir(index_root, path) {
+                log::trace!("Skipping go.mod in vendor directory: {:?}", path);
+                continue;
+            }
+
+            go_mod_files.push(path.to_path_buf());
+        }
+    }
+
+    log::debug!("Found {} go.mod files", go_mod_files.len());
+    Ok(go_mod_files)
+}
+
+/// Parse all Go modules in a monorepo and track their project roots
+pub fn parse_all_go_modules(index_root: &std::path::Path) -> Result<Vec<GoModule>> {
+    let go_mod_files = find_all_go_mods(index_root)?;
+    parse_go_modules_from(index_root, &go_mod_files)
+}
+
+/// [`parse_all_go_modules`] for `go.mod` files already found (in walk order).
+pub fn parse_go_modules_from(
+    index_root: &std::path::Path,
+    go_mod_files: &[std::path::PathBuf],
+) -> Result<Vec<GoModule>> {
+    if go_mod_files.is_empty() {
+        log::debug!("No go.mod files found in {:?}", index_root);
+        return Ok(Vec::new());
+    }
+
+    let mut modules = Vec::new();
+    let mod_count = go_mod_files.len();
+
+    for go_mod_path in go_mod_files {
+        let project_root = go_mod_path
+            .parent()
+            .ok_or_else(|| anyhow::anyhow!("go.mod has no parent directory"))?;
+
+        // Read and parse go.mod to extract module name
+        if let Ok(content) = std::fs::read_to_string(go_mod_path) {
+            for line in content.lines() {
+                let trimmed = line.trim();
+                if trimmed.starts_with("module ") {
+                    let module_name = trimmed
+                        .strip_prefix("module ")
+                        .unwrap_or("")
+                        .trim()
+                        .to_string();
+
+                    let relative_project_root =
+                        crate::index_path::rel_slash(index_root, project_root);
+
+                    log::debug!(
+                        "Found Go module '{}' at {:?}",
+                        module_name,
+                        relative_project_root
+                    );
+
+                    modules.push(GoModule {
+                        name: module_name,
+                        project_root: relative_project_root,
+                        abs_project_root: project_root.to_path_buf(),
+                    });
+                    break;
+                }
+            }
+        }
+    }
+
+    log::info!(
+        "Loaded {} Go modules from {} go.mod files",
+        modules.len(),
+        mod_count
+    );
+
+    Ok(modules)
+}
+
+/// Whether `import_path` is module `module` or a package inside it.
+fn in_module(import_path: &str, module: &str) -> bool {
+    import_path
+        .strip_prefix(module)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// The package key (`go:<dir>`, the directory relative to the index root) of an
+/// import in one of the workspace's modules. A Go import names a package, which
+/// is every non-test `.go` file of one directory ([`go_package_member`]). The
+/// longest matching module wins (a nested module owns its subtree).
+pub fn go_package_key(import_path: &str, modules: &[GoModule]) -> Option<String> {
+    let module = modules
+        .iter()
+        .filter(|m| in_module(import_path, &m.name))
+        .max_by(|a, b| {
+            a.name
+                .len()
+                .cmp(&b.name.len())
+                .then_with(|| b.project_root.cmp(&a.project_root))
+        })?;
+    let sub = import_path[module.name.len()..].trim_start_matches('/');
+    let dir = [module.project_root.as_str(), sub]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("/");
+    Some(format!("go:{dir}"))
+}
+
+/// The package a Go file belongs to: its directory, unless it is a `_test.go`
+/// file (never compiled into an importer).
+pub fn go_package_member(rel_path: &str) -> Option<String> {
+    if rel_path.ends_with("_test.go") {
+        return None;
+    }
+    let dir = rel_path.rsplit_once('/').map_or("", |(dir, _)| dir);
+    Some(format!("go:{dir}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1000,387 +1383,4 @@ import ("bytes"; "errors")
         assert_eq!(go_package_member("main.go").as_deref(), Some("go:"));
         assert_eq!(go_package_member("pkg/a/a_test.go"), None);
     }
-}
-
-// ============================================================================
-// Dependency Extraction
-// ============================================================================
-
-use crate::models::ImportType;
-use crate::parsers::{DependencyExtractor, ImportInfo};
-
-const SYMQ_0: &str = r#"
-        (function_declaration
-            name: (identifier) @name) @function
-    "#;
-const SYMQ_1: &str = r#"
-        (type_declaration
-            (type_spec
-                name: (type_identifier) @name
-                type: (struct_type))) @struct
-    "#;
-const SYMQ_2: &str = r#"
-        (type_declaration
-            (type_spec
-                name: (type_identifier) @name
-                type: (interface_type))) @interface
-    "#;
-const SYMQ_3: &str = r#"
-        (method_declaration
-            receiver: (parameter_list
-                (parameter_declaration
-                    type: [(type_identifier) (pointer_type (type_identifier))] @receiver_type))
-            name: (field_identifier) @method_name) @method
-    "#;
-const SYMQ_4: &str = r#"
-        (const_declaration
-            (const_spec
-                name: (identifier) @name)) @const
-    "#;
-const SYMQ_5: &str = r#"
-        (var_spec
-            name: (identifier) @name) @var
-
-        (short_var_declaration
-            left: (expression_list (identifier) @name)) @short_var
-    "#;
-
-/// Every symbol query of this module, run as ONE query per file (see
-/// `crate::parsers::LanguageQueries`).
-static SYMBOL_QUERIES: crate::parsers::LanguageQueries =
-    crate::parsers::LanguageQueries::new(&[SYMQ_0, SYMQ_1, SYMQ_2, SYMQ_3, SYMQ_4, SYMQ_5]);
-
-/// Go dependency extractor
-pub struct GoDependencyExtractor;
-
-impl DependencyExtractor for GoDependencyExtractor {
-    fn extract_dependencies(source: &str) -> Result<Vec<ImportInfo>> {
-        let mut parser = Parser::new();
-        let language = tree_sitter_go::LANGUAGE;
-
-        parser
-            .set_language(&language.into())
-            .context("Failed to set Go language")?;
-
-        let tree = parser
-            .parse_indexed(source)
-            .context("Failed to parse Go source")?;
-
-        let root_node = tree.root_node();
-
-        let mut imports = Vec::new();
-
-        // Extract import statements
-        imports.extend(extract_go_imports(source, &root_node)?);
-
-        Ok(imports)
-    }
-}
-
-/// Extract Go import statements
-fn extract_go_imports(source: &str, root: &tree_sitter::Node) -> Result<Vec<ImportInfo>> {
-    let language = tree_sitter_go::LANGUAGE;
-
-    // One spec per import, alone (`import "fmt"`) or in a group (`import ( ... )`).
-    // The line is the path's: in a group, the line of `import (` is not any
-    // import's line. A path is a quoted or a raw (backquoted) string.
-    let query_str = r#"
-        (import_spec
-            path: [(interpreted_string_literal) (raw_string_literal)] @import_path)
-    "#;
-
-    static QUERY_1: crate::parsers::CachedQuery = crate::parsers::CachedQuery::new();
-    let query = crate::parsers::cached_query(&QUERY_1, language, query_str)
-        .context("Failed to create Go import query")?;
-
-    let mut cursor = QueryCursor::new();
-    let mut matches = cursor.matches(query, *root, source.as_bytes());
-
-    let mut imports = Vec::new();
-
-    while let Some(match_) = matches.next() {
-        for capture in match_.captures {
-            let node = capture.node;
-            // Remove the quotes or backquotes of the string literal
-            let raw_path = node.utf8_text(source.as_bytes()).unwrap_or("");
-            let path = raw_path.trim_matches(['"', '`']).to_string();
-            imports.push(ImportInfo {
-                import_type: classify_go_import(&path),
-                imported_path: path,
-                line_number: node.start_position().row + 1,
-                imported_symbols: None, // Go imports entire packages, not selective symbols
-            });
-        }
-    }
-
-    Ok(imports)
-}
-
-/// Find and parse go.mod to extract module name
-/// Returns None if go.mod not found or module name can't be parsed
-pub fn find_go_module_name(root: &std::path::Path) -> Option<String> {
-    // Look for go.mod in root directory
-    let go_mod_path = root.join("go.mod");
-    if !go_mod_path.exists() {
-        return None;
-    }
-
-    // Read go.mod and extract module name
-    let content = std::fs::read_to_string(&go_mod_path).ok()?;
-    for line in content.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with("module ") {
-            // Extract module name: "module k8s.io/kubernetes" -> "k8s.io/kubernetes"
-            let module_name = trimmed.strip_prefix("module ").unwrap_or("").trim();
-            return Some(module_name.to_string());
-        }
-    }
-
-    None
-}
-
-/// Reclassify a Go import based on the module prefix
-/// This should be called by the indexer after extraction to correctly identify internal imports
-pub fn reclassify_go_import(import_path: &str, module_prefix: Option<&str>) -> ImportType {
-    classify_go_import_impl(import_path, module_prefix)
-}
-
-/// Classify a Go import as internal, external, or stdlib
-fn classify_go_import(import_path: &str) -> ImportType {
-    classify_go_import_impl(import_path, None)
-}
-
-/// Internal implementation of Go import classification
-fn classify_go_import_impl(import_path: &str, module_prefix: Option<&str>) -> ImportType {
-    // An import inside a module of the workspace is Internal. Only on a path
-    // boundary: `k8s.io/apiserver` is not in `k8s.io/api`, and a module that merely
-    // shares a domain (`k8s.io/klog` beside `k8s.io/kubernetes`) is not ours.
-    if let Some(prefix) = module_prefix
-        && in_module(import_path, prefix)
-    {
-        return ImportType::Internal;
-    }
-    // Relative imports (./ or ../) - rare in Go but possible
-    if import_path.starts_with("./") || import_path.starts_with("../") {
-        return ImportType::Internal;
-    }
-
-    // Internal imports often start with company domain or project path
-    // Check for common patterns like github.com/your-org/project
-    // For now, we'll consider anything that looks like a full URL path as external
-    // and short stdlib-like paths as stdlib
-
-    // Go standard library modules (common ones)
-    const STDLIB_MODULES: &[&str] = &[
-        "fmt",
-        "io",
-        "os",
-        "path",
-        "strings",
-        "bytes",
-        "bufio",
-        "errors",
-        "context",
-        "sync",
-        "time",
-        "encoding/json",
-        "encoding/xml",
-        "encoding/csv",
-        "net/http",
-        "net/url",
-        "net",
-        "crypto",
-        "crypto/tls",
-        "crypto/sha256",
-        "database/sql",
-        "log",
-        "math",
-        "regexp",
-        "strconv",
-        "sort",
-        "reflect",
-        "runtime",
-        "testing",
-        "flag",
-        "filepath",
-        "unicode",
-        "html",
-        "text/template",
-    ];
-
-    // Check if it's a stdlib module
-    if STDLIB_MODULES.contains(&import_path) {
-        return ImportType::Stdlib;
-    }
-
-    // If it contains a domain (has dots and slashes), it's external
-    if import_path.contains('/') && import_path.split('/').next().unwrap_or("").contains('.') {
-        return ImportType::External;
-    }
-
-    // Short paths without domains are likely stdlib
-    if !import_path.contains('/') || import_path.split('/').count() <= 2 {
-        return ImportType::Stdlib;
-    }
-
-    // Everything else is external
-    ImportType::External
-}
-
-// ============================================================================
-// Monorepo Support & Path Resolution
-// ============================================================================
-
-/// Represents a Go module with its location
-#[derive(Debug, Clone)]
-pub struct GoModule {
-    /// Module name (e.g., "k8s.io/kubernetes", "github.com/myorg/myproject")
-    pub name: String,
-    /// Project root relative to index root (e.g., "services/api")
-    pub project_root: String,
-    /// Absolute path to project root
-    pub abs_project_root: std::path::PathBuf,
-}
-
-/// Whether `path` is in a `vendor/` directory below `index_root`.
-pub(crate) fn in_vendor_dir(index_root: &std::path::Path, path: &std::path::Path) -> bool {
-    crate::index_path::dirs_under(index_root, path).any(|d| d == "vendor")
-}
-
-/// Recursively find all go.mod files in the repository, respecting .gitignore
-pub fn find_all_go_mods(index_root: &std::path::Path) -> Result<Vec<std::path::PathBuf>> {
-    let mut go_mod_files = Vec::new();
-
-    let walker = crate::walk_order::walk_builder(index_root)
-        .follow_links(false)
-        .git_ignore(true)
-        .build();
-
-    for entry in walker {
-        let entry = entry?;
-        let path = entry.path();
-
-        if !path.is_file() {
-            continue;
-        }
-
-        let filename = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-
-        // Look for go.mod files
-        if filename == "go.mod" {
-            if in_vendor_dir(index_root, path) {
-                log::trace!("Skipping go.mod in vendor directory: {:?}", path);
-                continue;
-            }
-
-            go_mod_files.push(path.to_path_buf());
-        }
-    }
-
-    log::debug!("Found {} go.mod files", go_mod_files.len());
-    Ok(go_mod_files)
-}
-
-/// Parse all Go modules in a monorepo and track their project roots
-pub fn parse_all_go_modules(index_root: &std::path::Path) -> Result<Vec<GoModule>> {
-    let go_mod_files = find_all_go_mods(index_root)?;
-    parse_go_modules_from(index_root, &go_mod_files)
-}
-
-/// [`parse_all_go_modules`] for `go.mod` files already found (in walk order).
-pub fn parse_go_modules_from(
-    index_root: &std::path::Path,
-    go_mod_files: &[std::path::PathBuf],
-) -> Result<Vec<GoModule>> {
-    if go_mod_files.is_empty() {
-        log::debug!("No go.mod files found in {:?}", index_root);
-        return Ok(Vec::new());
-    }
-
-    let mut modules = Vec::new();
-    let mod_count = go_mod_files.len();
-
-    for go_mod_path in go_mod_files {
-        let project_root = go_mod_path
-            .parent()
-            .ok_or_else(|| anyhow::anyhow!("go.mod has no parent directory"))?;
-
-        // Read and parse go.mod to extract module name
-        if let Ok(content) = std::fs::read_to_string(go_mod_path) {
-            for line in content.lines() {
-                let trimmed = line.trim();
-                if trimmed.starts_with("module ") {
-                    let module_name = trimmed
-                        .strip_prefix("module ")
-                        .unwrap_or("")
-                        .trim()
-                        .to_string();
-
-                    let relative_project_root =
-                        crate::index_path::rel_slash(index_root, project_root);
-
-                    log::debug!(
-                        "Found Go module '{}' at {:?}",
-                        module_name,
-                        relative_project_root
-                    );
-
-                    modules.push(GoModule {
-                        name: module_name,
-                        project_root: relative_project_root,
-                        abs_project_root: project_root.to_path_buf(),
-                    });
-                    break;
-                }
-            }
-        }
-    }
-
-    log::info!(
-        "Loaded {} Go modules from {} go.mod files",
-        modules.len(),
-        mod_count
-    );
-
-    Ok(modules)
-}
-
-/// Whether `import_path` is module `module` or a package inside it.
-fn in_module(import_path: &str, module: &str) -> bool {
-    import_path
-        .strip_prefix(module)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-}
-
-/// The package key (`go:<dir>`, the directory relative to the index root) of an
-/// import in one of the workspace's modules. A Go import names a package, which
-/// is every non-test `.go` file of one directory ([`go_package_member`]). The
-/// longest matching module wins (a nested module owns its subtree).
-pub fn go_package_key(import_path: &str, modules: &[GoModule]) -> Option<String> {
-    let module = modules
-        .iter()
-        .filter(|m| in_module(import_path, &m.name))
-        .max_by(|a, b| {
-            a.name
-                .len()
-                .cmp(&b.name.len())
-                .then_with(|| b.project_root.cmp(&a.project_root))
-        })?;
-    let sub = import_path[module.name.len()..].trim_start_matches('/');
-    let dir = [module.project_root.as_str(), sub]
-        .into_iter()
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join("/");
-    Some(format!("go:{dir}"))
-}
-
-/// The package a Go file belongs to: its directory, unless it is a `_test.go`
-/// file (never compiled into an importer).
-pub fn go_package_member(rel_path: &str) -> Option<String> {
-    if rel_path.ends_with("_test.go") {
-        return None;
-    }
-    let dir = rel_path.rsplit_once('/').map_or("", |(dir, _)| dir);
-    Some(format!("go:{dir}"))
 }

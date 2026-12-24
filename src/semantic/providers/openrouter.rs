@@ -103,7 +103,7 @@ impl OpenRouterProvider {
     ///
     /// # Arguments
     /// * `api_key` - OpenRouter API key
-    /// * `model` - Optional model override (default: anthropic/claude-sonnet-4)
+    /// * `model` - Optional model override (default: `default_model_for("openrouter")`)
     /// * `sort` - Optional sort strategy: "price", "speed", or "throughput" (default: "price")
     pub fn new(
         api_key: String,
@@ -128,7 +128,7 @@ impl OpenRouterProvider {
         Ok(Self {
             client,
             api_key,
-            model: model.unwrap_or_else(|| "anthropic/claude-sonnet-4".to_string()),
+            model: model.unwrap_or_else(|| super::default_model_for("openrouter").to_string()),
             sort,
             format_cap: AtomicU8::new(ChatFormat::JsonSchema.as_u8()),
         })
@@ -137,105 +137,8 @@ impl OpenRouterProvider {
 
 #[async_trait]
 impl LlmProvider for OpenRouterProvider {
-    async fn complete(&self, prompt: &str, json_mode: bool) -> Result<String> {
-        let messages = vec![json!({
-            "role": "user",
-            "content": prompt
-        })];
-
-        let mut request_body = json!({
-            "model": self.model,
-            "messages": messages,
-            "temperature": 0.1,
-            "max_tokens": 4000,
-            "provider": {
-                "sort": self.sort,
-                "allow_fallbacks": true
-            }
-        });
-
-        // Add JSON response format if requested
-        if json_mode {
-            request_body["response_format"] = json!({
-                "type": "json_object"
-            });
-        }
-
-        let response = self
-            .client
-            .post("https://openrouter.ai/api/v1/chat/completions")
-            .header("Authorization", format!("Bearer {}", self.api_key))
-            .header("Content-Type", "application/json")
-            .header("HTTP-Referer", "https://github.com/reflex-search/reflex")
-            .header("X-Title", "Reflex")
-            .json(&request_body)
-            .send()
-            .await
-            .map_err(|e| {
-                log::error!("OpenRouter API request failed: {}", e);
-                if e.is_timeout() {
-                    log::error!("  Reason: Request timeout (>60s)");
-                } else if e.is_connect() {
-                    log::error!("  Reason: Connection failed");
-                } else if e.is_request() {
-                    log::error!("  Reason: Invalid request");
-                }
-                anyhow::anyhow!("Failed to send request to OpenRouter API: {}", e)
-            })?;
-
-        // Check for HTTP errors
-        if !response.status().is_success() {
-            let status = response.status();
-            let error_text = response
-                .text()
-                .await
-                .unwrap_or_else(|_| "Unknown error".to_string());
-
-            let error_msg = match status.as_u16() {
-                429 => {
-                    log::warn!("OpenRouter rate limit exceeded: {}", error_text);
-                    "Rate limit exceeded (try again in a few seconds)".to_string()
-                }
-                502..=504 => {
-                    log::warn!(
-                        "OpenRouter service unavailable ({}): {}",
-                        status,
-                        error_text
-                    );
-                    format!("OpenRouter service temporarily unavailable ({})", status)
-                }
-                401 => {
-                    log::error!("OpenRouter authentication failed: {}", error_text);
-                    "Authentication failed - check API key".to_string()
-                }
-                _ => {
-                    log::error!("OpenRouter API error ({}): {}", status, error_text);
-                    format!("API error ({}): {}", status, error_text)
-                }
-            };
-
-            anyhow::bail!("{}", error_msg);
-        }
-
-        let data: serde_json::Value = response
-            .json()
-            .await
-            .context("Failed to parse OpenRouter response as JSON")?;
-
-        // Extract content from response (OpenAI-compatible format)
-        let content = data["choices"][0]["message"]["content"]
-            .as_str()
-            .context("No content in OpenRouter response")?;
-
-        Ok(content.to_string())
-    }
-
     fn name(&self) -> &str {
         "openrouter"
-    }
-
-    fn default_model(&self) -> &str {
-        "anthropic/claude-sonnet-4"
     }
 
     fn model(&self) -> &str {
@@ -288,7 +191,10 @@ mod tests {
     fn test_new_with_defaults() {
         let provider = OpenRouterProvider::new("test-key".to_string(), None, None, 30).unwrap();
         assert_eq!(provider.name(), "openrouter");
-        assert_eq!(provider.model, "anthropic/claude-sonnet-4");
+        assert_eq!(
+            provider.model,
+            crate::semantic::providers::default_model_for("openrouter")
+        );
         assert_eq!(provider.sort, "price");
     }
 
