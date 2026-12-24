@@ -561,8 +561,8 @@ rfx query "UserService" --dependencies
 
 ```bash
 # Find all files that import Logger
-rfx deps src/logger.ts --reverse --limit 5
-→ Returns 5 example files
+rfx deps src/logger.ts --reverse
+→ Returns the files that import it
 → Agent reads them to understand usage patterns
 ```
 

@@ -1222,8 +1222,10 @@ impl QueryEngine {
         // Empty pattern in symbol mode means "list all symbols of the requested kind" —
         // treat it like a keyword query so we scan all files instead of failing the
         // broad-query guard or returning zero trigram matches.
+        let typed = filter.rewritten_from.clone();
+        let typed = typed.as_deref().unwrap_or(pattern);
         let is_keyword_query = if filter.symbols_mode || filter.kind.is_some() {
-            pattern.is_empty() || ParserFactory::get_all_keywords().contains(&pattern)
+            typed.is_empty() || ParserFactory::get_all_keywords().contains(&typed)
         } else {
             false
         };
@@ -1234,7 +1236,7 @@ impl QueryEngine {
         let mut filter = filter.clone(); // Clone so we can modify it
         if is_keyword_query
             && filter.kind.is_none()
-            && let Some(inferred_kind) = Self::keyword_to_kind(pattern)
+            && let Some(inferred_kind) = Self::keyword_to_kind(typed)
         {
             log::info!(
                 "Keyword '{}' mapped to kind {:?} (auto-inferred)",
@@ -1629,7 +1631,8 @@ impl QueryEngine {
 
         // Apply exact name filter (only for symbol searches)
         if filter.exact && filter.symbols_mode {
-            results.retain(|r| r.symbol.as_deref() == Some(pattern));
+            let names = filter::SymbolNames::new(pattern, &filter)?;
+            results.retain(|r| r.symbol.as_deref().is_some_and(|s| names.admits(s)));
         }
 
         // Expand symbol bodies if requested
@@ -1797,12 +1800,11 @@ impl QueryEngine {
         let open = self.open_index()?;
         let content_reader = &open.snapshot;
 
-        // Build glob matchers ONCE before file iteration (performance optimization)
-        let include_matcher = result::build_glob_set(&filter.glob_patterns, "glob");
+        // Built ONCE before file iteration (performance optimization)
+        let passes_globs = result::path_filter(&filter.glob_patterns, &filter.exclude_patterns);
+        let file_pattern = filter.file_pattern.as_deref().unwrap_or("");
 
-        let exclude_matcher = result::build_glob_set(&filter.exclude_patterns, "exclude");
-
-        // Get all files matching the language and glob filters
+        // Get all files matching the language, file and glob filters
         let mut candidates: Vec<SearchResult> = Vec::new();
 
         for file_id in content_reader.live_ids() {
@@ -1820,15 +1822,8 @@ impl QueryEngine {
 
             let file_path_str = file_path.to_string();
 
-            // Apply glob/exclude filters BEFORE loading content (performance optimization)
-            let included = include_matcher
-                .as_ref()
-                .is_none_or(|m| m.is_match(&file_path_str));
-            let excluded = exclude_matcher
-                .as_ref()
-                .is_some_and(|m| m.is_match(&file_path_str));
-
-            if !included || excluded {
+            // Apply the path filters BEFORE loading content (performance optimization)
+            if !file_path_str.contains(file_pattern) || !passes_globs(&file_path_str) {
                 continue;
             }
             if detected_lang == Language::C
@@ -1888,7 +1883,7 @@ impl QueryEngine {
         if candidates.is_empty() {
             if !filter.suppress_output {
                 output::warn(&format!(
-                    "No files found for language {:?}. Check your language filter or glob patterns.",
+                    "No files found for language {:?}. Check your language, file and glob filters.",
                     lang
                 ));
             }
@@ -2185,6 +2180,9 @@ impl QueryEngine {
         use rayon::prelude::*;
         use std::collections::{HashMap, HashSet};
 
+        // What the caller typed: `ignore_case` made `pattern` a regex of it.
+        let typed = filter.rewritten_from.as_deref().unwrap_or(pattern);
+
         // The shared index handle (content store + file-id map + meta.db connection)
         let open = self.open_index()?;
         let content_reader = &open.snapshot;
@@ -2459,7 +2457,7 @@ impl QueryEngine {
             // Check if pattern matches a keyword in any of the relevant languages
             lang_to_check
                 .iter()
-                .any(|lang| ParserFactory::get_keywords(*lang).contains(&pattern))
+                .any(|lang| ParserFactory::get_keywords(*lang).contains(&typed))
         };
 
         // If pattern is a keyword (like "class" or "function"), skip name-based filtering
@@ -2470,7 +2468,7 @@ impl QueryEngine {
                 pattern
             );
             all_symbols
-        } else if filter.use_regex {
+        } else if filter.use_regex && filter.rewritten_from.is_none() {
             // For regex queries, candidates already matched content via regex in Phase 1.
             // Extract symbols whose line spans overlap with the candidate locations.
             // This ensures symbols are found at the locations where the regex matched.
@@ -2503,17 +2501,12 @@ impl QueryEngine {
                     false
                 })
                 .collect()
-        } else if filter.use_contains {
-            // Substring match (opt-in with --contains)
-            all_symbols
-                .into_iter()
-                .filter(|sym| sym.symbol.as_deref().is_some_and(|s| s.contains(pattern)))
-                .collect()
         } else {
-            // Exact match (default)
+            // By name: the whole name, a part of it (--contains), any case (-i)
+            let names = filter::SymbolNames::new(pattern, filter)?;
             all_symbols
                 .into_iter()
-                .filter(|sym| sym.symbol.as_deref() == Some(pattern))
+                .filter(|sym| sym.symbol.as_deref().is_some_and(|s| names.admits(s)))
                 .collect()
         };
 
@@ -2778,7 +2771,7 @@ impl QueryEngine {
             files,
             &matcher,
             &file_filter,
-            filter.paths_only,
+            filter.first_line_only(),
             budget,
             filter.count_only_line_search(),
         );
@@ -3041,7 +3034,7 @@ impl QueryEngine {
             files,
             &matcher,
             &file_filter,
-            filter.paths_only,
+            filter.first_line_only(),
             budget,
             filter.count_only_line_search(),
         );

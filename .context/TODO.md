@@ -29,21 +29,20 @@ matches, with none and on a stale index.
 A is checked: `src/front_ends.rs` holds each front end to one answer per operation
 (`GAPS` is 0), and the count, the paths, the summary and the lists of `analyze` each have
 one function (`mcp::*_result`) that every front end calls.
+K is checked: `tests/input_effects.rs` tries each argument and flag in each mode of the
+search and graph commands (it changes the answer, is refused, or has a reason in
+`NO_EFFECT`), and gives each `rfx …` command of the docs to clap.
 Round 5 (2026-12-23): class 2 (line endings) and class 4 came back; 2 new classes (K, L).
 In order:
 
-- [ ] **K. An input is accepted, and a mode ignores it.** Live in the shared core:
-  - symbols + `ignore_case`: `realmid` does not find `RealmId`, a trusted zero;
-  - AST + `file`: results from every file;
-  - `refs --tests --count` counts every use; `refs --at --tests --count` prints `null`;
-  - symbols + `include_generated`: a zero with no hint, after a hint that says to pass it;
-  - `limit` / `offset` with `at` or `tests` do nothing.
-  Check: a table of mode × input, each cell `Changes`, `Refused` or `NoEffect(why)`, run
-  on a fixture. Also give each `rfx …` example of the docs to clap (one is wrong:
-  `rfx deps … --limit 5` in `docs/DEPENDENCIES.md`).
+- [ ] **K's rest.** An AST search has no time limit: `--timeout` does nothing there (the
+  `GAP` row of `tests/input_effects.rs`). `rfx serve` has no modes in that test; its
+  keys go to the same engine.
 - [ ] **Line endings** (3 fixes, one file each): `*.rs text eol=lf` in `.gitattributes`.
 - [ ] **L's rest.** CI tests macOS on an Intel runner since 2026-12-23 (`ci.yml`): GitHub
-  is short of Apple-chip ones. Go back to `macos-latest` when the shortage ends, or
+  is short of Apple-chip ones. A macOS job that got no runner (cancelled, 0 steps) may be
+  rerun up to 3 times per PR without a question (the user, 2026-12-23); one that ran and
+  failed is a real failure. Go back to `macos-latest` when the shortage ends, or
   before GitHub retires the Intel image. Still on Apple-chip runners: the release build
   and the Pulse workflows (2 of 10 release jobs got none).
 - [ ] **A timing test that measures once:** `test_fulltext_query_performance` failed on

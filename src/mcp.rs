@@ -1100,6 +1100,12 @@ pub(crate) fn tool_names() -> Vec<String> {
         .collect()
 }
 
+/// Every argument `tool` accepts, hidden ones too (`tests/input_effects.rs` tries each).
+#[doc(hidden)]
+pub fn tool_arguments(tool: &str) -> Vec<String> {
+    tool_spec(tool).map(|s| s.valid.clone()).unwrap_or_default()
+}
+
 /// Whether `tool` accepts `args`, as a `tools/call` would check them.
 #[cfg(test)]
 pub(crate) fn check_arguments(tool: &str, args: Value) -> Result<()> {
@@ -2786,7 +2792,8 @@ fn dispatch_tool(
             let mode = arguments["mode"].as_str().unwrap_or("list");
 
             // Count mode: skip the definition lookup and just count textual references.
-            if mode == "count" && at.is_none() {
+            // `at` and `tests` need the bound rows: they count below.
+            if mode == "count" && at.is_none() && !tests {
                 let count_filter = QueryFilter {
                     language,
                     kind: None,
@@ -2877,8 +2884,7 @@ fn dispatch_tool(
                 // filter exists for markdown), so a mention in a changelog would
                 // otherwise be reported as a call site.
                 exclude_text: true,
-                include_locks,
-                include_generated,
+                // No `include_locks` / `include_generated`: those files have no symbols.
                 timeout_secs: 30,
                 glob_patterns: glob_patterns.clone(),
                 exclude_patterns: exclude_patterns.clone(),
@@ -2996,6 +3002,18 @@ fn dispatch_tool(
                     &ref_filter,
                     include_strings,
                 )?;
+                if mode == "count" {
+                    let mut result =
+                        json!({"count": response["test_count"], "pattern": pattern, "at": at});
+                    // Tests the count leaves out, and why.
+                    for key in ["unset_count", "stopped", "walk_warnings"] {
+                        if let Some(v) = response.get(key) {
+                            result[key] = v.clone();
+                        }
+                    }
+                    annotate_literal_result(&mut result, &ref_response);
+                    return Ok(result);
+                }
                 response["status"] = json!(ref_response.status);
                 annotate_literal_fields(
                     &mut response,
@@ -3004,6 +3022,11 @@ fn dispatch_tool(
                     ref_response.excluded_reason,
                     ref_response.excluded_by_default,
                 );
+                if limit.is_some() || offset.is_some() {
+                    let note = "limit and offset do not apply to a walk (at with tests): \
+                                every test it found is in the answer.";
+                    merge_warnings(&mut response, vec![note.to_string()]);
+                }
                 return Ok(response);
             }
             if let Some(at) = &at {
@@ -3014,6 +3037,9 @@ fn dispatch_tool(
                     let mut result = json!({"count": count, "pattern": pattern, "at": at});
                     annotate_literal_result(&mut result, &ref_response);
                     return Ok(result);
+                }
+                if limit.is_some() || offset.is_some() {
+                    page_references(&mut response, limit, offset);
                 }
                 annotate_literal_fields(
                     &mut response,
@@ -3092,6 +3118,11 @@ fn dispatch_tool(
             } else {
                 None
             };
+            if tests && mode == "count" {
+                let mut result = json!({"count": references.len(), "pattern": pattern});
+                annotate_literal_result(&mut result, &ref_response);
+                return Ok(result);
+            }
             let returned_count = references.len();
             let total_references = ref_response.pagination.total;
             let has_more = ref_response.pagination.has_more;
@@ -3119,6 +3150,9 @@ fn dispatch_tool(
             });
             if let Some(n) = not_in_tests {
                 response["not_in_tests"] = json!(n);
+                if limit.is_some() || offset.is_some() {
+                    page_references(&mut response, limit, offset);
+                }
             }
             annotate_literal_fields(
                 &mut response,
@@ -3153,6 +3187,26 @@ fn dispatch_tool(
         }
         _ => Err(anyhow::anyhow!("Unknown tool: {}", name)),
     }
+}
+
+/// Cut `references` to one page. With `at` or `tests` every use is judged first, so the
+/// page is a slice of the uses kept, and `pagination` counts those.
+fn page_references(response: &mut Value, limit: Option<usize>, offset: Option<usize>) {
+    let Some(rows) = response["references"].as_array_mut() else {
+        return;
+    };
+    let total = rows.len();
+    let offset = offset.unwrap_or(0).min(total);
+    let end = limit.map_or(total, |l| total.min(offset.saturating_add(l)));
+    let page: Vec<Value> = rows.drain(offset..end).collect();
+    let (count, has_more) = (page.len(), end < total);
+    response["references"] = json!(page);
+    response["returned_count"] = json!(count);
+    response["has_more"] = json!(has_more);
+    response["pagination"] = json!({
+        "total": total, "count": count, "offset": offset, "limit": limit,
+        "has_more": has_more, "total_is_exact": true,
+    });
 }
 
 /// `find_references` with `at`: the code lines that name `pattern`, sorted by

@@ -272,3 +272,19 @@ jobs (2026-12-14 – 17, before the worst days), also in the 2 runs where `macos
 none. So the test job moved to Intel, and `ci-done.py` needs no new answer. What it
 costs: no test runs on an Apple chip. Counting the reruns and asking for each one was the
 wrong fix.
+
+The first Intel job (#151, the same day) got no runner either; its rerun got one in 8
+seconds and ran 26 minutes (the Apple-chip jobs ran 8 to 16). So Intel is not free of
+the shortage, and it is slower. The user's rule: up to 3 reruns per PR without a question.
+
+**K, checked the same day** (`tests/input_effects.rs`, 3 s). 33 modes, inputs read from the
+tool schemas and from clap. The table found more than the probe: `--ast` dropped
+`--regex`, `--contains`, `--symbols`, `-i`, `--exact` (now refused), `--context` and
+`--dependencies` (now read). A look by hand found one more, older than all of them:
+`--symbols --paths` left out each file whose first match is a comment, a trusted answer
+(`paths_and_counts_are_those_of_the_rows`). Lessons:
+- The fixture decides what the test can see. Several cells with no effect were a fixture
+  with nothing to change (`sort` on one cycle, `regex` on paths, `exclude` on files
+  without edges), not a harmless input. Look at each one before it gets a reason.
+- "Changes" does not say "right": `the_dropped_inputs_give_the_right_answer` holds the
+  values.

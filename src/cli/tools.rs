@@ -307,6 +307,13 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
         );
         return Ok(());
     }
+    // With `--at` or `--tests`, `offset` counts the uses listed.
+    let page = |shown: u64| {
+        if data["has_more"] == json!(true) {
+            let next = data["pagination"]["offset"].as_u64().unwrap_or(0) + shown;
+            eprintln!("More: --offset {next}");
+        }
+    };
     print!("{}", refs_text(&data, at_hint));
     #[expect(clippy::disallowed_methods, reason = "the CLI prints the references")]
     std::io::Write::flush(&mut std::io::stdout()).ok();
@@ -324,6 +331,7 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
         eprintln!(
             "Uses are every mention in code: calls, values (`.map(f)`) and paths. Comments and strings are left out."
         );
+        page(n("references") as u64);
         return Ok(());
     }
     // `pagination` counts lines before the comment and string filter (the space
@@ -334,10 +342,7 @@ pub(super) fn handle_refs(filters: ToolFilters, opts: RefsOptions, no_update: bo
     if let Some(n) = data["not_in_tests"].as_u64() {
         eprintln!("{n} lines outside test functions left out (--tests)");
     }
-    if data["has_more"] == json!(true) {
-        let next = data["pagination"]["offset"].as_u64().unwrap_or(0) + shown + filtered;
-        eprintln!("More: --offset {next}");
-    }
+    page(if tests { shown } else { shown + filtered });
     Ok(())
 }
 

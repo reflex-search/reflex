@@ -142,6 +142,13 @@ impl Default for QueryFilter {
 }
 
 impl QueryFilter {
+    /// Whether the first matching line of a file is enough: a line search with
+    /// `paths_only`. A symbol search reads every matching line: a file whose first one
+    /// is a comment was dropped as "only in comments" and left out of the paths.
+    pub(crate) fn first_line_only(&self) -> bool {
+        self.paths_only && !(self.symbols_mode || self.kind.is_some() || self.use_ast)
+    }
+
     /// Whether this query is a count-only full-text LINE search: the one shape
     /// the verifier can answer with two numbers instead of result rows.
     pub fn count_only_line_search(&self) -> bool {
@@ -195,7 +202,18 @@ pub fn excluded_by_default(
 }
 
 /// Explain a zero result when the only candidate files were excluded by default.
-pub fn excluded_by_default_hint_text(files: usize) -> String {
+///
+/// A symbol search finds nothing in them either way ([`no_symbol_parser_warning`]).
+/// Its hint said to pass `include_generated`, and with that the zero had no hint.
+pub fn excluded_by_default_hint_text(files: usize, symbol_search: bool) -> String {
+    if symbol_search {
+        return format!(
+            "{files} candidate file(s) were lock or generated files, which have no \
+             symbols. Search without symbols / kind, with include_locks:true / \
+             include_generated:true (--include-locks / --include-generated on the CLI), \
+             to find text in them."
+        );
+    }
     format!(
         "{} candidate file(s) were lock or generated files, which every search leaves \
          out by default — pass include_locks:true / include_generated:true \
@@ -295,9 +313,10 @@ pub struct LiteralPattern {
 /// carries no warning. The zero-result substring hint is not produced under
 /// `ignore_case`, because the regex path does not count substring-only lines.
 ///
-/// No rewrite happens when the query is not a line search at all: symbol names
-/// never contain brackets, and an AST pattern is an S-expression whose parens are
-/// the syntax. A regex or substring query is never bracket-rewritten.
+/// A symbol search is rewritten for `ignore_case` too: the regex finds the candidate
+/// lines, and [`SymbolNames`] compares the names. It is never bracket-rewritten (a
+/// symbol name holds no bracket), nor is a regex or substring query. An AST pattern is
+/// an S-expression whose parens are the syntax: no rewrite at all.
 pub fn prepare_literal_pattern(pattern: &str, filter: &QueryFilter) -> LiteralPattern {
     let not_a_line_search = filter.use_ast || filter.symbols_mode || filter.kind.is_some();
     let not_a_literal_line_search = filter.use_regex || filter.use_contains || not_a_line_search;
@@ -322,7 +341,7 @@ pub fn prepare_literal_pattern(pattern: &str, filter: &QueryFilter) -> LiteralPa
         }
     };
 
-    if filter.ignore_case && !not_a_line_search {
+    if filter.ignore_case && !filter.use_ast {
         let body = if filter.use_regex {
             pattern.to_string()
         } else if filter.use_contains || out.use_regex {
@@ -335,6 +354,38 @@ pub fn prepare_literal_pattern(pattern: &str, filter: &QueryFilter) -> LiteralPa
     }
 
     out
+}
+
+/// Which symbol names a symbol search keeps.
+pub enum SymbolNames {
+    Is(String),
+    Contains(String),
+    /// Under `ignore_case`, and `exact` with a regex.
+    Matches(Regex),
+}
+
+impl SymbolNames {
+    /// `pattern` is what the engine searches for, `(?i)` rewrite included; `filter`
+    /// says what the caller typed (`rewritten_from`) and how to compare it.
+    pub fn new(pattern: &str, filter: &QueryFilter) -> anyhow::Result<Self> {
+        let whole = filter.exact || !filter.use_contains;
+        let body = match &filter.rewritten_from {
+            Some(typed) => format!("(?i){}", regex::escape(typed)),
+            None if filter.use_regex => pattern.to_string(),
+            None if whole => return Ok(Self::Is(pattern.to_string())),
+            None => return Ok(Self::Contains(pattern.to_string())),
+        };
+        let body = if whole { format!("^(?:{body})$") } else { body };
+        Ok(Self::Matches(Regex::new(&body)?))
+    }
+
+    pub fn admits(&self, name: &str) -> bool {
+        match self {
+            Self::Is(typed) => name == typed,
+            Self::Contains(typed) => name.contains(typed.as_str()),
+            Self::Matches(re) => re.is_match(name),
+        }
+    }
 }
 
 /// Explain a zero-result whole-identifier search by naming the substring count.
@@ -351,15 +402,22 @@ pub fn substring_hint_text(count: usize, pattern: &str) -> String {
     )
 }
 
-/// Explain a symbol search that can find nothing: `language` is code with no
-/// symbol parser (Swift), so a confident zero would read as "no definitions".
+/// Explain a symbol search over files that have no symbols: `language` has no symbol
+/// parser (Swift, the text tiers), so a confident zero would read as "no definitions";
+/// or the search asked for lock or generated files too.
 pub fn no_symbol_parser_warning(filter: &QueryFilter) -> Option<String> {
-    let language = filter.language?;
-    let symbol_search = filter.symbols_mode || filter.kind.is_some();
-    (symbol_search
-        && language.is_code()
-        && !crate::parsers::ParserFactory::has_symbol_parser(language))
-    .then(|| {
+    if !(filter.symbols_mode || filter.kind.is_some()) {
+        return None;
+    }
+    let Some(language) = filter.language else {
+        return (filter.include_locks || filter.include_generated).then(|| {
+            "Lock and generated files have no symbols, so a symbol search leaves them out \
+             with include_locks / include_generated too. Full-text search (without \
+             symbols / kind) finds text in them."
+                .to_string()
+        });
+    };
+    (!crate::parsers::ParserFactory::has_symbol_parser(language)).then(|| {
         format!(
             "{0:?} has no symbol parser, so a symbol search finds no {0:?} definitions. \
              Full-text search (without symbols / kind) still finds them.",
@@ -525,7 +583,7 @@ mod literal_pattern_tests {
         assert_eq!(got.effective, r"(?i)unwrap\(\)");
         assert!(got.warning.is_some());
 
-        // Not a line search: untouched.
+        // A symbol search too: the regex finds the candidate lines, by name.
         for f in [
             QueryFilter {
                 symbols_mode: true,
@@ -535,15 +593,20 @@ mod literal_pattern_tests {
                 kind: Some(SymbolKind::Function),
                 ..ic.clone()
             },
-            QueryFilter {
-                use_ast: true,
-                ..ic.clone()
-            },
         ] {
             let got = prepare_literal_pattern("RealmId", &f);
-            assert_eq!(got.effective, "RealmId");
-            assert!(!got.use_regex);
+            assert_eq!(got.effective, r"(?i)\bRealmId\b");
+            assert!(got.use_regex);
         }
+
+        // An AST pattern is not text: untouched.
+        let ast = QueryFilter {
+            use_ast: true,
+            ..ic.clone()
+        };
+        let got = prepare_literal_pattern("RealmId", &ast);
+        assert_eq!(got.effective, "RealmId");
+        assert!(!got.use_regex);
     }
 
     #[test]

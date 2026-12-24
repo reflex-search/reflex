@@ -612,6 +612,7 @@ pub(super) fn handle_query(
                         });
 
                         let language = file_matches.first().map(|r| r.lang).unwrap_or_default();
+                        let dependencies = file_matches.iter().find_map(|r| r.dependencies.clone());
                         let matches: Vec<MatchResult> = file_matches
                             .into_iter()
                             .map(|r| {
@@ -620,8 +621,9 @@ pub(super) fn handle_query(
                                     if let (Some(reader), Some(fid)) =
                                         (&content_reader_opt, file_id_for_context)
                                     {
+                                        let lines = context_arg.map_or(3, |n| n.min(10));
                                         reader
-                                            .get_context_by_line(fid, r.span.start_line, 3)
+                                            .get_context_by_line(fid, r.span.start_line, lines)
                                             .unwrap_or_else(|_| (vec![], vec![]))
                                     } else {
                                         (vec![], vec![])
@@ -640,7 +642,7 @@ pub(super) fn handle_query(
                         FileGroupedResult {
                             path,
                             language,
-                            dependencies: None,
+                            dependencies,
                             matches,
                         }
                     })
@@ -716,6 +718,12 @@ pub(super) fn handle_query(
     } else {
         // Standard output with formatting
         notes_to_stderr();
+        if context_lines > 0 {
+            eprintln!(
+                "{}: --context shows lines only in the --json answer",
+                "Warning".yellow().bold()
+            );
+        }
         if count_only {
             // `--count` runs without a limit, so the total is exact and, in
             // count-only mode, nothing was materialised to count by hand.
