@@ -4,7 +4,6 @@ use super::wire;
 use super::{CompletionRequest, CompletionResponse, LlmProvider, OutputMode, ProviderCaps};
 use anyhow::{Context, Result};
 use async_trait::async_trait;
-use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -29,7 +28,7 @@ impl AnthropicProvider {
         Ok(Self {
             client,
             api_key,
-            model: model.unwrap_or_else(|| "claude-3-5-haiku-20241022".to_string()),
+            model: model.unwrap_or_else(|| super::default_model_for("anthropic").to_string()),
             native_schema: AtomicBool::new(true),
         })
     }
@@ -47,59 +46,8 @@ impl AnthropicProvider {
 
 #[async_trait]
 impl LlmProvider for AnthropicProvider {
-    async fn complete(&self, prompt: &str, _json_mode: bool) -> Result<String> {
-        // Anthropic doesn't have a JSON mode - it returns plain text by default
-        // The json_mode parameter is ignored
-        let response = self
-            .client
-            .post("https://api.anthropic.com/v1/messages")
-            .header("x-api-key", &self.api_key)
-            .header("anthropic-version", "2023-06-01")
-            .header("Content-Type", "application/json")
-            .json(&json!({
-                "model": self.model,
-                "max_tokens": 4000,
-                "temperature": 0.1,
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ]
-            }))
-            .send()
-            .await
-            .context("Failed to send request to Anthropic API")?;
-
-        // Check for HTTP errors
-        if !response.status().is_success() {
-            let status = response.status();
-            let error_text = response
-                .text()
-                .await
-                .unwrap_or_else(|_| "Unknown error".to_string());
-            anyhow::bail!("Anthropic API error ({}): {}", status, error_text);
-        }
-
-        let data: serde_json::Value = response
-            .json()
-            .await
-            .context("Failed to parse Anthropic response as JSON")?;
-
-        // Extract content from response
-        let content = data["content"][0]["text"]
-            .as_str()
-            .context("No content in Anthropic response")?;
-
-        Ok(content.to_string())
-    }
-
     fn name(&self) -> &str {
         "anthropic"
-    }
-
-    fn default_model(&self) -> &str {
-        "claude-3-5-haiku-20241022"
     }
 
     fn model(&self) -> &str {
@@ -184,31 +132,14 @@ pub async fn fetch_models(api_key: &str) -> Result<Vec<String>> {
         .filter_map(|m| m["id"].as_str().map(String::from))
         .collect();
 
-    sort_anthropic_models(&mut ids);
+    // The API returns the newest model first; keep that order after the default.
+    super::default_first("anthropic", &mut ids);
     Ok(ids)
-}
-
-// Anthropic's API returns models in created_at-descending order, which we
-// preserve. The pin only re-orders if the preferred model is present; if it
-// isn't, the newest model naturally takes the recommended slot.
-fn sort_anthropic_models(ids: &mut Vec<String>) {
-    const PREFERRED: &str = "claude-sonnet-4-5";
-    if let Some(pos) = ids.iter().position(|id| id == PREFERRED) {
-        let pinned = ids.remove(pos);
-        ids.insert(0, pinned);
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_new_with_default_model() {
-        let provider = AnthropicProvider::new("test-key".to_string(), None, 300).unwrap();
-        assert_eq!(provider.name(), "anthropic");
-        assert_eq!(provider.model, "claude-3-5-haiku-20241022");
-    }
 
     #[test]
     fn test_new_with_custom_model() {
@@ -219,29 +150,5 @@ mod tests {
         )
         .unwrap();
         assert_eq!(provider.model, "claude-3-5-sonnet-20241022");
-    }
-
-    #[test]
-    fn test_sort_pins_preferred_first() {
-        let mut ids = vec![
-            "claude-opus-4-7".to_string(),
-            "claude-sonnet-4-6".to_string(),
-            "claude-sonnet-4-5".to_string(),
-            "claude-haiku-4-5".to_string(),
-        ];
-        sort_anthropic_models(&mut ids);
-        assert_eq!(ids[0], "claude-sonnet-4-5");
-    }
-
-    #[test]
-    fn test_sort_preserves_order_when_preferred_absent() {
-        let mut ids = vec![
-            "claude-opus-4-7".to_string(),
-            "claude-sonnet-4-6".to_string(),
-            "claude-haiku-4-5".to_string(),
-        ];
-        let before = ids.clone();
-        sort_anthropic_models(&mut ids);
-        assert_eq!(ids, before);
     }
 }

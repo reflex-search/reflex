@@ -73,7 +73,7 @@ pub async fn ask_question(
     log::info!(
         "Using provider: {} (model: {})",
         provider.name(),
-        provider.default_model()
+        provider.model()
     );
 
     // Build prompt with language injection

@@ -65,6 +65,25 @@
 
 ### Fixed
 
+- **`rfx ask` and Pulse work again with no model set** (#137). The default models were
+  out of service or about to be:
+
+  | provider | was | now |
+  | --- | --- | --- |
+  | `openai` | `gpt-4o-mini` (shuts down 2027-01-14) | `gpt-6-luna` |
+  | `anthropic` | `claude-3-5-haiku-20241022` (retired) | `claude-haiku-5-5` |
+  | `openrouter` | `anthropic/claude-sonnet-4` (retired by Anthropic) | `anthropic/claude-haiku-5.5` |
+
+  `rfx llm config` recommends the same models (it recommended `gpt-5.1` and the retired
+  `claude-sonnet-4-5`), and lists GPT-6 models. A model you configured is not changed:
+  if it is retired, choose another with `rfx llm config`.
+- **`rfx ask` works with current models.** It sent `max_tokens` and `temperature` to
+  GPT-6 and o-series models, and `temperature` to Claude: they answer HTTP 400. It also
+  read the first block of a Claude answer, which is empty when the model thinks first.
+  It now sends the request Pulse sends. An answer that the token limit cut is asked for
+  once more with 4 times the limit (Pulse: was 2 times).
+- **Library:** `LlmProvider::complete` has a body and `complete_request` and `model` are
+  required; `default_model` is gone (use `providers::default_model_for`).
 - **Inputs that a mode accepted and ignored.** `tests/input_effects.rs` now tries every
   argument and flag of 33 modes of the search and graph commands: each changes the
   answer, is refused, or has a written reason.

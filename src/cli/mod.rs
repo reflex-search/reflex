@@ -664,7 +664,7 @@ pub enum Command {
     ///   3. Optional: Configure provider in ~/.reflex/config.toml:
     ///      [semantic]
     ///      provider = "openai"  # or anthropic, openrouter
-    ///      model = "gpt-5.1-mini"  # optional, defaults to provider default
+    ///      model = "gpt-6-luna"  # optional, defaults to provider default
     ///
     /// Examples:
     ///   rfx ask --configure                           # Interactive setup wizard

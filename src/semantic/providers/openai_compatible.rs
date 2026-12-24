@@ -9,7 +9,6 @@ use super::wire::{self, ChatFormat};
 use super::{CompletionRequest, CompletionResponse, LlmProvider, ProviderCaps};
 use anyhow::{Context, Result};
 use async_trait::async_trait;
-use serde_json::json;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 pub struct OpenAiCompatibleProvider {
@@ -56,82 +55,8 @@ impl OpenAiCompatibleProvider {
 
 #[async_trait]
 impl LlmProvider for OpenAiCompatibleProvider {
-    async fn complete(&self, prompt: &str, json_mode: bool) -> Result<String> {
-        let mut request_body = json!({
-            "model": self.model,
-            "messages": [
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ],
-            "temperature": 0.1,
-            "max_tokens": 4000,
-        });
-
-        if json_mode {
-            request_body["response_format"] = json!({
-                "type": "json_object"
-            });
-        }
-
-        let url = format!("{}/chat/completions", self.base_url);
-        let mut request = self
-            .client
-            .post(&url)
-            .header("Content-Type", "application/json");
-
-        if let Some(api_key) = &self.api_key {
-            request = request.header("Authorization", format!("Bearer {}", api_key));
-        }
-
-        let response = request
-            .json(&request_body)
-            .send()
-            .await
-            .map_err(|e| {
-                if e.is_timeout() {
-                    anyhow::anyhow!(
-                        "OpenAI-compatible request to {} timed out. Set REFLEX_LLM_TIMEOUT_SECONDS to increase the limit.",
-                        url
-                    )
-                } else {
-                    anyhow::anyhow!("Failed to send request to OpenAI-compatible endpoint at {}: {}", url, e)
-                }
-            })?;
-
-        if !response.status().is_success() {
-            let status = response.status();
-            let error_text = response
-                .text()
-                .await
-                .unwrap_or_else(|_| "Unknown error".to_string());
-            anyhow::bail!(
-                "OpenAI-compatible API error from {} ({}): {}",
-                url,
-                status,
-                error_text
-            );
-        }
-
-        let data: serde_json::Value = response
-            .json()
-            .await
-            .context("Failed to parse OpenAI-compatible response as JSON")?;
-
-        let content = data["choices"][0]["message"]["content"]
-            .as_str()
-            .context("No content in OpenAI-compatible response")?;
-
-        Ok(content.to_string())
-    }
-
     fn name(&self) -> &str {
         "openai-compatible"
-    }
-
-    fn default_model(&self) -> &str {
-        ""
     }
 
     fn model(&self) -> &str {

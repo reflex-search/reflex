@@ -51,9 +51,6 @@ In order:
   with its branch.
 - [ ] **Class 7 hole:** `iter_over_hash_type` sees `for` loops only (#117; "Determinism"
   below).
-- [ ] **#137, a user-facing bug, outside the ranking:** the default models of `rfx ask`
-  are retired (Anthropic) or end 2027-01-14 (OpenAI). The reporter offers a PR. The ids
-  are written in `providers/mod.rs` and again in each provider: leave one source.
 - [ ] **Round 1 gaps, no new evidence:** `clippy::string_slice` outside `bind/` (137
   slices), no real fuzzer, the `bind` → `mcp` import (`bind/walk.rs`), the `unwrap`
   ban, misread requests (no check found).

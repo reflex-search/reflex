@@ -567,7 +567,7 @@ pub fn get_user_model(provider: &str) -> Option<String> {
 ///   4. `None` — caller's provider constructor applies its own default
 ///
 /// Returning `None` lets each provider keep its own built-in default
-/// (e.g. OpenAI → `gpt-4o-mini`). The openai-compatible provider has no
+/// (`providers::default_model_for`). The openai-compatible provider has no
 /// default and will error if `None` is returned, which is the correct
 /// behavior for self-hosted endpoints — the fix is to configure a model.
 pub fn resolve_model(config: &SemanticConfig, override_model: Option<&str>) -> Option<String> {
