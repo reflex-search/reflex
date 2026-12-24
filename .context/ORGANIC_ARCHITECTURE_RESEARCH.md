@@ -298,3 +298,53 @@ stays: a Windows clone made before it keeps its files until git writes them agai
 **The timing test, the same day.** `performance_test` runs one test at a time in CI: the
 full-text query takes 5 to 6 ms instead of 11 to 14, the step 0.5 s instead of 0.3 (3 runs
 each, a dev machine).
+
+## Round 6 (2026-12-24, Reflex 2.8.4 + `d8c19e6`)
+
+Sources: the same cloud session's transcript since round 5 (the sessions on the user's
+computer were not read), 6 commits in 4 merged PRs (#151 – #154), no release. Corrections
+in the user's messages: 1 ("isn't there something we need to fix with the macOS one?"; it
+led to #151 and is in round 5's notes).
+
+New in this round:
+- **Every red CI job since 2026-12-01** (47 jobs in 33 runs), each with its cause from
+  its log.
+- **A starved machine.** The 62 test programs ran at once (14 at a time) on 2 cores. Only
+  `corpus_test` failed, because `symbol_equivalence` or another program held the index
+  lock of `tests/corpus`; cargo runs the programs one after the other, so CI cannot meet it.
+- **The next Rust.** Clippy of 1.102 beta over all targets.
+
+| Cause of a red CI job | Jobs |
+| --- | --- |
+| macOS got no runner (class L; one since the move to Intel) | 27 |
+| A new Rust, a new advisory or a deprecated function; no change of ours | 8 |
+| A test or a budget that measures the machine | 8 |
+| `\r\n` in a Windows checkout (class 2, checked since #153) | 4 |
+
+### Did each check hold?
+
+| # | Class | After the check landed |
+| --- | --- | --- |
+| 1 – 8, A, E, F, H, I, K | | Held (0). Most have had one day since round 5. |
+| 2 | Line endings | Held (0). The 4 Windows failures of December are all from before `eol=lf`. |
+| B, C, G | Process | Held. |
+| J | A fact from outside expires | **Came back** (below). #137 itself is checked: one table of model names. |
+| L | macOS gets no runner | 1 of 11 Intel jobs (the first), rerun once. The last one (`main`, `d8c19e6`) got a runner that could not look up `static.rust-lang.org`; the run is green all the same, because the macOS job is `optional` (`continue-on-error`) in `ci.yml`. |
+
+### Classes
+
+| | Class | Evidence | Proposed check |
+| --- | --- | --- | --- |
+| J | A fact from outside the repository changes, and an unrelated PR pays | 5 events: `filetime::set_file_mtime` deprecated (2026-12-02, 3 jobs; closed 2026-12-04, when `Cargo.lock` was first tracked, `3b416fe`), `serde_json` advisories (2026-12-08, `main` and a feature branch), #137, Rust 1.101 (2026-12-24, 3 jobs of #154). Live: clippy 1.102 beta refuses 42 places (41 `unnecessary_to_owned`, 1 `large_unopt_stack_frames` at `src/cli/mod.rs:87`); 1.102 comes about 2027-02-04. `.cargo/audit.toml` still excuses two `quick-xml` advisories until 0.41; `Cargo.lock` has 0.42.0. | CI names its Rust version, so a new one arrives as its own PR. A weekly workflow, outside every PR, runs clippy with the beta and `cargo audit`; it fails on an excuse that nothing needs. `cargo audit` leaves the PR job. |
+| M | A test measures the machine | 8 jobs: `wait-for` tests twice (2026-12-11, 13; fixed), `find_references` over its 30 ms budget 4 times (30.4 – 31.1 ms; 2026-12-11 twice, 14, 17), the full-text query (2026-12-23; fixed by one test at a time), the settled verdict (2026-12-24, fixed in #154; noted in TODO two days before). In 26 green runs of nearly the same code `find_references` took 14.1 – 27.9 ms: the runner makes a factor of 2. | A budget relative to the machine: a fixed reference job is timed beside each shape. `find_references` against `regex_getset` in the same run spreads by 1.36, not 1.99 (correlation 0.96, 26 runs). `performance_test` has 10 limits of the same kind. |
+
+`main` was red in 12 of 84 finished runs since 2026-12-01, each time for L, J or M, never
+for a fault of the merge. No step reads `main`'s run after a merge, so a real fault would
+look the same, and a fault on macOS alone leaves the run green. Merges are safe from the
+second: `ci-done.py` reads each job. First remove the false reds (J, M).
+
+### Ranking (2026-12-24)
+
+1. J: it has a date, and a new Rust stops every open PR at once.
+2. M: 8 red jobs; the budget sits at the edge of what a slow runner gives.
+3. K's rest, L's rest, B, the class 7 hole, round 1 gaps (unchanged).
