@@ -415,11 +415,6 @@ Checks inside the agent's loop (2026-12-09, `scripts/agent-check.sh`):
 - The hook reaches sessions that start after it is merged; a running session needs
   `/hooks` or a restart.
 
-A test with a race (2026-12-22): `tests/auto_update.rs`
-`a_settled_verdict_needs_every_updated_path_to_match` fails when its update takes over
-1 s (nine test files at once), because `settle_update` answers false once the 1 s
-freshness window has passed. Its last `!settle_update` passes for the same reason.
-
 Waits with a deadline (2026-12-09, `scripts/wait-guard.py`, `scripts/wait-for.sh`):
 - The guard reads shell text with regexes and a small word splitter, not a shell
   parser: a loop hidden in a script file, `eval` or `$(…)` text is not seen, and a

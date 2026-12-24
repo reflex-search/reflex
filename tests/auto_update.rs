@@ -506,7 +506,7 @@ fn a_settled_verdict_needs_every_updated_path_to_match() {
     Indexer::new(CacheManager::new(root), IndexConfig::default())
         .update_paths(root, &paths)
         .unwrap();
-    assert!(settle_update(&cache, &planned));
+    assert!(settle_update(&cache, &planned.dated_now()));
     assert_eq!(update_plan(&cache).unwrap(), UpdatePlan::Fresh);
 
     // Changed again after the update: not settled, and the next check sees it.
@@ -520,6 +520,6 @@ fn a_settled_verdict_needs_every_updated_path_to_match() {
         .update_paths(root, &paths)
         .unwrap();
     write(root, "src/m1.rs", "pub fn token_newest() {}\n");
-    assert!(!settle_update(&cache, &planned));
+    assert!(!settle_update(&cache, &planned.dated_now()));
     assert!(matches!(update_plan(&cache).unwrap(), UpdatePlan::Paths(_)));
 }
