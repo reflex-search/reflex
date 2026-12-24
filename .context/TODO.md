@@ -32,22 +32,20 @@ one function (`mcp::*_result`) that every front end calls.
 K is checked: `tests/input_effects.rs` tries each argument and flag in each mode of the
 search and graph commands (it changes the answer, is refused, or has a reason in
 `NO_EFFECT`), and gives each `rfx …` command of the docs to clap.
+Class 2 (line endings) is checked: `* text=auto eol=lf` in `.gitattributes`, held by
+`every_text_file_is_checked_out_with_lf` (`tests/agent_hooks.rs`).
 Round 5 (2026-12-23): class 2 (line endings) and class 4 came back; 2 new classes (K, L).
 In order:
 
 - [ ] **K's rest.** An AST search has no time limit: `--timeout` does nothing there (the
   `GAP` row of `tests/input_effects.rs`). `rfx serve` has no modes in that test; its
   keys go to the same engine.
-- [ ] **Line endings** (3 fixes, one file each): `*.rs text eol=lf` in `.gitattributes`.
 - [ ] **L's rest.** CI tests macOS on an Intel runner since 2026-12-23 (`ci.yml`): GitHub
   is short of Apple-chip ones. A macOS job that got no runner (cancelled, 0 steps) may be
   rerun up to 3 times per PR without a question (the user, 2026-12-23); one that ran and
   failed is a real failure. Go back to `macos-latest` when the shortage ends, or
   before GitHub retires the Intel image. Still on Apple-chip runners: the release build
   and the Pulse workflows (2 of 10 release jobs got none).
-- [ ] **A timing test that measures once:** `test_fulltext_query_performance` failed on
-  `main` (183 ms, limit 150; 1 of 30 CI runs; 6 ms alone, 18 ms at most beside the other
-  nine on a dev machine). Run the step with `--test-threads=1`, as the latency budget is.
 - [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
   starts: open PRs and recent merges that touch its files; mark it here as in progress
   with its branch.
