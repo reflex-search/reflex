@@ -508,6 +508,658 @@ fn extract_preview(source: &str, node: &tree_sitter::Node) -> String {
     crate::parsers::preview::extract_preview_for_node(source, node)
 }
 
+// ============================================================================
+// Dependency Extraction
+// ============================================================================
+
+use crate::models::ImportType;
+use crate::parsers::{DependencyExtractor, ImportInfo};
+
+const SYMQ_0: &str = r#"
+        (function_definition
+            name: (name) @name) @function
+    "#;
+const SYMQ_1: &str = r#"
+        (class_declaration
+            name: (name) @name) @class
+    "#;
+const SYMQ_2: &str = r#"
+        (interface_declaration
+            name: (name) @name) @interface
+    "#;
+const SYMQ_3: &str = r#"
+        (trait_declaration
+            name: (name) @name) @trait
+    "#;
+const SYMQ_4: &str = r#"
+        (attribute_list
+            (attribute_group
+                (attribute
+                    (name) @name))) @attr
+    "#;
+const SYMQ_5: &str = r#"
+        (class_declaration
+            (attribute_list)
+            name: (name) @name) @attribute_class
+    "#;
+const SYMQ_6: &str = r#"
+        (class_declaration
+            name: (name) @class_name
+            body: (declaration_list
+                (method_declaration
+                    name: (name) @method_name))) @class
+
+        (trait_declaration
+            name: (name) @trait_name
+            body: (declaration_list
+                (method_declaration
+                    name: (name) @method_name))) @trait
+
+        (interface_declaration
+            name: (name) @interface_name
+            body: (declaration_list
+                (method_declaration
+                    name: (name) @method_name))) @interface
+    "#;
+const SYMQ_7: &str = r#"
+        (class_declaration
+            name: (name) @class_name
+            body: (declaration_list
+                (property_declaration
+                    (property_element
+                        (variable_name
+                            (name) @prop_name))))) @class
+
+        (trait_declaration
+            name: (name) @trait_name
+            body: (declaration_list
+                (property_declaration
+                    (property_element
+                        (variable_name
+                            (name) @prop_name))))) @trait
+    "#;
+const SYMQ_8: &str = r#"
+        (assignment_expression
+            left: (variable_name
+                (name) @name)) @assignment
+    "#;
+const SYMQ_9: &str = r#"
+        (const_declaration
+            (const_element
+                (name) @name)) @const
+    "#;
+const SYMQ_10: &str = r#"
+        (namespace_definition
+            name: (namespace_name) @name) @namespace
+    "#;
+const SYMQ_11: &str = r#"
+        (enum_declaration
+            name: (name) @name) @enum
+    "#;
+
+/// Every symbol query of this module, run as ONE query per file (see
+/// `crate::parsers::LanguageQueries`).
+static SYMBOL_QUERIES: crate::parsers::LanguageQueries = crate::parsers::LanguageQueries::new(&[
+    SYMQ_0, SYMQ_1, SYMQ_2, SYMQ_3, SYMQ_4, SYMQ_5, SYMQ_6, SYMQ_7, SYMQ_8, SYMQ_9, SYMQ_10,
+    SYMQ_11,
+]);
+
+/// PHP dependency extractor
+pub struct PhpDependencyExtractor;
+
+impl DependencyExtractor for PhpDependencyExtractor {
+    fn extract_dependencies(source: &str) -> Result<Vec<ImportInfo>> {
+        let mut parser = Parser::new();
+        let language = tree_sitter_php::LANGUAGE_PHP;
+
+        parser
+            .set_language(&language.into())
+            .context("Failed to set PHP language")?;
+
+        let tree = parser
+            .parse_indexed(source)
+            .context("Failed to parse PHP source")?;
+
+        let root_node = tree.root_node();
+
+        let mut imports = Vec::new();
+
+        // Extract use declarations
+        imports.extend(extract_php_uses(source, &root_node)?);
+
+        // Extract require/include statements
+        imports.extend(extract_php_requires(source, &root_node)?);
+
+        Ok(imports)
+    }
+}
+
+/// Extract PHP `use` declarations
+fn extract_php_uses(source: &str, root: &tree_sitter::Node) -> Result<Vec<ImportInfo>> {
+    let language = tree_sitter_php::LANGUAGE_PHP;
+
+    let query_str = r#"
+        (namespace_use_clause
+            [
+                (name) @use_path
+                (qualified_name) @use_path
+            ])
+    "#;
+
+    static QUERY_1: crate::parsers::CachedQuery = crate::parsers::CachedQuery::new();
+    let query = crate::parsers::cached_query(&QUERY_1, language, query_str)
+        .context("Failed to create PHP use query")?;
+
+    let mut cursor = QueryCursor::new();
+    let mut matches = cursor.matches(query, *root, source.as_bytes());
+
+    let mut imports = Vec::new();
+
+    while let Some(match_) = matches.next() {
+        for capture in match_.captures {
+            let capture_name: &str = query.capture_names()[capture.index as usize];
+            if capture_name == "use_path" {
+                let node = capture.node;
+                // `use App\{A, B,};`: after the trailing comma the grammar adds a
+                // clause whose name is MISSING (empty), which would give a row `App\`
+                if node.is_missing() {
+                    continue;
+                }
+                let clause = node.up();
+                // `use A\B as C`: `C` is the alias, not an import
+                if clause.and_then(|c| c.child_by_field_name("alias")) == Some(node) {
+                    continue;
+                }
+                let mut path = node.utf8_text(source.as_bytes()).unwrap_or("").to_string();
+                // `use A\B\{C, D}`: the group's clauses are relative to `A\B`
+                if let Some(group) = clause.and_then(|c| c.up())
+                    && group.kind() == "namespace_use_group"
+                    && let Some(decl) = group.up()
+                {
+                    let mut cursor = decl.walk();
+                    let prefix = decl
+                        .named_children(&mut cursor)
+                        .find(|n| n.kind() == "namespace_name")
+                        .and_then(|n| n.utf8_text(source.as_bytes()).ok());
+                    if let Some(prefix) = prefix {
+                        path = format!("{}\\{}", prefix.trim_end_matches('\\'), path);
+                    }
+                }
+                let import_type = classify_php_use(&path);
+                let line_number = capture.node.start_position().row + 1;
+
+                imports.push(ImportInfo {
+                    imported_path: path,
+                    import_type,
+                    line_number,
+                    imported_symbols: None, // PHP imports entire namespace/class
+                });
+            }
+        }
+    }
+
+    Ok(imports)
+}
+
+/// Extract PHP `require`, `require_once`, `include`, `include_once` statements
+fn extract_php_requires(source: &str, root: &tree_sitter::Node) -> Result<Vec<ImportInfo>> {
+    let language = tree_sitter_php::LANGUAGE_PHP;
+
+    // Match require/include with both string and expression
+    let query_str = r#"
+        (expression_statement
+            (require_expression
+                (string) @require_path)) @require
+
+        (expression_statement
+            (require_once_expression
+                (string) @require_path)) @require
+
+        (expression_statement
+            (include_expression
+                (string) @require_path)) @require
+
+        (expression_statement
+            (include_once_expression
+                (string) @require_path)) @require
+    "#;
+
+    static QUERY_2: crate::parsers::CachedQuery = crate::parsers::CachedQuery::new();
+    let query = crate::parsers::cached_query(&QUERY_2, language, query_str)
+        .context("Failed to create PHP require/include query")?;
+
+    let mut cursor = QueryCursor::new();
+    let mut matches = cursor.matches(query, *root, source.as_bytes());
+
+    let mut imports = Vec::new();
+
+    while let Some(match_) = matches.next() {
+        let mut require_path = None;
+        let mut require_node = None;
+
+        for capture in match_.captures {
+            let capture_name: &str = query.capture_names()[capture.index as usize];
+            match capture_name {
+                "require_path" => {
+                    let raw_path = capture.node.utf8_text(source.as_bytes()).unwrap_or("");
+                    // Remove quotes from path
+                    require_path =
+                        Some(raw_path.trim_matches(|c| c == '"' || c == '\'').to_string());
+                }
+                "require" => {
+                    require_node = Some(capture.node);
+                }
+                _ => {}
+            }
+        }
+
+        if let (Some(path), Some(node)) = (require_path, require_node) {
+            // For require/include, we consider them as internal file dependencies
+            let line_number = node.start_position().row + 1;
+
+            imports.push(ImportInfo {
+                imported_path: path,
+                import_type: ImportType::Internal, // File includes are always internal
+                line_number,
+                imported_symbols: None, // Includes don't specify symbols
+            });
+        }
+    }
+
+    Ok(imports)
+}
+
+/// Classify a PHP `use` declaration as internal, external, or stdlib
+fn classify_php_use(use_path: &str) -> ImportType {
+    // PHP standard library extensions/classes (built-in PHP namespaces)
+    const PHP_STDLIB_NAMESPACES: &[&str] = &[
+        // PSR standards (PHP standard interfaces)
+        "Psr\\",
+        "Psr\\Http",
+        "Psr\\Log",
+        "Psr\\Cache",
+        "Psr\\Container",
+        // PHP built-in classes/interfaces
+        "Exception",
+        "Error",
+        "DateTime",
+        "DateTimeImmutable",
+        "DateTimeInterface",
+        "DateInterval",
+        "DatePeriod",
+        "PDO",
+        "PDOStatement",
+        "Closure",
+        "Generator",
+        "ArrayIterator",
+        "IteratorAggregate",
+        "Traversable",
+        "Iterator",
+        "Countable",
+        "Serializable",
+        "JsonSerializable",
+        // SPL (Standard PHP Library)
+        "SplFileInfo",
+        "SplFileObject",
+        "SplDoublyLinkedList",
+        "SplQueue",
+        "SplStack",
+        "SplHeap",
+        "SplMinHeap",
+        "SplMaxHeap",
+        "SplPriorityQueue",
+        "SplFixedArray",
+        "SplObjectStorage",
+        // PHP XML classes
+        "SimpleXMLElement",
+        "DOMDocument",
+        "DOMElement",
+        "DOMNode",
+        "XMLReader",
+        "XMLWriter",
+    ];
+
+    // Common vendor packages (third-party dependencies from composer)
+    const PHP_VENDOR_NAMESPACES: &[&str] = &[
+        // Symfony framework
+        "Symfony\\",
+        // Popular packages
+        "Spatie\\",
+        "Stancl\\",
+        "Doctrine\\",
+        "Monolog\\",
+        "PHPUnit\\",
+        "Carbon\\",
+        "GuzzleHttp\\",
+        "Composer\\",
+        "Predis\\",
+        "League\\",
+        "Ramsey\\",
+        "Webmozart\\",
+        "Brick\\",
+        "Mockery\\",
+        "Faker\\",
+        "PhpParser\\",
+        "PHPStan\\",
+        "Psalm\\",
+        "Pest\\",
+        "Filament\\",
+        "Livewire\\",
+        "Inertia\\",
+        "Socialite\\",
+        "Sanctum\\",
+        "Passport\\",
+        "Horizon\\",
+        "Telescope\\",
+        "Forge\\",
+        "Vapor\\",
+        "Cashier\\",
+        "Nova\\",
+        "Spark\\",
+        "Jetstream\\",
+        "Fortify\\",
+        "Breeze\\",
+        "Vonage\\",
+        "Twilio\\",
+        "Stripe\\",
+        "Pusher\\",
+        "Algolia\\",
+        "Aws\\",
+        "Google\\",
+        "Microsoft\\",
+        "Facebook\\",
+        "Twitter\\",
+        "Sentry\\",
+        "Bugsnag\\",
+        "Rollbar\\",
+        "NewRelic\\",
+        "Datadog\\",
+        "Elasticsearch\\",
+        "Redis\\",
+        "Memcached\\",
+        "MongoDB\\",
+        "PhpOffice\\",
+        "Dompdf\\",
+        "TCPDF\\",
+        "Mpdf\\",
+        "Intervention\\",
+        "Barryvdh\\",
+        "Maatwebsite\\",
+        "Rap2hpoutre\\",
+        "Yajra\\",
+    ];
+
+    // Check if it's a standard library class
+    for stdlib_ns in PHP_STDLIB_NAMESPACES {
+        if use_path == *stdlib_ns || use_path.starts_with(stdlib_ns) {
+            return ImportType::Stdlib;
+        }
+    }
+
+    // Check if it's a vendor/third-party package
+    for vendor_ns in PHP_VENDOR_NAMESPACES {
+        if use_path.starts_with(vendor_ns) {
+            return ImportType::External;
+        }
+    }
+
+    // Internal: project namespaces
+    ImportType::Internal
+}
+
+// ============================================================================
+// PSR-4 Autoloading Support (composer.json parser)
+// ============================================================================
+
+/// PSR-4 autoload mapping (namespace prefix → directory path)
+#[derive(Debug, Clone)]
+pub struct Psr4Mapping {
+    pub namespace_prefix: String, // e.g., "App\\"
+    pub directory: String,        // e.g., "app/"
+    pub project_root: String,     // e.g., "services/php/rcm-backend/" (relative to index root)
+    /// A PSR-0 mapping: the whole namespace (not the rest after the prefix) is
+    /// the path under `directory`.
+    pub psr0: bool,
+}
+
+/// Parse composer.json and extract PSR-4 autoload mappings
+///
+/// Returns a vector of PSR-4 mappings sorted by namespace length (longest first)
+/// to ensure more specific namespaces are matched before general ones.
+///
+/// # Arguments
+///
+/// * `project_root` - Root directory of the project (where composer.json is located)
+pub fn parse_composer_psr4(project_root: &Path) -> Result<Vec<Psr4Mapping>> {
+    let composer_path = project_root.join("composer.json");
+
+    // If composer.json doesn't exist, return empty mappings
+    if !composer_path.exists() {
+        log::debug!("No composer.json found at {:?}", composer_path);
+        return Ok(Vec::new());
+    }
+
+    let content =
+        std::fs::read_to_string(&composer_path).context("Failed to read composer.json")?;
+
+    let json: serde_json::Value =
+        serde_json::from_str(&content).context("Failed to parse composer.json")?;
+
+    let mut mappings = Vec::new();
+
+    // PSR-4 and PSR-0 mappings of `autoload` and `autoload-dev` (tests are
+    // project code too)
+    for section in ["autoload", "autoload-dev"] {
+        for (kind, psr0) in [("psr-4", false), ("psr-0", true)] {
+            let Some(map) = json
+                .get(section)
+                .and_then(|a| a.get(kind))
+                .and_then(|m| m.as_object())
+            else {
+                continue;
+            };
+            for (namespace, path) in map {
+                // path can be a string or array of strings
+                let directories = match path {
+                    serde_json::Value::String(s) => vec![s.clone()],
+                    serde_json::Value::Array(arr) => arr
+                        .iter()
+                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                        .collect(),
+                    _ => continue,
+                };
+                for dir in directories {
+                    mappings.push(Psr4Mapping {
+                        namespace_prefix: namespace.clone(),
+                        directory: dir,
+                        project_root: String::new(), // Empty for single-project use
+                        psr0,
+                    });
+                }
+            }
+        }
+    }
+
+    // Sort by namespace length (longest first) for correct matching
+    // Example: "App\\Http\\" should match before "App\\"
+    mappings.sort_by_key(|a| std::cmp::Reverse(a.namespace_prefix.len()));
+
+    log::debug!(
+        "Loaded {} PSR-4 mappings from composer.json",
+        mappings.len()
+    );
+    for mapping in &mappings {
+        log::trace!("  {} => {}", mapping.namespace_prefix, mapping.directory);
+    }
+
+    Ok(mappings)
+}
+
+/// Find all composer.json files in a directory tree (excluding vendor directories)
+///
+/// # Arguments
+///
+/// * `index_root` - Root directory of the indexed codebase
+///
+/// # Returns
+///
+/// Vector of absolute paths to composer.json files (excluding vendor/)
+pub fn find_all_composer_json(index_root: &Path) -> Result<Vec<PathBuf>> {
+    let mut composer_files = Vec::new();
+
+    let walker = crate::walk_order::walk_builder(index_root)
+        .follow_links(false)
+        .git_ignore(true)
+        .build();
+
+    for entry in walker {
+        let entry = entry?;
+        let path = entry.path();
+
+        // Only process files named composer.json
+        if !path.is_file() || path.file_name() != Some(std::ffi::OsStr::new("composer.json")) {
+            continue;
+        }
+
+        // Skip vendor directories (composer packages)
+        if path.components().any(|c| c.as_os_str() == "vendor") {
+            log::trace!("Skipping vendor composer.json: {:?}", path);
+            continue;
+        }
+
+        composer_files.push(path.to_path_buf());
+    }
+
+    log::debug!("Found {} project composer.json files", composer_files.len());
+    Ok(composer_files)
+}
+
+/// Parse all composer.json files in a monorepo and extract PSR-4 mappings
+///
+/// # Arguments
+///
+/// * `index_root` - Root directory of the indexed codebase (e.g., monorepo root)
+///
+/// # Returns
+///
+/// Vector of PSR-4 mappings with project_root relative to index_root
+pub fn parse_all_composer_psr4(index_root: &Path) -> Result<Vec<Psr4Mapping>> {
+    let composer_files = find_all_composer_json(index_root)?;
+    parse_composer_psr4_from(index_root, composer_files)
+}
+
+/// [`parse_all_composer_psr4`] for `composer.json` files already found (in walk order).
+pub fn parse_composer_psr4_from(
+    index_root: &Path,
+    composer_files: Vec<PathBuf>,
+) -> Result<Vec<Psr4Mapping>> {
+    if composer_files.is_empty() {
+        log::debug!("No composer.json files found in {:?}", index_root);
+        return Ok(Vec::new());
+    }
+
+    let mut all_mappings = Vec::new();
+    let composer_count = composer_files.len(); // Save count before moving
+
+    for composer_path in composer_files {
+        let project_root = composer_path
+            .parent()
+            .ok_or_else(|| anyhow::anyhow!("composer.json has no parent directory"))?;
+
+        // Get project root relative to index root
+        let relative_project_root = crate::index_path::rel_slash(index_root, project_root);
+
+        log::debug!("Parsing composer.json at {:?}", composer_path);
+
+        // Parse this composer.json
+        let mappings = parse_composer_psr4(project_root)?;
+
+        // Add project_root to each mapping
+        for mut mapping in mappings {
+            mapping.project_root = relative_project_root.clone();
+            all_mappings.push(mapping);
+        }
+    }
+
+    // Sort by namespace length (longest first) for correct matching
+    all_mappings.sort_by_key(|a| std::cmp::Reverse(a.namespace_prefix.len()));
+
+    log::info!(
+        "Loaded {} total PSR-4 mappings from {} projects",
+        all_mappings.len(),
+        composer_count
+    );
+
+    Ok(all_mappings)
+}
+
+/// Resolve a PHP namespace to a file path using PSR-4 autoload rules
+///
+/// # Arguments
+///
+/// * `namespace` - Full namespace (e.g., "App\\Http\\Controllers\\UserController")
+/// * `psr4_mappings` - PSR-4 mappings from composer.json
+///
+/// # Returns
+///
+/// Relative file path (e.g., "app/Http/Controllers/UserController.php") or None if not resolvable
+///
+/// # PSR-4 Resolution Rules
+///
+/// 1. Find the longest matching namespace prefix
+/// 2. Strip the prefix from the namespace
+/// 3. Convert remaining namespace to path (replace \\ with /)
+/// 4. Append to the mapped directory
+/// 5. Add .php extension
+///
+/// # Examples
+///
+/// ```
+/// // PSR-4 mapping: "App\\" => "app/"
+/// // Input: "App\\Http\\Controllers\\UserController"
+/// // Output: "app/Http/Controllers/UserController.php"
+/// ```
+pub fn resolve_php_namespace_to_path(
+    namespace: &str,
+    psr4_mappings: &[Psr4Mapping],
+) -> Option<String> {
+    php_namespace_candidates(namespace, psr4_mappings)
+        .into_iter()
+        .next()
+}
+
+/// Every file a class name may live in under the autoload mappings, longest
+/// prefix first (a prefix can map to several directories).
+pub fn php_namespace_candidates(namespace: &str, mappings: &[Psr4Mapping]) -> Vec<String> {
+    let namespace = namespace.trim_start_matches('\\');
+    mappings
+        .iter()
+        .filter(|m| php_prefix_matches(namespace, &m.namespace_prefix))
+        .filter_map(|m| {
+            let rest = if m.psr0 {
+                namespace
+            } else {
+                &namespace[m.namespace_prefix.len().min(namespace.len())..]
+            };
+            if rest.is_empty() {
+                return None;
+            }
+            // Each namespace part is a directory (PSR-4)
+            let dirs: Vec<&str> = rest.split('\\').collect();
+            let file = format!("{}/{}.php", m.directory, dirs.join("/"));
+            crate::index_path::fold_path(&m.project_root, &file)
+        })
+        .collect()
+}
+
+/// Whether `namespace` is under the autoload `prefix` (`App\\` holds
+/// `App\\Models\\User`; the empty prefix holds everything).
+pub fn php_prefix_matches(namespace: &str, prefix: &str) -> bool {
+    let namespace = namespace.trim_start_matches('\\');
+    namespace.starts_with(prefix)
+        || (!prefix.is_empty() && prefix.trim_end_matches('\\') == namespace)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1167,656 +1819,4 @@ mod tests {
         assert!(!deps.iter().any(|d| d.imported_path.contains("CONSTANT")));
         assert!(!deps.iter().any(|d| d.imported_path.contains("dirname")));
     }
-}
-
-// ============================================================================
-// Dependency Extraction
-// ============================================================================
-
-use crate::models::ImportType;
-use crate::parsers::{DependencyExtractor, ImportInfo};
-
-const SYMQ_0: &str = r#"
-        (function_definition
-            name: (name) @name) @function
-    "#;
-const SYMQ_1: &str = r#"
-        (class_declaration
-            name: (name) @name) @class
-    "#;
-const SYMQ_2: &str = r#"
-        (interface_declaration
-            name: (name) @name) @interface
-    "#;
-const SYMQ_3: &str = r#"
-        (trait_declaration
-            name: (name) @name) @trait
-    "#;
-const SYMQ_4: &str = r#"
-        (attribute_list
-            (attribute_group
-                (attribute
-                    (name) @name))) @attr
-    "#;
-const SYMQ_5: &str = r#"
-        (class_declaration
-            (attribute_list)
-            name: (name) @name) @attribute_class
-    "#;
-const SYMQ_6: &str = r#"
-        (class_declaration
-            name: (name) @class_name
-            body: (declaration_list
-                (method_declaration
-                    name: (name) @method_name))) @class
-
-        (trait_declaration
-            name: (name) @trait_name
-            body: (declaration_list
-                (method_declaration
-                    name: (name) @method_name))) @trait
-
-        (interface_declaration
-            name: (name) @interface_name
-            body: (declaration_list
-                (method_declaration
-                    name: (name) @method_name))) @interface
-    "#;
-const SYMQ_7: &str = r#"
-        (class_declaration
-            name: (name) @class_name
-            body: (declaration_list
-                (property_declaration
-                    (property_element
-                        (variable_name
-                            (name) @prop_name))))) @class
-
-        (trait_declaration
-            name: (name) @trait_name
-            body: (declaration_list
-                (property_declaration
-                    (property_element
-                        (variable_name
-                            (name) @prop_name))))) @trait
-    "#;
-const SYMQ_8: &str = r#"
-        (assignment_expression
-            left: (variable_name
-                (name) @name)) @assignment
-    "#;
-const SYMQ_9: &str = r#"
-        (const_declaration
-            (const_element
-                (name) @name)) @const
-    "#;
-const SYMQ_10: &str = r#"
-        (namespace_definition
-            name: (namespace_name) @name) @namespace
-    "#;
-const SYMQ_11: &str = r#"
-        (enum_declaration
-            name: (name) @name) @enum
-    "#;
-
-/// Every symbol query of this module, run as ONE query per file (see
-/// `crate::parsers::LanguageQueries`).
-static SYMBOL_QUERIES: crate::parsers::LanguageQueries = crate::parsers::LanguageQueries::new(&[
-    SYMQ_0, SYMQ_1, SYMQ_2, SYMQ_3, SYMQ_4, SYMQ_5, SYMQ_6, SYMQ_7, SYMQ_8, SYMQ_9, SYMQ_10,
-    SYMQ_11,
-]);
-
-/// PHP dependency extractor
-pub struct PhpDependencyExtractor;
-
-impl DependencyExtractor for PhpDependencyExtractor {
-    fn extract_dependencies(source: &str) -> Result<Vec<ImportInfo>> {
-        let mut parser = Parser::new();
-        let language = tree_sitter_php::LANGUAGE_PHP;
-
-        parser
-            .set_language(&language.into())
-            .context("Failed to set PHP language")?;
-
-        let tree = parser
-            .parse_indexed(source)
-            .context("Failed to parse PHP source")?;
-
-        let root_node = tree.root_node();
-
-        let mut imports = Vec::new();
-
-        // Extract use declarations
-        imports.extend(extract_php_uses(source, &root_node)?);
-
-        // Extract require/include statements
-        imports.extend(extract_php_requires(source, &root_node)?);
-
-        Ok(imports)
-    }
-}
-
-/// Extract PHP `use` declarations
-fn extract_php_uses(source: &str, root: &tree_sitter::Node) -> Result<Vec<ImportInfo>> {
-    let language = tree_sitter_php::LANGUAGE_PHP;
-
-    let query_str = r#"
-        (namespace_use_clause
-            [
-                (name) @use_path
-                (qualified_name) @use_path
-            ])
-    "#;
-
-    static QUERY_1: crate::parsers::CachedQuery = crate::parsers::CachedQuery::new();
-    let query = crate::parsers::cached_query(&QUERY_1, language, query_str)
-        .context("Failed to create PHP use query")?;
-
-    let mut cursor = QueryCursor::new();
-    let mut matches = cursor.matches(query, *root, source.as_bytes());
-
-    let mut imports = Vec::new();
-
-    while let Some(match_) = matches.next() {
-        for capture in match_.captures {
-            let capture_name: &str = query.capture_names()[capture.index as usize];
-            if capture_name == "use_path" {
-                let node = capture.node;
-                // `use App\{A, B,};`: after the trailing comma the grammar adds a
-                // clause whose name is MISSING (empty), which would give a row `App\`
-                if node.is_missing() {
-                    continue;
-                }
-                let clause = node.up();
-                // `use A\B as C`: `C` is the alias, not an import
-                if clause.and_then(|c| c.child_by_field_name("alias")) == Some(node) {
-                    continue;
-                }
-                let mut path = node.utf8_text(source.as_bytes()).unwrap_or("").to_string();
-                // `use A\B\{C, D}`: the group's clauses are relative to `A\B`
-                if let Some(group) = clause.and_then(|c| c.up())
-                    && group.kind() == "namespace_use_group"
-                    && let Some(decl) = group.up()
-                {
-                    let mut cursor = decl.walk();
-                    let prefix = decl
-                        .named_children(&mut cursor)
-                        .find(|n| n.kind() == "namespace_name")
-                        .and_then(|n| n.utf8_text(source.as_bytes()).ok());
-                    if let Some(prefix) = prefix {
-                        path = format!("{}\\{}", prefix.trim_end_matches('\\'), path);
-                    }
-                }
-                let import_type = classify_php_use(&path);
-                let line_number = capture.node.start_position().row + 1;
-
-                imports.push(ImportInfo {
-                    imported_path: path,
-                    import_type,
-                    line_number,
-                    imported_symbols: None, // PHP imports entire namespace/class
-                });
-            }
-        }
-    }
-
-    Ok(imports)
-}
-
-/// Extract PHP `require`, `require_once`, `include`, `include_once` statements
-fn extract_php_requires(source: &str, root: &tree_sitter::Node) -> Result<Vec<ImportInfo>> {
-    let language = tree_sitter_php::LANGUAGE_PHP;
-
-    // Match require/include with both string and expression
-    let query_str = r#"
-        (expression_statement
-            (require_expression
-                (string) @require_path)) @require
-
-        (expression_statement
-            (require_once_expression
-                (string) @require_path)) @require
-
-        (expression_statement
-            (include_expression
-                (string) @require_path)) @require
-
-        (expression_statement
-            (include_once_expression
-                (string) @require_path)) @require
-    "#;
-
-    static QUERY_2: crate::parsers::CachedQuery = crate::parsers::CachedQuery::new();
-    let query = crate::parsers::cached_query(&QUERY_2, language, query_str)
-        .context("Failed to create PHP require/include query")?;
-
-    let mut cursor = QueryCursor::new();
-    let mut matches = cursor.matches(query, *root, source.as_bytes());
-
-    let mut imports = Vec::new();
-
-    while let Some(match_) = matches.next() {
-        let mut require_path = None;
-        let mut require_node = None;
-
-        for capture in match_.captures {
-            let capture_name: &str = query.capture_names()[capture.index as usize];
-            match capture_name {
-                "require_path" => {
-                    let raw_path = capture.node.utf8_text(source.as_bytes()).unwrap_or("");
-                    // Remove quotes from path
-                    require_path =
-                        Some(raw_path.trim_matches(|c| c == '"' || c == '\'').to_string());
-                }
-                "require" => {
-                    require_node = Some(capture.node);
-                }
-                _ => {}
-            }
-        }
-
-        if let (Some(path), Some(node)) = (require_path, require_node) {
-            // For require/include, we consider them as internal file dependencies
-            let line_number = node.start_position().row + 1;
-
-            imports.push(ImportInfo {
-                imported_path: path,
-                import_type: ImportType::Internal, // File includes are always internal
-                line_number,
-                imported_symbols: None, // Includes don't specify symbols
-            });
-        }
-    }
-
-    Ok(imports)
-}
-
-/// Classify a PHP `use` declaration as internal, external, or stdlib
-fn classify_php_use(use_path: &str) -> ImportType {
-    // PHP standard library extensions/classes (built-in PHP namespaces)
-    const PHP_STDLIB_NAMESPACES: &[&str] = &[
-        // PSR standards (PHP standard interfaces)
-        "Psr\\",
-        "Psr\\Http",
-        "Psr\\Log",
-        "Psr\\Cache",
-        "Psr\\Container",
-        // PHP built-in classes/interfaces
-        "Exception",
-        "Error",
-        "DateTime",
-        "DateTimeImmutable",
-        "DateTimeInterface",
-        "DateInterval",
-        "DatePeriod",
-        "PDO",
-        "PDOStatement",
-        "Closure",
-        "Generator",
-        "ArrayIterator",
-        "IteratorAggregate",
-        "Traversable",
-        "Iterator",
-        "Countable",
-        "Serializable",
-        "JsonSerializable",
-        // SPL (Standard PHP Library)
-        "SplFileInfo",
-        "SplFileObject",
-        "SplDoublyLinkedList",
-        "SplQueue",
-        "SplStack",
-        "SplHeap",
-        "SplMinHeap",
-        "SplMaxHeap",
-        "SplPriorityQueue",
-        "SplFixedArray",
-        "SplObjectStorage",
-        // PHP XML classes
-        "SimpleXMLElement",
-        "DOMDocument",
-        "DOMElement",
-        "DOMNode",
-        "XMLReader",
-        "XMLWriter",
-    ];
-
-    // Common vendor packages (third-party dependencies from composer)
-    const PHP_VENDOR_NAMESPACES: &[&str] = &[
-        // Symfony framework
-        "Symfony\\",
-        // Popular packages
-        "Spatie\\",
-        "Stancl\\",
-        "Doctrine\\",
-        "Monolog\\",
-        "PHPUnit\\",
-        "Carbon\\",
-        "GuzzleHttp\\",
-        "Composer\\",
-        "Predis\\",
-        "League\\",
-        "Ramsey\\",
-        "Webmozart\\",
-        "Brick\\",
-        "Mockery\\",
-        "Faker\\",
-        "PhpParser\\",
-        "PHPStan\\",
-        "Psalm\\",
-        "Pest\\",
-        "Filament\\",
-        "Livewire\\",
-        "Inertia\\",
-        "Socialite\\",
-        "Sanctum\\",
-        "Passport\\",
-        "Horizon\\",
-        "Telescope\\",
-        "Forge\\",
-        "Vapor\\",
-        "Cashier\\",
-        "Nova\\",
-        "Spark\\",
-        "Jetstream\\",
-        "Fortify\\",
-        "Breeze\\",
-        "Vonage\\",
-        "Twilio\\",
-        "Stripe\\",
-        "Pusher\\",
-        "Algolia\\",
-        "Aws\\",
-        "Google\\",
-        "Microsoft\\",
-        "Facebook\\",
-        "Twitter\\",
-        "Sentry\\",
-        "Bugsnag\\",
-        "Rollbar\\",
-        "NewRelic\\",
-        "Datadog\\",
-        "Elasticsearch\\",
-        "Redis\\",
-        "Memcached\\",
-        "MongoDB\\",
-        "PhpOffice\\",
-        "Dompdf\\",
-        "TCPDF\\",
-        "Mpdf\\",
-        "Intervention\\",
-        "Barryvdh\\",
-        "Maatwebsite\\",
-        "Rap2hpoutre\\",
-        "Yajra\\",
-    ];
-
-    // Check if it's a standard library class
-    for stdlib_ns in PHP_STDLIB_NAMESPACES {
-        if use_path == *stdlib_ns || use_path.starts_with(stdlib_ns) {
-            return ImportType::Stdlib;
-        }
-    }
-
-    // Check if it's a vendor/third-party package
-    for vendor_ns in PHP_VENDOR_NAMESPACES {
-        if use_path.starts_with(vendor_ns) {
-            return ImportType::External;
-        }
-    }
-
-    // Internal: project namespaces
-    ImportType::Internal
-}
-
-// ============================================================================
-// PSR-4 Autoloading Support (composer.json parser)
-// ============================================================================
-
-/// PSR-4 autoload mapping (namespace prefix → directory path)
-#[derive(Debug, Clone)]
-pub struct Psr4Mapping {
-    pub namespace_prefix: String, // e.g., "App\\"
-    pub directory: String,        // e.g., "app/"
-    pub project_root: String,     // e.g., "services/php/rcm-backend/" (relative to index root)
-    /// A PSR-0 mapping: the whole namespace (not the rest after the prefix) is
-    /// the path under `directory`.
-    pub psr0: bool,
-}
-
-/// Parse composer.json and extract PSR-4 autoload mappings
-///
-/// Returns a vector of PSR-4 mappings sorted by namespace length (longest first)
-/// to ensure more specific namespaces are matched before general ones.
-///
-/// # Arguments
-///
-/// * `project_root` - Root directory of the project (where composer.json is located)
-pub fn parse_composer_psr4(project_root: &Path) -> Result<Vec<Psr4Mapping>> {
-    let composer_path = project_root.join("composer.json");
-
-    // If composer.json doesn't exist, return empty mappings
-    if !composer_path.exists() {
-        log::debug!("No composer.json found at {:?}", composer_path);
-        return Ok(Vec::new());
-    }
-
-    let content =
-        std::fs::read_to_string(&composer_path).context("Failed to read composer.json")?;
-
-    let json: serde_json::Value =
-        serde_json::from_str(&content).context("Failed to parse composer.json")?;
-
-    let mut mappings = Vec::new();
-
-    // PSR-4 and PSR-0 mappings of `autoload` and `autoload-dev` (tests are
-    // project code too)
-    for section in ["autoload", "autoload-dev"] {
-        for (kind, psr0) in [("psr-4", false), ("psr-0", true)] {
-            let Some(map) = json
-                .get(section)
-                .and_then(|a| a.get(kind))
-                .and_then(|m| m.as_object())
-            else {
-                continue;
-            };
-            for (namespace, path) in map {
-                // path can be a string or array of strings
-                let directories = match path {
-                    serde_json::Value::String(s) => vec![s.clone()],
-                    serde_json::Value::Array(arr) => arr
-                        .iter()
-                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                        .collect(),
-                    _ => continue,
-                };
-                for dir in directories {
-                    mappings.push(Psr4Mapping {
-                        namespace_prefix: namespace.clone(),
-                        directory: dir,
-                        project_root: String::new(), // Empty for single-project use
-                        psr0,
-                    });
-                }
-            }
-        }
-    }
-
-    // Sort by namespace length (longest first) for correct matching
-    // Example: "App\\Http\\" should match before "App\\"
-    mappings.sort_by_key(|a| std::cmp::Reverse(a.namespace_prefix.len()));
-
-    log::debug!(
-        "Loaded {} PSR-4 mappings from composer.json",
-        mappings.len()
-    );
-    for mapping in &mappings {
-        log::trace!("  {} => {}", mapping.namespace_prefix, mapping.directory);
-    }
-
-    Ok(mappings)
-}
-
-/// Find all composer.json files in a directory tree (excluding vendor directories)
-///
-/// # Arguments
-///
-/// * `index_root` - Root directory of the indexed codebase
-///
-/// # Returns
-///
-/// Vector of absolute paths to composer.json files (excluding vendor/)
-pub fn find_all_composer_json(index_root: &Path) -> Result<Vec<PathBuf>> {
-    let mut composer_files = Vec::new();
-
-    let walker = crate::walk_order::walk_builder(index_root)
-        .follow_links(false)
-        .git_ignore(true)
-        .build();
-
-    for entry in walker {
-        let entry = entry?;
-        let path = entry.path();
-
-        // Only process files named composer.json
-        if !path.is_file() || path.file_name() != Some(std::ffi::OsStr::new("composer.json")) {
-            continue;
-        }
-
-        // Skip vendor directories (composer packages)
-        if path.components().any(|c| c.as_os_str() == "vendor") {
-            log::trace!("Skipping vendor composer.json: {:?}", path);
-            continue;
-        }
-
-        composer_files.push(path.to_path_buf());
-    }
-
-    log::debug!("Found {} project composer.json files", composer_files.len());
-    Ok(composer_files)
-}
-
-/// Parse all composer.json files in a monorepo and extract PSR-4 mappings
-///
-/// # Arguments
-///
-/// * `index_root` - Root directory of the indexed codebase (e.g., monorepo root)
-///
-/// # Returns
-///
-/// Vector of PSR-4 mappings with project_root relative to index_root
-pub fn parse_all_composer_psr4(index_root: &Path) -> Result<Vec<Psr4Mapping>> {
-    let composer_files = find_all_composer_json(index_root)?;
-    parse_composer_psr4_from(index_root, composer_files)
-}
-
-/// [`parse_all_composer_psr4`] for `composer.json` files already found (in walk order).
-pub fn parse_composer_psr4_from(
-    index_root: &Path,
-    composer_files: Vec<PathBuf>,
-) -> Result<Vec<Psr4Mapping>> {
-    if composer_files.is_empty() {
-        log::debug!("No composer.json files found in {:?}", index_root);
-        return Ok(Vec::new());
-    }
-
-    let mut all_mappings = Vec::new();
-    let composer_count = composer_files.len(); // Save count before moving
-
-    for composer_path in composer_files {
-        let project_root = composer_path
-            .parent()
-            .ok_or_else(|| anyhow::anyhow!("composer.json has no parent directory"))?;
-
-        // Get project root relative to index root
-        let relative_project_root = crate::index_path::rel_slash(index_root, project_root);
-
-        log::debug!("Parsing composer.json at {:?}", composer_path);
-
-        // Parse this composer.json
-        let mappings = parse_composer_psr4(project_root)?;
-
-        // Add project_root to each mapping
-        for mut mapping in mappings {
-            mapping.project_root = relative_project_root.clone();
-            all_mappings.push(mapping);
-        }
-    }
-
-    // Sort by namespace length (longest first) for correct matching
-    all_mappings.sort_by_key(|a| std::cmp::Reverse(a.namespace_prefix.len()));
-
-    log::info!(
-        "Loaded {} total PSR-4 mappings from {} projects",
-        all_mappings.len(),
-        composer_count
-    );
-
-    Ok(all_mappings)
-}
-
-/// Resolve a PHP namespace to a file path using PSR-4 autoload rules
-///
-/// # Arguments
-///
-/// * `namespace` - Full namespace (e.g., "App\\Http\\Controllers\\UserController")
-/// * `psr4_mappings` - PSR-4 mappings from composer.json
-///
-/// # Returns
-///
-/// Relative file path (e.g., "app/Http/Controllers/UserController.php") or None if not resolvable
-///
-/// # PSR-4 Resolution Rules
-///
-/// 1. Find the longest matching namespace prefix
-/// 2. Strip the prefix from the namespace
-/// 3. Convert remaining namespace to path (replace \\ with /)
-/// 4. Append to the mapped directory
-/// 5. Add .php extension
-///
-/// # Examples
-///
-/// ```
-/// // PSR-4 mapping: "App\\" => "app/"
-/// // Input: "App\\Http\\Controllers\\UserController"
-/// // Output: "app/Http/Controllers/UserController.php"
-/// ```
-pub fn resolve_php_namespace_to_path(
-    namespace: &str,
-    psr4_mappings: &[Psr4Mapping],
-) -> Option<String> {
-    php_namespace_candidates(namespace, psr4_mappings)
-        .into_iter()
-        .next()
-}
-
-/// Every file a class name may live in under the autoload mappings, longest
-/// prefix first (a prefix can map to several directories).
-pub fn php_namespace_candidates(namespace: &str, mappings: &[Psr4Mapping]) -> Vec<String> {
-    let namespace = namespace.trim_start_matches('\\');
-    mappings
-        .iter()
-        .filter(|m| php_prefix_matches(namespace, &m.namespace_prefix))
-        .filter_map(|m| {
-            let rest = if m.psr0 {
-                namespace
-            } else {
-                &namespace[m.namespace_prefix.len().min(namespace.len())..]
-            };
-            if rest.is_empty() {
-                return None;
-            }
-            // Each namespace part is a directory (PSR-4)
-            let dirs: Vec<&str> = rest.split('\\').collect();
-            let file = format!("{}/{}.php", m.directory, dirs.join("/"));
-            crate::index_path::fold_path(&m.project_root, &file)
-        })
-        .collect()
-}
-
-/// Whether `namespace` is under the autoload `prefix` (`App\\` holds
-/// `App\\Models\\User`; the empty prefix holds everything).
-pub fn php_prefix_matches(namespace: &str, prefix: &str) -> bool {
-    let namespace = namespace.trim_start_matches('\\');
-    namespace.starts_with(prefix)
-        || (!prefix.is_empty() && prefix.trim_end_matches('\\') == namespace)
 }
