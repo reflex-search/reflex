@@ -1,9 +1,5 @@
-# Claude Code and bash read these files on every OS. A Windows checkout with
-# core.autocrlf=true would write CRLF: bash then fails on `$'\r'`, and the skill's
-# front matter no longer starts with "---\n".
-*.sh            text eol=lf
-plugins/**      text eol=lf
-.claude-plugin/** text eol=lf
-# Tests compare these byte for byte with text the code builds with "\n".
-docs/language-support.md text eol=lf
-docs/environment.md text eol=lf
+# Every text file is checked out with LF, on every OS. Git for Windows defaults to
+# core.autocrlf=true and wrote CRLF: bash then fails on `$'\r'`, a skill's front matter
+# no longer starts with "---\n", and a test that reads a source or a docs page fails on
+# Windows only. Git finds binary files itself. Held by `tests/agent_hooks.rs`.
+* text=auto eol=lf

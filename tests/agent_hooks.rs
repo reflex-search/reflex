@@ -682,3 +682,23 @@ fn agent_check_says_what_each_exit_0_is() {
     std::fs::write(tree.path().join("a.rs"), "fn b() {}\n").unwrap();
     says("fixed", 0, "agent check: passed");
 }
+
+/// Each tracked text file is checked out with LF on every OS. `\r\n` broke a test on
+/// Windows three times (`b87e3a4`, `cbe2d9a`, `ece53c7`), and each fix was for one file.
+#[test]
+fn every_text_file_is_checked_out_with_lf() {
+    let out = Command::new("git")
+        .current_dir(root())
+        .args(["ls-files", "--eol"])
+        .output()
+        .unwrap();
+    let out = String::from_utf8(out.stdout).unwrap();
+    // `i/lf w/lf attr/text=auto eol=lf <tab> path`; `i/-text` is a binary file.
+    let wrong: Vec<&str> = out
+        .lines()
+        .filter(|l| !l.starts_with("i/-text"))
+        .filter(|l| !l.split('\t').next().unwrap().trim_end().ends_with("eol=lf"))
+        .collect();
+    assert!(out.lines().count() > 500, "git ls-files --eol gave {out:?}");
+    assert!(wrong.is_empty(), "no eol=lf:\n{}", wrong.join("\n"));
+}

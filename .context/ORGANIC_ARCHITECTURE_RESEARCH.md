@@ -288,3 +288,13 @@ tool schemas and from clap. The table found more than the probe: `--ast` dropped
   without edges), not a harmless input. Look at each one before it gets a reason.
 - "Changes" does not say "right": `the_dropped_inputs_give_the_right_answer` holds the
   values.
+
+**Line endings, checked 2026-12-23.** The ranking above names `*.rs`; that was too narrow.
+On a clone with `core.autocrlf=true`: 572 files with `\r\n` today, 265 with the `*.rs` line
+(JSON, Markdown, YAML and the test corpus, which tests read too), 0 with
+`* text=auto eol=lf`. That one line replaced five patterns. The `\r\n` handling in tests
+stays: a Windows clone made before it keeps its files until git writes them again.
+
+**The timing test, the same day.** `performance_test` runs one test at a time in CI: the
+full-text query takes 5 to 6 ms instead of 11 to 14, the step 0.5 s instead of 0.3 (3 runs
+each, a dev machine).
