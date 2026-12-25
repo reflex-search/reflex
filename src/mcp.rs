@@ -4217,25 +4217,19 @@ mod tests {
             ..default.clone()
         };
         let names = listed_names(&extra);
-        assert!(names.contains(&"search_ast".to_string()), "{names:?}");
-        assert!(
-            names.contains(&"check_index_status".to_string()),
-            "{names:?}"
-        );
-        assert!(!names.contains(&"index_project".to_string()), "{names:?}");
-        assert!(!names.contains(&"gather_context".to_string()), "{names:?}");
+        assert!(names.iter().any(|i| i == "search_ast"), "{names:?}");
+        assert!(names.iter().any(|i| i == "check_index_status"), "{names:?}");
+        assert!(!names.iter().any(|i| i == "index_project"), "{names:?}");
+        assert!(!names.iter().any(|i| i == "gather_context"), "{names:?}");
 
         let no_update = ToolListing {
             auto_update: false,
             ..default.clone()
         };
         let names = listed_names(&no_update);
-        assert!(names.contains(&"index_project".to_string()), "{names:?}");
-        assert!(
-            names.contains(&"check_index_status".to_string()),
-            "{names:?}"
-        );
-        assert!(!names.contains(&"search_ast".to_string()), "{names:?}");
+        assert!(names.iter().any(|i| i == "index_project"), "{names:?}");
+        assert!(names.iter().any(|i| i == "check_index_status"), "{names:?}");
+        assert!(!names.iter().any(|i| i == "search_ast"), "{names:?}");
         assert_eq!(names.len(), 7, "{names:?}");
 
         let config = crate::semantic::config::McpConfig {
@@ -4243,8 +4237,8 @@ mod tests {
             extra_tools: vec!["gather_context".into()],
         };
         let names = listed_names(&ToolListing::from_config(&config, true).unwrap());
-        assert!(names.contains(&"gather_context".to_string()), "{names:?}");
-        assert!(!names.contains(&"analyze".to_string()), "{names:?}");
+        assert!(names.iter().any(|i| i == "gather_context"), "{names:?}");
+        assert!(!names.iter().any(|i| i == "analyze"), "{names:?}");
         assert_eq!(names.len(), 5, "{names:?}");
 
         // A name that is no tool was skipped with a stderr line; the server now

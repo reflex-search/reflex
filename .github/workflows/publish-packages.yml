@@ -67,7 +67,7 @@ jobs:
 
       - name: Install Rust
         if: steps.prerelease_check.outputs.skip != 'true'
-        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8  # stable
+        run: rustup toolchain install  # rust-toolchain.toml
 
       - name: Authenticate with crates.io (Trusted Publishing)
         if: steps.prerelease_check.outputs.skip != 'true'

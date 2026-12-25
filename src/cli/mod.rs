@@ -1,5 +1,10 @@
 //! CLI argument parsing and command router
 
+// The parser clap derives for `Command` needs over 1 MiB in a debug build; `main` runs it
+// on a thread sized for that (tests/cli_stack.rs). Clippy 1.101 does not know this lint:
+// `unknown_lints` goes when rust-toolchain.toml says 1.102.
+#![allow(unknown_lints, clippy::large_unopt_stack_frames)]
+
 use crate::cache::CacheManager;
 use anyhow::Result;
 use clap::{CommandFactory, Parser, Subcommand};

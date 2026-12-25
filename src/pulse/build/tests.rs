@@ -149,8 +149,8 @@ fn home_uses_readme_intro_and_has_overview_slot() {
     assert_eq!(markdown.from.as_ref().unwrap().label(), "README.md:5");
 
     let slots = site.narrative_slots();
-    assert!(slots.contains(&"architecture".to_string()));
-    assert!(slots.contains(&"module:src/api".to_string()));
+    assert!(slots.iter().any(|i| i == "architecture"));
+    assert!(slots.iter().any(|i| i == "module:src/api"));
 }
 
 #[test]

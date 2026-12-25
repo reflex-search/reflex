@@ -1,0 +1,37 @@
+# What the next Rust will refuse, known weeks before it is out and outside every pull
+# request (rust-toolchain.toml holds the version CI uses).
+name: Next Rust
+
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/next-rust.yml, rust-toolchain.toml]
+
+permissions:
+  contents: read
+
+jobs:
+  next-rust:
+    name: Next Rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Clippy with the beta
+        run: |
+          rustup toolchain install beta --profile minimal --component clippy
+          cargo +beta clippy --all-targets -- -D warnings
+
+      - name: Is rust-toolchain.toml the newest stable?
+        if: ${{ !cancelled() }}
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup toolchain install
+          ours=$(rustc --version)
+          newest=$(rustc +stable --version)
+          if [ "$ours" != "$newest" ]; then
+            echo "::error file=rust-toolchain.toml::it names $ours; the newest stable is $newest"
+            exit 1
+          fi

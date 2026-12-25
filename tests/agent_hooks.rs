@@ -702,3 +702,56 @@ fn every_text_file_is_checked_out_with_lf() {
     assert!(out.lines().count() > 500, "git ls-files --eol gave {out:?}");
     assert!(wrong.is_empty(), "no eol=lf:\n{}", wrong.join("\n"));
 }
+
+/// CI and the releases use the Rust that rust-toolchain.toml names. `stable` there or a
+/// toolchain step in a workflow brings a new Rust's lints into an unrelated pull request
+/// (#154). `next-rust.yml` is the one place that tries another.
+#[test]
+fn every_workflow_uses_the_pinned_rust() {
+    let pin = std::fs::read_to_string(root().join("rust-toolchain.toml")).unwrap();
+    let pin: toml::Value = toml::from_str(&pin).unwrap();
+    let channel = pin["toolchain"]["channel"].as_str().unwrap();
+    assert!(
+        channel.split('.').count() == 3 && channel.split('.').all(|n| n.parse::<u32>().is_ok()),
+        "a full version, not {channel}"
+    );
+    let mut read = 0;
+    for path in yml_files(".github") {
+        read += 1;
+        if path.ends_with("next-rust.yml") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        for (i, line) in text.lines().enumerate() {
+            let other = [
+                "rust-toolchain@",
+                "rustup default",
+                "cargo +",
+                "RUSTUP_TOOLCHAIN",
+            ]
+            .iter()
+            .any(|w| line.contains(w))
+                || line
+                    .split_once("rustup toolchain install")
+                    .is_some_and(|(_, args)| !args.split('#').next().unwrap().trim().is_empty());
+            assert!(!other, "{}:{}: {}", path.display(), i + 1, line.trim());
+        }
+    }
+    assert!(read >= 8, "only {read} workflow files read");
+}
+
+/// The tracked `.yml` files under `dir`.
+fn yml_files(dir: &str) -> Vec<PathBuf> {
+    let out = Command::new("git")
+        .current_dir(root())
+        .args(["ls-files", "--cached", "--others", "--exclude-standard"])
+        .arg(dir)
+        .output()
+        .unwrap();
+    String::from_utf8(out.stdout)
+        .unwrap()
+        .lines()
+        .filter(|l| l.ends_with(".yml"))
+        .map(|l| root().join(l))
+        .collect()
+}

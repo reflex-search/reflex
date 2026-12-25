@@ -1,0 +1,8 @@
+# The one Rust version of this repository: CI, releases and every checkout (rustup reads
+# this file and installs it). With `stable`, a new Rust brought new lints into whatever
+# pull request ran that day (1.101 stopped #154). To take a new one, change `channel` in
+# a pull request of its own; `next-rust.yml` says each week when there is one.
+[toolchain]
+channel = "1.101.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

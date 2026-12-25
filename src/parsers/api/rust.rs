@@ -767,7 +767,7 @@ pub const CO: u8 = 1;
         let dep = add.deprecated.as_ref().unwrap();
         assert_eq!(dep.since.as_deref(), Some("1.2"));
         assert_eq!(dep.note.as_deref(), Some("use sum"));
-        assert!(add.attrs.contains(&"inline".to_string()));
+        assert!(add.attrs.iter().any(|i| i == "inline"));
     }
 
     #[test]
@@ -787,7 +787,7 @@ pub const CO: u8 = 1;
         assert_eq!(id.signature, "pub struct Id(pub u32, String)");
 
         let e = find(&f.items, "E");
-        assert!(e.attrs.contains(&"derive(Debug, Clone)".to_string()));
+        assert!(e.attrs.iter().any(|i| i == "derive(Debug, Clone)"));
         let names: Vec<&str> = e.members.iter().map(|m| m.name.as_str()).collect();
         assert_eq!(names, vec!["A", "B", "C"]);
         assert_eq!(e.members[0].doc.as_ref().unwrap().summary, "variant");
