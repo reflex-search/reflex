@@ -357,3 +357,20 @@ fails, and 7 in `tests/tracked_mode.rs` came after the first repairs. 48 are rew
 attribute on the enum does not reach the derived code. `cargo audit` has no answer for an
 ignored advisory that is gone; `scripts/stale-audit-ignores.sh` found both old ones. Not
 covered: tests on the beta (clippy only), and lints in Windows-only or macOS-only code.
+
+**M, checked 2026-12-25.** Source: the tables of 200 CI runs since 2026-12-02 (4 red, all
+`find_references`). The p5 – p95 spread of the milliseconds is 1.7 – 1.9 for the shapes above 1 ms; of their
+ratio to `regex_getset` in the same run 1.1 – 1.4. A limit of twice the median ratio fails in
+none of the 200. What did not work:
+- A reference on one core: with one core, or 3 busy ones, the searches took 2 – 4 times as
+  long and it did not move. So the job is split over all cores: `find_references` then costs
+  2.4 – 3.8 jobs on a quiet, a busy, a two-core and a one-core machine (18 to 80 ms).
+- A reference job after each sample: the shortest searches took 2 – 4 times as long (cold
+  caches, probably). It runs before and after the group.
+- `regex_getset` as the reference: it is our code, so a change that slows all hides itself.
+
+Proof with every search 2.5 – 2.7 times slower: the old limits caught 2 of 9 shapes, and none
+of the 10 performance tests (their limits were 25 – 60 times the real time). The new ones
+catch each shape above 1 ms in process at 2.7 times; at 2.5 one was just under its limit. Not covered: shapes under 1 ms (`zero_hit`,
+`rare_ident`, `ci_regex`) fail only from about 1 ms, which still catches a fall to a full
+scan; and a slowdown under 2 times.

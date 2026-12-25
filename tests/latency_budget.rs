@@ -18,7 +18,8 @@
 //! ```
 //!
 //! Environment:
-//! - `REFLEX_LATENCY_BUDGET=1` — assert medians against [`SHAPES`] budgets.
+//! - `REFLEX_LATENCY_BUDGET=1` — assert medians against the [`SHAPES`] limits, which are
+//!   relative to a fixed job timed around the samples (`test_helpers::machine`).
 //! - `REFLEX_LATENCY_JSON=1`   — also print one JSON line per shape.
 //!
 //! The parity asserts (hit counts vs a word-boundary scan of the generated
@@ -33,11 +34,12 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::Instant;
+use test_helpers::machine::{self, ms};
 use test_helpers::synthetic_corpus as corpus;
 
-// ==================== Budgets (ms) ====================
+// ==================== Shapes and their usual cost ====================
 //
-// Tighten here. MCP budget = in-process budget + `MCP_BUDGET_EXTRA_MS`.
+// `usual` is the `/ref` column of a CI run. Made a search faster? Lower its number.
 
 /// One query shape from the field test.
 struct Shape {
@@ -50,8 +52,9 @@ struct Shape {
     symbols: bool,
     /// `find_references`: a symbol lookup plus an exhaustive reference search.
     find_refs: bool,
-    /// In-process median budget, ms.
-    budget_ms: f64,
+    /// The usual median in reference jobs: in-process, then through `rfx mcp`.
+    /// `machine::MAX_SLOWDOWN` times that fails.
+    usual: [f64; 2],
 }
 
 const SHAPES: &[Shape] = &[
@@ -62,7 +65,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: false,
-        budget_ms: 5.0,
+        usual: [0.09, 0.12],
     },
     Shape {
         name: "rare_ident",
@@ -71,7 +74,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: false,
-        budget_ms: 20.0,
+        usual: [0.06, 0.1],
     },
     Shape {
         name: "common_ident_limit1",
@@ -80,7 +83,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: false,
-        budget_ms: 50.0,
+        usual: [0.46, 0.56],
     },
     Shape {
         name: "common_word_limit1",
@@ -89,7 +92,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: false,
-        budget_ms: 50.0,
+        usual: [0.59, 0.65],
     },
     Shape {
         name: "common_word_count",
@@ -98,7 +101,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: false,
-        budget_ms: 150.0,
+        usual: [5.5, 2.0],
     },
     Shape {
         name: "regex_getset",
@@ -107,11 +110,11 @@ const SHAPES: &[Shape] = &[
         regex: true,
         symbols: false,
         find_refs: false,
-        budget_ms: 300.0,
+        usual: [2.4, 1.9],
     },
     // Case-insensitive regex over a rare literal. Before 2.0.0 every `(?i)`
     // pattern scanned the whole corpus; now the literal is looked up under all
-    // of its case variants. Budget: twice the case-sensitive `rare_ident`.
+    // of its case variants.
     Shape {
         name: "ci_regex",
         pattern: corpus::CI_REGEX,
@@ -119,11 +122,10 @@ const SHAPES: &[Shape] = &[
         regex: true,
         symbols: false,
         find_refs: false,
-        budget_ms: 40.0,
+        usual: [0.1, 0.15],
     },
     // The one shape the perf round did not speed up (field test: 40 ms engine
-    // against a 16–25 ms floor). Budget: the plain-query floor (`rare_ident`)
-    // plus 5 ms.
+    // against a 16–25 ms floor).
     Shape {
         name: "symbol_lookup",
         pattern: corpus::RARE_FN,
@@ -131,7 +133,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: true,
         find_refs: false,
-        budget_ms: 25.0,
+        usual: [1.4, 1.5],
     },
     Shape {
         name: "find_references",
@@ -140,12 +142,9 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: true,
-        budget_ms: 30.0,
+        usual: [3.2, 2.8],
     },
 ];
-
-/// Added to every in-process budget for the stdio round-trip.
-const MCP_BUDGET_EXTRA_MS: f64 = 15.0;
 
 /// Repeats per shape.
 const RUNS: usize = 11;
@@ -199,30 +198,40 @@ struct Stats {
     first_ms: f64,
     median_ms: f64,
     p90_ms: f64,
+    /// Median of the reference jobs timed before and after these samples.
+    reference_ms: f64,
 }
 
-fn summarise(hits: Hits, samples_ms: &[f64]) -> Stats {
+/// Time a shape [`RUNS`] times, with reference jobs before and after. Not between the
+/// samples: that empties the CPU caches and made the shortest searches 2–3 times slower.
+fn sample(mut run: impl FnMut() -> (Hits, f64)) -> Stats {
+    let mut references: Vec<f64> = (0..RUNS / 2).map(|_| machine::reference_ms()).collect();
+    let mut hits = Hits::exact(0);
+    let samples: Vec<f64> = (0..RUNS)
+        .map(|_| {
+            let (h, t) = run();
+            hits = h;
+            t
+        })
+        .collect();
+    references.extend((0..RUNS / 2).map(|_| machine::reference_ms()));
+    summarise(hits, &samples, machine::median(&references))
+}
+
+fn summarise(hits: Hits, samples_ms: &[f64], reference_ms: f64) -> Stats {
     let first_ms = samples_ms[0];
     let mut sorted = samples_ms.to_vec();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    sorted.sort_by(f64::total_cmp);
     let n = sorted.len();
-    let median_ms = if n % 2 == 1 {
-        sorted[n / 2]
-    } else {
-        (sorted[n / 2 - 1] + sorted[n / 2]) / 2.0
-    };
     // Nearest-rank p90.
     let p90_ms = sorted[((0.9 * n as f64).ceil() as usize).clamp(1, n) - 1];
     Stats {
         hits,
         first_ms,
-        median_ms,
+        median_ms: machine::median(samples_ms),
         p90_ms,
+        reference_ms,
     }
-}
-
-fn ms(start: Instant) -> f64 {
-    start.elapsed().as_secs_f64() * 1000.0
 }
 
 #[expect(clippy::disallowed_methods, reason = "CI turns the budgets on")]
@@ -232,15 +241,17 @@ fn env_flag(name: &str) -> bool {
 
 fn print_table(harness: &str, rows: &[(&str, Stats)]) {
     println!("\n### {harness}\n");
-    println!("| shape | hits | first | median | p90 |");
-    println!("|---|---:|---:|---:|---:|");
+    println!("| shape | hits | first | median | p90 | ref | /ref |");
+    println!("|---|---:|---:|---:|---:|---:|---:|");
     for (name, s) in rows {
         println!(
-            "| {name} | {} | {:.2} | {:.2} | {:.2} |",
+            "| {name} | {} | {:.2} | {:.2} | {:.2} | {:.2} | {:.3} |",
             s.hits.label(),
             s.first_ms,
             s.median_ms,
-            s.p90_ms
+            s.p90_ms,
+            s.reference_ms,
+            s.median_ms / s.reference_ms
         );
     }
     if env_flag("REFLEX_LATENCY_JSON") {
@@ -256,27 +267,27 @@ fn print_table(harness: &str, rows: &[(&str, Stats)]) {
                     "first_ms": s.first_ms,
                     "median_ms": s.median_ms,
                     "p90_ms": s.p90_ms,
+                    "reference_ms": s.reference_ms,
                 })
             );
         }
     }
 }
 
-/// Budget check: only enforced under `REFLEX_LATENCY_BUDGET=1`.
-fn check_budgets(harness: &str, rows: &[(&str, Stats)], extra_ms: f64) {
+/// Budget check: only enforced under `REFLEX_LATENCY_BUDGET=1`. `column` is the one of
+/// [`Shape::usual`].
+fn check_budgets(harness: &str, rows: &[(&str, Stats)], column: usize) {
     if !env_flag("REFLEX_LATENCY_BUDGET") {
         return;
     }
-    let mut failures = Vec::new();
-    for (shape, (name, s)) in SHAPES.iter().zip(rows) {
-        let budget = shape.budget_ms + extra_ms;
-        if s.median_ms > budget {
-            failures.push(format!(
-                "{harness}/{name}: median {:.2} ms > budget {budget:.0} ms",
-                s.median_ms
-            ));
-        }
-    }
+    let failures: Vec<String> = SHAPES
+        .iter()
+        .zip(rows)
+        .filter_map(|(shape, (name, s))| {
+            let why = machine::too_slow(s.median_ms, shape.usual[column], s.reference_ms)?;
+            Some(format!("{harness}/{name}: {why}"))
+        })
+        .collect();
     assert!(
         failures.is_empty(),
         "latency budget exceeded:\n  {}",
@@ -481,22 +492,12 @@ fn latency_in_process() {
 
     let rows: Vec<(&str, Stats)> = SHAPES
         .iter()
-        .map(|shape| {
-            let mut hits = Hits::exact(0);
-            let samples: Vec<f64> = (0..RUNS)
-                .map(|_| {
-                    let (h, t) = run_in_process(&root, shape);
-                    hits = h;
-                    t
-                })
-                .collect();
-            (shape.name, summarise(hits, &samples))
-        })
+        .map(|shape| (shape.name, sample(|| run_in_process(&root, shape))))
         .collect();
 
     print_table("in_process", &rows);
     assert_sanity("in_process", &root, &rows, &expected);
-    check_budgets("in_process", &rows, 0.0);
+    check_budgets("in_process", &rows, 0);
 }
 
 // ==================== MCP stdio harness ====================
@@ -640,17 +641,7 @@ fn latency_mcp_stdio() {
 
     let rows: Vec<(&str, Stats)> = SHAPES
         .iter()
-        .map(|shape| {
-            let mut hits = Hits::exact(0);
-            let samples: Vec<f64> = (0..RUNS)
-                .map(|_| {
-                    let (h, t) = mcp.call_shape(shape);
-                    hits = h;
-                    t
-                })
-                .collect();
-            (shape.name, summarise(hits, &samples))
-        })
+        .map(|shape| (shape.name, sample(|| mcp.call_shape(shape))))
         .collect();
 
     print_table("mcp", &rows);
@@ -668,7 +659,7 @@ fn latency_mcp_stdio() {
 
     drop(mcp);
     assert_sanity("mcp", &root, &rows, &expected);
-    check_budgets("mcp", &rows, MCP_BUDGET_EXTRA_MS);
+    check_budgets("mcp", &rows, 1);
 }
 
 // ==================== Always-on: corpus generator contract ====================

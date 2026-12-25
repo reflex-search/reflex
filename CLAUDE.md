@@ -433,7 +433,10 @@ indexed path (or whose excludes leave out every one) carries a `hint` with the a
 - `tests/latency_budget.rs` (`cargo test --release --test latency_budget -- --ignored
   --nocapture --test-threads=1`) measures the field-test query shapes in-process and
   through a real `rfx mcp` stdio round-trip; CI asserts budgets with
-  `REFLEX_LATENCY_BUDGET=1`.
+  `REFLEX_LATENCY_BUDGET=1`. A speed limit is never a number of milliseconds (that
+  measures the runner): it is a share of a fixed job timed beside it
+  (`test_helpers::machine`), and twice the usual share fails. `usual` comes from CI's
+  printed `/ref` column.
 
 **MCP efficiency:**
 - **A/B vs built-in Grep/Glob (2.0.3, 2026-09-28, `.context/EFFICACY-2.0.3.md`):** Reflex

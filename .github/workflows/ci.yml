@@ -47,11 +47,11 @@ jobs:
         env:
           REFLEX_REQUIRE_RG: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
 
-      # One at a time: each test measures once, and beside the other nine one query took
-      # 183 ms (limit 150) on main.
+      # One at a time, or the tests measure each other. Both steps print what they
+      # measured: it is where the usual costs in the tests come from.
       - name: Run performance tests (release build)
         if: matrix.os == 'ubuntu-latest'
-        run: cargo test --release --test performance_test -- --ignored --test-threads=1
+        run: cargo test --release --test performance_test -- --ignored --nocapture --test-threads=1
 
       - name: Run latency budget harness (release build)
         if: matrix.os == 'ubuntu-latest'

@@ -314,6 +314,89 @@ pub fn count_unique_paths(results: &[SearchResult]) -> usize {
     unique_files(results).len()
 }
 
+// ==================== Speed Limits Relative to the Machine ====================
+
+/// Speed limits that follow the machine.
+///
+/// A fixed limit in milliseconds measures the CI runner: over 200 runs in December 2026
+/// the same search took 13 to 31 ms. So a test also times a fixed job
+/// ([`reference_ms`]), and a limit is a number of those jobs. The job calls nothing of
+/// Reflex: a change that slows a search cannot slow it too.
+pub mod machine {
+    use std::collections::HashMap;
+    use std::hint::black_box;
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Instant;
+
+    /// A median this many times its usual share of the reference job fails.
+    pub const MAX_SLOWDOWN: f64 = 2.0;
+    /// Added to each limit: timer and scheduler noise, for medians far below 1 ms.
+    pub const NOISE_MS: f64 = 1.0;
+
+    pub fn ms(start: Instant) -> f64 {
+        start.elapsed().as_secs_f64() * 1000.0
+    }
+
+    /// Run the fixed job once: file stats, a line scan and a word count, the kinds of work
+    /// a search does, in 16 parts over all cores, as a search is. (On one core it stayed at
+    /// 4 ms on a busy machine where the searches took 3 times as long.) Standard library only.
+    pub fn reference_ms() -> f64 {
+        static TEXT: OnceLock<String> = OnceLock::new();
+        let text = TEXT.get_or_init(|| {
+            (0..4_000u32)
+                .map(|i| {
+                    let word = i.wrapping_mul(2_654_435_761) >> 20;
+                    format!("    let ident_{word} = config.call_{}({i});\n", word % 97)
+                })
+                .collect()
+        });
+        let part = || {
+            for _ in 0..300 {
+                black_box(std::fs::metadata(env!("CARGO_MANIFEST_DIR")).expect("stat"));
+            }
+            black_box(text.lines().filter(|l| l.contains("ident_77")).count());
+            let mut words: HashMap<&str, u32> = HashMap::new();
+            for word in text.split(|c: char| !c.is_alphanumeric()) {
+                *words.entry(word).or_default() += 1;
+            }
+            black_box(words.len());
+        };
+        let next = AtomicUsize::new(0);
+        let start = Instant::now();
+        std::thread::scope(|scope| {
+            for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()) {
+                scope.spawn(|| {
+                    while next.fetch_add(1, Ordering::Relaxed) < 16 {
+                        part();
+                    }
+                });
+            }
+        });
+        ms(start)
+    }
+
+    pub fn median(samples: &[f64]) -> f64 {
+        let mut sorted = samples.to_vec();
+        sorted.sort_by(f64::total_cmp);
+        let n = sorted.len();
+        (sorted[(n - 1) / 2] + sorted[n / 2]) / 2.0
+    }
+
+    /// Why a median of `median_ms` is too slow for a job that usually takes `usual`
+    /// reference jobs, on a machine that does one in `reference_ms`; `None` when it is not.
+    pub fn too_slow(median_ms: f64, usual: f64, reference_ms: f64) -> Option<String> {
+        let limit = MAX_SLOWDOWN * usual * reference_ms + NOISE_MS;
+        (median_ms > limit).then(|| {
+            format!(
+                "median {median_ms:.2} ms > limit {limit:.2} ms ({:.2} reference jobs of \
+                 {reference_ms:.2} ms, usually {usual})",
+                median_ms / reference_ms
+            )
+        })
+    }
+}
+
 // ==================== Synthetic Latency Corpus ====================
 
 /// Deterministic synthetic Rust corpus for the latency harness

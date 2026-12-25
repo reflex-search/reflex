@@ -597,7 +597,8 @@ files. If symbol output changes, bump `SYMBOL_FORMAT_VERSION` so old caches are 
   in-process and through a real `rfx mcp` stdio round-trip over a deterministic
   synthetic corpus. Run it with
   `cargo test --release --test latency_budget -- --ignored --nocapture --test-threads=1`;
-  CI asserts budgets with `REFLEX_LATENCY_BUDGET=1`.
+  CI asserts budgets with `REFLEX_LATENCY_BUDGET=1`. Each limit is relative to a fixed
+  job timed on the same machine, so it holds on a slow runner and a fast one.
 
 See [`TESTING.md`](./TESTING.md) for how to run the suites.
 
