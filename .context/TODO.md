@@ -44,8 +44,21 @@ M is checked: a speed limit is a share of a fixed job timed beside it
 `no_test_holds_a_time_in_milliseconds` refuses a fixed one.
 Round 5 (2026-12-23): class 2 (line endings) and class 4 came back; 2 new classes (K, L).
 Round 6 (2026-12-24): class J (a fact from outside expires) came back; 1 new class (M).
+Round 7 (2026-12-25): class 4 (paths outside the index) came back; 1 new class (N).
 In order:
 
+- [ ] **4. A path outside the index is answered.** `gather_context` / `rfx context --path`
+  list any directory (`path: "/"` walks the whole disk and blocks `rfx mcp`), and
+  `refs --at` reads a file outside the index; both say `can_trust_results: true`. `deps` and
+  the PATH scope refuse it, each with its own code. One function decides it for all;
+  `cli::PATH_ARGS` and a test hold each path argument to it.
+- [ ] **N. A test that nothing runs goes stale.** 5 `#[ignore]` tests run nowhere; 2 of the 3
+  in `tests/incremental_cross_version.rs` fail (the tests are old, Reflex is right). Run them
+  in the weekly workflow, and refuse an `#[ignore]` in `tests/` that no workflow runs.
+- [ ] **K. A symbol search does not stop at its time limit** while it parses files, and gives no
+  error (`--timeout 1`: 3.0 s, debug build). A text search looks once, after its candidates
+  are verified; a scan of 96 MB takes under 1 s, so that one is minor. The AST search stops
+  in time (`TimeLimit`, `src/query/filter.rs`).
 - [ ] **L's rest.** CI tests macOS on an Intel runner since 2026-12-23 (`ci.yml`): GitHub
   is short of Apple-chip ones. A macOS job that got no runner (cancelled, 0 steps) may be
   rerun up to 3 times per PR without a question (the user, 2026-12-23); one that ran and
@@ -55,9 +68,6 @@ In order:
 - [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
   starts: open PRs and recent merges that touch its files; mark it here as in progress
   with its branch.
-- [ ] **A text or symbol search looks at its time limit once**, after its candidates are
-  verified (`search_internal`): a slow regex scan runs to its end, then answers an error.
-  The AST search stops in time (`TimeLimit`, `src/query/filter.rs`).
 - [ ] **`each_repository_state_gives_the_same_answers` failed once** (2026-12-25, 5 other test
   binaries at the same time on 4 cores; which answer differed was not kept). 11 later runs
   passed, 9 of them under load. If it fails again, keep its message.

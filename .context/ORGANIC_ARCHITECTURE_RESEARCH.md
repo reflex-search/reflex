@@ -392,3 +392,51 @@ of the 10 performance tests (their limits were 25 – 60 times the real time). T
 catch each shape above 1 ms in process at 2.7 times; at 2.5 one was just under its limit. Not covered: shapes under 1 ms (`zero_hit`,
 `rare_ident`, `ci_regex`) fail only from about 1 ms, which still catches a fall to a full
 scan; and a slowdown under 2 times.
+
+## Round 7 (2026-12-25, Reflex 2.8.4 + `33e43bb`)
+
+Sources: the same cloud session's transcript since round 6 (the sessions on the user's
+computer were not read), 8 commits in 5 merged PRs (#149, #155 – #158), no release, no new
+issue. Corrections in the user's messages: 0 (one question, "can you explain more what
+class m is?": an unclear report). No CI job has failed since round 6. One day of history
+holds little, so most of this round is live probes.
+
+New in this round:
+- **Damaged source.** 185 trees of 40 corpus files each, cut, doubled, or filled with wide
+  chars, stray `\r` and open brackets; index, symbol pass and about 22,900 MCP calls (many
+  `at` calls were refused: no definition on that line). 0 panics.
+- **Extreme arguments.** 33,000 MCP calls with wrong types, numbers past 64 bits, odd
+  patterns, globs and paths. 0 panics; 26,000 were refused with a reason; `gather_context` with `path: "/"` did not end (below).
+- **Every `#[ignore]` test in `tests/` that CI does not run** (5 tests in 3 files).
+- **A path outside the root** for each path argument.
+- **MCP argument names and file names in the docs**: each one exists.
+
+### Did each check hold?
+
+| # | Class | After the check landed |
+| --- | --- | --- |
+| 1 – 3, 5, 7, A, E, F, H, I | | Held (0). |
+| 4 | Silent wrong answers | **Came back** (below): two path arguments leave the index and answer `can_trust_results: true`. |
+| 6 | Working directory taken for the root | Held. `PATH_ARGS` says from where a path is read, not that it must be inside. |
+| 8 | Panics | Held under 56,000 probe calls. The missing fuzzer (round 1 gap) has no evidence for it. |
+| B, C, G | Process | Held. The wait guard refused one `pkill -f` of mine. |
+| J | A fact from outside expires | Held; the first weekly runs are due on Monday 2026-12-28. |
+| K | An input that does nothing | **Rest found:** `--timeout` does nothing for the parse step of a symbol search (below). |
+| L | macOS gets no runner | 0 of 10 runs. |
+| M | A test measures the machine | Held (0), hours after it landed. |
+
+### Classes
+
+| | Class | Evidence | Proposed check |
+| --- | --- | --- | --- |
+| 4 | A path outside the index is answered | `rfx deps` and the PATH scope of `query` / `refs` / `locations` refuse it, each with its own code. `gather_context` / `rfx context --path` join it to the root (`src/context/mod.rs`): `/etc` is listed, and `path: "/"` with `structure` walks the whole disk (no answer in 8 s alone; past 60 s in a batch), which blocks `rfx mcp` for every later call. `rfx ask` uses the same function with a path the model picks (`src/semantic/tools.rs`; read, not run). `refs --at ../x.rs:1` reads a file outside the index, names it as the definition, and `--tests` answers "0 tests". | One function decides "inside the root" for every path a user or an agent gives; `PATH_ARGS` gets the MCP paths, and a test sends each row a path outside and wants a refusal. |
+| N | A test that nothing runs goes stale | `tests/incremental_cross_version.rs` (3 tests: the last release reads and writes our cache) wants a program at `/scratch/cache/…`, a path of one machine; without it, it prints "skipped" and passes. With the 2.0.3 release from GitHub, 2 of 3 fail. By hand Reflex is right in both; the tests are old: they want `recent.2.*` where the update now folds into `delta.2.*`, and `stale` from a query that updates first. Both changes landed on 2026-09-29 and 30, so nobody saw it for about 3 months. Before: the `performance_test` command in `CONTRIBUTING.md` ran nothing (M). The other two pass: `updates_match_a_fresh_build_many_seeds` (633 s, debug) and `estimate_is_within_band_on_synthetic_corpus` (3 s). | A test refuses an `#[ignore]` in `tests/` that no workflow runs. The weekly workflow runs these 5, with 2.0.3 fetched from its release; a missing program is a failure, not a skip. |
+| K | A time limit that is not looked at | `rfx query fn --symbols --contains --timeout 1` on this repository, just after an index run (debug build): 3.0 s, no error, `can_trust_results: true`. In `search_internal` the one check comes before `enrich_with_symbols`. A text scan is fast enough: 96 MB in 0.3 – 0.9 s, so the 30 s default is far away. | `tests/input_effects.rs` gets a symbol case beside the AST one; `TimeLimit` is checked per parsed file. |
+
+### Ranking (2026-12-25)
+
+1. 4, paths outside the index: a confident wrong answer, and one call can block the server
+   (`gather_context` is listed only on request, so few agents see it).
+2. N: 2 tests are already wrong, and they guard a cache that two versions of Reflex share.
+3. K, the symbol search's time limit.
+4. L's rest, B, the class 7 hole, round 1 gaps (unchanged).
