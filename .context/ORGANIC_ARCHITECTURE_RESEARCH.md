@@ -348,3 +348,12 @@ second: `ci-done.py` reads each job. First remove the false reds (J, M).
 1. J: it has a date, and a new Rust stops every open PR at once.
 2. M: 8 red jobs; the budget sits at the edge of what a slow runner gives.
 3. K's rest, L's rest, B, the class 7 hole, round 1 gaps (unchanged).
+
+**J, checked 2026-12-25.** The pin is in `rust-toolchain.toml`, not in `ci.yml`, so a
+checkout, CI and the release have one Rust (round 4 saw an old local toolchain give a
+false error). The beta refused 49 places, not 42: clippy stops at a target whose library
+fails, and 7 in `tests/tracked_mode.rs` came after the first repairs. 48 are rewritten by
+`clippy --fix`; the stack lint on clap's derived parser is allowed in `cli`, because an
+attribute on the enum does not reach the derived code. `cargo audit` has no answer for an
+ignored advisory that is gone; `scripts/stale-audit-ignores.sh` found both old ones. Not
+covered: tests on the beta (clippy only), and lints in Windows-only or macOS-only code.

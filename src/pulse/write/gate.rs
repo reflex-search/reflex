@@ -593,11 +593,11 @@ mod tests {
         let m = mentions(
             "Run `rfx index` with --force; see src/cache.rs and the QueryEngine or query_engine, not TypeScript.",
         );
-        assert!(m.contains(&"rfx index".to_string()));
-        assert!(m.contains(&"--force".to_string()));
-        assert!(m.contains(&"src/cache.rs".to_string()));
-        assert!(m.contains(&"QueryEngine".to_string()));
-        assert!(m.contains(&"query_engine".to_string()));
-        assert!(!m.contains(&"TypeScript".to_string()));
+        assert!(m.iter().any(|i| i == "rfx index"));
+        assert!(m.iter().any(|i| i == "--force"));
+        assert!(m.iter().any(|i| i == "src/cache.rs"));
+        assert!(m.iter().any(|i| i == "QueryEngine"));
+        assert!(m.iter().any(|i| i == "query_engine"));
+        assert!(!m.iter().any(|i| i == "TypeScript"));
     }
 }

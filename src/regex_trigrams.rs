@@ -745,7 +745,7 @@ mod tests {
         assert_eq!(sequences, vec!["test"]);
 
         // Ensure "2,3" is NOT extracted
-        assert!(!sequences.contains(&"2,3".to_string()));
+        assert!(!sequences.iter().any(|i| i == "2,3"));
     }
 
     #[test]
@@ -753,7 +753,7 @@ mod tests {
         // Test various quantifier formats
         let sequences = extract_literal_sequences("test{1,5}word");
         assert_eq!(sequences, vec!["test", "word"]);
-        assert!(!sequences.contains(&"1,5".to_string()));
+        assert!(!sequences.iter().any(|i| i == "1,5"));
     }
 
     #[test]
@@ -761,7 +761,7 @@ mod tests {
         // Exact quantifier {n}
         let sequences = extract_literal_sequences("test{3}word");
         assert_eq!(sequences, vec!["test", "word"]);
-        assert!(!sequences.contains(&"3".to_string()));
+        assert!(!sequences.iter().any(|i| i == "3"));
     }
 
     #[test]

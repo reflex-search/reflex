@@ -122,7 +122,7 @@ fn every_non_binary_tracked_file_is_searchable_by_default() {
         "a.css",
     ] {
         assert!(
-            found.contains(&expected.to_string()),
+            found.iter().any(|i| i == expected),
             "{expected} missing: {found:?}"
         );
     }
@@ -135,7 +135,7 @@ fn every_non_binary_tracked_file_is_searchable_by_default() {
         "bundle.min.js",
     ] {
         assert!(
-            !found.contains(&absent.to_string()),
+            !found.iter().any(|i| i == absent),
             "{absent} present: {found:?}"
         );
     }
@@ -157,11 +157,11 @@ fn lock_and_generated_files_are_indexed_but_opt_in() {
         },
     );
     assert!(
-        with_locks.contains(&"Cargo.lock".to_string()),
+        with_locks.iter().any(|i| i == "Cargo.lock"),
         "{with_locks:?}"
     );
     assert!(
-        !with_locks.contains(&"bundle.min.js".to_string()),
+        !with_locks.iter().any(|i| i == "bundle.min.js"),
         "{with_locks:?}"
     );
 
@@ -190,8 +190,8 @@ fn lock_and_generated_files_are_indexed_but_opt_in() {
             ..Default::default()
         },
     );
-    assert!(with_generated.contains(&"bundle.min.js".to_string()));
-    assert!(!with_generated.contains(&"Cargo.lock".to_string()));
+    assert!(with_generated.iter().any(|i| i == "bundle.min.js"));
+    assert!(!with_generated.iter().any(|i| i == "Cargo.lock"));
 }
 
 #[test]
@@ -243,7 +243,7 @@ fn hidden_directories_are_opt_in() {
     );
     let found = search(temp.path(), QueryFilter::default());
     assert!(
-        found.contains(&".githooks/pre-commit".to_string()),
+        found.iter().any(|i| i == ".githooks/pre-commit"),
         "{found:?}"
     );
     assert!(

@@ -1195,8 +1195,8 @@ mod tests {
         assert!(crate_import.imported_symbols.is_some());
         let symbols = crate_import.imported_symbols.as_ref().unwrap();
         assert_eq!(symbols.len(), 2);
-        assert!(symbols.contains(&"Language".to_string()));
-        assert!(symbols.contains(&"SearchResult".to_string()));
+        assert!(symbols.iter().any(|i: &String| i == "Language"));
+        assert!(symbols.iter().any(|i: &String| i == "SearchResult"));
 
         // Check super import
         let super_import = deps
@@ -1336,8 +1336,8 @@ mod tests {
             .unwrap();
         let symbols = collections_import.imported_symbols.as_ref().unwrap();
         assert_eq!(symbols.len(), 2);
-        assert!(symbols.contains(&"HashMap".to_string()));
-        assert!(symbols.contains(&"HashSet".to_string()));
+        assert!(symbols.iter().any(|i: &String| i == "HashMap"));
+        assert!(symbols.iter().any(|i: &String| i == "HashSet"));
     }
 
     /// `(path, symbols, line)` of each import row of `source`.

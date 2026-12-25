@@ -34,15 +34,15 @@ search and graph commands (it changes the answer, is refused, or has a reason in
 `NO_EFFECT`), and gives each `rfx …` command of the docs to clap.
 Class 2 (line endings) is checked: `* text=auto eol=lf` in `.gitattributes`, held by
 `every_text_file_is_checked_out_with_lf` (`tests/agent_hooks.rs`).
+J is checked: `rust-toolchain.toml` names the one Rust version (held by
+`every_workflow_uses_the_pinned_rust`); each Monday `next-rust.yml` runs clippy with the
+beta and says when a newer stable is out, and `audit.yml` runs `cargo audit` (also in a
+pull request that changes `Cargo.lock`). A red one is the signal: take the new Rust or
+the update in a pull request of its own.
 Round 5 (2026-12-23): class 2 (line endings) and class 4 came back; 2 new classes (K, L).
 Round 6 (2026-12-24): class J (a fact from outside expires) came back; 1 new class (M).
 In order:
 
-- [ ] **J. A fact from outside changes, and an unrelated PR pays** (5 times in December;
-  Rust 1.101 stopped #154). CI names its Rust version; a weekly workflow runs clippy with
-  the beta and `cargo audit`, outside every PR, and fails on an `audit.toml` excuse nothing
-  needs. With it: the 42 places clippy 1.102 beta refuses (1.102 comes about 2027-02-04)
-  and the two old `quick-xml` excuses.
 - [ ] **M. A test measures the machine** (8 red CI jobs in December). `latency_budget` and
   `performance_test` hold fixed milliseconds; the same code takes 14 to 28 ms on
   different runners. Judge each shape against a reference timed in the same run.

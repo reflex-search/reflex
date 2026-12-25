@@ -1169,7 +1169,7 @@ type Handler func(w io.Writer) error
         );
         assert_eq!(d.sections[0].0, "retries");
         assert_eq!(d.examples[0].lang, "go");
-        assert!(d.links.contains(&"http.Client".to_string()));
+        assert!(d.links.iter().any(|i| i == "http.Client"));
     }
 
     #[test]

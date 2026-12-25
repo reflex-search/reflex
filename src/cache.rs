@@ -2862,13 +2862,13 @@ mod tests {
             .collect::<Result<Vec<_>, _>>()
             .unwrap();
 
-        assert!(tables.contains(&"files".to_string()));
-        assert!(tables.contains(&"statistics".to_string()));
-        assert!(tables.contains(&"config".to_string()));
-        assert!(tables.contains(&"file_branches".to_string()));
-        assert!(tables.contains(&"branches".to_string()));
-        assert!(tables.contains(&"file_dependencies".to_string()));
-        assert!(tables.contains(&"file_exports".to_string()));
+        assert!(tables.iter().any(|i| i == "files"));
+        assert!(tables.iter().any(|i| i == "statistics"));
+        assert!(tables.iter().any(|i| i == "config"));
+        assert!(tables.iter().any(|i| i == "file_branches"));
+        assert!(tables.iter().any(|i| i == "branches"));
+        assert!(tables.iter().any(|i| i == "file_dependencies"));
+        assert!(tables.iter().any(|i| i == "file_exports"));
     }
 
     #[test]

@@ -1155,7 +1155,7 @@ mod tests {
         assert_eq!(doc.examples.len(), 1);
         assert_eq!(doc.examples[0].lang, "python");
         assert!(doc.examples[0].doctest);
-        assert!(doc.links.contains(&"Table".to_string()));
+        assert!(doc.links.iter().any(|i| i == "Table"));
         assert_eq!(d.params[0].ty.as_deref(), Some("Table"));
         assert_eq!(d.params.len(), 3);
     }
@@ -1210,7 +1210,7 @@ mod tests {
         );
         assert_eq!(d.params[0].ty.as_deref(), Some("str"));
         assert_eq!(d.attributes[0].name, "timeout");
-        assert!(doc.links.contains(&"Conn".to_string()));
+        assert!(doc.links.iter().any(|i| i == "Conn"));
     }
 
     #[test]

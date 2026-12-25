@@ -326,9 +326,9 @@ mod tests {
 
         let dirs = extract_top_level_dirs(&paths);
         assert_eq!(dirs.len(), 3);
-        assert!(dirs.contains(&"src/".to_string()));
-        assert!(dirs.contains(&"app/".to_string()));
-        assert!(dirs.contains(&"tests/".to_string()));
+        assert!(dirs.iter().any(|i| i == "src/"));
+        assert!(dirs.iter().any(|i| i == "app/"));
+        assert!(dirs.iter().any(|i| i == "tests/"));
     }
 
     #[test]
@@ -346,8 +346,8 @@ mod tests {
         ];
 
         let common = extract_common_paths(&paths, 1, 10);
-        assert!(common.contains(&"app/models/".to_string()));
-        assert!(common.contains(&"app/controllers/".to_string()));
+        assert!(common.iter().any(|i| i == "app/models/"));
+        assert!(common.iter().any(|i| i == "app/controllers/"));
     }
 
     #[test]

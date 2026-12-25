@@ -1,0 +1,32 @@
+# Known faults in our dependencies. An advisory is news from outside, so it is read each
+# week, and in the pull requests that change Cargo.lock, not in every one: two advisories
+# stopped an unrelated pull request on 2026-12-08.
+name: Security audit
+
+on:
+  schedule:
+    - cron: "37 9 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/audit.yml, .cargo/audit.toml, Cargo.lock]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+
+      - name: Security audit
+        run: cargo audit
+
+      # An excuse outlives its reason: the two for quick-xml stayed after the update
+      # that fixed it.
+      - name: Is every ignored advisory still needed?
+        run: scripts/stale-audit-ignores.sh
