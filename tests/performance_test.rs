@@ -1,443 +1,300 @@
-//! Performance tests for Reflex
+//! Speed tests on small projects: a first index, a second one after an edit, and the first
+//! query of a new engine. `latency_budget.rs` has the query shapes on a large corpus.
 //!
-//! These tests verify that Reflex meets its performance goals:
-//! - Indexing: Fast enough for large codebases
-//! - Queries: Sub-100ms on 10k+ files
-//! - Incremental updates: Efficient reindexing
+//! Each limit is relative to a fixed job timed on the same machine
+//! (`test_helpers::machine`), and fails only with `REFLEX_LATENCY_BUDGET=1`. One at a time,
+//! or they measure each other:
+//!
+//! ```text
+//! cargo test --release --test performance_test -- --ignored --nocapture --test-threads=1
+//! ```
 
-use reflex::{CacheManager, IndexConfig, Indexer, QueryEngine, QueryFilter};
+mod test_helpers;
+
+use reflex::{CacheManager, IndexConfig, Indexer, QueryEngine, QueryFilter, SearchResult};
 use std::fs;
+use std::path::Path;
 use std::time::Instant;
 use tempfile::TempDir;
+use test_helpers::machine::{self, ms};
 
-// ==================== Indexing Performance Tests ====================
+/// Repeats per test.
+const RUNS: usize = 7;
 
-#[test]
-#[ignore = "performance tests run separately with --release to avoid CI timing variance"]
-fn test_index_small_codebase_performance() {
-    let temp = TempDir::new().unwrap();
-    let project = temp.path();
-
-    // Create 100 small Rust files
-    for i in 0..100 {
-        let content = format!("fn function_{}() {{\n    println!(\"test\");\n}}", i);
-        fs::write(project.join(format!("file_{}.rs", i)), content).unwrap();
-    }
-
-    // Measure indexing time
-    let cache = CacheManager::new(project);
-    let indexer = Indexer::new(cache, IndexConfig::default());
-
-    let start = Instant::now();
-    let stats = indexer.index(project, false).unwrap();
-    let duration = start.elapsed();
-
-    assert_eq!(stats.total_files, 100);
-
-    // Should index 100 files in under 2.5 seconds
-    // (increased from 1s to account for 18 language parsers and system variability)
-    assert!(
-        duration.as_millis() < 2500,
-        "Indexing 100 files took {}ms, expected < 2500ms",
-        duration.as_millis()
-    );
-
+/// Fail when the median of [`RUNS`] runs is too slow for a job that usually takes `usual`
+/// reference jobs (the last number this prints in a CI run). `run` returns its own time.
+fn assert_speed(what: &str, usual: f64, mut run: impl FnMut() -> f64) {
+    let mut references: Vec<f64> = (0..RUNS).map(|_| machine::reference_ms()).collect();
+    let samples: Vec<f64> = (0..RUNS).map(|_| run()).collect();
+    references.extend((0..RUNS).map(|_| machine::reference_ms()));
+    let (median, reference) = (machine::median(&samples), machine::median(&references));
     println!(
-        "✓ Indexed {} files in {}ms",
-        stats.total_files,
-        duration.as_millis()
+        "{what}: {median:.2} ms, reference {reference:.2} ms, {:.3}",
+        median / reference
     );
+    let why = machine::too_slow(median, usual, reference).filter(|_| machine::enforced());
+    assert_eq!(why, None, "{what}");
 }
 
-#[test]
-#[ignore = "performance tests run separately with --release to avoid CI timing variance"]
-fn test_index_medium_codebase_performance() {
-    let temp = TempDir::new().unwrap();
-    let project = temp.path();
-
-    // Create 500 files with moderate content
-    for i in 0..500 {
-        let content = format!(
-            "fn function_{}() {{\n    let x = {};\n    let y = x + 1;\n    println!(\"{{}} {{}}\", x, y);\n}}",
-            i, i
-        );
-        fs::write(project.join(format!("file_{}.rs", i)), content).unwrap();
-    }
-
-    // Measure indexing time
-    let cache = CacheManager::new(project);
-    let indexer = Indexer::new(cache, IndexConfig::default());
-
-    let start = Instant::now();
-    let stats = indexer.index(project, false).unwrap();
-    let duration = start.elapsed();
-
-    assert_eq!(stats.total_files, 500);
-
-    // Should index 500 files in under 5 seconds
-    // (increased from 3s to account for 18 language parsers and system variability)
-    assert!(
-        duration.as_millis() < 5000,
-        "Indexing 500 files took {}ms, expected < 5000ms",
-        duration.as_millis()
-    );
-
-    println!(
-        "✓ Indexed {} files in {}ms",
-        stats.total_files,
-        duration.as_millis()
-    );
-}
-
-#[test]
-#[ignore = "performance tests run separately with --release to avoid CI timing variance"]
-fn test_incremental_reindex_performance() {
-    let temp = TempDir::new().unwrap();
-    let project = temp.path();
-
-    // Create initial set of files
-    for i in 0..100 {
-        fs::write(
-            project.join(format!("file_{}.rs", i)),
-            format!("fn test_{}() {{}}", i),
-        )
-        .unwrap();
-    }
-
-    // Initial index
-    let cache = CacheManager::new(project);
-    let indexer = Indexer::new(cache, IndexConfig::default());
-    indexer.index(project, false).unwrap();
-
-    // Modify only 10 files
-    for i in 0..10 {
-        fs::write(
-            project.join(format!("file_{}.rs", i)),
-            format!("fn modified_{}() {{}}", i),
-        )
-        .unwrap();
-    }
-
-    // Measure incremental reindex time
-    let cache = CacheManager::new(project);
-    let indexer = Indexer::new(cache, IndexConfig::default());
-
-    let start = Instant::now();
-    indexer.index(project, false).unwrap();
-    let duration = start.elapsed();
-
-    // Incremental reindex should be fast (most files unchanged)
-    // (increased from 1000ms to 1500ms to account for system variability)
-    assert!(
-        duration.as_millis() < 1500,
-        "Incremental reindex took {}ms, expected < 1500ms",
-        duration.as_millis()
-    );
-
-    println!(
-        "✓ Incremental reindex (10/100 files changed) took {}ms",
-        duration.as_millis()
-    );
-}
-
-// ==================== Query Performance Tests ====================
-
-#[test]
-#[ignore = "performance tests run separately with --release to avoid CI timing variance"]
-fn test_fulltext_query_performance() {
-    let temp = TempDir::new().unwrap();
-    let project = temp.path();
-
-    // Create 200 files
-    for i in 0..200 {
-        let content = format!("fn function_{}() {{\n    println!(\"hello world\");\n}}", i);
-        fs::write(project.join(format!("file_{}.rs", i)), content).unwrap();
-    }
-
-    // Index
-    let cache = CacheManager::new(project);
-    let indexer = Indexer::new(cache, IndexConfig::default());
-    indexer.index(project, false).unwrap();
-
-    // Measure query time
-    let cache = CacheManager::new(project);
-    let engine = QueryEngine::new(cache);
-    let filter = QueryFilter {
-        limit: None, // No limit for performance test
-        ..Default::default()
+/// A project of `count` files named and filled by `file`. In memory where Linux offers it:
+/// an index run waits for the disk (fsync), and a runner's busy disk made one of 36 runs
+/// take 255 ms instead of 15.
+fn project(count: usize, file: impl Fn(usize) -> (String, String)) -> TempDir {
+    let memory = Path::new("/dev/shm");
+    let temp = if memory.is_dir() {
+        TempDir::new_in(memory).unwrap()
+    } else {
+        TempDir::new().unwrap()
     };
+    for i in 0..count {
+        let (name, content) = file(i);
+        fs::write(temp.path().join(name), content).unwrap();
+    }
+    temp
+}
 
+/// Index `project`; returns the number of files and the time.
+fn index(project: &Path) -> (usize, f64) {
+    let indexer = Indexer::new(CacheManager::new(project), IndexConfig::default());
     let start = Instant::now();
-    let results = engine.search("hello", filter).unwrap();
-    let duration = start.elapsed();
+    let stats = indexer.index(project, false).unwrap();
+    (stats.total_files, ms(start))
+}
 
-    assert!(results.len() >= 200);
+/// The first query of a new engine, ten times per sample (one takes under 1 ms); `check`
+/// reads its results.
+fn assert_query_speed(
+    what: &str,
+    usual: f64,
+    project: &TempDir,
+    pattern: &str,
+    filter: QueryFilter,
+    check: impl Fn(&[SearchResult]) -> bool,
+) {
+    index(project.path());
+    assert_speed(what, usual, || {
+        (0..10)
+            .map(|_| {
+                let engine = QueryEngine::new(CacheManager::new(project.path()));
+                let start = Instant::now();
+                let results = engine.search(pattern, filter.clone()).unwrap();
+                let elapsed = ms(start);
+                assert!(check(&results), "{what}: wrong results: {results:?}");
+                elapsed
+            })
+            .sum()
+    });
+}
 
-    // Query should be sub-150ms
-    // (increased from 100ms to account for system variability)
-    assert!(
-        duration.as_millis() < 150,
-        "Full-text query took {}ms, expected < 150ms",
-        duration.as_millis()
-    );
+/// Time the first index of a new project of `count` files, a new one per run.
+fn assert_index_speed(
+    what: &str,
+    usual: f64,
+    count: usize,
+    file: impl Fn(usize) -> (String, String),
+) {
+    assert_speed(what, usual, || {
+        let project = project(count, &file);
+        let (files, elapsed) = index(project.path());
+        assert_eq!(files, count, "{what}");
+        elapsed
+    });
+}
 
-    println!(
-        "✓ Full-text query found {} results in {}ms",
-        results.len(),
-        duration.as_millis()
+// ==================== Indexing ====================
+
+#[test]
+#[ignore = "speed test; run alone with --release"]
+fn test_index_small_codebase_performance() {
+    assert_index_speed("index 100 files", 1.2, 100, |i| {
+        let content = format!("fn function_{i}() {{\n    println!(\"test\");\n}}");
+        (format!("file_{i}.rs"), content)
+    });
+}
+
+#[test]
+#[ignore = "speed test; run alone with --release"]
+fn test_index_medium_codebase_performance() {
+    assert_index_speed("index 500 files", 2.6, 500, |i| {
+        let content = format!(
+            "fn function_{i}() {{\n    let x = {i};\n    let y = x + 1;\n    println!(\"{{}} {{}}\", x, y);\n}}"
+        );
+        (format!("file_{i}.rs"), content)
+    });
+}
+
+#[test]
+#[ignore = "speed test; run alone with --release"]
+fn test_large_file_handling() {
+    assert_index_speed("index a 1000-line file", 1.6, 1, |_| {
+        let lines: Vec<String> = (0..1000)
+            .map(|i| format!("fn function_{i}() {{}}"))
+            .collect();
+        ("large.rs".into(), lines.join("\n"))
+    });
+}
+
+#[test]
+#[ignore = "speed test; run alone with --release"]
+fn test_many_small_files_handling() {
+    assert_index_speed("index 1000 tiny files", 2.6, 1000, |i| {
+        (format!("tiny_{i}.rs"), "fn f() {}".into())
+    });
+}
+
+#[test]
+#[ignore = "speed test; run alone with --release"]
+fn test_incremental_reindex_performance() {
+    let project = project(100, |i| {
+        (format!("file_{i}.rs"), format!("fn test_{i}() {{}}"))
+    });
+    index(project.path());
+    let mut run = 0;
+    assert_speed("index again, 10 of 100 files changed", 0.93, || {
+        run += 1;
+        for i in 0..10 {
+            let content = format!("fn modified_{i}_{run}() {{}}");
+            fs::write(project.path().join(format!("file_{i}.rs")), content).unwrap();
+        }
+        index(project.path()).1
+    });
+}
+
+// ==================== Queries ====================
+
+#[test]
+#[ignore = "speed test; run alone with --release"]
+fn test_fulltext_query_performance() {
+    let project = project(200, |i| {
+        let content = format!("fn function_{i}() {{\n    println!(\"hello world\");\n}}");
+        (format!("file_{i}.rs"), content)
+    });
+    let filter = QueryFilter::default();
+    assert_query_speed(
+        "10 full-text queries",
+        0.22,
+        &project,
+        "hello",
+        filter,
+        |r| r.len() >= 200,
     );
 }
 
 #[test]
-#[ignore = "performance tests run separately with --release to avoid CI timing variance"]
+#[ignore = "speed test; run alone with --release"]
 fn test_symbol_query_performance() {
-    let temp = TempDir::new().unwrap();
-    let project = temp.path();
-
-    // Create 100 files with various symbols
-    for i in 0..100 {
-        let content = format!(
-            "fn greet_{}() {{}}\nstruct Point_{} {{}}\nimpl Point_{} {{\n    fn new() -> Self {{ Point_{} {{}} }}\n}}",
-            i, i, i, i
-        );
-        fs::write(project.join(format!("file_{}.rs", i)), content).unwrap();
-    }
-
-    // Index
-    let cache = CacheManager::new(project);
-    let indexer = Indexer::new(cache, IndexConfig::default());
-    indexer.index(project, false).unwrap();
-
-    // Measure symbol query time
-    let cache = CacheManager::new(project);
-    let engine = QueryEngine::new(cache);
     let filter = QueryFilter {
         symbols_mode: true,
-        use_contains: true, // "gre" is substring of "greet", not at word boundary
+        use_contains: true, // "gre" is a substring of "greet"
         ..Default::default()
     };
-
-    let start = Instant::now();
-    let results = engine.search("gre", filter).unwrap();
-    let duration = start.elapsed();
-
-    assert!(!results.is_empty());
-
-    // Symbol query with runtime parsing may be slower for large result sets
-    // Trigrams narrow to ~100 files, then tree-sitter parses each
-    // On small codebases with good trigram filtering: <100ms
-    // On larger codebases or broad patterns: may be 1-6 seconds
-    // This is the trade-off: no upfront indexing cost, but query-time parsing
-    // (increased from 5s to 6s to account for additional language parsers)
-    assert!(
-        duration.as_millis() < 6000,
-        "Symbol query took {}ms, expected < 6000ms",
-        duration.as_millis()
-    );
-
-    println!(
-        "✓ Symbol query found {} results in {}ms (runtime tree-sitter parsing)",
-        results.len(),
-        duration.as_millis()
-    );
+    assert_speed("symbol query", 0.64, || {
+        // A new project per run: the first query parses each candidate file and fills the
+        // symbol cache, which the next one reads.
+        let project = project(100, |i| {
+            let content = format!(
+                "fn greet_{i}() {{}}\nstruct Point_{i} {{}}\nimpl Point_{i} {{\n    fn new() -> Self {{ Point_{i} {{}} }}\n}}"
+            );
+            (format!("file_{i}.rs"), content)
+        });
+        index(project.path());
+        let engine = QueryEngine::new(CacheManager::new(project.path()));
+        let start = Instant::now();
+        let results = engine.search("gre", filter.clone()).unwrap();
+        let elapsed = ms(start);
+        assert_eq!(results.len(), 100, "symbol query");
+        elapsed
+    });
 }
 
 #[test]
-#[ignore = "performance tests run separately with --release to avoid CI timing variance"]
+#[ignore = "speed test; run alone with --release"]
 fn test_regex_query_performance() {
-    let temp = TempDir::new().unwrap();
-    let project = temp.path();
-
-    // Create 150 files
-    for i in 0..150 {
-        let content = format!("fn test_{}() {{}}\nfn helper_{}() {{}}", i, i);
-        fs::write(project.join(format!("file_{}.rs", i)), content).unwrap();
-    }
-
-    // Index
-    let cache = CacheManager::new(project);
-    let indexer = Indexer::new(cache, IndexConfig::default());
-    indexer.index(project, false).unwrap();
-
-    // Measure regex query time
-    let cache = CacheManager::new(project);
-    let engine = QueryEngine::new(cache);
+    let project = project(150, |i| {
+        let content = format!("fn test_{i}() {{}}\nfn helper_{i}() {{}}");
+        (format!("file_{i}.rs"), content)
+    });
     let filter = QueryFilter {
         use_regex: true,
-        limit: None, // No limit for performance test
         ..Default::default()
     };
-
-    let start = Instant::now();
-    let results = engine.search(r"fn test_\d+", filter).unwrap();
-    let duration = start.elapsed();
-
-    assert!(results.len() >= 150);
-
-    // Regex query should be fast (trigram-optimized)
-    assert!(
-        duration.as_millis() < 200,
-        "Regex query took {}ms, expected < 200ms",
-        duration.as_millis()
-    );
-
-    println!(
-        "✓ Regex query found {} results in {}ms",
-        results.len(),
-        duration.as_millis()
+    assert_query_speed(
+        "10 regex queries",
+        0.24,
+        &project,
+        r"fn test_\d+",
+        filter,
+        |r| r.len() >= 150,
     );
 }
 
 #[test]
-#[ignore = "performance tests run separately with --release to avoid CI timing variance"]
+#[ignore = "speed test; run alone with --release"]
 fn test_filtered_query_performance() {
-    let temp = TempDir::new().unwrap();
-    let project = temp.path();
-
-    // Create mixed language files
-    for i in 0..100 {
-        fs::write(project.join(format!("file_{}.rs", i)), "fn test() {}").unwrap();
-        fs::write(project.join(format!("file_{}.py", i)), "def test(): pass").unwrap();
-    }
-
-    // Index
-    let cache = CacheManager::new(project);
-    let indexer = Indexer::new(cache, IndexConfig::default());
-    indexer.index(project, false).unwrap();
-
-    // Measure filtered query time
-    let cache = CacheManager::new(project);
-    let engine = QueryEngine::new(cache);
+    let project = project(200, |i| {
+        if i % 2 == 0 {
+            (format!("file_{i}.rs"), "fn test() {}".into())
+        } else {
+            (format!("file_{i}.py"), "def test(): pass".into())
+        }
+    });
     let filter = QueryFilter {
         language: Some(reflex::Language::Rust),
         ..Default::default()
     };
-
-    let start = Instant::now();
-    let results = engine.search("test", filter).unwrap();
-    let duration = start.elapsed();
-
-    // Should only find Rust files
-    assert!(results.iter().all(|r| r.path.ends_with(".rs")));
-
-    // Filtered query should be fast
-    assert!(
-        duration.as_millis() < 150,
-        "Filtered query took {}ms, expected < 150ms",
-        duration.as_millis()
-    );
-
-    println!(
-        "✓ Filtered query found {} Rust files in {}ms",
-        results.len(),
-        duration.as_millis()
-    );
+    assert_query_speed("10 filtered queries", 0.18, &project, "test", filter, |r| {
+        !r.is_empty() && r.iter().all(|m| m.path.ends_with(".rs"))
+    });
 }
 
-// ==================== Memory-mapped I/O Performance Tests ====================
-
 #[test]
-#[ignore = "performance tests run separately with --release to avoid CI timing variance"]
+#[ignore = "speed test; run alone with --release"]
 fn test_repeated_queries_use_cached_index() {
-    let temp = TempDir::new().unwrap();
-    let project = temp.path();
-
-    // Create 100 files
-    for i in 0..100 {
-        fs::write(project.join(format!("file_{}.rs", i)), "fn test() {}").unwrap();
-    }
-
-    // Index once
-    let cache = CacheManager::new(project);
-    let indexer = Indexer::new(cache, IndexConfig::default());
-    indexer.index(project, false).unwrap();
-
-    // Measure 10 repeated queries
-    let cache = CacheManager::new(project);
-    let engine = QueryEngine::new(cache);
-    let filter = QueryFilter::default();
-
-    let start = Instant::now();
-    for _ in 0..10 {
-        let _ = engine.search("test", filter.clone()).unwrap();
-    }
-    let duration = start.elapsed();
-
-    let avg_ms = duration.as_millis() / 10;
-
-    // Each query should be fast (memory-mapped)
-    // (increased from 50ms to 75ms to account for system variability)
-    assert!(
-        avg_ms < 75,
-        "Average query time {}ms, expected < 75ms",
-        avg_ms
-    );
-
-    println!("✓ 10 repeated queries averaged {}ms each", avg_ms);
+    let project = project(100, |i| (format!("file_{i}.rs"), "fn test() {}".into()));
+    index(project.path());
+    let engine = QueryEngine::new(CacheManager::new(project.path()));
+    assert_speed("10 queries of one engine", 0.16, || {
+        let start = Instant::now();
+        for _ in 0..10 {
+            engine.search("test", QueryFilter::default()).unwrap();
+        }
+        ms(start)
+    });
 }
 
-// ==================== Scalability Tests ====================
+// ==================== Always on: the limit itself ====================
 
 #[test]
-#[ignore = "performance tests run separately with --release to avoid CI timing variance"]
-fn test_large_file_handling() {
-    let temp = TempDir::new().unwrap();
-    let project = temp.path();
-
-    // Create one large file (1000 lines)
-    let content = (0..1000)
-        .map(|i| format!("fn function_{}() {{}}", i))
-        .collect::<Vec<_>>()
-        .join("\n");
-    fs::write(project.join("large.rs"), content).unwrap();
-
-    // Measure indexing time for large file
-    let cache = CacheManager::new(project);
-    let indexer = Indexer::new(cache, IndexConfig::default());
-
-    let start = Instant::now();
-    indexer.index(project, false).unwrap();
-    let duration = start.elapsed();
-
-    // Should handle large file efficiently
-    // (increased from 500ms to 1000ms to account for system variability)
-    assert!(
-        duration.as_millis() < 1000,
-        "Indexing 1000-line file took {}ms, expected < 1000ms",
-        duration.as_millis()
-    );
-
-    println!("✓ Indexed 1000-line file in {}ms", duration.as_millis());
+fn a_limit_follows_the_machine() {
+    // `find_references` on three CI runners of December 2026: 14, 18 and 31 ms.
+    for reference in [5.4, 7.0, 12.0] {
+        let usual = 2.6 * reference;
+        assert_eq!(machine::too_slow(usual, 2.6, reference), None);
+        assert!(machine::too_slow(2.3 * usual, 2.6, reference).is_some());
+    }
 }
 
+/// A comparison of a measured time with a number of milliseconds passes or fails with the
+/// runner. A time limit that only stops a hang (`Duration::from_secs(60)`) is fine.
 #[test]
-#[ignore = "performance tests run separately with --release to avoid CI timing variance"]
-fn test_many_small_files_handling() {
-    let temp = TempDir::new().unwrap();
-    let project = temp.path();
-
-    // Create 1000 tiny files
-    for i in 0..1000 {
-        fs::write(project.join(format!("tiny_{}.rs", i)), "fn f() {}").unwrap();
+fn no_test_holds_a_time_in_milliseconds() {
+    let fixed = regex::Regex::new(r"(as_millis\(\)|_ms)\s*<=?\s*[0-9]").unwrap();
+    assert!(fixed.is_match("duration.as_millis() < 150") && fixed.is_match("avg_ms < 75"));
+    let mut found = Vec::new();
+    for entry in reflex::walk_order::read_dir(Path::new("tests")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "rs") {
+            continue;
+        }
+        for (i, line) in fs::read_to_string(&path).unwrap().lines().enumerate() {
+            if fixed.is_match(line) && !line.contains("fixed.is_match") {
+                found.push(format!("{}:{}: {}", path.display(), i + 1, line.trim()));
+            }
+        }
     }
-
-    // Measure indexing time
-    let cache = CacheManager::new(project);
-    let indexer = Indexer::new(cache, IndexConfig::default());
-
-    let start = Instant::now();
-    let stats = indexer.index(project, false).unwrap();
-    let duration = start.elapsed();
-
-    assert_eq!(stats.total_files, 1000);
-
-    // Should handle many small files efficiently
-    // (increased from 2000ms to 6000ms to account for 18 language parsers and system variability)
     assert!(
-        duration.as_millis() < 6000,
-        "Indexing 1000 small files took {}ms, expected < 6000ms",
-        duration.as_millis()
+        found.is_empty(),
+        "judge a time against `test_helpers::machine` instead:\n{}",
+        found.join("\n")
     );
-
-    println!("✓ Indexed 1000 small files in {}ms", duration.as_millis());
 }

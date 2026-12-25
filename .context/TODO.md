@@ -39,13 +39,13 @@ J is checked: `rust-toolchain.toml` names the one Rust version (held by
 beta and says when a newer stable is out, and `audit.yml` runs `cargo audit` (also in a
 pull request that changes `Cargo.lock`). A red one is the signal: take the new Rust or
 the update in a pull request of its own.
+M is checked: a speed limit is a share of a fixed job timed beside it
+(`test_helpers::machine`; twice the usual share fails), and
+`no_test_holds_a_time_in_milliseconds` refuses a fixed one.
 Round 5 (2026-12-23): class 2 (line endings) and class 4 came back; 2 new classes (K, L).
 Round 6 (2026-12-24): class J (a fact from outside expires) came back; 1 new class (M).
 In order:
 
-- [ ] **M. A test measures the machine** (8 red CI jobs in December). `latency_budget` and
-  `performance_test` hold fixed milliseconds; the same code takes 14 to 28 ms on
-  different runners. Judge each shape against a reference timed in the same run.
 - [ ] **K's rest.** An AST search has no time limit: `--timeout` does nothing there (the
   `GAP` row of `tests/input_effects.rs`). `rfx serve` has no modes in that test; its
   keys go to the same engine.

@@ -305,13 +305,13 @@ Located in `tests/performance_test.rs`:
 
 ```bash
 # Run performance tests
-cargo test --test performance_test --release
-
-# Skip slow tests during development
-cargo test --test performance_test --release -- --skip large
+cargo test --release --test performance_test -- --ignored --nocapture --test-threads=1
 ```
 
-**Performance tests** ensure queries remain under target latencies.
+**Performance tests** fail when an index run or a query takes twice its usual time, measured
+against a fixed job on the same machine. The limits are for CI's machines
+(`REFLEX_LATENCY_BUDGET=1`); elsewhere the tests print the times, to compare two builds.
+Without `--ignored` they do not run.
 
 ### Test Coverage Goals
 

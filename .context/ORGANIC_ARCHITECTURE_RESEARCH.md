@@ -357,3 +357,30 @@ fails, and 7 in `tests/tracked_mode.rs` came after the first repairs. 48 are rew
 attribute on the enum does not reach the derived code. `cargo audit` has no answer for an
 ignored advisory that is gone; `scripts/stale-audit-ignores.sh` found both old ones. Not
 covered: tests on the beta (clippy only), and lints in Windows-only or macOS-only code.
+
+**M, checked 2026-12-25.** Source: the tables of 200 CI runs since 2026-12-02 (4 red, all
+`find_references`). The p5 – p95 spread of the milliseconds is 1.7 – 1.9 for the shapes above 1 ms; of their
+ratio to `regex_getset` in the same run 1.1 – 1.4. A limit of twice the median ratio fails in
+none of the 200. What did not work:
+- A reference on one core: with one core, or 3 busy ones, the searches took 2 – 4 times as
+  long and it did not move. So the job is split over all cores: `find_references` then costs
+  2.4 – 3.8 jobs on a quiet, a busy, a two-core and a one-core machine (18 to 80 ms).
+- A reference job after each sample: the shortest searches took 2 – 4 times as long (cold
+  caches, probably). It runs before and after the group.
+- `regex_getset` as the reference: it is our code, so a change that slows all hides itself.
+
+**The usual costs** come from a temporary job on 12 GitHub runners (6 CPU models, 72 runs in
+two rounds). The milliseconds of a search spread by 1.7 – 2.2; its share of the reference job
+of the shapes above 1 ms stays within 1.35 times the median. No limit failed in 36 normal runs or in 12 on two cores;
+with 3 busy cores 2 of 336 did (`rare_ident`, `ci_regex`: 2 ms, not 0.2). Two lessons:
+- The shares hold on GitHub's Linux runners only. The dev container's were 1.5 – 2 times as
+  high, and 4 times for small queries (slow thread starts), so only CI enforces them.
+- An index run waits for the disk: one took 255 ms, not 15, just after the job unpacked its
+  files. The projects of `performance_test` are in `/dev/shm`; its index tests then spread by
+  1.17 times the median. They no longer see an added fsync.
+
+Proof (dev container, its own shares) with every search 2.5 – 2.7 times slower: the old limits caught 2 of 9 shapes, and none
+of the 10 performance tests (their limits were 25 – 60 times the real time). The new ones
+catch each shape above 1 ms in process at 2.7 times; at 2.5 one was just under its limit. Not covered: shapes under 1 ms (`zero_hit`,
+`rare_ident`, `ci_regex`) fail only from about 1 ms, which still catches a fall to a full
+scan; and a slowdown under 2 times.
