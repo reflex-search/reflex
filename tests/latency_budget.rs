@@ -65,7 +65,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: false,
-        usual: [0.09, 0.12],
+        usual: [0.034, 0.04],
     },
     Shape {
         name: "rare_ident",
@@ -74,7 +74,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: false,
-        usual: [0.06, 0.1],
+        usual: [0.017, 0.023],
     },
     Shape {
         name: "common_ident_limit1",
@@ -83,7 +83,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: false,
-        usual: [0.46, 0.56],
+        usual: [0.2, 0.21],
     },
     Shape {
         name: "common_word_limit1",
@@ -92,7 +92,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: false,
-        usual: [0.59, 0.65],
+        usual: [0.29, 0.29],
     },
     Shape {
         name: "common_word_count",
@@ -101,7 +101,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: false,
-        usual: [5.5, 2.0],
+        usual: [2.8, 1.25],
     },
     Shape {
         name: "regex_getset",
@@ -110,7 +110,7 @@ const SHAPES: &[Shape] = &[
         regex: true,
         symbols: false,
         find_refs: false,
-        usual: [2.4, 1.9],
+        usual: [1.37, 1.22],
     },
     // Case-insensitive regex over a rare literal. Before 2.0.0 every `(?i)`
     // pattern scanned the whole corpus; now the literal is looked up under all
@@ -122,7 +122,7 @@ const SHAPES: &[Shape] = &[
         regex: true,
         symbols: false,
         find_refs: false,
-        usual: [0.1, 0.15],
+        usual: [0.025, 0.03],
     },
     // The one shape the perf round did not speed up (field test: 40 ms engine
     // against a 16–25 ms floor).
@@ -133,7 +133,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: true,
         find_refs: false,
-        usual: [1.4, 1.5],
+        usual: [0.95, 0.95],
     },
     Shape {
         name: "find_references",
@@ -142,7 +142,7 @@ const SHAPES: &[Shape] = &[
         regex: false,
         symbols: false,
         find_refs: true,
-        usual: [3.2, 2.8],
+        usual: [2.1, 1.9],
     },
 ];
 
@@ -234,7 +234,7 @@ fn summarise(hits: Hits, samples_ms: &[f64], reference_ms: f64) -> Stats {
     }
 }
 
-#[expect(clippy::disallowed_methods, reason = "CI turns the budgets on")]
+#[expect(clippy::disallowed_methods, reason = "a switch of this harness")]
 fn env_flag(name: &str) -> bool {
     std::env::var(name).map(|v| v == "1").unwrap_or(false)
 }
@@ -277,7 +277,7 @@ fn print_table(harness: &str, rows: &[(&str, Stats)]) {
 /// Budget check: only enforced under `REFLEX_LATENCY_BUDGET=1`. `column` is the one of
 /// [`Shape::usual`].
 fn check_budgets(harness: &str, rows: &[(&str, Stats)], column: usize) {
-    if !env_flag("REFLEX_LATENCY_BUDGET") {
+    if !machine::enforced() {
         return;
     }
     let failures: Vec<String> = SHAPES

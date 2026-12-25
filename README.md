@@ -470,7 +470,7 @@ Reflex uses a **trigram-based inverted index** with a **background symbol cache*
 cargo build --release        # Build
 cargo test                   # Test
 cargo clippy --all-targets   # Lint
-REFLEX_LATENCY_BUDGET=1 cargo test --release --test latency_budget -- --ignored --test-threads=1   # Query latency budgets
+cargo test --release --test latency_budget -- --ignored --nocapture --test-threads=1   # Query times
 rfx index                    # Refresh index after code changes
 ```
 

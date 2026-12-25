@@ -322,6 +322,10 @@ pub fn count_unique_paths(results: &[SearchResult]) -> usize {
 /// the same search took 13 to 31 ms. So a test also times a fixed job
 /// ([`reference_ms`]), and a limit is a number of those jobs. The job calls nothing of
 /// Reflex: a change that slows a search cannot slow it too.
+///
+/// The usual shares are those of GitHub's Linux runners, where they hold over six CPU
+/// models. Another kind of machine has others (in one container a small query cost four
+/// times the share), so only CI enforces them: elsewhere compare two builds.
 pub mod machine {
     use std::collections::HashMap;
     use std::hint::black_box;
@@ -333,6 +337,12 @@ pub mod machine {
     pub const MAX_SLOWDOWN: f64 = 2.0;
     /// Added to each limit: timer and scheduler noise, for medians far below 1 ms.
     pub const NOISE_MS: f64 = 1.0;
+
+    /// Whether a limit fails the test: `REFLEX_LATENCY_BUDGET=1`, which CI sets.
+    #[expect(clippy::disallowed_methods, reason = "CI turns the budgets on")]
+    pub fn enforced() -> bool {
+        std::env::var("REFLEX_LATENCY_BUDGET").is_ok_and(|v| v == "1")
+    }
 
     pub fn ms(start: Instant) -> f64 {
         start.elapsed().as_secs_f64() * 1000.0

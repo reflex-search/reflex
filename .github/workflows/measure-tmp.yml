@@ -49,3 +49,11 @@ jobs:
             out/performance_test --ignored --nocapture --test-threads=1 || true
             out/latency_budget --ignored --nocapture --test-threads=1
           done
+          export REFLEX_LATENCY_BUDGET=1
+          echo "RUN twocpu"
+          taskset -c 0,1 out/performance_test --ignored --nocapture --test-threads=1 || true
+          taskset -c 0,1 out/latency_budget --ignored --nocapture --test-threads=1 || true
+          for k in 1 2 3; do timeout 60 sh -c 'while :; do :; done' & done
+          echo "RUN busy"
+          out/performance_test --ignored --nocapture --test-threads=1 || true
+          out/latency_budget --ignored --nocapture --test-threads=1 || true

@@ -436,7 +436,7 @@ indexed path (or whose excludes leave out every one) carries a `hint` with the a
   `REFLEX_LATENCY_BUDGET=1`. A speed limit is never a number of milliseconds (that
   measures the runner): it is a share of a fixed job timed beside it
   (`test_helpers::machine`), and twice the usual share fails. `usual` comes from CI's
-  printed `/ref` column.
+  printed `/ref` column and holds on GitHub's Linux runners only.
 
 **MCP efficiency:**
 - **A/B vs built-in Grep/Glob (2.0.3, 2026-09-28, `.context/EFFICACY-2.0.3.md`):** Reflex

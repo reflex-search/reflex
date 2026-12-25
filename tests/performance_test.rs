@@ -2,7 +2,8 @@
 //! query of a new engine. `latency_budget.rs` has the query shapes on a large corpus.
 //!
 //! Each limit is relative to a fixed job timed on the same machine
-//! (`test_helpers::machine`). One at a time, or they measure each other:
+//! (`test_helpers::machine`), and fails only with `REFLEX_LATENCY_BUDGET=1`. One at a time,
+//! or they measure each other:
 //!
 //! ```text
 //! cargo test --release --test performance_test -- --ignored --nocapture --test-threads=1
@@ -31,14 +32,20 @@ fn assert_speed(what: &str, usual: f64, mut run: impl FnMut() -> f64) {
         "{what}: {median:.2} ms, reference {reference:.2} ms, {:.3}",
         median / reference
     );
-    if let Some(why) = machine::too_slow(median, usual, reference) {
-        panic!("{what}: {why}");
-    }
+    let why = machine::too_slow(median, usual, reference).filter(|_| machine::enforced());
+    assert_eq!(why, None, "{what}");
 }
 
-/// A project of `count` files named and filled by `file`.
+/// A project of `count` files named and filled by `file`. In memory where Linux offers it:
+/// an index run waits for the disk (fsync), and a runner's busy disk made one of 36 runs
+/// take 255 ms instead of 15.
 fn project(count: usize, file: impl Fn(usize) -> (String, String)) -> TempDir {
-    let temp = TempDir::new().unwrap();
+    let memory = Path::new("/dev/shm");
+    let temp = if memory.is_dir() {
+        TempDir::new_in(memory).unwrap()
+    } else {
+        TempDir::new().unwrap()
+    };
     for i in 0..count {
         let (name, content) = file(i);
         fs::write(temp.path().join(name), content).unwrap();
@@ -165,7 +172,7 @@ fn test_fulltext_query_performance() {
     let filter = QueryFilter::default();
     assert_query_speed(
         "10 full-text queries",
-        0.9,
+        0.21,
         &project,
         "hello",
         filter,
@@ -181,7 +188,7 @@ fn test_symbol_query_performance() {
         use_contains: true, // "gre" is a substring of "greet"
         ..Default::default()
     };
-    assert_speed("symbol query", 1.8, || {
+    assert_speed("symbol query", 0.92, || {
         // A new project per run: the first query parses each candidate file and fills the
         // symbol cache, which the next one reads.
         let project = project(100, |i| {
@@ -213,7 +220,7 @@ fn test_regex_query_performance() {
     };
     assert_query_speed(
         "10 regex queries",
-        1.1,
+        0.22,
         &project,
         r"fn test_\d+",
         filter,
@@ -235,7 +242,7 @@ fn test_filtered_query_performance() {
         language: Some(reflex::Language::Rust),
         ..Default::default()
     };
-    assert_query_speed("10 filtered queries", 0.6, &project, "test", filter, |r| {
+    assert_query_speed("10 filtered queries", 0.16, &project, "test", filter, |r| {
         !r.is_empty() && r.iter().all(|m| m.path.ends_with(".rs"))
     });
 }
@@ -246,7 +253,7 @@ fn test_repeated_queries_use_cached_index() {
     let project = project(100, |i| (format!("file_{i}.rs"), "fn test() {}".into()));
     index(project.path());
     let engine = QueryEngine::new(CacheManager::new(project.path()));
-    assert_speed("10 queries of one engine", 0.6, || {
+    assert_speed("10 queries of one engine", 0.15, || {
         let start = Instant::now();
         for _ in 0..10 {
             engine.search("test", QueryFilter::default()).unwrap();

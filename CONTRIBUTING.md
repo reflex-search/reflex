@@ -309,7 +309,9 @@ cargo test --release --test performance_test -- --ignored --nocapture --test-thr
 ```
 
 **Performance tests** fail when an index run or a query takes twice its usual time, measured
-against a fixed job on the same machine. Without `--ignored` they do not run.
+against a fixed job on the same machine. The limits are for CI's machines
+(`REFLEX_LATENCY_BUDGET=1`); elsewhere the tests print the times, to compare two builds.
+Without `--ignored` they do not run.
 
 ### Test Coverage Goals
 
