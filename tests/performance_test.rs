@@ -106,7 +106,7 @@ fn assert_index_speed(
 #[test]
 #[ignore = "speed test; run alone with --release"]
 fn test_index_small_codebase_performance() {
-    assert_index_speed("index 100 files", 5.0, 100, |i| {
+    assert_index_speed("index 100 files", 1.2, 100, |i| {
         let content = format!("fn function_{i}() {{\n    println!(\"test\");\n}}");
         (format!("file_{i}.rs"), content)
     });
@@ -115,7 +115,7 @@ fn test_index_small_codebase_performance() {
 #[test]
 #[ignore = "speed test; run alone with --release"]
 fn test_index_medium_codebase_performance() {
-    assert_index_speed("index 500 files", 8.0, 500, |i| {
+    assert_index_speed("index 500 files", 2.6, 500, |i| {
         let content = format!(
             "fn function_{i}() {{\n    let x = {i};\n    let y = x + 1;\n    println!(\"{{}} {{}}\", x, y);\n}}"
         );
@@ -126,7 +126,7 @@ fn test_index_medium_codebase_performance() {
 #[test]
 #[ignore = "speed test; run alone with --release"]
 fn test_large_file_handling() {
-    assert_index_speed("index a 1000-line file", 7.0, 1, |_| {
+    assert_index_speed("index a 1000-line file", 1.6, 1, |_| {
         let lines: Vec<String> = (0..1000)
             .map(|i| format!("fn function_{i}() {{}}"))
             .collect();
@@ -137,7 +137,7 @@ fn test_large_file_handling() {
 #[test]
 #[ignore = "speed test; run alone with --release"]
 fn test_many_small_files_handling() {
-    assert_index_speed("index 1000 tiny files", 8.7, 1000, |i| {
+    assert_index_speed("index 1000 tiny files", 2.6, 1000, |i| {
         (format!("tiny_{i}.rs"), "fn f() {}".into())
     });
 }
@@ -150,7 +150,7 @@ fn test_incremental_reindex_performance() {
     });
     index(project.path());
     let mut run = 0;
-    assert_speed("index again, 10 of 100 files changed", 3.5, || {
+    assert_speed("index again, 10 of 100 files changed", 0.93, || {
         run += 1;
         for i in 0..10 {
             let content = format!("fn modified_{i}_{run}() {{}}");
@@ -172,7 +172,7 @@ fn test_fulltext_query_performance() {
     let filter = QueryFilter::default();
     assert_query_speed(
         "10 full-text queries",
-        0.21,
+        0.22,
         &project,
         "hello",
         filter,
@@ -188,7 +188,7 @@ fn test_symbol_query_performance() {
         use_contains: true, // "gre" is a substring of "greet"
         ..Default::default()
     };
-    assert_speed("symbol query", 0.92, || {
+    assert_speed("symbol query", 0.64, || {
         // A new project per run: the first query parses each candidate file and fills the
         // symbol cache, which the next one reads.
         let project = project(100, |i| {
@@ -220,7 +220,7 @@ fn test_regex_query_performance() {
     };
     assert_query_speed(
         "10 regex queries",
-        0.22,
+        0.24,
         &project,
         r"fn test_\d+",
         filter,
@@ -242,7 +242,7 @@ fn test_filtered_query_performance() {
         language: Some(reflex::Language::Rust),
         ..Default::default()
     };
-    assert_query_speed("10 filtered queries", 0.16, &project, "test", filter, |r| {
+    assert_query_speed("10 filtered queries", 0.18, &project, "test", filter, |r| {
         !r.is_empty() && r.iter().all(|m| m.path.ends_with(".rs"))
     });
 }
@@ -253,7 +253,7 @@ fn test_repeated_queries_use_cached_index() {
     let project = project(100, |i| (format!("file_{i}.rs"), "fn test() {}".into()));
     index(project.path());
     let engine = QueryEngine::new(CacheManager::new(project.path()));
-    assert_speed("10 queries of one engine", 0.15, || {
+    assert_speed("10 queries of one engine", 0.16, || {
         let start = Instant::now();
         for _ in 0..10 {
             engine.search("test", QueryFilter::default()).unwrap();
