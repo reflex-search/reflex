@@ -32,6 +32,7 @@ mod misc;
 mod pulse;
 mod query;
 mod serve;
+pub use serve::QUERY_PARAMS as SERVE_QUERY_PARAMS;
 #[cfg(test)]
 pub(crate) use serve::{check_query as check_serve_query, routes as serve_routes};
 mod snapshot;

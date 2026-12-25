@@ -4,6 +4,38 @@ use regex::Regex;
 
 use crate::models::SymbolKind;
 
+/// The time a query may take (`QueryFilter::timeout_secs`), counted from `start`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TimeLimit {
+    secs: u64,
+    /// `None`: no limit (0, or a time past the clock's end).
+    end: Option<std::time::Instant>,
+}
+
+impl TimeLimit {
+    pub(crate) fn start(secs: u64) -> Self {
+        let end = std::time::Instant::now().checked_add(std::time::Duration::from_secs(secs));
+        Self {
+            secs,
+            end: end.filter(|_| secs > 0),
+        }
+    }
+
+    pub(crate) fn is_over(&self) -> bool {
+        self.end.is_some_and(|end| std::time::Instant::now() > end)
+    }
+
+    /// An error once the time is over; `advice` says how to make the query faster.
+    pub(crate) fn check(&self, advice: &str) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            !self.is_over(),
+            "Query timeout exceeded ({} seconds).\n\n{advice}",
+            self.secs
+        );
+        Ok(())
+    }
+}
+
 /// Query filter options
 #[derive(Debug, Clone)]
 pub struct QueryFilter {

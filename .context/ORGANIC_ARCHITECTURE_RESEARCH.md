@@ -289,6 +289,14 @@ tool schemas and from clap. The table found more than the probe: `--ast` dropped
 - "Changes" does not say "right": `the_dropped_inputs_give_the_right_answer` holds the
   values.
 
+**K's rest, checked 2026-12-25.** `GET /query` is a front end of the table too (4 modes, 37 in
+all; inputs from `cli::SERVE_QUERY_PARAMS`). No parameter was dropped: the 14 that change
+nothing have the reason their CLI twin has. The one `GAP` row was real: `(source_file
+(function_item) @a (function_item) @b (struct_item) @c)` over 1,500 one-line functions ran
+past 15 s with `--timeout 1`; now 1.0 – 1.3 s. A check per file is not enough there: the
+query cursor's progress callback stops it. A page said MCP takes `exclude_text`; it never
+did (only `/query` does).
+
 **Line endings, checked 2026-12-23.** The ranking above names `*.rs`; that was too narrow.
 On a clone with `core.autocrlf=true`: 572 files with `\r\n` today, 265 with the `*.rs` line
 (JSON, Markdown, YAML and the test corpus, which tests read too), 0 with

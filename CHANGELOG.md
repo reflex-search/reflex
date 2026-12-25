@@ -85,8 +85,8 @@
 - **Library:** `LlmProvider::complete` has a body and `complete_request` and `model` are
   required; `default_model` is gone (use `providers::default_model_for`).
 - **Inputs that a mode accepted and ignored.** `tests/input_effects.rs` now tries every
-  argument and flag of 33 modes of the search and graph commands: each changes the
-  answer, is refused, or has a written reason.
+  argument and flag of 37 modes of the search and graph commands and of `/query`: each
+  changes the answer, is refused, or has a written reason.
   - A symbol search with `ignore_case` (`-i --symbols`) finds a name in any case:
     `realmid` finds `RealmId`. It answered 0 results, trusted.
   - `search_ast` / `rfx query --ast` with `file` searches only the files it names. It
@@ -99,6 +99,10 @@
   - A symbol search over lock, generated or text files says that they have no symbols.
     It answered a plain zero, and its hint named `include_generated`, which does not help.
   - `rfx query -C N` without `--json` says that context lines are only in the JSON answer.
+  - An AST search stops at its time limit: `--timeout` (30 seconds by default), and 60
+    seconds in MCP `search_ast`. It had none: a pattern that pairs siblings ran for
+    minutes over a file of 1,500 functions. A search over a large tree that takes longer
+    now needs `--timeout N` (0: no limit).
 - **A zero for a language the index leaves out says so.** After `rfx index --languages
   rust` (or with `languages` in `.reflex/config.toml`), a search for Python code, by
   `lang`, `file` or `glob`, answered 0 with `can_trust_results: true` and no word that

@@ -612,7 +612,8 @@ marker is **not** read (the query engine derives language from the path).
 | `find_references`, `get_dependencies`, `analyze` | excluded (a mention in a changelog is not a call site) |
 
 - **Select the text tier**: `--lang text` (aliases `txt`, `plaintext`, `plain`).
-- **Exclude it**: `exclude_text: true` on the four full-text MCP tools.
+- **Exclude it**: `exclude_text=true` on `/query` of `rfx serve` (`QueryFilter::exclude_text`). The
+  CLI and MCP have no such input: name a `lang`, or `exclude` the files.
 - **Turn it off**: `[index] text_tier = false` in `.reflex/config.toml`.
 - **Allowlist mode**: `[index] mode = "allowlist"` indexes only code by
   extension plus the fixed list `md mdx txt yaml yml toml json proto html htm sh bash

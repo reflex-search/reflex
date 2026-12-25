@@ -5,7 +5,8 @@
 //! `search_ast` with `file` answered from every file, and a symbol search with
 //! `ignore_case` said "0, trusted" for a name that differs in case only (2026-12-23).
 //!
-//! The inputs are read from the tool schemas and from clap, so a new one, or a new
+//! The inputs are read from the tool schemas, from clap and from the parameters of
+//! `GET /query`, so a new one, or a new
 //! mode, fails here until it changes the answer or has a row in [`NO_EFFECT`]. A row
 //! whose input does change the answer fails too. The test asks *whether* the answer
 //! changes; that it is the right one is the job of the test of that input.
@@ -17,7 +18,11 @@ use reflex::models::IndexConfig;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+use test_helpers::serve::Server;
+
+mod test_helpers;
 
 /// `(path, text)`: small, and every input has something to change.
 const FILES: &[(&str, &str)] = &[
@@ -92,12 +97,15 @@ enum Front {
     Mcp(&'static str),
     /// `rfx` and its words; the inputs are the flags of the first word's command.
     Cli,
+    /// `GET /query` of `rfx serve`; the inputs are its parameters.
+    Serve,
 }
 
 struct Mode {
     name: &'static str,
     front: Front,
     /// MCP: a JSON object. CLI: the words, split at spaces (`~` is a space in one).
+    /// Serve: a query string.
     base: &'static str,
 }
 
@@ -112,6 +120,14 @@ const fn cli(name: &'static str, base: &'static str) -> Mode {
     Mode {
         name,
         front: Front::Cli,
+        base,
+    }
+}
+
+const fn serve(name: &'static str, base: &'static str) -> Mode {
+    Mode {
+        name,
+        front: Front::Serve,
         base,
     }
 }
@@ -205,6 +221,10 @@ const MODES: &[Mode] = &[
     cli("cli circular", "analyze --circular --json"),
     cli("cli unused", "analyze --unused --json"),
     cli("cli islands", "analyze --islands --json"),
+    serve("serve search", "q=alpha"),
+    serve("serve regex", "q=alph%5Ba-z%5D%2B&regex=true"),
+    serve("serve symbols", "q=alpha&symbols=true"),
+    serve("serve paths", "q=alpha&paths=true"),
 ];
 
 /// The lists of the import graph: `web/` holds the cycles.
@@ -228,22 +248,24 @@ const NO_EFFECT: &[Why] = &[
             "cli search",
             "cli count",
             "cli paths",
+            "serve search",
+            "serve paths",
         ],
         &["exact", "expand"],
         "for a symbol search: a line search matches whole names, and its spans are one line",
     ),
     (
-        &["search regex", "cli regex"],
+        &["search regex", "cli regex", "serve regex"],
         &["exact", "expand"],
         "for a symbol search",
     ),
     (
-        &["search symbols", "cli symbols"],
+        &["search symbols", "cli symbols", "serve symbols"],
         &["exact"],
         "a symbol search is exact without contains",
     ),
     (
-        &["search regex", "cli regex"],
+        &["search regex", "cli regex", "serve regex"],
         &["contains"],
         "a regex finds substrings already",
     ),
@@ -273,6 +295,11 @@ const NO_EFFECT: &[Why] = &[
         &["include_locks", "include_generated"],
         "--ast needs --lang, and a language leaves the tiers out",
     ),
+    (
+        &["serve symbols"],
+        &["exclude_text"],
+        "a text file has no symbols",
+    ),
     // Guards: the fixture is small and fast
     (
         &[
@@ -286,6 +313,7 @@ const NO_EFFECT: &[Why] = &[
             "cli count",
             "cli paths",
             "cli ast",
+            "serve*",
         ],
         &["force"],
         "runs a query too broad for a large index",
@@ -297,14 +325,11 @@ const NO_EFFECT: &[Why] = &[
             "cli symbols",
             "cli count",
             "cli paths",
+            "cli ast",
+            "serve*",
         ],
         &["timeout"],
-        "the answer comes sooner",
-    ),
-    (
-        &["cli ast"],
-        &["timeout"],
-        "GAP: an AST search has no time limit (.context/TODO.md, K's rest)",
+        "the answer comes sooner (`an_ast_search_stops_at_its_time_limit`)",
     ),
     // Counts and paths have no rows
     (
@@ -321,7 +346,7 @@ const NO_EFFECT: &[Why] = &[
         "a count covers every match and has no rows",
     ),
     (
-        &["search paths", "cli paths"],
+        &["search paths", "cli paths", "serve paths"],
         &["dependencies", "preview_length", "no_truncate", "context"],
         "a path list has no rows",
     ),
@@ -458,11 +483,24 @@ fn inputs(mode: &Mode) -> Vec<String> {
                 .map(|l| l.replace('-', "_"))
                 .collect()
         }
+        Front::Serve => {
+            let held = |k: &str| {
+                let mut pairs = mode.base.split('&').filter_map(|p| p.split_once('='));
+                pairs.any(|(key, _)| key == k)
+            };
+            let all = reflex::cli::SERVE_QUERY_PARAMS.iter();
+            all.filter(|k| !held(k)).map(|k| k.to_string()).collect()
+        }
     }
 }
 
 /// The answer of `mode`, with one input more: `Err` when it is refused.
-fn answer(root: &Path, mode: &Mode, input: Option<&str>) -> Result<String, String> {
+fn answer(
+    root: &Path,
+    server: &Server,
+    mode: &Mode,
+    input: Option<&str>,
+) -> Result<String, String> {
     let extra = input.map(|i| (i, value(i, mode.name)));
     match mode.front {
         Front::Mcp(tool) => {
@@ -495,6 +533,18 @@ fn answer(root: &Path, mode: &Mode, input: Option<&str>) -> Result<String, Strin
                 Err(text(&out.stdout) + &text(&out.stderr))
             }
         }
+        Front::Serve => {
+            let mut path = format!("/query?{}", mode.base);
+            if let Some((key, v)) = extra {
+                let v = v.get(0).unwrap_or(&v).clone();
+                let v = v.as_str().map_or(v.to_string(), str::to_string);
+                path += &format!("&{key}={v}");
+            }
+            match server.try_send("GET", &path, "").expect("an answer") {
+                (200, body) => Ok(body),
+                (_, body) => Err(body),
+            }
+        }
     }
 }
 
@@ -511,15 +561,17 @@ fn every_input_changes_the_answer_is_refused_or_says_why_not() {
                 None => *m == mode,
             })
     };
+    let server = Server::start(root, &["--no-update"]);
     let judge = |mode: &Mode| -> Vec<String> {
-        let base = answer(root, mode, None).unwrap_or_else(|e| panic!("{}: {e}", mode.name));
+        let base =
+            answer(root, &server, mode, None).unwrap_or_else(|e| panic!("{}: {e}", mode.name));
         let mut wrong = Vec::new();
         for input in inputs(mode) {
             let row = NO_EFFECT
                 .iter()
                 .any(|(m, i, _)| listed(m, i, mode.name, &input));
             let refused = REFUSED.iter().any(|(m, i)| listed(m, i, mode.name, &input));
-            let says = match (answer(root, mode, Some(&input)), row, refused) {
+            let says = match (answer(root, &server, mode, Some(&input)), row, refused) {
                 (Err(_), false, true) => continue,
                 (Err(e), ..) => format!("is refused: {}", e.lines().next().unwrap_or("")),
                 (Ok(a), row, false) if (a == base) == row => continue,
@@ -728,6 +780,43 @@ fn paths_and_counts_are_those_of_the_rows() {
             (&json!(rows.len()), &json!(files.len())),
             "{extra}"
         );
+    }
+}
+
+/// `--timeout` did nothing in an AST search until 2026-12-25. Each pattern runs for
+/// minutes over this small file: the first gives a match at each step, the second none
+/// at all (the cursor itself must stop).
+#[test]
+fn an_ast_search_stops_at_its_time_limit() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let root = tmp.path();
+    let text: String = (0..1500).map(|i| format!("fn f{i}() {{}}\n")).collect();
+    std::fs::write(root.join("a.rs"), text).unwrap();
+    Indexer::new(CacheManager::new(root), IndexConfig::default())
+        .index(root, false)
+        .unwrap();
+    for end in ["", " (struct_item) @c"] {
+        let pattern = format!("(source_file (function_item) @a (function_item) @b{end})");
+        let mut child = Command::new(env!("CARGO_BIN_EXE_rfx"))
+            .current_dir(root)
+            .args(["--no-update", "query", &pattern, "--ast", "--lang", "rust"])
+            .args(["--timeout", "1", "--json"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while child.try_wait().unwrap().is_none() {
+            if Instant::now() > deadline {
+                child.kill().unwrap();
+                child.wait().unwrap();
+                panic!("still running after 20 s: {pattern}");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let out = child.wait_with_output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(!out.status.success(), "{text}");
+        assert!(text.contains("timeout exceeded (1 seconds)"), "{text}");
     }
 }
 

@@ -16,6 +16,7 @@ pub(crate) use zero_hint::globs_match_nothing;
 pub use zero_hint::{ExcludedReason, ZeroHint};
 
 use anyhow::{Context, Result};
+use filter::TimeLimit;
 use regex::Regex;
 
 use crate::cache::CacheManager;
@@ -1209,15 +1210,7 @@ impl QueryEngine {
     /// Internal search implementation (used by both search methods)
     /// Returns (results, total_count) where total_count is the count before offset/limit
     fn search_internal(&self, pattern: &str, filter: QueryFilter) -> Result<Internal> {
-        use std::time::{Duration, Instant};
-
-        // Start timeout timer if configured
-        let start_time = Instant::now();
-        let timeout = if filter.timeout_secs > 0 {
-            Some(Duration::from_secs(filter.timeout_secs))
-        } else {
-            None
-        };
+        let time = TimeLimit::start(filter.timeout_secs);
 
         // KEYWORD DETECTION (early): Check if this is a keyword query that should scan ALL files
         // When a user searches for a language keyword (like "class", "function") with --symbols or --kind,
@@ -1362,7 +1355,7 @@ impl QueryEngine {
         } else {
             let (candidates, stats) = if filter.use_regex {
                 // Regex pattern search with trigram optimization
-                self.get_regex_candidates(pattern, &filter, timeout.as_ref(), &start_time, budget)?
+                self.get_regex_candidates(pattern, &filter, &time, budget)?
             } else {
                 // Standard trigram-based full-text search
                 self.get_trigram_candidates(pattern, &filter, budget)?
@@ -1431,23 +1424,15 @@ impl QueryEngine {
         }
 
         // Check timeout after Phase 1
-        if let Some(timeout_duration) = timeout
-            && start_time.elapsed() > timeout_duration
-        {
-            anyhow::bail!(
-                "Query timeout exceeded ({} seconds).\n\
-                     \n\
-                     The query took too long to complete. Try one of these approaches:\n\
-                     • Use a more specific search pattern (longer patterns = faster search)\n\
-                     • Add a language filter with --lang to narrow the search space\n\
-                     • Add a file filter with --file to search specific directories\n\
-                     • Increase the timeout with --timeout <seconds>\n\
-                     \n\
-                     Example: rfx query \"{}\" --lang rust --timeout 60",
-                filter.timeout_secs,
-                pattern
-            );
-        }
+        time.check(&format!(
+            "The query took too long to complete. Try one of these approaches:\n\
+             • Use a more specific search pattern (longer patterns = faster search)\n\
+             • Add a language filter with --lang to narrow the search space\n\
+             • Add a file filter with --file to search specific directories\n\
+             • Increase the timeout with --timeout <seconds>\n\
+             \n\
+             Example: rfx query \"{pattern}\" --lang rust --timeout 60"
+        ))?;
 
         // BROAD QUERY DETECTION: Check if query is too expensive BEFORE parsing
         // This protects LLM users from accidentally running expensive queries that flood context windows
@@ -1602,7 +1587,7 @@ impl QueryEngine {
         // PHASE 2: Enrich with symbol information or AST pattern matching (if needed)
         if filter.use_ast {
             // AST pattern matching: Execute Tree-sitter query on candidate files
-            results = self.enrich_with_ast(results, pattern, filter.language)?;
+            results = self.enrich_with_ast(results, pattern, filter.language, &time)?;
         } else if filter.symbols_mode || filter.kind.is_some() {
             // Symbol enrichment: Parse candidate files and extract symbol definitions
             results = self.enrich_with_symbols(results, pattern, &filter, is_keyword_query)?;
@@ -1806,6 +1791,8 @@ impl QueryEngine {
         // Update a stale index first (or, without an update, say that it is stale).
         self.update_first(&filter)?;
 
+        let time = TimeLimit::start(filter.timeout_secs);
+
         // The shared content store
         let open = self.open_index()?;
         let content_reader = &open.snapshot;
@@ -1902,7 +1889,7 @@ impl QueryEngine {
 
         // Execute the AST query on all candidate files
         // This will load file contents and parse them with tree-sitter
-        let mut results = self.enrich_with_ast(candidates, ast_pattern, filter.language)?;
+        let mut results = self.enrich_with_ast(candidates, ast_pattern, filter.language, &time)?;
 
         log::debug!("AST query found {} matches before filtering", results.len());
 
@@ -2023,18 +2010,11 @@ impl QueryEngine {
         // Update a stale index first (or, without an update, say that it is stale).
         self.update_first(&filter)?;
 
-        // Start timeout timer if configured
-        use std::time::{Duration, Instant};
-        let start_time = Instant::now();
-        let timeout = if filter.timeout_secs > 0 {
-            Some(Duration::from_secs(filter.timeout_secs))
-        } else {
-            None
-        };
+        let time = TimeLimit::start(filter.timeout_secs);
 
         // PHASE 1: Get initial candidates using text pattern (trigram search)
         let candidates = if filter.use_regex {
-            self.get_regex_candidates(text_pattern, &filter, timeout.as_ref(), &start_time, None)?
+            self.get_regex_candidates(text_pattern, &filter, &time, None)?
                 .0
         } else {
             self.get_trigram_candidates(text_pattern, &filter, None)?.0
@@ -2043,7 +2023,7 @@ impl QueryEngine {
         log::debug!("Phase 1 found {} candidate locations", candidates.len());
 
         // PHASE 2: Execute AST query on candidates
-        let mut results = self.enrich_with_ast(candidates, ast_pattern, filter.language)?;
+        let mut results = self.enrich_with_ast(candidates, ast_pattern, filter.language, &time)?;
 
         log::debug!("Phase 2 AST matching found {} results", results.len());
 
@@ -2552,6 +2532,7 @@ impl QueryEngine {
         candidates: Vec<SearchResult>,
         ast_pattern: &str,
         language: Option<Language>,
+        time: &TimeLimit,
     ) -> Result<Vec<SearchResult>> {
         // Require language for AST queries
         let lang = language.ok_or_else(|| anyhow::anyhow!(
@@ -2600,7 +2581,7 @@ impl QueryEngine {
 
         // Execute AST query using the ast_query module
         let results =
-            crate::ast_query::execute_ast_query(candidates, ast_pattern, lang, &file_contents)?;
+            crate::ast_query::execute_within(candidates, ast_pattern, lang, &file_contents, time)?;
 
         log::info!(
             "AST query found {} matches for pattern '{}'",
@@ -2911,8 +2892,7 @@ impl QueryEngine {
         &self,
         pattern: &str,
         filter: &QueryFilter,
-        timeout: Option<&std::time::Duration>,
-        start_time: &std::time::Instant,
+        time: &TimeLimit,
         budget: Option<usize>,
     ) -> Result<(Vec<SearchResult>, CandidateStats)> {
         // Step 1: Compile the regex (the filter carries the `kind` label)
@@ -2920,14 +2900,7 @@ impl QueryEngine {
             .with_context(|| format!("Invalid regex pattern: {}", pattern))?;
 
         // Check timeout before expensive operations
-        if let Some(timeout_duration) = timeout
-            && start_time.elapsed() > *timeout_duration
-        {
-            anyhow::bail!(
-                "Query timeout exceeded ({} seconds) during regex compilation",
-                timeout_duration.as_secs()
-            );
-        }
+        time.check("The time was over when the regex was compiled.")?;
 
         // Step 2: Extract literals from the regex. A literal under `(?i)` is looked
         // up under every ASCII case variant; a non-ASCII one cannot be folded.
