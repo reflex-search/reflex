@@ -238,7 +238,7 @@ async fn blocking<T: Send + 'static>(
 /// Every parameter `GET /query` accepts. Any other key is refused: an ignored
 /// parameter (a typo, or `include_locks` before the server knew it) answered a
 /// different question without a word.
-const QUERY_PARAMS: &[&str] = &[
+pub const QUERY_PARAMS: &[&str] = &[
     "q",
     "lang",
     "kind",

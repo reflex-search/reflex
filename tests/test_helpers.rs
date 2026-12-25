@@ -735,3 +735,69 @@ pub mod synthetic_corpus {
         root
     }
 }
+
+/// A real `rfx serve`.
+pub mod serve {
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+    use std::path::Path;
+    use std::process::{Child, Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    /// `rfx serve` on a free port, stopped on drop.
+    pub struct Server {
+        child: Child,
+        port: u16,
+    }
+
+    impl Drop for Server {
+        fn drop(&mut self) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+
+    impl Server {
+        pub fn start(root: &Path, flags: &[&str]) -> Server {
+            let port = std::net::TcpListener::bind("127.0.0.1:0")
+                .unwrap()
+                .local_addr()
+                .unwrap()
+                .port();
+            let child = Command::new(env!("CARGO_BIN_EXE_rfx"))
+                .current_dir(root)
+                .args(["serve", "--port", &port.to_string()])
+                .args(flags)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap();
+            let server = Server { child, port };
+            let deadline = Instant::now() + Duration::from_secs(30);
+            while server.try_send("GET", "/health", "").is_none() {
+                assert!(Instant::now() < deadline, "rfx serve did not start in 30 s");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            server
+        }
+
+        /// The status and body of one request, or `None` when the server does not answer.
+        pub fn try_send(&self, method: &str, path: &str, body: &str) -> Option<(u16, String)> {
+            let mut stream = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
+            stream
+                .set_read_timeout(Some(Duration::from_secs(60)))
+                .unwrap();
+            let request = format!(
+                "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\
+                 Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(request.as_bytes()).ok()?;
+            let mut reply = String::new();
+            stream.read_to_string(&mut reply).ok()?;
+            let (head, body) = reply.split_once("\r\n\r\n")?;
+            let status = head.split(' ').nth(1)?.parse().ok()?;
+            Some((status, body.to_string()))
+        }
+    }
+}

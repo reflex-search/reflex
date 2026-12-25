@@ -30,8 +30,8 @@ A is checked: `src/front_ends.rs` holds each front end to one answer per operati
 (`GAPS` is 0), and the count, the paths, the summary and the lists of `analyze` each have
 one function (`mcp::*_result`) that every front end calls.
 K is checked: `tests/input_effects.rs` tries each argument and flag in each mode of the
-search and graph commands (it changes the answer, is refused, or has a reason in
-`NO_EFFECT`), and gives each `rfx …` command of the docs to clap.
+search and graph commands and of `GET /query` (it changes the answer, is refused, or has a
+reason in `NO_EFFECT`), and gives each `rfx …` command of the docs to clap.
 Class 2 (line endings) is checked: `* text=auto eol=lf` in `.gitattributes`, held by
 `every_text_file_is_checked_out_with_lf` (`tests/agent_hooks.rs`).
 J is checked: `rust-toolchain.toml` names the one Rust version (held by
@@ -46,9 +46,6 @@ Round 5 (2026-12-23): class 2 (line endings) and class 4 came back; 2 new classe
 Round 6 (2026-12-24): class J (a fact from outside expires) came back; 1 new class (M).
 In order:
 
-- [ ] **K's rest.** An AST search has no time limit: `--timeout` does nothing there (the
-  `GAP` row of `tests/input_effects.rs`). `rfx serve` has no modes in that test; its
-  keys go to the same engine.
 - [ ] **L's rest.** CI tests macOS on an Intel runner since 2026-12-23 (`ci.yml`): GitHub
   is short of Apple-chip ones. A macOS job that got no runner (cancelled, 0 steps) may be
   rerun up to 3 times per PR without a question (the user, 2026-12-23); one that ran and
@@ -58,6 +55,12 @@ In order:
 - [ ] **B. Work done twice** (3 times; #116 closed as #115's twin). Before an item
   starts: open PRs and recent merges that touch its files; mark it here as in progress
   with its branch.
+- [ ] **A text or symbol search looks at its time limit once**, after its candidates are
+  verified (`search_internal`): a slow regex scan runs to its end, then answers an error.
+  The AST search stops in time (`TimeLimit`, `src/query/filter.rs`).
+- [ ] **`each_repository_state_gives_the_same_answers` failed once** (2026-12-25, 5 other test
+  binaries at the same time on 4 cores; which answer differed was not kept). 11 later runs
+  passed, 9 of them under load. If it fails again, keep its message.
 - [ ] **Class 7 hole:** `iter_over_hash_type` sees `for` loops only (#117; "Determinism"
   below).
 - [ ] **Round 1 gaps, no new evidence:** `clippy::string_slice` outside `bind/` (137

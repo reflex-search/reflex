@@ -48,10 +48,12 @@
 
 use crate::bind::up::ParseIndexed;
 use crate::models::{Language, SearchResult, Span, SymbolKind};
+use crate::query::filter::TimeLimit;
 use anyhow::{Context, Result, anyhow};
 use std::collections::HashMap;
+use std::ops::ControlFlow;
 use streaming_iterator::StreamingIterator;
-use tree_sitter::{Parser, Query, QueryCursor};
+use tree_sitter::{Parser, Query, QueryCursor, QueryCursorOptions, QueryCursorState};
 
 /// Execute an AST query pattern against candidate files
 ///
@@ -81,6 +83,24 @@ pub fn execute_ast_query(
     language: Language,
     file_contents: &HashMap<String, String>,
 ) -> Result<Vec<SearchResult>> {
+    let no_limit = TimeLimit::start(0);
+    execute_within(candidates, ast_pattern, language, file_contents, &no_limit)
+}
+
+/// [`execute_ast_query`], stopped with an error once `time` is over.
+pub(crate) fn execute_within(
+    candidates: Vec<SearchResult>,
+    ast_pattern: &str,
+    language: Language,
+    file_contents: &HashMap<String, String>,
+    time: &TimeLimit,
+) -> Result<Vec<SearchResult>> {
+    let check = || {
+        time.check(
+            "An AST search parses every file it selects. Select fewer files with a glob, \
+             search symbols instead, or give it more time.",
+        )
+    };
     // Get Tree-sitter grammar for the language
     let mut parser = Parser::new();
     let ts_language = get_tree_sitter_language(language)?;
@@ -107,6 +127,9 @@ pub fn execute_ast_query(
 
     // Parse each file and execute query
     for (file_path, _candidates_in_file) in files_to_parse {
+        // shortcut: the parse of one file is not stopped; pass the parser a progress
+        // callback if `max_file_size` files make that too long.
+        check()?;
         // Get file content
         let content = match file_contents.get(&file_path) {
             Some(c) => c,
@@ -136,7 +159,17 @@ pub fn execute_ast_query(
 
         // Execute query on the AST
         let mut cursor = QueryCursor::new();
-        let mut matches = cursor.matches(&query, tree.root_node(), content.as_bytes());
+        // The cursor asks this each 100 steps: one file can hold it for minutes.
+        let mut stop = |_: &QueryCursorState| match time.is_over() {
+            true => ControlFlow::Break(()),
+            false => ControlFlow::Continue(()),
+        };
+        let mut matches = cursor.matches_with_options(
+            &query,
+            tree.root_node(),
+            content.as_bytes(),
+            QueryCursorOptions::new().progress_callback(&mut stop),
+        );
 
         // Process each match from the cursor
         while let Some(m) = matches.next() {
@@ -178,6 +211,8 @@ pub fn execute_ast_query(
             }
         }
     }
+    // The cursor stops early, without an error, when the time is over.
+    check()?;
 
     Ok(matched_results)
 }
