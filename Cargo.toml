@@ -152,6 +152,9 @@ iter_over_hash_type = "warn"
 # In `rfx mcp`, stdout carries the protocol: a stray `println!` breaks the client.
 # Only the CLI front ends print (their modules in src/lib.rs carry an #[expect]).
 print_stdout = "warn"
+# An `#[ignore]` says why. One in `tests/` also needs a workflow that runs it
+# (`every_ignored_test_is_run_by_a_workflow`, tests/agent_hooks.rs).
+ignore_without_reason = "warn"
 
 # Optimized release profile for cargo install users
 [profile.release]

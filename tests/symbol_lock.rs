@@ -298,3 +298,79 @@ fn a_missing_or_corrupt_status_is_not_a_heartbeat() {
         "corrupt"
     );
 }
+
+/// `rfx index --force` and `rfx clear` right after an index run: the pass was still
+/// writing, and its files went away under the clear ("No such file or directory").
+#[test]
+fn a_clear_waits_for_the_symbol_pass_to_stop() {
+    let temp = workspace();
+    let cache = CacheManager::new(temp.path());
+    Indexer::new(CacheManager::new(temp.path()), IndexConfig::default())
+        .index(temp.path(), false)
+        .unwrap();
+    let cache_dir = temp.path().join(".reflex");
+    write_lock(&cache_dir, std::process::id());
+
+    let pass = std::thread::spawn({
+        let cache_dir = cache_dir.clone();
+        move || {
+            let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while !BackgroundIndexer::cancel_requested(&cache_dir) {
+                if std::time::Instant::now() > end {
+                    return None;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            let whole = cache_dir.join("meta.db").exists();
+            fs::remove_file(cache_dir.join("indexing.lock")).unwrap();
+            Some(whole)
+        }
+    });
+    cache.clear().unwrap();
+    assert_eq!(
+        pass.join().unwrap(),
+        Some(true),
+        "asked to stop, cache whole"
+    );
+    assert!(!cache_dir.exists());
+}
+
+/// A file that another process removed first is no error. Not on Windows, where two
+/// deletes of one file at once can also answer "access denied".
+#[cfg(unix)]
+#[test]
+fn a_clear_accepts_files_that_are_already_gone() {
+    let temp = workspace();
+    let cache = CacheManager::new(temp.path());
+    let cache_dir = temp.path().join(".reflex");
+    fs::create_dir_all(&cache_dir).unwrap();
+    let file = |i: usize| cache_dir.join(format!("f{i:04}"));
+    (0..3000).for_each(|i| fs::write(file(i), "").unwrap());
+    std::thread::scope(|s| {
+        // From the other end: the two meet.
+        s.spawn(|| (0..3000).rev().for_each(|i| drop(fs::remove_file(file(i)))));
+        cache.clear().unwrap();
+    });
+}
+
+/// The pass starts as `rfx index` ends. When it compacted the cache it held
+/// `index.lock`, and an `rfx index --force` at that moment said "already running".
+#[test]
+fn the_symbol_pass_does_not_compact() {
+    let temp = workspace();
+    Indexer::new(CacheManager::new(temp.path()), IndexConfig::default())
+        .index(temp.path(), false)
+        .unwrap();
+    let pass = std::process::Command::new(env!("CARGO_BIN_EXE_rfx"))
+        .current_dir(temp.path())
+        .args(["--verbose", "--verbose", "index-symbols-internal", "."])
+        .env("RUST_LOG", "debug")
+        .output()
+        .unwrap();
+    let log = String::from_utf8_lossy(&pass.stderr);
+    assert!(pass.status.success(), "{log}");
+    assert!(
+        log.contains("Skipping compaction for the symbol pass"),
+        "{log}"
+    );
+}

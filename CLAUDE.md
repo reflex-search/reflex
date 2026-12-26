@@ -785,6 +785,11 @@ the list for a while; #122 merged with macOS queued); a conflicting PR gets no C
 all. It reads the REST API, so it runs in a cloud session too. Merge on `GREEN` only. A macOS `CANCELLED` with no steps had no runner: `gh run
 rerun RUN --failed`.
 
+**Ignored tests.** An `#[ignore]` test in `tests/` needs a workflow that runs its program with
+`--ignored` (`every_ignored_test_is_run_by_a_workflow`): `ci.yml` runs the speed tests,
+`weekly-tests.yml` (Mondays) the slow ones and those that need the 2.0.3 release
+(`scripts/fetch-old-release.sh`).
+
 **Checkouts that share a target folder** (one `CARGO_TARGET_DIR` for every worktree)
 share their builds. Cargo rebuilds only what is older than a watched file, so a
 checkout whose files are older than another checkout's last build runs that build's

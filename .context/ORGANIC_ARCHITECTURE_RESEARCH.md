@@ -445,3 +445,15 @@ New in this round:
 `IndexPath::given`. The MCP test reads the schemas, so a new string argument fails it until it
 refuses `/` or is named as no path. Not covered: a symlink in the project that points outside
 (`link/x.rs` counts as inside, because `follow_symlinks = true` indexes such files).
+
+**N, checked 2026-12-25.** `weekly-tests.yml` runs the 5 tests (release build: 159 s and 3 s for
+the two long ones, plus about 6 minutes to build). `scripts/fetch-old-release.sh` gets 2.0.3 and
+checks its sha256; without it the 3 tests fail. `every_ignored_test_is_run_by_a_workflow` reads
+the workflows for `cargo test --test NAME … -- --ignored`; one with a name filter does not
+count. Clippy's `ignore_without_reason` wants a reason on each `#[ignore]`. Not held: the 6 in
+`src/` (2 write docs, 4 print what they read).
+- The repaired test found a live fault: `rfx clear` / `rfx index --force` just after an index
+  run failed 6 times in 156, 0 in 279 after the fix (debug build, 0 – 160 ms between the two).
+- A dead end: 2.0.3's own `rfx index` fails about 1 time in 4 on a cache whose compaction is due.
+  It looked like our symbol pass; it is 2.0.3's compaction thread beside its `clear`. The
+  tests write `last_compaction`, so none is due.

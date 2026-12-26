@@ -743,7 +743,7 @@ fn updates_match_a_fresh_build() {
 
 /// The long version: `cargo test --release --test incremental_equivalence -- --ignored`.
 #[test]
-#[ignore]
+#[ignore = "3 minutes; weekly-tests.yml runs it"]
 fn updates_match_a_fresh_build_many_seeds() {
     let (mut direct, mut full) = (0, 0);
     for seed in 100..140 {

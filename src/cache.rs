@@ -941,6 +941,12 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
                 )
             })?;
 
+        // The symbol pass takes its own files away as it ends. One that does not stop
+        // loses its cache, as it always did.
+        if let Err(e) = crate::indexer::Indexer::yield_to_symbol_pass(&self.cache_path) {
+            log::warn!("Clearing the cache under a running symbol pass: {e}");
+        }
+
         for entry in crate::walk_order::read_dir(&self.cache_path)? {
             let entry = entry?;
             let path = entry.path();
@@ -949,10 +955,17 @@ symbol_threads = 0  # background symbol pass; 0 = auto (50% of available cores, 
             {
                 continue;
             }
-            if path.is_dir() {
-                std::fs::remove_dir_all(&path)?;
+            let removed = if path.is_dir() {
+                std::fs::remove_dir_all(&path)
             } else {
-                std::fs::remove_file(&path)?;
+                std::fs::remove_file(&path)
+            };
+            // Already gone is what a clear wants: a pass that just started or ended,
+            // or SQLite closing its journal.
+            if let Err(e) = removed
+                && e.kind() != std::io::ErrorKind::NotFound
+            {
+                return Err(e).with_context(|| format!("Failed to remove {}", path.display()));
             }
         }
 

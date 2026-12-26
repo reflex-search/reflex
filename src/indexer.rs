@@ -1342,7 +1342,7 @@ impl Indexer {
         crate::atomic_write::remove_stale_tmp(&cache_dir);
         crate::query::invalidate_caches(root);
         let _invalidate_on_exit = InvalidateOnDrop(root.to_path_buf());
-        self.yield_to_symbol_pass(&cache_dir)?;
+        Self::yield_to_symbol_pass(&cache_dir)?;
         laps.lap("lock");
         self.cache.assert_writable(false)?;
         if !self.cache.check_schema_hash().unwrap_or(false)
@@ -1671,7 +1671,7 @@ impl Indexer {
     /// Asks the pass to stop at its next batch, then waits briefly. If it does not
     /// yield, returns [`ReflexError::SymbolIndexingInProgress`], which names the pid
     /// and the progress — never SQLite's error text.
-    fn yield_to_symbol_pass(&self, cache_dir: &Path) -> Result<()> {
+    pub(crate) fn yield_to_symbol_pass(cache_dir: &Path) -> Result<()> {
         use crate::background_indexer::BackgroundIndexer;
 
         let Some(holder) = BackgroundIndexer::lock_holder(cache_dir) else {
@@ -1772,7 +1772,7 @@ impl Indexer {
         // `index.lock` above proves nothing about SQLite. Yield to it here, before
         // `cache.init()` runs `BEGIN IMMEDIATE`, so a waiting agent sees progress
         // instead of `database is locked: Error code 5`.
-        self.yield_to_symbol_pass(&cache_dir)?;
+        Self::yield_to_symbol_pass(&cache_dir)?;
         laps.lap("lock");
 
         // Configure thread pool for parallel processing.

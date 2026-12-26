@@ -860,7 +860,7 @@ mod tests {
     /// Resolve the Go surface of `$REFLEX_GO_TREE` (default: a Kubernetes checkout),
     /// reading files directly (read-only, no index). Run with `--ignored --nocapture`.
     #[test]
-    #[ignore]
+    #[ignore = "a tool: prints what it reads in $REFLEX_GO_TREE"]
     fn resolve_go_tree() {
         use crate::pulse::extract::roles;
         let root = crate::env_vars::GO_TREE.get().unwrap_or_else(|| {

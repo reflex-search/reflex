@@ -48,11 +48,9 @@ M is checked: a speed limit is a share of a fixed job timed beside it
 Round 5 (2026-12-23): class 2 (line endings) and class 4 came back; 2 new classes (K, L).
 Round 6 (2026-12-24): class J (a fact from outside expires) came back; 1 new class (M).
 Round 7 (2026-12-25): class 4 (paths outside the index) came back; 1 new class (N).
+N is checked since 2026-12-25 (`every_ignored_test_is_run_by_a_workflow`, `weekly-tests.yml`).
 In order:
 
-- [ ] **N. A test that nothing runs goes stale.** 5 `#[ignore]` tests run nowhere; 2 of the 3
-  in `tests/incremental_cross_version.rs` fail (the tests are old, Reflex is right). Run them
-  in the weekly workflow, and refuse an `#[ignore]` in `tests/` that no workflow runs.
 - [ ] **K. A symbol search does not stop at its time limit** while it parses files, and gives no
   error (`--timeout 1`: 3.0 s, debug build). A text search looks once, after its candidates
   are verified; a scan of 96 MB takes under 1 s, so that one is minor. The AST search stops
