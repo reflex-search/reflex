@@ -49,9 +49,24 @@ Round 5 (2026-12-23): class 2 (line endings) and class 4 came back; 2 new classe
 Round 6 (2026-12-24): class J (a fact from outside expires) came back; 1 new class (M).
 Round 7 (2026-12-25): class 4 (paths outside the index) came back; 1 new class (N).
 N is checked since 2026-12-25 (`every_ignored_test_is_run_by_a_workflow`, `weekly-tests.yml`).
-This round's K (time limit) is checked since 2026-12-26 (`a_symbol_search_stops_at_its_time_limit`).
-In order:
+Round 7's K (time limit) is checked since 2026-12-26 (`a_symbol_search_stops_at_its_time_limit`).
+Round 8 (2026-12-26): class 4 came back (the import graph); 1 new class (O).
+In order (evidence for each: round 8 in the research file):
 
+- [ ] **4. The root `tsconfig.json` is never used** for a file in a folder
+  (`find_nearest_tsconfig`, `src/dependency_resolve.rs`): `@/x` is `external`, so
+  `deps --reverse` answers 0 with `can_trust_results: true`. Add the probe with the config at
+  the root.
+- [ ] **4. Other TypeScript forms:** `export … from`, `./a.js` for `a.ts`, `baseUrl`, `extends`,
+  `references`, `jsconfig.json`, npm workspaces, `"imports"`.
+- [ ] **4. Python without a config file** (`requirements.txt`, Django's `manage.py`, scripts) or
+  without `__init__.py`: every absolute import is `external`.
+- [ ] **O. An index that is cut off or cannot be written.** A first `rfx index` stopped halfway:
+  `rfx query` says "corrupted" on every try. A read-only index: every read command fails, where
+  the docs promise an answer. Check: each read command over each bad state.
+- [ ] **4. The other languages' import gaps** (Gradle without `group`, C `include/`, Ruby
+  `require 'foo/a'`, PHP `__DIR__`, a renamed Rust dependency), and a warning when an `external`
+  import has the name of a project file or folder.
 - [ ] **L's rest.** CI tests macOS on an Intel runner since 2026-12-23 (`ci.yml`): GitHub
   is short of Apple-chip ones. A macOS job that got no runner (cancelled, 0 steps) may be
   rerun up to 3 times per PR without a question (the user, 2026-12-23); one that ran and

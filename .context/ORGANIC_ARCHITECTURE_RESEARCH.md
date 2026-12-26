@@ -465,3 +465,64 @@ error, so the next try goes further (this repository, cold cache, `--timeout 1`,
 Not stopped: the parse of one file (as in an AST search), and a text search, which looks once
 after its candidates are verified (96 MB in under 1 s). `find_references` does not count the
 time it takes to name the callers.
+
+## Round 8 (2026-12-26, Reflex 2.8.4 + `32bf37b`)
+
+Sources: the same cloud session's transcript since round 7 (the sessions on the user's computer
+were not read), 3 fixes in 3 merged PRs (#160 – #162), no release, no new issue, no failed CI job,
+no correction in the user's messages. So this round is live probes (Linux, debug build).
+
+New in this round:
+- **Commands at the same time.** 5 workers and an editor on one index for 40 s, in 4 mixes (edits,
+  `compact`, `index --force`, `clear`). About 770 commands succeeded; each text, symbol and
+  location answer about files that never change was right. 8 readers failed beside
+  `--force` or `clear` (below).
+- **Import forms in small projects**, about 65 cases, each asked with `rfx deps --json`.
+- **A first `rfx index` stopped halfway**, a full disk (tmpfs), and an index that another user
+  owns.
+
+### Did each check hold?
+
+| # | Class | After the check landed |
+| --- | --- | --- |
+| 1 | Built for one language | The import columns hold what they probe, each in a project "with its usual build file". What they do not probe is below. |
+| 4 | Silent wrong answers | **Came back**: the import graph (below). |
+| K, N, 4 (paths) | | Held (0), one day old. |
+| 2, 3, 5 – 8, A, B, C, E – J, L, M | | No new evidence. |
+
+### Classes
+
+| | Class | Evidence | Proposed check |
+| --- | --- | --- | --- |
+| 4 | An import of a project file is called `external`, or has no row | `deps --reverse` answers `dependents: []` with `can_trust_results: true`, and `analyze --unused` lists files that are used. The list is below. The warning for a language that resolves under 50 % counts `internal` rows only, so it stays silent. | More probes in `tests/import_probes/` (project shapes: no build file, config at the root and in a folder). And a check on the answer: an `external` import whose name is a file or folder of the project is reported in `warnings`. |
+| O | An index that is cut off, or that cannot be written | **Stopped first run:** after `kill -9` (or a full disk) in the first `rfx index`, `rfx query` answers "Cache appears to be corrupted … Run 'rfx clear' followed by 'rfx index'" on every try (4 of 4). `refs` and `locations` fail with "Another indexer is already running", then heal after 1 to 3 tries. `deps`, `stats` and `rfx mcp` heal at once. **Read-only:** 6 read commands, with and without `--no-update`, all exit 1 ("attempt to write a readonly database"); `docs/mcp-tool-cheatsheet.md` and the changelog promise an answer with a warning. **Beside `--force` / `clear`:** "no such table: files", "corrupted", "Index not found", "Another indexer is already running" (8 readers). | One test runs each read command of `src/front_ends.rs` over each bad state of the index (cut off, read-only, being cleared) and wants an answer or a reason that is true. |
+
+Import gaps, each seen in the answer:
+- **TypeScript, JavaScript.** A `tsconfig.json` at the project root is not used for a file in a
+  folder: `find_nearest_tsconfig` (`src/dependency_resolve.rs`) stops at the root before it looks
+  there (2.0.3 has the same fault). The one test of an alias has its config in `web/`. No row for
+  `export … from './a'` and `import a = require('./a')`. `./a.js` does not find `a.ts` / `a.tsx`.
+  Not read: `baseUrl` without `paths`, `extends`, `references`, `jsconfig.json`, npm workspace
+  packages, `"imports"` of `package.json`. `import('./a')` with a literal has no row; the docs
+  say dynamic imports are left out, so that one is a decision.
+- **Python.** Absolute imports resolve only with `pyproject.toml` / `setup.py` and an
+  `__init__.py`. Nothing with `requirements.txt`, `manage.py` (Django's own layout), `tox.ini` or no
+  config; nothing for a package without `__init__.py`, nor for a script that imports the file
+  beside it. `from . import a` needs `__init__.py`.
+- **Java, Kotlin.** Nothing for a Gradle project without `group` (Android apps have `namespace`),
+  nor for a package outside the `groupId`. A `pom.xml` on one line is not read.
+- **C.** `"u.h"` in `include/`, a path from the root, `<acme/u.h>` of the project. **Ruby.**
+  `require 'foo/a'` for `lib/foo/a.rb`. **PHP.** `require __DIR__ . '/a.php'`, `include('a.php')`,
+  `use` without `composer.json`. **Rust.** A dependency renamed with `package = `.
+- Not a gap: Java static and wildcard imports. They failed only with my one-line `pom.xml`.
+
+Not measured: how often each form occurs in real projects (the cases are small and made by hand);
+C++, C#, Zig and Swift got one case each or none.
+
+### Ranking (2026-12-26)
+
+1. 4, the root `tsconfig.json`: the usual layout of a TypeScript project, and a small fix.
+2. 4, the other TypeScript forms (re-exports, `./a.js`), then Python without a config file.
+3. O: a stopped first run, then the read-only index.
+4. 4, the rest of the import list, by language.
+5. L's rest, B, the one-time `stable_output` failure, the class 7 hole, round 1 gaps (unchanged).
