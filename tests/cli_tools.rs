@@ -359,6 +359,61 @@ fn every_path_argument_is_read_from_where_rfx_ran() {
     );
 }
 
+/// Every `Here` row of `cli::PATH_ARGS` refuses a path outside the index, from the root
+/// and from a subdirectory. `context --path /etc` listed `/etc`, and `refs --at` took
+/// its definition from a file outside, both with `can_trust_results: true`.
+#[test]
+fn every_path_argument_refuses_a_path_outside_the_index() {
+    use reflex::cli::{PATH_ARGS, PathArg};
+    let temp = indexed_fixture();
+    let root = temp.path();
+    let other = TempDir::new().unwrap();
+    std::fs::write(other.path().join("x.rs"), "pub fn alpha() {}\n").unwrap();
+    let up = "../".repeat(root.canonicalize().unwrap().components().count() + 2);
+    let absolute = other.path().join("x.rs").display().to_string();
+    for (sub, arg, kind) in PATH_ARGS {
+        if *kind != PathArg::Here {
+            continue;
+        }
+        for outside in [absolute.as_str(), "../x.rs", up.as_str()] {
+            let at = format!("{outside}:1");
+            let args: Vec<&str> = match (*sub, *arg) {
+                ("query" | "refs" | "locations", "scope") => vec![sub, "alpha", outside],
+                ("refs", "at") => vec!["refs", "alpha", "--at", &at],
+                ("deps", "file") => vec!["deps", outside],
+                ("context", "path") => vec!["context", "--structure", "--path", outside],
+                _ => panic!("no case for `rfx {sub} --{arg}`: add one"),
+            };
+            let mut dirs = vec![root.to_path_buf()];
+            if outside != "../x.rs" {
+                dirs.push(root.join("src")); // `../x.rs` is inside from there
+            }
+            for dir in dirs {
+                let out = rfx(&dir, &args);
+                assert!(!out.status.success(), "rfx {args:?}: {}", stdout(&out));
+                assert!(
+                    stderr(&out).contains("is outside the indexed root"),
+                    "rfx {args:?}: {}",
+                    stderr(&out)
+                );
+            }
+        }
+    }
+    // Inside, however it is spelled.
+    let name = root.file_name().unwrap().to_str().unwrap();
+    let lib = root.join("src/lib.rs").display().to_string();
+    let plain = stdout(&rfx(root, &["refs", "alpha", "--at", "src/lib.rs:3"]));
+    assert!(plain.contains("definition src/lib.rs:3"), "{plain}");
+    for spelled in [
+        lib,
+        format!("../{name}/src/lib.rs"),
+        "src/../src/lib.rs".into(),
+    ] {
+        let out = rfx(root, &["refs", "alpha", "--at", &format!("{spelled}:3")]);
+        assert_eq!(stdout(&out), plain, "{spelled}: {}", stderr(&out));
+    }
+}
+
 /// `--reverse` lists direct importers only; a depth was ignored without a word.
 #[test]
 fn deps_refuses_reverse_with_depth() {

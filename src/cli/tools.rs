@@ -134,7 +134,6 @@ pub(crate) fn split_pattern(
 /// `--glob` too, a directory narrows each glob (`src/` + `*.rs` = `src/**/*.rs`).
 /// Paths are relative to the index root (the CLI rebases them from a subdirectory).
 pub(crate) fn scope_globs(scope: &[String], globs: &[String]) -> Result<Vec<String>> {
-    use std::path::{Component, Path};
     if scope.is_empty() {
         return Ok(globs.to_vec());
     }
@@ -142,28 +141,11 @@ pub(crate) fn scope_globs(scope: &[String], globs: &[String]) -> Result<Vec<Stri
     let mut dirs = Vec::new();
     let mut files = Vec::new();
     for raw in scope {
-        let path = Path::new(raw);
-        let rel = if path.is_absolute() {
-            path.strip_prefix(&root)
-                .map_err(|_| anyhow::anyhow!("{raw} is outside the index at {}", root.display()))?
-        } else {
-            path
-        };
-        let mut parts: Vec<String> = Vec::new();
-        for c in rel.components() {
-            match c {
-                Component::Normal(s) => parts.push(s.to_string_lossy().into_owned()),
-                Component::ParentDir if parts.pop().is_some() => {}
-                Component::ParentDir => {
-                    anyhow::bail!("{raw} is outside the index at {}", root.display())
-                }
-                _ => {}
-            }
-        }
-        if parts.is_empty() {
+        let rel = crate::index_path::IndexPath::given(&root, raw)?;
+        if rel.is_root() {
             return Ok(globs.to_vec()); // the whole index
         }
-        let rel = parts.join("/");
+        let rel = rel.into_string();
         if root.join(&rel).is_dir() {
             dirs.push(rel);
         } else if root.join(&rel).is_file() || rel.contains(['*', '?', '[']) {

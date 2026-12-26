@@ -440,3 +440,8 @@ New in this round:
 2. N: 2 tests are already wrong, and they guard a cache that two versions of Reflex share.
 3. K, the symbol search's time limit.
 4. L's rest, B, the class 7 hole, round 1 gaps (unchanged).
+
+**4 (paths), checked 2026-12-25.** `deps`, `context`, `--at` and the PATH scope all call
+`IndexPath::given`. The MCP test reads the schemas, so a new string argument fails it until it
+refuses `/` or is named as no path. Not covered: a symlink in the project that points outside
+(`link/x.rs` counts as inside, because `follow_symlinks = true` indexes such files).
