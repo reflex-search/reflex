@@ -1136,7 +1136,7 @@ def add(x, y=0):
 
     /// Extract every `.py` under `$PULSE_PY_REPO` (run with `--ignored --nocapture`).
     #[test]
-    #[ignore]
+    #[ignore = "a tool: prints what it reads in $PULSE_PY_REPO"]
     fn extract_python_repository() {
         let Some(root) = crate::env_vars::PULSE_PY_REPO.get() else {
             return;

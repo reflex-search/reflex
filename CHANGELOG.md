@@ -72,6 +72,10 @@
 
 ### Fixed
 
+- **`rfx clear` and `rfx index --force` no longer fail just after an index run.** They
+  could stop with `No such file or directory` or `Another indexer is already running`:
+  the background symbol pass still used the cache. They now ask it to stop first, as
+  `rfx index` does, and the pass no longer compacts the cache under `index.lock`.
 - **`rfx ask` and Pulse work again with no model set** (#137). The default models were
   out of service or about to be:
 

@@ -1371,7 +1371,7 @@ type Handler func(w io.Writer) error
     /// Extract every non-test `.go` file under `$REFLEX_GO_TREE` (default: a Kubernetes
     /// checkout), skipping `vendor/`. Read-only. Run with `--ignored --nocapture`.
     #[test]
-    #[ignore]
+    #[ignore = "a tool: prints what it reads in $REFLEX_GO_TREE"]
     fn extract_go_tree() {
         let root = crate::env_vars::GO_TREE.get().unwrap_or_else(|| {
             format!(

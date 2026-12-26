@@ -348,7 +348,7 @@ fn mcp_count_mode_matches_list_locations_and_a_full_page() {
 /// The synthetic corpus is large enough (2000 files) that a one-result page for a
 /// common word cannot be finished cheaply, so it exercises the sampled estimate.
 #[test]
-#[ignore = "builds and indexes the 30 MB synthetic corpus; run with --ignored"]
+#[ignore = "builds and indexes the 30 MB synthetic corpus; weekly-tests.yml runs it"]
 fn estimate_is_within_band_on_synthetic_corpus() {
     use test_helpers::synthetic_corpus as corpus;
     let root = corpus::indexed(corpus::DEFAULT_SEED);

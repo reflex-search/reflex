@@ -1379,7 +1379,7 @@ fn update_before(cache: &CacheManager) -> Result<()> {
 /// Compaction is skipped for commands that don't need it:
 /// - Clear (will delete the cache anyway)
 /// - Index (rewrites meta.db itself; compaction would wait on its lock)
-/// - Mcp (long-running server process)
+/// - IndexSymbolsInternal (starts right after an index run)
 /// - Watch (long-running watcher process)
 /// - Serve (long-running HTTP server)
 fn try_background_compact(cache: &CacheManager, command: &Command) {
@@ -1401,6 +1401,12 @@ fn try_background_compact(cache: &CacheManager, command: &Command) {
         // compaction racing it would only wait on its lock.
         Command::Index { .. } => {
             log::debug!("Skipping compaction for Index command");
+            return;
+        }
+        // It starts right after an index run. Its compaction held `index.lock`, so an
+        // `rfx index --force` or `rfx clear` at that moment failed: "already running".
+        Command::IndexSymbolsInternal { .. } => {
+            log::debug!("Skipping compaction for the symbol pass");
             return;
         }
         _ => {}

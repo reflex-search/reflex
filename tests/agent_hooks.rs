@@ -740,6 +740,66 @@ fn every_workflow_uses_the_pinned_rust() {
     assert!(read >= 8, "only {read} workflow files read");
 }
 
+/// `cargo test` passes over an `#[ignore]` test, so one that no workflow runs with
+/// `--ignored` goes stale unseen: two in `tests/incremental_cross_version.rs` failed
+/// from 2026-09-30 to 2026-12-25. A test nothing should run is deleted, not ignored.
+#[test]
+fn every_ignored_test_is_run_by_a_workflow() {
+    // The test programs a workflow runs whole with `--ignored` (no name filter).
+    let mut run = std::collections::BTreeSet::new();
+    for path in yml_files(".github/workflows") {
+        let text = std::fs::read_to_string(&path).unwrap();
+        for line in text.lines().filter(|l| !l.trim_start().starts_with('#')) {
+            let Some((_, args)) = line.split_once("cargo test ") else {
+                continue;
+            };
+            let Some((ours, theirs)) = args.split_once(" -- ") else {
+                continue;
+            };
+            if !theirs.split_whitespace().any(|a| a == "--ignored") {
+                continue;
+            }
+            let mut words = ours.split_whitespace();
+            let mut programs = Vec::new();
+            let mut filtered = false;
+            while let Some(word) = words.next() {
+                match word {
+                    "--test" => programs.extend(words.next().map(str::to_string)),
+                    flag if flag.starts_with('-') => {}
+                    _ => filtered = true,
+                }
+            }
+            if !filtered {
+                run.extend(programs);
+            }
+        }
+    }
+    let mut ignored = std::collections::BTreeSet::new();
+    let files = Command::new("git")
+        .current_dir(root())
+        .args(["ls-files", "--cached", "--others", "--exclude-standard"])
+        .args(["--", "tests/*.rs", ":!tests/corpus"])
+        .output()
+        .unwrap();
+    for file in String::from_utf8(files.stdout).unwrap().lines() {
+        let Ok(text) = std::fs::read_to_string(root().join(file)) else {
+            continue; // deleted, not committed
+        };
+        if text.lines().any(|l| l.trim_start().starts_with("#[ignore")) {
+            // `tests/x.rs`, or a module of it in `tests/x/`.
+            let program = file["tests/".len()..].split(['/', '.']).next().unwrap();
+            ignored.insert(program.to_string());
+        }
+    }
+    assert!(ignored.contains("latency_budget"), "{ignored:?}");
+    let nowhere: Vec<_> = ignored.difference(&run).collect();
+    assert!(
+        nowhere.is_empty(),
+        "#[ignore] tests that no workflow runs: tests/{nowhere:?}. Add `--test NAME` to \
+         .github/workflows/weekly-tests.yml"
+    );
+}
+
 /// The tracked `.yml` files under `dir`.
 fn yml_files(dir: &str) -> Vec<PathBuf> {
     let out = Command::new("git")
