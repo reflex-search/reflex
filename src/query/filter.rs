@@ -21,6 +21,15 @@ impl TimeLimit {
         }
     }
 
+    /// A limit shorter than the whole seconds a user can give.
+    #[cfg(test)]
+    pub(crate) fn ending_in(time: std::time::Duration) -> Self {
+        Self {
+            secs: 1,
+            end: Some(std::time::Instant::now() + time),
+        }
+    }
+
     pub(crate) fn is_over(&self) -> bool {
         self.end.is_some_and(|end| std::time::Instant::now() > end)
     }

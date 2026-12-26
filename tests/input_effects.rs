@@ -329,7 +329,7 @@ const NO_EFFECT: &[Why] = &[
             "serve*",
         ],
         &["timeout"],
-        "the answer comes sooner (`an_ast_search_stops_at_its_time_limit`)",
+        "the search stops (`an_ast_search_…`, `a_symbol_search_stops_at_its_time_limit`)",
     ),
     // Counts and paths have no rows
     (
