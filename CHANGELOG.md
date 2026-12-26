@@ -72,6 +72,11 @@
 
 ### Fixed
 
+- **A symbol search stops at its time limit.** With `--symbols`, `--kind` or
+  `find_references`, a search that had to parse files went on to the last one:
+  `--timeout 1` took 3 s and gave no error. It now gives the `Query timeout exceeded`
+  error, as an AST search does, and keeps what it parsed: the same search run again goes
+  further. The limit is 30 s unless `--timeout` says otherwise (`0`: none).
 - **`rfx clear` and `rfx index --force` no longer fail just after an index run.** They
   could stop with `No such file or directory` or `Another indexer is already running`:
   the background symbol pass still used the cache. They now ask it to stop first, as

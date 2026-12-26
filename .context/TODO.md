@@ -49,12 +49,9 @@ Round 5 (2026-12-23): class 2 (line endings) and class 4 came back; 2 new classe
 Round 6 (2026-12-24): class J (a fact from outside expires) came back; 1 new class (M).
 Round 7 (2026-12-25): class 4 (paths outside the index) came back; 1 new class (N).
 N is checked since 2026-12-25 (`every_ignored_test_is_run_by_a_workflow`, `weekly-tests.yml`).
+This round's K (time limit) is checked since 2026-12-26 (`a_symbol_search_stops_at_its_time_limit`).
 In order:
 
-- [ ] **K. A symbol search does not stop at its time limit** while it parses files, and gives no
-  error (`--timeout 1`: 3.0 s, debug build). A text search looks once, after its candidates
-  are verified; a scan of 96 MB takes under 1 s, so that one is minor. The AST search stops
-  in time (`TimeLimit`, `src/query/filter.rs`).
 - [ ] **L's rest.** CI tests macOS on an Intel runner since 2026-12-23 (`ci.yml`): GitHub
   is short of Apple-chip ones. A macOS job that got no runner (cancelled, 0 steps) may be
   rerun up to 3 times per PR without a question (the user, 2026-12-23); one that ran and

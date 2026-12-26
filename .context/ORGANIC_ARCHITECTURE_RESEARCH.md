@@ -457,3 +457,11 @@ count. Clippy's `ignore_without_reason` wants a reason on each `#[ignore]`. Not 
 - A dead end: 2.0.3's own `rfx index` fails about 1 time in 4 on a cache whose compaction is due.
   It looked like our symbol pass; it is 2.0.3's compaction thread beside its `clear`. The
   tests write `last_compaction`, so none is due.
+
+**K (time limit), checked 2026-12-26.** `enrich_with_symbols` takes the query's `TimeLimit` and
+looks at it before each file it parses. What it parsed goes into the symbol cache before the
+error, so the next try goes further (this repository, cold cache, `--timeout 1`, debug build:
+1.5, 1.2 and 1.3 s with the error, then the answer in 0.5 s; the symbol pass ran beside it).
+Not stopped: the parse of one file (as in an AST search), and a text search, which looks once
+after its candidates are verified (96 MB in under 1 s). `find_references` does not count the
+time it takes to name the callers.

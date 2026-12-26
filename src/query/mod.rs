@@ -1590,7 +1590,8 @@ impl QueryEngine {
             results = self.enrich_with_ast(results, pattern, filter.language, &time)?;
         } else if filter.symbols_mode || filter.kind.is_some() {
             // Symbol enrichment: Parse candidate files and extract symbol definitions
-            results = self.enrich_with_symbols(results, pattern, &filter, is_keyword_query)?;
+            results =
+                self.enrich_with_symbols(results, pattern, &filter, is_keyword_query, &time)?;
         }
 
         // PHASE 3: Apply post-enrichment filters
@@ -2166,6 +2167,7 @@ impl QueryEngine {
         pattern: &str,
         filter: &QueryFilter,
         keyword_query: bool,
+        time: &TimeLimit,
     ) -> Result<Vec<SearchResult>> {
         use rayon::prelude::*;
         use std::collections::{HashMap, HashSet};
@@ -2338,19 +2340,24 @@ impl QueryEngine {
         // from inside the pool.
         /// Symbols parsed from one file, plus its `(file_id, hash)` cache key when known.
         type ParsedFile = (Vec<SearchResult>, Option<(i64, String)>);
-        let parsed: Vec<ParsedFile> = pool.install(|| {
+        // `None`: not parsed, the time was over.
+        let parsed: Vec<Option<ParsedFile>> = pool.install(|| {
             files_needing_parse
                 .par_iter()
                 .map(|file_path| {
+                    // shortcut: the parse of one file is not stopped, as in an AST search.
+                    if time.is_over() {
+                        return None;
+                    }
                     let Some(file_id) = open.file_id_for(file_path) else {
                         log::warn!("Could not find file_id for path: {}", file_path);
-                        return (Vec::new(), None);
+                        return Some((Vec::new(), None));
                     };
                     let content = match content_reader.get_file_content(file_id) {
                         Ok(c) => c,
                         Err(e) => {
                             log::warn!("Failed to read file {}: {}", file_path, e);
-                            return (Vec::new(), None);
+                            return Some((Vec::new(), None));
                         }
                     };
                     let lang = Language::from_path(std::path::Path::new(file_path));
@@ -2365,14 +2372,15 @@ impl QueryEngine {
                         }
                     };
                     let key = rows.get(file_path).map(|(id, hash)| (*id, hash.clone()));
-                    (symbols, key)
+                    Some((symbols, key))
                 })
                 .collect()
         });
+        let stopped = parsed.iter().any(Option::is_none);
 
         let mut parsed_symbols: Vec<SearchResult> = Vec::new();
         let mut to_cache: Vec<(i64, String, Vec<SearchResult>)> = Vec::new();
-        for (symbols, key) in parsed {
+        for (symbols, key) in parsed.into_iter().flatten() {
             if let Some((id, hash)) = key {
                 to_cache.push((id, hash, symbols.clone()));
             }
@@ -2396,6 +2404,15 @@ impl QueryEngine {
             );
         }
         drop(conn);
+
+        // After the cache write: the next try starts with what this one parsed.
+        if stopped {
+            time.check(
+                "The symbols of some files are not in the cache yet, and this search had to \
+                 parse them. Run it again: it keeps what it parsed. Or select fewer files with \
+                 a glob, or give it more time.",
+            )?;
+        }
 
         // Combine cached and parsed symbols
         let mut all_symbols: Vec<SearchResult> = Vec::new();
@@ -3367,6 +3384,70 @@ mod tests {
             ..Default::default()
         };
         assert!(filter_with_kind.symbols_mode);
+    }
+
+    /// A symbol search parsed every file its cache missed, whatever its time limit, until
+    /// 2026-12-26 (`--timeout 1`: 3.0 s and no error).
+    #[test]
+    fn a_symbol_search_stops_at_its_time_limit() {
+        use std::time::Duration;
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        fs::create_dir(root.join(".reflex")).unwrap();
+        fs::write(
+            root.join(".reflex/config.toml"),
+            "[performance]\nparallel_threads = 1\n",
+        )
+        .unwrap();
+        for i in 0..200 {
+            let text: String = (0..40)
+                .map(|j| format!("fn wanted_{i}_{j}() {{ call(); }}\n"))
+                .collect();
+            fs::write(root.join(format!("f{i:03}.rs")), text).unwrap();
+        }
+        Indexer::new(CacheManager::new(root), IndexConfig::default())
+            .index(root, false)
+            .unwrap();
+        let engine = QueryEngine::new(CacheManager::new(root));
+        let filter = QueryFilter {
+            symbols_mode: true,
+            use_contains: true,
+            ..Default::default()
+        };
+        let search = |time: Duration| {
+            let candidates = engine
+                .get_trigram_candidates("wanted_", &filter, None)
+                .unwrap()
+                .0;
+            let time = TimeLimit::ending_in(time);
+            engine.enrich_with_symbols(candidates, "wanted_", &filter, false, &time)
+        };
+        let cached = || -> i64 {
+            crate::cache::open_meta_db(root.join(".reflex/meta.db"))
+                .unwrap()
+                .query_row("SELECT COUNT(*) FROM symbols", [], |r| r.get(0))
+                .unwrap()
+        };
+
+        let err = search(Duration::ZERO).unwrap_err().to_string();
+        assert!(err.contains("Query timeout exceeded"), "{err}");
+        assert_eq!(
+            cached(),
+            0,
+            "a file that was not parsed is not in the cache"
+        );
+
+        // Longer each time: one try ends between the first file and the last.
+        let mut kept = false;
+        let found = (0..).find_map(|n| match search(Duration::from_millis(1 << n)) {
+            Ok(found) => Some(found),
+            Err(_) => {
+                kept |= cached() > 0;
+                None
+            }
+        });
+        assert!(kept, "a stopped search keeps what it parsed");
+        assert_eq!(found.unwrap().len(), 200 * 40);
     }
 
     // ==================== Search Mode Tests ====================
