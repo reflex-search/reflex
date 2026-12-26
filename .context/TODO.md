@@ -39,6 +39,9 @@ J is checked: `rust-toolchain.toml` names the one Rust version (held by
 beta and says when a newer stable is out, and `audit.yml` runs `cargo audit` (also in a
 pull request that changes `Cargo.lock`). A red one is the signal: take the new Rust or
 the update in a pull request of its own.
+4 (paths) is checked: `IndexPath::given` decides "inside the index" for each path a user or
+an agent gives; one test holds each `Here` row of `cli::PATH_ARGS` to it, one each string
+argument of each MCP tool.
 M is checked: a speed limit is a share of a fixed job timed beside it
 (`test_helpers::machine`; twice the usual share fails), and
 `no_test_holds_a_time_in_milliseconds` refuses a fixed one.
@@ -47,11 +50,6 @@ Round 6 (2026-12-24): class J (a fact from outside expires) came back; 1 new cla
 Round 7 (2026-12-25): class 4 (paths outside the index) came back; 1 new class (N).
 In order:
 
-- [ ] **4. A path outside the index is answered.** `gather_context` / `rfx context --path`
-  list any directory (`path: "/"` walks the whole disk and blocks `rfx mcp`), and
-  `refs --at` reads a file outside the index; both say `can_trust_results: true`. `deps` and
-  the PATH scope refuse it, each with its own code. One function decides it for all;
-  `cli::PATH_ARGS` and a test hold each path argument to it.
 - [ ] **N. A test that nothing runs goes stale.** 5 `#[ignore]` tests run nowhere; 2 of the 3
   in `tests/incremental_cross_version.rs` fail (the tests are old, Reflex is right). Run them
   in the weekly workflow, and refuse an `#[ignore]` in `tests/` that no workflow runs.

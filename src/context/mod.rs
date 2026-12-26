@@ -80,11 +80,17 @@ impl ContextOptions {
 /// Returns formatted context string (human-readable or JSON)
 pub fn generate_context(cache: &CacheManager, opts: &ContextOptions) -> Result<String> {
     let workspace_root = cache.workspace_root();
-    let target_path = opts
-        .path
-        .as_ref()
-        .map(|p| workspace_root.join(p))
-        .unwrap_or_else(|| workspace_root.clone());
+    let target_path = match &opts.path {
+        Some(given) => {
+            let rel = crate::index_path::IndexPath::given(&workspace_root, given)?;
+            if rel.is_root() {
+                workspace_root.clone()
+            } else {
+                workspace_root.join(&rel)
+            }
+        }
+        None => workspace_root.clone(),
+    };
 
     // Validate target path exists
     if !target_path.exists() {

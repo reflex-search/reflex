@@ -994,15 +994,7 @@ impl DependencyIndex {
         root: &std::path::Path,
         given: &str,
     ) -> Result<Option<NamedFile>> {
-        let Some(rel) = named_index_path(root, given) else {
-            return Err(crate::errors::ReflexError::InvalidParams(format!(
-                "'{given}' is outside the indexed root ({}); the index covers only files under it",
-                crate::index_path::slash(
-                    &root.canonicalize().unwrap_or_else(|_| root.to_path_buf())
-                )
-            ))
-            .into());
-        };
+        let rel = crate::index_path::IndexPath::given(root, given)?;
         self.lookup(rel.as_str(), given)
     }
 
@@ -1751,25 +1743,6 @@ impl NamedFile {
             )
         })
     }
-}
-
-/// `given` as a path relative to `root`: a relative path that does not climb above
-/// it, or a path that resolves under it (absolute, or `../root/x.rs`; spelled as
-/// given or with links resolved). `None` otherwise.
-fn named_index_path(root: &std::path::Path, given: &str) -> Option<crate::index_path::IndexPath> {
-    use crate::index_path::IndexPath;
-    if let Some(rel) = IndexPath::parse(given) {
-        return Some(rel);
-    }
-    let path = root.join(given);
-    let real_root = root.canonicalize().ok();
-    let real_path = path.canonicalize().ok();
-    let roots = [Some(root.to_path_buf()), real_root];
-    let paths = [Some(path.to_path_buf()), real_path];
-    roots
-        .iter()
-        .flatten()
-        .find_map(|r| paths.iter().flatten().find_map(|p| IndexPath::under(r, p)))
 }
 
 /// Resolve a Rust import path to an absolute file path

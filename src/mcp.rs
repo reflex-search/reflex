@@ -2781,7 +2781,14 @@ fn dispatch_tool(
             let include_strings = arguments["include_strings"].as_bool().unwrap_or(false);
             // `at: "path:line"`: keep only the uses of THE function defined there
             // (`src/bind/`); every use is checked, so paging does not apply.
-            let at = arguments["at"].as_str().map(|s| s.to_string());
+            let at = arguments["at"]
+                .as_str()
+                .map(|at| -> Result<String> {
+                    let (path, line) = crate::bind::parse_at(at)?;
+                    let path = crate::index_path::IndexPath::given(root, &path)?;
+                    Ok(format!("{path}:{line}"))
+                })
+                .transpose()?;
             // `tests: true`: the uses inside test functions; with `at`, the walk from
             // that function up to the tests (`walk_tests`).
             let tests = arguments["tests"].as_bool().unwrap_or(false);
@@ -3884,6 +3891,60 @@ mod tests {
     const INSTRUCTIONS_BUDGET: usize = 2400;
 
     // ---- 1.7.0 argument validation -------------------------------------------
+
+    /// Each string argument of each tool, unlisted and removed ones too, that is a path
+    /// refuses one outside the index. A new string argument is taken for a path until
+    /// `NOT_A_PATH` names it. `gather_context` with `path: "/"` walked the whole disk,
+    /// and no later call got an answer.
+    #[test]
+    fn every_path_argument_refuses_a_path_outside_the_index() {
+        const NOT_A_PATH: &[&str] = &["pattern", "lang", "kind", "mode", "sort", "file"];
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.rs"), "fn target() {}\n").unwrap();
+        crate::indexer::Indexer::new(CacheManager::new(dir.path()), Default::default())
+            .index(dir.path(), false)
+            .unwrap();
+        let mut tools: Vec<(String, Value)> = tool_list()
+            .iter()
+            .map(|t| (t["name"].as_str().unwrap().into(), t["inputSchema"].clone()))
+            .collect();
+        tools.extend(legacy_schemas().into_iter().map(|(n, s)| (n.into(), s)));
+        let mut tried = Vec::new();
+        for (tool, schema) in &tools {
+            for (arg, prop) in schema["properties"].as_object().into_iter().flatten() {
+                if prop["type"] != "string" || NOT_A_PATH.contains(&arg.as_str()) {
+                    continue;
+                }
+                for outside in ["/", "../x.rs", "/etc/x.rs"] {
+                    let mut args = json!({});
+                    if schema["properties"].get("pattern").is_some() {
+                        args["pattern"] = json!("target");
+                    }
+                    args[arg] = json!(if arg == "at" {
+                        format!("{outside}:1")
+                    } else {
+                        outside.to_string()
+                    });
+                    let answer = call_tool_data(tool, args, dir.path(), None);
+                    let error = match answer {
+                        Ok(v) => panic!("{tool} {arg}: {outside} answered {v}"),
+                        Err(e) => e.to_string(),
+                    };
+                    assert!(
+                        error.contains("is outside the indexed root"),
+                        "{tool} {arg}: {outside}: {error}"
+                    );
+                }
+                tried.push(format!("{tool} {arg}"));
+            }
+        }
+        for want in ["find_references at", "gather_context path"] {
+            assert!(
+                tried.iter().any(|t| t == want),
+                "{want} is not in {tried:?}"
+            );
+        }
+    }
 
     fn call_tool(name: &str, args: &str) -> serde_json::Value {
         let req = format!(

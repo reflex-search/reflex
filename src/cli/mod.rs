@@ -1233,7 +1233,8 @@ pub enum PathArg {
 /// (subcommand, clap argument id, how it is read). `--at` broke (9239357) and
 /// `context --path` broke the same way: each was read from the root after `execute`
 /// moved there. A test holds this table to clap's arguments, and
-/// `tests/cli_tools.rs` runs every `Here` row from a subdirectory.
+/// `tests/cli_tools.rs` runs every `Here` row from a subdirectory, and with a path
+/// outside the index, which each must refuse (`IndexPath::given`).
 pub const PATH_ARGS: &[(&str, &str, PathArg)] = &[
     ("query", "scope", PathArg::Here),
     ("query", "glob", PathArg::Root),

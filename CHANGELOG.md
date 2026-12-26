@@ -2,6 +2,13 @@
 
 ### Changed
 
+- **A path outside the index is refused by every command and tool that takes one.**
+  `rfx context --path`, MCP `gather_context` and `rfx ask` listed any directory, and
+  `rfx refs --at` / `find_references` `at` took a definition from a file outside, all with
+  `can_trust_results: true`. `gather_context` with `path: "/"` walked the whole disk and
+  held up `rfx mcp`. They now give the error `rfx deps` gives (`… is outside the indexed
+  root`), as the PATH arguments of `query`, `refs` and `locations` do. `--at` now also
+  finds a file under the root given by its absolute path or as `../root/x.rs`.
 - **`rfx query --ast` refuses `--symbols`, `--regex`, `--contains`, `--ignore-case` and
   `--exact`.** An AST pattern is not text, so each was accepted and ignored.
 - **`find_references` / `rfx refs` with `at` or `tests` read `limit` and `offset`.** They

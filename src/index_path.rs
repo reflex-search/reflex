@@ -7,6 +7,7 @@
 //! `Path::to_str` (`clippy.toml`), and a test refuses a hand-written `\` → `/`
 //! rewrite outside this module, so a path becomes text here or nowhere.
 
+use crate::errors::ReflexError;
 use std::borrow::Cow;
 use std::fmt;
 use std::path::{Component, Path};
@@ -14,9 +15,9 @@ use std::path::{Component, Path};
 /// A file's path as the index stores it: relative to the index root, `/` between
 /// parts, no `.`, `..` or empty part. Empty is the index root itself (a directory).
 ///
-/// Build one with [`IndexPath::under`] (a path on disk), [`IndexPath::parse`] or
-/// [`IndexPath::relative`] (an argument, a config value, a resolver's answer), or
-/// [`IndexPath::stored`] (text read back from the index).
+/// Build one with [`IndexPath::given`] (an argument), [`IndexPath::under`] (a path on
+/// disk), [`IndexPath::parse`] or [`IndexPath::relative`] (a config value, a resolver's
+/// answer), or [`IndexPath::stored`] (text read back from the index).
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct IndexPath(String);
 
@@ -60,6 +61,38 @@ impl IndexPath {
             }
         }
         Some(Self(parts.join("/")))
+    }
+
+    /// A path a user or an agent gives (an argument of the CLI or of an MCP tool): the
+    /// one answer to "is it inside the index?". Inside is a relative path that does not
+    /// climb above `root`, or a path that resolves under it (absolute, or
+    /// `../root/x.rs`; spelled as given or with links resolved). Any other is an error.
+    ///
+    /// Each command decided this alone, and `context --path` and `refs --at` did not:
+    /// they answered for `/etc` with `can_trust_results: true`.
+    pub fn given(root: &Path, text: &str) -> Result<Self, ReflexError> {
+        if let Some(rel) = Self::parse(text) {
+            return Ok(rel);
+        }
+        let path = root.join(text);
+        let real_root = root.canonicalize().ok();
+        let real_path = path.canonicalize().ok();
+        [Some(root), real_root.as_deref()]
+            .into_iter()
+            .flatten()
+            .find_map(|r| {
+                [Some(path.as_path()), real_path.as_deref()]
+                    .into_iter()
+                    .flatten()
+                    .find_map(|p| Self::under(r, p))
+            })
+            .ok_or_else(|| {
+                ReflexError::InvalidParams(format!(
+                    "'{text}' is outside the indexed root ({}); the index covers only files \
+                     under it",
+                    slash(real_root.as_deref().unwrap_or(root))
+                ))
+            })
     }
 
     /// Text already in this spelling: read back from the index (a store, a `meta.db`
