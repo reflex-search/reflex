@@ -217,7 +217,7 @@ fn aliases() {
         "aliases",
         |f| f.aliases,
         aliases::probe,
-        no_spellings,
+        aliases::spellings,
     );
 }
 

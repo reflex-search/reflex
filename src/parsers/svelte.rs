@@ -426,6 +426,17 @@ pub struct SvelteDependencyExtractor;
 
 impl DependencyExtractor for SvelteDependencyExtractor {
     fn extract_dependencies(source: &str) -> Result<Vec<ImportInfo>> {
+        Self::extract_dependencies_with_alias_map(source, None)
+    }
+}
+
+impl SvelteDependencyExtractor {
+    /// The imports of every `<script>` block; one that uses a tsconfig path alias
+    /// (`@/x`) is `Internal`.
+    pub fn extract_dependencies_with_alias_map(
+        source: &str,
+        alias_map: Option<&crate::parsers::tsconfig::PathAliasMap>,
+    ) -> Result<Vec<ImportInfo>> {
         // Extract script blocks from Svelte component
         let script_blocks = extract_script_blocks(source)?;
 
@@ -434,7 +445,10 @@ impl DependencyExtractor for SvelteDependencyExtractor {
         // Extract dependencies from each script block
         for (script_source, line_offset, _is_module) in script_blocks {
             // Use TypeScript dependency extractor for the script content
-            match TypeScriptDependencyExtractor::extract_dependencies(&script_source) {
+            match TypeScriptDependencyExtractor::extract_dependencies_with_alias_map(
+                &script_source,
+                alias_map,
+            ) {
                 Ok(mut imports) => {
                     // Adjust line numbers to account for the script block offset in the Svelte file
                     for import in &mut imports {

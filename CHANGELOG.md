@@ -72,6 +72,12 @@
 
 ### Fixed
 
+- **A path alias of the `tsconfig.json` at the project root works in every folder.** It was
+  used only for files beside the config, so in most TypeScript projects `@/lib/a` was an
+  external package: `rfx deps --reverse` and `get_dependencies` answered no importers with
+  `can_trust_results: true`, and `rfx analyze --unused` listed files that are used. Svelte
+  files used no path alias at all, wherever the config was. The next command rebuilds an
+  index made by an older version.
 - **A symbol search stops at its time limit.** With `--symbols`, `--kind` or
   `find_references`, a search that had to parse files went on to the last one:
   `--timeout 1` took 3 s and gave no error. It now gives the `Query timeout exceeded`

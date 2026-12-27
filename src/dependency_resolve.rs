@@ -29,41 +29,19 @@ use crate::parsers::swift_imports::SwiftModule;
 use crate::parsers::tsconfig::PathAliasMap;
 use crate::parsers::{ExportInfo, ImportInfo};
 
-/// Find the nearest tsconfig.json for a given source file
-///
-/// Walks up the directory tree from the source file to find the nearest tsconfig directory.
-/// Returns a reference to the PathAliasMap if found.
+/// The path aliases of the `tsconfig.json` nearest to a file: its own directory first,
+/// then each one above it, `root` included.
 pub fn find_nearest_tsconfig<'a>(
     file_path: &str,
     root: &Path,
     tsconfigs: &'a HashMap<PathBuf, PathAliasMap>,
 ) -> Option<&'a PathAliasMap> {
-    // Convert file_path to absolute path (relative to root)
-    let abs_file_path = if Path::new(file_path).is_absolute() {
-        PathBuf::from(file_path)
-    } else {
-        root.join(file_path)
-    };
-
-    // Start from the file's directory and walk up
-    let mut current_dir = abs_file_path.parent()?;
-
-    loop {
-        // Check if we have a tsconfig for this directory
-        if let Some(alias_map) = tsconfigs.get(current_dir) {
-            return Some(alias_map);
-        }
-
-        // Move up one directory
-        current_dir = current_dir.parent()?;
-
-        // Stop if we've reached the root
-        if current_dir == root || !current_dir.starts_with(root) {
-            break;
-        }
-    }
-
-    None
+    // `join` keeps an absolute path as it is
+    root.join(file_path)
+        .ancestors()
+        .skip(1)
+        .take_while(|dir| dir.starts_with(root))
+        .find_map(|dir| tsconfigs.get(dir))
 }
 
 /// The file under `.reflex/` that lists the config files the last walk found, so

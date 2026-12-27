@@ -51,12 +51,9 @@ Round 7 (2026-12-25): class 4 (paths outside the index) came back; 1 new class (
 N is checked since 2026-12-25 (`every_ignored_test_is_run_by_a_workflow`, `weekly-tests.yml`).
 Round 7's K (time limit) is checked since 2026-12-26 (`a_symbol_search_stops_at_its_time_limit`).
 Round 8 (2026-12-26): class 4 came back (the import graph); 1 new class (O).
+The root `tsconfig.json` is checked since 2026-12-27 (`tests/import_probes/aliases.rs`, `spellings`).
 In order (evidence for each: round 8 in the research file):
 
-- [ ] **4. The root `tsconfig.json` is never used** for a file in a folder
-  (`find_nearest_tsconfig`, `src/dependency_resolve.rs`): `@/x` is `external`, so
-  `deps --reverse` answers 0 with `can_trust_results: true`. Add the probe with the config at
-  the root.
 - [ ] **4. Other TypeScript forms:** `export … from`, `./a.js` for `a.ts`, `baseUrl`, `extends`,
   `references`, `jsconfig.json`, npm workspaces, `"imports"`.
 - [ ] **4. Python without a config file** (`requirements.txt`, Django's `manage.py`, scripts) or
