@@ -526,3 +526,10 @@ C++, C#, Zig and Swift got one case each or none.
 3. O: a stopped first run, then the read-only index.
 4. 4, the rest of the import list, by language.
 5. L's rest, B, the one-time `stable_output` failure, the class 7 hole, round 1 gaps (unchanged).
+
+**4 (path aliases), checked 2026-12-27.** `find_nearest_tsconfig` looks in the root too. The new
+probes (config at the root, importer in a folder; the nearest of two configs) run in TypeScript,
+JavaScript, Vue and Svelte. They found a second fault: the Svelte reader never got the aliases, so
+`@/x` was `external` with the config in any place. Still open: `baseUrl` without `paths`, `extends`,
+`references`, `jsconfig.json`; a config without `paths` in a subfolder hides the root's aliases, as
+in TypeScript unless it `extends` the root's.

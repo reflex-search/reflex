@@ -540,13 +540,18 @@ pub(crate) fn extract_imports(
                 }
             }
         }
-        Language::Svelte => match SvelteDependencyExtractor::extract_dependencies(content) {
-            Ok(deps) => deps,
-            Err(e) => {
-                log::warn!("Failed to extract dependencies from {}: {}", path_str, e);
-                Vec::new()
+        Language::Svelte => {
+            let alias_map =
+                crate::dependency_resolve::find_nearest_tsconfig(path_str, root, tsconfigs);
+            match SvelteDependencyExtractor::extract_dependencies_with_alias_map(content, alias_map)
+            {
+                Ok(deps) => deps,
+                Err(e) => {
+                    log::warn!("Failed to extract dependencies from {}: {}", path_str, e);
+                    Vec::new()
+                }
             }
-        },
+        }
         Language::Text | Language::Lock | Language::Generated | Language::Unknown => Vec::new(),
     };
 

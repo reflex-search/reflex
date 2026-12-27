@@ -101,3 +101,48 @@ pub fn probe(lang: Language) -> Option<Probe> {
         _ => return None,
     })
 }
+
+/// A path alias of `tsconfig.json`. The importer is in a folder and the config at the
+/// root, the usual layout: the config was used only for files beside it (round 8).
+pub fn spellings(lang: Language) -> Vec<(&'static str, Probe)> {
+    const ROOT: (&str, &str) = (
+        "tsconfig.json",
+        "{\"compilerOptions\": {\"paths\": {\"@/*\": [\"./src/*\"]}}}\n",
+    );
+    let at_root = |importer, text| {
+        let probe = Probe {
+            files: vec![
+                ROOT,
+                ("src/lib/a.ts", "export const x = 1;\n"),
+                (importer, text),
+            ],
+            importer,
+            rows: vec![("@/lib/a", "internal", vec!["src/lib/a.ts"])],
+        };
+        ("a path alias, tsconfig.json at the root", probe)
+    };
+    let script = "<script>\nimport { x } from '@/lib/a'\n</script>\n";
+    match lang {
+        Language::TypeScript => vec![
+            at_root("src/app/b.ts", "import { x } from '@/lib/a';\n"),
+            (
+                "a path alias, the nearest tsconfig.json",
+                Probe {
+                    files: vec![
+                        ROOT,
+                        ("src/a.ts", "export const x = 1;\n"),
+                        ("web/tsconfig.json", ROOT.1),
+                        ("web/src/a.ts", "export const x = 1;\n"),
+                        ("web/src/app/b.ts", "import { x } from '@/a';\n"),
+                    ],
+                    importer: "web/src/app/b.ts",
+                    rows: vec![("@/a", "internal", vec!["web/src/a.ts"])],
+                },
+            ),
+        ],
+        Language::JavaScript => vec![at_root("src/app/b.js", "import { x } from '@/lib/a';\n")],
+        Language::Vue => vec![at_root("src/app/b.vue", script)],
+        Language::Svelte => vec![at_root("src/app/b.svelte", script)],
+        _ => Vec::new(),
+    }
+}
