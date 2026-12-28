@@ -13,6 +13,8 @@ go/functions.go | time | - | stdlib | 29 | -
 go/structs.go | encoding/json | - | stdlib | 22 | -
 java/classes.java | java.util.ArrayList | - | stdlib | 28 | -
 java/classes.java | java.util.List | - | stdlib | 29 | -
+javascript/modules.js | ./other | - | internal | 41 | ["something"]
+javascript/modules.js | ./utilities | - | internal | 42 | -
 python/classes.py | abc | - | stdlib | 25 | ["ABC","abstractmethod"]
 python/classes.py | dataclasses | - | stdlib | 26 | ["dataclass"]
 python/classes.py | typing | - | stdlib | 27 | ["Optional","List"]

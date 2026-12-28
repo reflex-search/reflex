@@ -266,10 +266,14 @@ import * as utils from './utils';         // internal
 import type { User } from './types';      // TS type import
 const fs = require('fs');                 // CommonJS (stdlib)
 const express = require('express');       // CommonJS (external)
+import fsx = require('./fsx');            // internal (TypeScript)
+export { x } from './a';                  // internal: a re-export loads the file too
+import { y } from './b.js';               // internal: b.ts when there is one
+import { z } from '..';                   // internal: ../index.ts
 
 // Tree-sitter patterns:
 // - import_statement
-// - import_clause
+// - export_statement (with a source)
 // - call_expression (for require)
 ```
 

@@ -930,7 +930,8 @@ impl TypeScriptDependencyExtractor {
     }
 }
 
-/// Extract ES6 import declarations: import { foo } from 'module'
+/// Extract import declarations: `import { foo } from 'module'`, `import a = require('module')`
+/// and re-exports (`export * from 'module'`), which load the module as an import does.
 fn extract_import_declarations(
     source: &str,
     root: &tree_sitter::Node,
@@ -940,6 +941,10 @@ fn extract_import_declarations(
 
     let query_str = r#"
         (import_statement
+            source: (string) @import_path) @import
+        (import_statement
+            (import_require_clause source: (string) @import_path)) @import
+        (export_statement
             source: (string) @import_path) @import
     "#;
 
@@ -980,7 +985,11 @@ fn extract_import_declarations(
             let line_number = node.start_position().row + 1;
 
             // Extract imported symbols
-            let imported_symbols = extract_imported_symbols_js(source, &node);
+            let imported_symbols = if node.kind() == "export_statement" {
+                Some(extract_exported_symbols(source, &node)?).filter(|names| !names.is_empty())
+            } else {
+                extract_imported_symbols_js(source, &node)
+            };
 
             imports.push(ImportInfo {
                 imported_path: path,
@@ -1063,6 +1072,12 @@ fn extract_require_statements(
     Ok(imports)
 }
 
+/// The module's own name for a specifier: `foo` in `foo`, `foo as bar` and `type foo`.
+fn specifier_name(source: &str, specifier: &tree_sitter::Node) -> Option<String> {
+    let name = specifier.child_by_field_name("name")?;
+    Some(name.utf8_text(source.as_bytes()).ok()?.to_string())
+}
+
 /// Extract the list of imported symbols from an import statement
 fn extract_imported_symbols_js(
     source: &str,
@@ -1083,12 +1098,7 @@ fn extract_imported_symbols_js(
                         let mut specifier_cursor = grandchild.walk();
                         for specifier in grandchild.children(&mut specifier_cursor) {
                             if specifier.kind() == "import_specifier" {
-                                // Get the name (could be aliased)
-                                if let Ok(text) = specifier.utf8_text(source.as_bytes()) {
-                                    // Parse "foo as bar" or just "foo"
-                                    let name = text.split_whitespace().next().unwrap_or(text);
-                                    symbols.push(name.to_string());
-                                }
+                                symbols.extend(specifier_name(source, &specifier));
                             }
                         }
                     }
@@ -1125,7 +1135,7 @@ fn classify_js_import(
     alias_map: Option<&crate::parsers::tsconfig::PathAliasMap>,
 ) -> ImportType {
     // Relative imports (./ or ../)
-    if import_path.starts_with("./") || import_path.starts_with("../") {
+    if is_relative_js_import(import_path) {
         log::trace!(
             "classify_js_import: '{}' => Internal (relative)",
             import_path
@@ -1424,13 +1434,7 @@ fn extract_exported_symbols(source: &str, export_node: &tree_sitter::Node) -> Re
             let mut specifier_cursor = child.walk();
             for specifier in child.children(&mut specifier_cursor) {
                 if specifier.kind() == "export_specifier" {
-                    // Get the exported name (before "as" if aliased)
-                    // For `export { foo as bar }`, we want "foo" (the original name)
-                    if let Ok(text) = specifier.utf8_text(source.as_bytes()) {
-                        // Parse "foo as bar" or just "foo"
-                        let name = text.split_whitespace().next().unwrap_or(text);
-                        symbols.push(name.to_string());
-                    }
+                    symbols.extend(specifier_name(source, &specifier));
                 }
             }
         }
@@ -1480,53 +1484,15 @@ pub fn resolve_ts_import_to_path(
             let path_str = crate::index_path::slash(&resolved_path);
             log::debug!("  After resolve_relative_to_config: {}", path_str);
 
-            // Check if resolved path has an extension
-            let has_extension = path_str.ends_with(".vue")
-                || path_str.ends_with(".svelte")
-                || path_str.ends_with(".ts")
-                || path_str.ends_with(".tsx")
-                || path_str.ends_with(".js")
-                || path_str.ends_with(".jsx")
-                || path_str.ends_with(".mjs")
-                || path_str.ends_with(".cjs");
-
-            if has_extension {
-                log::trace!("Resolved alias {} => {}", import_path, path_str);
-                return Some(path_str);
-            }
-
-            // No extension - generate candidates
-            let extensions = vec![
-                ".tsx",
-                ".ts",
-                ".jsx",
-                ".js",
-                ".mjs",
-                ".cjs",
-                "/index.tsx",
-                "/index.ts",
-                "/index.jsx",
-                "/index.js",
-            ];
-
-            let candidates: Vec<String> = extensions
-                .iter()
-                .map(|ext| format!("{}{}", path_str, ext))
-                .collect();
-
-            log::trace!(
-                "Resolved alias {} => {} (candidates: {})",
-                import_path,
-                path_str,
-                candidates.join(" | ")
-            );
+            let candidates = js_file_candidates(&path_str, current_file_path);
+            log::trace!("Resolved alias {import_path} => {}", candidates.join(" | "));
             return Some(candidates.join("|"));
         }
     }
 
     // Fall back to relative import resolution
     // Only handle relative imports
-    if !import_path.starts_with("./") && !import_path.starts_with("../") {
+    if !is_relative_js_import(import_path) {
         return None;
     }
 
@@ -1534,63 +1500,91 @@ pub fn resolve_ts_import_to_path(
 
     // `.` and `..` folded without the disk; `/` on every OS
     let current_dir = crate::index_path::slash(std::path::Path::new(current_file).parent()?);
-    let normalized = crate::index_path::fold_path(&current_dir, import_path)?;
+    // `.`, `..` and `./lib/` name a directory: its index file
+    let normalized = if import_path.ends_with('/') || import_path.ends_with('.') {
+        crate::index_path::fold_path(&current_dir, &format!("{import_path}/index"))?
+    } else {
+        crate::index_path::fold_path(&current_dir, import_path)?
+    };
+    let candidates = js_file_candidates(&normalized, current_file_path);
+    log::trace!("TS/JS import candidates: {}", candidates.join(" | "));
 
-    // Check if the import already has a known extension
-    // Vue/Svelte files are imported with their extension: import Foo from './Foo.vue'
-    let has_extension = normalized.ends_with(".vue")
-        || normalized.ends_with(".svelte")
-        || normalized.ends_with(".ts")
-        || normalized.ends_with(".tsx")
-        || normalized.ends_with(".js")
-        || normalized.ends_with(".jsx")
-        || normalized.ends_with(".mjs")
-        || normalized.ends_with(".cjs");
+    // Pipe-delimited: the indexer takes the first one that is in the database
+    Some(candidates.join("|"))
+}
 
-    if has_extension {
-        // Import already has an extension - just return it normalized
-        log::trace!("TS/JS import with extension: {}", normalized);
-        return Some(normalized);
-    }
+/// `./x`, `../x`, and the directories `.` and `..`
+fn is_relative_js_import(import_path: &str) -> bool {
+    import_path.starts_with("./")
+        || import_path.starts_with("../")
+        || matches!(import_path, "." | "..")
+}
 
-    // No extension - try multiple file extensions in order of preference
-    // TypeScript: .ts, .tsx, .d.ts
-    // JavaScript: .js, .jsx, .mjs, .cjs
-    // Also try index files if the import is a directory
-    //
-    // NOTE: We return a list of candidates separated by "|" delimiter
-    // The indexer will try each one in order until it finds a match in the database
-    let extensions = vec![
+/// The files `path` can name when `importer` imports it, best first.
+fn js_file_candidates(path: &str, importer: Option<&str>) -> Vec<String> {
+    // TypeScript writes the compiled name (`./a.js`) for a source (`a.ts`). A `.d.ts`
+    // comes last: beside an `a.js` it only describes the code there.
+    const SOURCES: &[(&str, &[&str], &str)] = &[
+        (".js", &[".ts", ".tsx"], ".d.ts"),
+        (".jsx", &[".tsx"], ".d.ts"),
+        (".mjs", &[".mts"], ".d.mts"),
+        (".cjs", &[".cts"], ".d.cts"),
+    ];
+    // Imported with the extension: `import Foo from './Foo.vue'`
+    const AS_WRITTEN: &[&str] = &[".vue", ".svelte", ".ts", ".tsx", ".mts", ".cts"];
+    // `./a`: the file, then the directory's index file
+    const ADDED: &[&str] = &[
         ".tsx",
         ".ts",
         ".jsx",
         ".js",
         ".mjs",
         ".cjs",
+        ".d.ts",
         "/index.tsx",
         "/index.ts",
         "/index.jsx",
         "/index.js",
+        "/index.d.ts",
     ];
 
-    let candidates: Vec<String> = extensions
-        .iter()
-        .map(|ext| format!("{}{}", normalized, ext))
-        .collect();
-
-    log::trace!(
-        "TS/JS import candidates (no extension): {}",
-        candidates.join(" | ")
-    );
-
-    // Return all candidates as a pipe-delimited string
-    // Format: "path.tsx|path.ts|path.jsx|path.js|..."
-    Some(candidates.join("|"))
+    for (compiled, sources, types) in SOURCES {
+        if let Some(stem) = path.strip_suffix(compiled) {
+            let mut files: Vec<String> = sources.iter().map(|ext| format!("{stem}{ext}")).collect();
+            // JavaScript runs the file it names; TypeScript takes the source beside it
+            let from_js = importer.is_some_and(|f| SOURCES.iter().any(|(js, ..)| f.ends_with(js)));
+            files.insert(if from_js { 0 } else { files.len() }, path.to_string());
+            files.push(format!("{stem}{types}"));
+            return files;
+        }
+    }
+    if AS_WRITTEN.iter().any(|ext| path.ends_with(ext)) {
+        return vec![path.to_string()];
+    }
+    ADDED.iter().map(|ext| format!("{path}{ext}")).collect()
 }
 
 #[cfg(test)]
 mod path_resolution_tests {
     use super::*;
+
+    /// `type` in `{ type A }` is a keyword: it was given as the symbol.
+    #[test]
+    fn a_specifier_is_named_by_its_own_name() {
+        let (imports, exports) = TypeScriptDependencyExtractor::extract_dependencies_and_exports(
+            "import { type A, B as C } from './a';\nexport { type D, E as F } from './b';\n",
+            None,
+        )
+        .unwrap();
+        let names: Vec<_> = imports.iter().map(|i| i.imported_symbols.clone()).collect();
+        let want = |a: &str, b: &str| Some(vec![a.to_string(), b.to_string()]);
+        assert_eq!(names, [want("A", "B"), want("D", "E")]);
+        let exported: Vec<_> = exports
+            .iter()
+            .map(|e| e.exported_symbol.as_deref())
+            .collect();
+        assert_eq!(exported, [Some("D"), Some("E")]);
+    }
 
     #[test]
     fn test_resolve_relative_import_same_directory() {

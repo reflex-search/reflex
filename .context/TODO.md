@@ -52,10 +52,13 @@ N is checked since 2026-12-25 (`every_ignored_test_is_run_by_a_workflow`, `weekl
 Round 7's K (time limit) is checked since 2026-12-26 (`a_symbol_search_stops_at_its_time_limit`).
 Round 8 (2026-12-26): class 4 came back (the import graph); 1 new class (O).
 The root `tsconfig.json` is checked since 2026-12-27 (`tests/import_probes/aliases.rs`, `spellings`).
+The ways TypeScript writes an import are checked since 2026-12-27 (`TS_FORMS`, `tests/import_probes/internal.rs`).
 In order (evidence for each: round 8 in the research file):
 
-- [ ] **4. Other TypeScript forms:** `export … from`, `./a.js` for `a.ts`, `baseUrl`, `extends`,
-  `references`, `jsconfig.json`, npm workspaces, `"imports"`.
+- [ ] **4. TypeScript project setups:** `baseUrl` without `paths`, `extends`, `references`,
+  `jsconfig.json`, npm workspace packages, `"imports"` of `package.json`. To decide:
+  `import('./a')` with a literal (the docs leave dynamic imports out). Rare, not read:
+  `export import a = require('./a')`.
 - [ ] **4. Python without a config file** (`requirements.txt`, Django's `manage.py`, scripts) or
   without `__init__.py`: every absolute import is `external`.
 - [ ] **O. An index that is cut off or cannot be written.** A first `rfx index` stopped halfway:
