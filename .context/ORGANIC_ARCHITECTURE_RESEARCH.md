@@ -533,3 +533,17 @@ JavaScript, Vue and Svelte. They found a second fault: the Svelte reader never g
 `@/x` was `external` with the config in any place. Still open: `baseUrl` without `paths`, `extends`,
 `references`, `jsconfig.json`; a config without `paths` in a subfolder hides the root's aliases, as
 in TypeScript unless it `extends` the root's.
+
+**4 (TypeScript spellings), checked 2026-12-27.** `TS_FORMS` in `tests/import_probes/internal.rs`:
+22 ways to write an import, 22 of the 25 first probes failed before the fix. `js_file_candidates`
+is the one list of files a path can name, for relative and aliased imports. Order: a TypeScript
+source before its compiled file, except for a JavaScript importer; `.d.ts` last, because beside an
+`a.js` it only describes the code. Before → after, sources from npm, debug build:
+
+| | internal rows | resolved | cycles | unused |
+| --- | --- | --- | --- | --- |
+| zod 4.0.0 (243 files, writes `./a.js`) | 268 → 366 | 0 → 366 | 0 → 24 | 101 → 8 |
+| rxjs 7.8.1 (251 files) | 927 → 1,219 | 926 → 1,218 | 10 → 11 | 25 → 4 |
+
+The 50 % warning did fire on zod before: an `internal` row that reaches no file is counted, an
+`external` one is not. Not read: `export import a = require('./a')`.

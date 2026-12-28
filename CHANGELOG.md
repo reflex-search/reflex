@@ -72,6 +72,15 @@
 
 ### Fixed
 
+- **The import graph sees every way TypeScript and JavaScript name a project file.** In
+  zod 4 no internal import reached its file (0 of 268; now 366 of 366), and 101 files were
+  listed as unused (now 8). New links:
+  - `export … from './a'` and `import a = require('./a')` had no row in `rfx deps`, MCP
+    `get_dependencies` and `rfx analyze`;
+  - `./a.js` for `a.ts` or `a.tsx` (and `.jsx`, `.mjs`, `.cjs` for their sources), `./a.mts`,
+    `./types` for `types.d.ts`, and `..`, `.` for a folder's index file.
+  `rfx analyze --circular` can show cycles through re-exports that it did not see before.
+  `{ type X }` is named `X` in `symbols`, not `type`.
 - **A path alias of the `tsconfig.json` at the project root works in every folder.** It was
   used only for files beside the config, so in most TypeScript projects `@/lib/a` was an
   external package: `rfx deps --reverse` and `get_dependencies` answered no importers with
