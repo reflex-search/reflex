@@ -72,6 +72,18 @@
 
 ### Fixed
 
+- **The import graph reads how a TypeScript or JavaScript project is set up.** These
+  imports were listed as `external`, so nothing said that a link was missing. In Airflow's
+  web app 4,092 of 6,988 imports now reach a file (1,212 before). Read now:
+  - `extends` and `references` of `tsconfig.json`, `baseUrl` without `paths`, every target
+    of an alias, and `jsconfig.json`;
+  - packages of an npm, yarn, bun or pnpm workspace that import each other by name; when
+    `package.json` names a built file, its source is found (`dist/button.js` →
+    `src/button.ts`);
+  - `#` names of `"imports"` in `package.json`.
+  An alias into `node_modules` is `external` now, not a project file that is missing. An
+  edit of a `package.json` resolves every import again only when it changes one of these
+  names.
 - **The import graph sees every way TypeScript and JavaScript name a project file.** In
   zod 4 no internal import reached its file (0 of 268; now 366 of 366), and 101 files were
   listed as unused (now 8). New links:

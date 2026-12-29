@@ -21,6 +21,7 @@ use crate::index_path::{IndexPath, fold_path, parent_dir, rel_slash};
 use crate::models::{Dependency, ImportType};
 use crate::parsers::go::GoModule;
 use crate::parsers::java::JavaProject;
+use crate::parsers::js_packages::JsPackages;
 use crate::parsers::php::Psr4Mapping;
 use crate::parsers::python::PythonPackage;
 use crate::parsers::ruby::RubyProject;
@@ -44,6 +45,14 @@ pub fn find_nearest_tsconfig<'a>(
         .find_map(|dir| tsconfigs.get(dir))
 }
 
+/// Files whose imports follow the TypeScript and JavaScript rules.
+pub(crate) fn is_js_file(path: &str) -> bool {
+    matches!(
+        path.rsplit_once('.').map_or("", |(_, ext)| ext),
+        "ts" | "tsx" | "js" | "jsx" | "mts" | "cts" | "mjs" | "cjs" | "vue" | "svelte"
+    )
+}
+
 /// The file under `.reflex/` that lists the config files the last walk found, so
 /// an update that does not walk can parse the same configs.
 pub const CONFIG_LIST: &str = "resolver-configs.json";
@@ -61,6 +70,9 @@ pub fn is_resolver_config_name(name: &str) -> bool {
             | "setup.cfg"
             | "composer.json"
             | "tsconfig.json"
+            | "jsconfig.json"
+            | "package.json"
+            | "pnpm-workspace.yaml"
             | "Cargo.toml"
             // Vendoring markers (`crate::vendor`)
             | "modules.txt"
@@ -84,6 +96,8 @@ struct ConfigList {
     composer: Vec<String>,
     tsconfigs: Vec<String>,
     #[serde(default)]
+    js_packages: Vec<String>,
+    #[serde(default)]
     vendor_markers: Vec<String>,
     #[serde(default)]
     zig_zons: Vec<String>,
@@ -103,7 +117,10 @@ struct ConfigFiles {
     gemspecs: Vec<PathBuf>,
     cargo_tomls: Vec<PathBuf>,
     composer: Vec<PathBuf>,
+    /// `tsconfig.json` and `jsconfig.json` files.
     tsconfigs: Vec<PathBuf>,
+    /// `package.json` and `pnpm-workspace.yaml` files.
+    js_packages: Vec<PathBuf>,
     /// Vendoring markers (`crate::vendor::marker_root`): only their paths matter.
     vendor_markers: Vec<PathBuf>,
     /// `build.zig.zon` files, whose path dependencies are vendored roots.
@@ -141,8 +158,19 @@ impl ConfigFiles {
             let filename = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
             let is_gemspec = path.extension().and_then(|s| s.to_str()) == Some("gemspec");
             match filename {
-                "go.mod" | "pom.xml" | "build.gradle" | "build.gradle.kts" | "pyproject.toml"
-                | "setup.py" | "setup.cfg" | "composer.json" | "tsconfig.json" | "Cargo.toml" => {}
+                "go.mod"
+                | "pom.xml"
+                | "build.gradle"
+                | "build.gradle.kts"
+                | "pyproject.toml"
+                | "setup.py"
+                | "setup.cfg"
+                | "composer.json"
+                | "tsconfig.json"
+                | "jsconfig.json"
+                | "package.json"
+                | "pnpm-workspace.yaml"
+                | "Cargo.toml" => {}
                 _ if is_gemspec => {}
                 "modules.txt" | "installed.json" | "pyvenv.cfg" => {
                     let rel = rel_slash(root, path);
@@ -175,7 +203,7 @@ impl ConfigFiles {
                     out.vendor_markers.push(checksum);
                 }
             }
-            if filename == "tsconfig.json" {
+            if matches!(filename, "tsconfig.json" | "jsconfig.json") {
                 out.tsconfigs.push(path.to_path_buf());
             }
             if !path.is_file() {
@@ -195,6 +223,7 @@ impl ConfigFiles {
                         out.python.push(path.to_path_buf());
                     }
                 }
+                "package.json" | "pnpm-workspace.yaml" => out.js_packages.push(path.to_path_buf()),
                 "composer.json" if !path.components().any(|c| c.as_os_str() == "vendor") => {
                     out.composer.push(path.to_path_buf());
                 }
@@ -240,6 +269,7 @@ impl ConfigFiles {
             &mut self.cargo_tomls,
             &mut self.composer,
             &mut self.tsconfigs,
+            &mut self.js_packages,
             &mut self.zig_builds,
         ] {
             list.retain(keep);
@@ -259,8 +289,8 @@ impl ConfigFiles {
             .retain(|p| !rules.is_vendored(&rel_slash(root, p), crate::models::Language::Swift));
     }
 
-    /// A digest of everything the config parsers read: each kind's files in walk
-    /// order with their bytes, the Python parser's sibling files, the root
+    /// A digest of everything the config parsers read (but the JavaScript configs, see
+    /// [`digest_js`]): each kind's files in walk order with their bytes, the Python parser's sibling files, the root
     /// `Cargo.toml` gate and the walk error. Equal digests mean equal configs.
     fn digest(&self, root: &Path) -> String {
         let mut h = blake3::Hasher::new();
@@ -278,14 +308,13 @@ impl ConfigFiles {
                 }
             }
         };
-        let kinds: [(&str, &Vec<PathBuf>); 7] = [
+        let kinds: [(&str, &Vec<PathBuf>); 6] = [
             ("go", &self.go_mods),
             ("java", &self.java),
             ("python", &self.python),
             ("gem", &self.gemspecs),
             ("cargo", &self.cargo_tomls),
             ("composer", &self.composer),
-            ("tsconfig", &self.tsconfigs),
         ];
         for (tag, paths) in kinds {
             for path in paths {
@@ -336,6 +365,7 @@ impl ConfigFiles {
             cargo_tomls: rel(&self.cargo_tomls),
             composer: rel(&self.composer),
             tsconfigs: rel(&self.tsconfigs),
+            js_packages: rel(&self.js_packages),
             vendor_markers: rel(&self.vendor_markers),
             zig_zons: rel(&self.zig_zons),
             zig_builds: rel(&self.zig_builds),
@@ -355,6 +385,7 @@ impl ConfigFiles {
             cargo_tomls: abs(&list.cargo_tomls),
             composer: abs(&list.composer),
             tsconfigs: abs(&list.tsconfigs),
+            js_packages: abs(&list.js_packages),
             vendor_markers: abs(&list.vendor_markers),
             zig_zons: abs(&list.zig_zons),
             zig_builds: abs(&list.zig_builds),
@@ -371,10 +402,38 @@ impl ConfigFiles {
     }
 }
 
+/// The JavaScript part of the digest: what the configs give, not their bytes. A
+/// `package.json` changes with each new dependency and each version, and an extended
+/// config can have any name and stand anywhere.
+fn digest_js(
+    root: &Path,
+    tsconfigs: &HashMap<PathBuf, PathAliasMap>,
+    packages: &JsPackages,
+) -> String {
+    // The root is `.` in one front end and absolute in another: the same text for both,
+    // and none for a path outside, where nothing is indexed
+    let rel = |path: &str| IndexPath::named(root, path).map(IndexPath::into_string);
+    let maps: std::collections::BTreeMap<String, String> = tsconfigs
+        .iter()
+        .map(|(dir, map)| {
+            let aliases: Vec<_> = map
+                .aliases
+                .iter()
+                .map(|(name, to)| (name, to.iter().map(|t| rel(t)).collect::<Vec<_>>()))
+                .collect();
+            let base_url = map.base_url.as_deref().map(rel);
+            (rel_slash(root, dir), format!("{aliases:?} {base_url:?}"))
+        })
+        .collect();
+    format!("{maps:?} {packages:?}")
+}
+
 /// Every resolver config of a workspace, parsed.
 #[derive(Debug, Default)]
 pub struct ResolverConfigs {
     pub tsconfigs: HashMap<PathBuf, PathAliasMap>,
+    /// The packages of the workspace's `package.json` files.
+    pub js_packages: JsPackages,
     pub go_modules: Vec<GoModule>,
     pub java_projects: Vec<JavaProject>,
     pub python_packages: Vec<PythonPackage>,
@@ -443,6 +502,7 @@ impl ResolverConfigs {
             &list.cargo_tomls,
             &list.composer,
             &list.tsconfigs,
+            &list.js_packages,
             &list.vendor_markers,
             &list.zig_zons,
             &list.zig_builds,
@@ -497,11 +557,24 @@ impl ResolverConfigs {
             .flatten()
             .collect();
 
-        let tsconfigs = crate::parsers::tsconfig::parse_tsconfigs_from(&files.tsconfigs)
-            .unwrap_or_else(|e| {
-                log::warn!("Failed to parse tsconfig.json files: {}", e);
-                HashMap::new()
-            });
+        let js_packages = JsPackages::parse(root, &files.js_packages);
+        // `"extends": "@repo/tsconfig/base.json"`, a package of the workspace
+        let package_dir = |dir: &Path, name: &str| {
+            let importer = rel_slash(root, &dir.join("tsconfig.json"));
+            let (dir, rest) = js_packages.directory_of(&importer, name)?;
+            Some(root.join(dir).join(rest))
+        };
+        let tsconfigs =
+            crate::parsers::tsconfig::parse_tsconfigs_from(&files.tsconfigs, &package_dir)
+                .unwrap_or_else(|e| {
+                    log::warn!("Failed to parse tsconfig.json files: {}", e);
+                    HashMap::new()
+                });
+        digest = blake3::hash(
+            format!("{digest} {}", digest_js(root, &tsconfigs, &js_packages)).as_bytes(),
+        )
+        .to_hex()
+        .to_string();
         if !tsconfigs.is_empty() {
             log::info!("Found {} tsconfig.json files", tsconfigs.len());
             #[expect(
@@ -654,6 +727,7 @@ impl ResolverConfigs {
 
         Self {
             tsconfigs,
+            js_packages,
             go_modules,
             java_projects,
             python_packages,
@@ -746,6 +820,15 @@ impl<'a> ResolverContext<'a> {
         let mut resolved_deps = Vec::with_capacity(import_infos.len());
         for mut import_info in import_infos {
             self.reclassify(file_path, &mut import_info);
+            if import_info.import_type == ImportType::External
+                && is_js_file(file_path)
+                && self
+                    .resolve_import(file_path, &import_info, resolver)
+                    .is_some()
+            {
+                // A name `baseUrl` or a wide alias (`*`) leads to a project file
+                import_info.import_type = ImportType::Internal;
+            }
 
             // External and Stdlib imports: store with resolved_file_id = None.
             // Graph-analysis queries all filter WHERE resolved_file_id IS NOT NULL,
@@ -787,6 +870,42 @@ impl<'a> ResolverContext<'a> {
         resolved_deps
     }
 
+    /// Whether the type of an external import depends on the files in the index
+    /// ([`PathAliasMap::needs_the_file`]): an added file can make it internal.
+    pub fn files_decide_js_types(&self) -> bool {
+        self.configs
+            .tsconfigs
+            .values()
+            .any(PathAliasMap::needs_the_file)
+    }
+
+    /// The type of a stored import after files came or went: `Some` for a TypeScript or
+    /// JavaScript file, whose `resolved` target can decide it.
+    pub fn js_import_type(
+        &self,
+        file_path: &str,
+        import: &str,
+        resolved: bool,
+    ) -> Option<ImportType> {
+        if !is_js_file(file_path) {
+            return None;
+        }
+        let by_name = resolved
+            || self.configs.js_packages.names_project(file_path, import)
+            || matches!(
+                crate::parsers::typescript::classify_js_import(
+                    import,
+                    self.alias_map_for(file_path)
+                ),
+                ImportType::Internal
+            );
+        Some(if by_name {
+            ImportType::Internal
+        } else {
+            ImportType::External
+        })
+    }
+
     /// Reclassify an extracted import with the workspace's module, package and
     /// crate names.
     pub fn reclassify(&self, file_path: &str, import_info: &mut ImportInfo) {
@@ -795,6 +914,17 @@ impl<'a> ResolverContext<'a> {
         let python_packages = &self.configs.python_packages;
         let ruby_projects = &self.configs.ruby_projects;
         let rust_crates = &self.configs.rust_crates;
+
+        // A package of the workspace, or a `#` name of `package.json`
+        if import_info.import_type == ImportType::External
+            && is_js_file(file_path)
+            && self
+                .configs
+                .js_packages
+                .names_project(file_path, &import_info.imported_path)
+        {
+            import_info.import_type = ImportType::Internal;
+        }
 
         // Reclassify Go imports using module names (if Go project)
         if file_path.ends_with(".go") {
@@ -1113,16 +1243,22 @@ impl<'a> ResolverContext<'a> {
                     Some(file_path),
                 )
             }
-            "ts" | "tsx" | "js" | "jsx" | "mts" | "cts" | "mjs" | "cjs" | "vue" | "svelte" => {
-                let alias_map =
-                    find_nearest_tsconfig(file_path, self.root, &self.configs.tsconfigs);
-                crate::parsers::typescript::resolve_ts_import_to_path(
-                    import,
-                    Some(file_path),
-                    alias_map,
-                )
-                .map(|c| c.split('|').map(str::to_string).collect())
-                .unwrap_or_default()
+            _ if is_js_file(file_path) => {
+                use crate::parsers::typescript as ts;
+                let map = self.alias_map_for(file_path);
+                let mut candidates: Vec<String> =
+                    ts::resolve_ts_import_to_path(import, Some(file_path), map)
+                        .map(|c| c.split('|').map(str::to_string).collect())
+                        .unwrap_or_default();
+                if !ts::is_relative_js_import(import) {
+                    let named = self.configs.js_packages.candidates(file_path, import);
+                    candidates.extend(
+                        named
+                            .iter()
+                            .flat_map(|path| ts::js_file_candidates(path, Some(file_path))),
+                    );
+                }
+                candidates
             }
             // `mod x;`: a file of the declaring module's directory
             "rs" if import_info.import_type == ImportType::ModDecl => {
@@ -1192,85 +1328,20 @@ impl<'a> ResolverContext<'a> {
         }
     }
 
-    /// The `files.id` a re-export's source resolves to (TS/JS/Vue only).
+    /// The `files.id` a re-export's source resolves to: as an import of it does.
     pub fn resolve_export(
         &self,
         file_path: &str,
         export_info: &ExportInfo,
         resolver: &PathResolver,
     ) -> Option<i64> {
-        let root = self.root;
-        let tsconfigs = &self.configs.tsconfigs;
-
-        if file_path.ends_with(".ts")
-            || file_path.ends_with(".tsx")
-            || file_path.ends_with(".js")
-            || file_path.ends_with(".jsx")
-            || file_path.ends_with(".mts")
-            || file_path.ends_with(".cts")
-            || file_path.ends_with(".mjs")
-            || file_path.ends_with(".cjs")
-            || file_path.ends_with(".vue")
-        {
-            // Resolve TypeScript/JavaScript/Vue export paths (relative imports and path aliases)
-            let alias_map = find_nearest_tsconfig(file_path, root, tsconfigs);
-            if let Some(candidates_str) = crate::parsers::typescript::resolve_ts_import_to_path(
-                &export_info.source_path,
-                Some(file_path),
-                alias_map,
-            ) {
-                // Parse pipe-delimited candidates (e.g., "path.tsx|path.ts|path.jsx|path.js|path.vue")
-                let candidates: Vec<&str> = candidates_str.split('|').collect();
-
-                // Try each candidate in order until we find one in the database
-                let mut resolved_id = None;
-                for candidate_path in candidates {
-                    let Some(normalized_candidate) = IndexPath::named(root, candidate_path) else {
-                        continue;
-                    };
-
-                    match resolver.get_file_id_by_path(normalized_candidate.as_str()) {
-                        Ok(Some(id)) => {
-                            log::trace!(
-                                "Resolved export source: {} -> {} (file_id={})",
-                                export_info.source_path,
-                                normalized_candidate,
-                                id
-                            );
-                            resolved_id = Some(id);
-                            break; // Found a match, stop trying
-                        }
-                        Ok(None) => {
-                            log::trace!("Export source candidate not in index: {}", candidate_path);
-                        }
-                        Err(e) => {
-                            log::debug!(
-                                "Skipping export source resolution for '{}': {}",
-                                normalized_candidate,
-                                e
-                            );
-                        }
-                    }
-                }
-
-                if resolved_id.is_none() {
-                    log::trace!(
-                        "Export source: no matching file found in database for any candidate: {}",
-                        candidates_str
-                    );
-                }
-
-                resolved_id
-            } else {
-                log::trace!(
-                    "Could not resolve export source (non-relative or external): {}",
-                    export_info.source_path
-                );
-                None
-            }
-        } else {
-            None
-        }
+        let import = ImportInfo {
+            imported_path: export_info.source_path.clone(),
+            import_type: ImportType::Internal,
+            line_number: export_info.line_number,
+            imported_symbols: None,
+        };
+        self.resolve_import(file_path, &import, resolver)
     }
 }
 

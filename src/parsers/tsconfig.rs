@@ -21,20 +21,22 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// Path alias mapping from tsconfig.json
+/// The names one `tsconfig.json` or `jsconfig.json` gives to project files: its own, those
+/// of the configs it extends, and those of the configs it only refers to.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PathAliasMap {
-    /// Map of alias pattern to target paths
-    /// Example: "@packages/*" => ["../../packages/*"]
+    /// Alias pattern → target paths. They start as the config's own path does: at the
+    /// index root, or absolute.
+    /// Example: "@packages/*" => ["packages/*"]
     pub aliases: BTreeMap<String, Vec<String>>,
-    /// Base URL for resolving relative paths
+    /// The directory a bare import (`components/Button`) is looked for in
     pub base_url: Option<String>,
     /// Directory containing the tsconfig.json file
     pub config_dir: PathBuf,
 }
 
 /// TypeScript compiler options (subset)
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 struct CompilerOptions {
     #[serde(rename = "baseUrl")]
     base_url: Option<String>,
@@ -46,36 +48,196 @@ struct CompilerOptions {
 struct TsConfig {
     #[serde(rename = "compilerOptions")]
     compiler_options: Option<CompilerOptions>,
+    extends: Option<Extends>,
+    #[serde(default)]
+    references: Vec<Reference>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum Extends {
+    One(String),
+    Many(Vec<String>),
+}
+
+#[derive(Debug, Deserialize)]
+struct Reference {
+    path: String,
+}
+
+/// The options in force after `extends`, with each path read from its config's folder.
+#[derive(Debug, Default)]
+struct Options {
+    base_url: Option<PathBuf>,
+    /// `paths` and the directory of the config that sets them.
+    paths: Option<(PathBuf, BTreeMap<String, Vec<String>>)>,
+    references: Vec<PathBuf>,
+}
+
+/// Reads one config and those it extends.
+struct Reader<'a> {
+    /// Finds a config extended by package name (`@repo/tsconfig/base.json`).
+    package_dir: &'a dyn Fn(&Path, &str) -> Option<PathBuf>,
+    /// The directory `${configDir}` stands for: the config that is read, not extended.
+    config_dir: PathBuf,
+    /// The configs being read: one that extends itself is left.
+    open: Vec<PathBuf>,
+}
+
+impl Reader<'_> {
+    fn read(&mut self, path: &Path) -> Result<Options> {
+        let content = std::fs::read_to_string(path)
+            .with_context(|| format!("Failed to read {}", path.display()))?;
+        // JSON5: comments and trailing commas are allowed
+        let config: TsConfig = json5::from_str(&content)
+            .with_context(|| format!("Failed to parse {}", path.display()))?;
+        let dir = path
+            .parent()
+            .ok_or_else(|| anyhow::anyhow!("Invalid config path"))?;
+
+        let mut options = Options::default();
+        let extends = match config.extends {
+            Some(Extends::One(one)) => vec![one],
+            Some(Extends::Many(many)) => many,
+            None => Vec::new(),
+        };
+        self.open.push(path.to_path_buf());
+        for name in extends {
+            let Some(base) = self.extended(dir, &name).filter(|p| !self.open.contains(p)) else {
+                log::debug!("{}: \"extends\": \"{name}\" not found", path.display());
+                continue;
+            };
+            match self.read(&base) {
+                Ok(base) => {
+                    options.base_url = base.base_url.or(options.base_url);
+                    options.paths = base.paths.or(options.paths);
+                }
+                Err(e) => log::warn!("{}: {e:#}", path.display()),
+            }
+        }
+        self.open.pop();
+
+        let own = config.compiler_options.unwrap_or_default();
+        if let Some(base_url) = own.base_url {
+            options.base_url = Some(self.place(dir, &base_url));
+        }
+        if let Some(paths) = own.paths {
+            options.paths = Some((dir.to_path_buf(), paths));
+        }
+        // `references` are not inherited
+        options.references = config
+            .references
+            .iter()
+            .map(|r| self.place(dir, &r.path))
+            .collect();
+        Ok(options)
+    }
+
+    fn place(&self, dir: &Path, path: &str) -> PathBuf {
+        match path.strip_prefix("${configDir}") {
+            Some(rest) => folded(&self.config_dir.join(rest.trim_start_matches('/'))),
+            None => folded(&dir.join(path)),
+        }
+    }
+
+    /// The file `"extends": name` names in a config of `dir`.
+    fn extended(&self, dir: &Path, name: &str) -> Option<PathBuf> {
+        let relative = name.starts_with("./") || name.starts_with("../");
+        let path = if relative || Path::new(name).is_absolute() || matches!(name, "." | "..") {
+            self.place(dir, name)
+        } else {
+            (self.package_dir)(dir, name)?
+        };
+        let with_json = PathBuf::from(format!("{}.json", crate::index_path::slash(&path)));
+        [path.clone(), with_json, path.join("tsconfig.json")]
+            .into_iter()
+            .find(|p| p.is_file())
+    }
+
+    /// Add the names of `options` to `map`; a name it has stays.
+    fn add(&self, map: &mut PathAliasMap, options: &Options) {
+        if let Some((dir, paths)) = &options.paths {
+            let base = options.base_url.as_ref().unwrap_or(dir);
+            for (pattern, targets) in paths {
+                let targets: Vec<String> = targets
+                    .iter()
+                    .map(|t| crate::index_path::slash(&self.place(base, t)))
+                    // An installed package is not the project's
+                    .filter(|t| !t.split('/').any(|part| part == "node_modules"))
+                    .collect();
+                if !targets.is_empty() {
+                    map.aliases.entry(pattern.clone()).or_insert(targets);
+                }
+            }
+        }
+        if map.base_url.is_none() {
+            map.base_url = options.base_url.as_deref().map(crate::index_path::slash);
+        }
+    }
+}
+
+/// `path` with `.` and `..` folded, without reading the disk. A relative one that climbs
+/// above its start keeps those `..`: it is outside the index.
+fn folded(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir
+                if matches!(out.components().next_back(), Some(Component::Normal(_))) =>
+            {
+                out.pop();
+            }
+            Component::ParentDir if out.has_root() => {}
+            _ => out.push(component),
+        }
+    }
+    out
 }
 
 impl PathAliasMap {
     /// Parse a tsconfig.json file and extract path aliases
     pub fn from_file(tsconfig_path: impl AsRef<Path>) -> Result<Self> {
-        let tsconfig_path = tsconfig_path.as_ref();
-        let content = std::fs::read_to_string(tsconfig_path).with_context(|| {
-            format!("Failed to read tsconfig.json: {}", tsconfig_path.display())
-        })?;
+        Self::read(tsconfig_path.as_ref(), &|_, _| None)
+    }
 
-        // Parse JSON5 (tsconfig.json supports comments and trailing commas)
-        let config: TsConfig = json5::from_str(&content).with_context(|| {
-            format!("Failed to parse tsconfig.json: {}", tsconfig_path.display())
-        })?;
-
-        let config_dir = tsconfig_path
+    /// [`Self::from_file`]; `package_dir` finds the path of a config that is extended by
+    /// package name, for a config in the given directory.
+    pub fn read(path: &Path, package_dir: &dyn Fn(&Path, &str) -> Option<PathBuf>) -> Result<Self> {
+        let config_dir = path
             .parent()
             .ok_or_else(|| anyhow::anyhow!("Invalid tsconfig.json path"))?
             .to_path_buf();
-
-        let compiler_options = config.compiler_options.unwrap_or(CompilerOptions {
+        let mut reader = Reader {
+            package_dir,
+            config_dir: config_dir.clone(),
+            open: Vec::new(),
+        };
+        let mut map = Self {
+            aliases: BTreeMap::new(),
             base_url: None,
-            paths: None,
-        });
-
-        Ok(Self {
-            aliases: compiler_options.paths.unwrap_or_default(),
-            base_url: compiler_options.base_url,
             config_dir,
-        })
+        };
+        let options = reader.read(path)?;
+        reader.add(&mut map, &options);
+        if map.aliases.is_empty() && map.base_url.is_none() {
+            // `{"files": [], "references": [{"path": "./tsconfig.app.json"}]}`: the options
+            // are in the configs it names. One that names a directory's own config is
+            // skipped: the files there find it themselves.
+            // shortcut: every file gets the names of all of them; which config holds a
+            // file (`include`) matters only when two give one name different targets.
+            for reference in &options.references {
+                if !reference.is_file() || reference.ends_with("tsconfig.json") {
+                    continue;
+                }
+                match reader.read(reference) {
+                    Ok(options) => reader.add(&mut map, &options),
+                    Err(e) => log::warn!("{}: {e:#}", path.display()),
+                }
+            }
+        }
+        Ok(map)
     }
 
     /// Find the nearest tsconfig.json for a given source file
@@ -103,86 +265,69 @@ impl PathAliasMap {
     }
 
     /// The alias that `import_path` uses, as TypeScript picks it: a pattern equal to
-    /// the import first, else the `…/*` pattern with the longest prefix
+    /// the import first, else the `*` pattern with the longest prefix
     /// (`@/components/*` over `@/*`). The prefix keeps its `/`: `@/*` does not match
-    /// `@tanstack/query`. Returns the pattern's targets and the text its `*` matched
-    /// (`None` for an exact pattern).
-    pub fn matching_alias<'a>(
+    /// `@tanstack/query`. Returns the text before the `*`, the pattern's targets and the
+    /// text the `*` matched (`None` for an exact pattern).
+    fn matching_alias<'a>(
         &'a self,
         import_path: &'a str,
-    ) -> Option<(&'a [String], Option<&'a str>)> {
+    ) -> Option<(&'a str, &'a [String], Option<&'a str>)> {
         if let Some(targets) = self.aliases.get(import_path)
             && !import_path.contains('*')
         {
-            return Some((targets, None));
+            return Some((import_path, targets, None));
         }
         self.aliases
             .iter()
             .filter_map(|(pattern, targets)| {
-                let prefix = pattern.strip_suffix('*').filter(|p| p.ends_with('/'))?;
-                if prefix.contains('*') {
-                    return None;
-                }
-                let rest = import_path.strip_prefix(prefix)?;
-                Some((prefix.len(), targets.as_slice(), rest))
+                let (prefix, suffix) = pattern.split_once('*')?;
+                let star = import_path.strip_prefix(prefix)?.strip_suffix(suffix)?;
+                Some((prefix, targets.as_slice(), Some(star)))
             })
-            .max_by_key(|(len, _, _)| *len)
-            .map(|(_, targets, rest)| (targets, Some(rest)))
+            .max_by_key(|(prefix, _, _)| prefix.len())
     }
 
-    /// Resolve an import path using the path alias mappings
-    ///
-    /// Returns the resolved path if the import matches an alias, None otherwise.
-    /// The alias is [`Self::matching_alias`]; its first target is used (tsconfig
-    /// allows several).
+    /// Whether `import_path` is a project name by its text alone: an alias equal to it, or
+    /// one that ends at a `/` (`@/*`). A wider one (`*`, `@app*`) and `baseUrl` also match
+    /// the names of installed packages: there the file decides ([`Self::needs_the_file`]).
+    pub fn names_project(&self, import_path: &str) -> bool {
+        self.matching_alias(import_path)
+            .is_some_and(|(prefix, _, star)| star.is_none() || prefix.ends_with('/'))
+    }
+
+    /// Whether some import is a project name only when it reaches an indexed file.
+    pub fn needs_the_file(&self) -> bool {
+        self.base_url.is_some()
+            || self.aliases.keys().any(|pattern| {
+                pattern
+                    .split_once('*')
+                    .is_some_and(|(prefix, _)| !prefix.ends_with('/'))
+            })
+    }
+
+    /// The paths `import_path` stands for ([`Self::matching_alias`]), best first; empty
+    /// when it matches no alias.
     ///
     /// Example:
     /// - Alias: `@packages/*` => `../../packages/*`
     /// - Import: `@packages/ui/stores/auth`
     /// - Resolves to: `../../packages/ui/stores/auth`
-    pub fn resolve_alias(&self, import_path: &str) -> Option<String> {
-        let (targets, star) = self.matching_alias(import_path)?;
-        let target = targets.first()?;
-        let resolved = match star {
-            None => target.clone(),
-            Some(star) if target.contains('*') => target.replacen('*', star, 1),
-            // No wildcard in the target: the matched text is joined to it
-            // (`..` + `ui/stores/auth` => `../ui/stores/auth`).
-            Some("") => target.clone(),
-            Some(star) => format!("{}/{}", target.trim_end_matches('/'), star),
+    pub fn resolve_alias(&self, import_path: &str) -> Vec<String> {
+        let Some((_, targets, star)) = self.matching_alias(import_path) else {
+            return Vec::new();
         };
-        log::trace!("Resolved alias {import_path} => {resolved}");
-        Some(resolved)
-    }
-
-    /// Resolve a path relative to the tsconfig directory and baseUrl
-    pub fn resolve_relative_to_config(&self, path: &str) -> PathBuf {
-        let base = if let Some(ref base_url) = self.base_url {
-            self.config_dir.join(base_url)
-        } else {
-            self.config_dir.clone()
-        };
-
-        let joined = base.join(path);
-
-        // Normalize the path to resolve .. components without requiring file to exist
-        // Example: /home/user/packages/ui/./ui => /home/user/packages/ui
-
-        joined
-            .components()
-            .fold(PathBuf::new(), |mut acc, component| {
-                match component {
-                    std::path::Component::CurDir => acc, // Skip .
-                    std::path::Component::ParentDir => {
-                        acc.pop(); // Go up one level for ..
-                        acc
-                    }
-                    _ => {
-                        acc.push(component);
-                        acc
-                    }
-                }
+        targets
+            .iter()
+            .map(|target| match star {
+                None => target.clone(),
+                Some(star) if target.contains('*') => target.replacen('*', star, 1),
+                // No wildcard in the target: the matched text is joined to it
+                // (`..` + `ui/stores/auth` => `../ui/stores/auth`).
+                Some("") => target.clone(),
+                Some(star) => format!("{}/{}", target.trim_end_matches('/'), star),
             })
+            .collect()
     }
 }
 
@@ -207,17 +352,21 @@ pub fn parse_all_tsconfigs(
     {
         let path = entry.path();
 
-        // Check if this is a tsconfig.json file
-        if path.file_name().and_then(|n| n.to_str()) == Some("tsconfig.json") {
+        if matches!(
+            path.file_name().and_then(|n| n.to_str()),
+            Some("tsconfig.json" | "jsconfig.json")
+        ) {
             paths.push(path.to_path_buf());
         }
     }
-    parse_tsconfigs_from(&paths)
+    parse_tsconfigs_from(&paths, &|_, _| None)
 }
 
-/// [`parse_all_tsconfigs`] for `tsconfig.json` paths already found (in walk order).
+/// [`parse_all_tsconfigs`] for config paths already found (in walk order). Of two
+/// in one directory the last counts.
 pub fn parse_tsconfigs_from(
     paths: &[PathBuf],
+    package_dir: &dyn Fn(&Path, &str) -> Option<PathBuf>,
 ) -> Result<std::collections::HashMap<PathBuf, PathAliasMap>> {
     use std::collections::HashMap;
 
@@ -232,7 +381,7 @@ pub fn parse_tsconfigs_from(
         );
 
         // Parse the tsconfig file
-        match PathAliasMap::from_file(path) {
+        match PathAliasMap::read(path, package_dir) {
             Ok(alias_map) => {
                 // Store using the directory containing the tsconfig as key
                 let config_dir = alias_map.config_dir.clone();
@@ -241,10 +390,11 @@ pub fn parse_tsconfigs_from(
                     alias_map.base_url,
                     alias_map.aliases.len()
                 );
+                // The walk is by name: `tsconfig.json` comes after `jsconfig.json`
                 tsconfigs.insert(config_dir, alias_map);
             }
             Err(e) => {
-                log::warn!("Failed to parse tsconfig.json at {}: {}", path.display(), e);
+                log::warn!("{e:#}");
             }
         }
     }
@@ -282,7 +432,10 @@ mod tests {
 
         let alias_map = PathAliasMap::from_file(&tsconfig_path).unwrap();
 
-        assert_eq!(alias_map.base_url, Some(".".to_string()));
+        assert_eq!(
+            alias_map.base_url,
+            Some(crate::index_path::slash(temp.path()))
+        );
         assert_eq!(alias_map.aliases.len(), 2);
         assert!(alias_map.aliases.contains_key("~/*"));
         assert!(alias_map.aliases.contains_key("@packages/*"));
@@ -302,7 +455,7 @@ mod tests {
 
         // Test wildcard alias resolution
         let resolved = alias_map.resolve_alias("@packages/ui/stores/auth");
-        assert_eq!(resolved, Some("../../packages/ui/stores/auth".to_string()));
+        assert_eq!(resolved, ["../../packages/ui/stores/auth"]);
     }
 
     #[test]
@@ -316,7 +469,7 @@ mod tests {
 
         // Test exact alias resolution
         let resolved = alias_map.resolve_alias("~");
-        assert_eq!(resolved, Some("./src".to_string()));
+        assert_eq!(resolved, ["./src"]);
     }
 
     /// TypeScript's rule: an exact pattern first, else the longest `…/*` prefix. The
@@ -339,7 +492,7 @@ mod tests {
             base_url: None,
             config_dir: PathBuf::new(),
         };
-        let resolve = |s: &str| map.resolve_alias(s);
+        let resolve = |s: &str| map.resolve_alias(s).into_iter().next();
         assert_eq!(
             resolve("@/components/Button").as_deref(),
             Some("src/ui/components/Button")
@@ -371,7 +524,7 @@ mod tests {
 
         // Import doesn't match any alias
         let resolved = alias_map.resolve_alias("./relative/path");
-        assert_eq!(resolved, None);
+        assert!(resolved.is_empty());
     }
 
     #[test]
@@ -397,15 +550,10 @@ mod tests {
     }
 
     #[test]
-    fn test_resolve_relative_to_config() {
-        let temp = TempDir::new().unwrap();
-        let alias_map = PathAliasMap {
-            aliases: BTreeMap::new(),
-            base_url: Some("src".to_string()),
-            config_dir: temp.path().to_path_buf(),
-        };
-
-        let resolved = alias_map.resolve_relative_to_config("utils/helper.ts");
-        assert_eq!(resolved, temp.path().join("src/utils/helper.ts"));
+    fn a_path_above_the_start_stays_outside() {
+        let fold = |p: &str| crate::index_path::slash(&folded(Path::new(p)));
+        assert_eq!(fold("./app/../lib/./*"), "lib/*");
+        assert_eq!(fold("./../shared/*"), "../shared/*");
+        assert_eq!(fold("a/../../../b"), "../../b");
     }
 }

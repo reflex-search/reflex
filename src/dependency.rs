@@ -285,7 +285,7 @@ impl<'c> DependencyWriter<'c> {
     }
 }
 
-fn import_type_str(import_type: &ImportType) -> &'static str {
+pub(crate) fn import_type_str(import_type: &ImportType) -> &'static str {
     match import_type {
         ImportType::Internal => "internal",
         ImportType::External => "external",

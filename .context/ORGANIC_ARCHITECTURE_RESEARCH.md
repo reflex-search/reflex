@@ -547,3 +547,20 @@ source before its compiled file, except for a JavaScript importer; `.d.ts` last,
 
 The 50 % warning did fire on zod before: an `internal` row that reaches no file is counted, an
 `external` one is not. Not read: `export import a = require('./a')`.
+
+**4 (TypeScript project setups), checked 2026-12-28.** `SETUPS` in `tests/import_probes/aliases.rs`:
+one row per setup. `parsers::tsconfig` reads `extends` / `references` / `baseUrl`, the new
+`parsers::js_packages` reads `package.json` and `pnpm-workspace.yaml`.
+
+- A name is internal by its text (`@/*`, a workspace package, `#x`), or, where installed packages
+  have names of the same form (`baseUrl`, `"*"`), only when it reaches an indexed file. So
+  `reresolve` also reads `external` rows then, and writes the type.
+- The digest holds what the JavaScript configs give, not their bytes: an extended config has any
+  name, and `package.json` changes with each dependency.
+- Held to `ts.resolveModuleName` (TypeScript 5) over Airflow 3.4.1's web app: 6,867 of 6,884
+  imports the same, the other 17 are `.json` files. Reach a file: 1,212 → 4,092 of 6,988; cycles
+  31 → 56; unused 485 → 299. JupyterLab 4.7.0's `galata` workspace: 91 → 235 of 635.
+- Found on real code, not by the first probes: `rfx index` has the root `.`, and config paths were
+  joined to it twice (the probes used the library, whose root was absolute; they now index both
+  ways), and `"*"` took relative imports.
+- Not done: which referenced config holds a file (`include`); every file gets the names of all.

@@ -69,7 +69,25 @@ pub struct Probe {
 
 impl Probe {
     /// Ok when `get_dependencies` gives exactly the probe's rows; otherwise what it gives.
+    /// Over an index of the library, whose root is absolute here, and one of `rfx index`,
+    /// whose root is `.`: a config path joined to the root twice was right in the first.
     fn holds(&self) -> Result<(), String> {
+        self.holds_over("the library", |root| {
+            Indexer::new(CacheManager::new(root), IndexConfig::default())
+                .index(root, false)
+                .expect("index");
+        })?;
+        self.holds_over("`rfx index`", |root| {
+            let status = std::process::Command::new(env!("CARGO_BIN_EXE_rfx"))
+                .args(["index", "--quiet"])
+                .current_dir(root)
+                .status()
+                .expect("rfx index");
+            assert!(status.success());
+        })
+    }
+
+    fn holds_over(&self, by: &str, index: impl Fn(&std::path::Path)) -> Result<(), String> {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         for (path, text) in &self.files {
@@ -77,9 +95,7 @@ impl Probe {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, text).unwrap();
         }
-        Indexer::new(CacheManager::new(root), IndexConfig::default())
-            .index(root, false)
-            .expect("index");
+        index(root);
         let answer = reflex::mcp::call_tool_data(
             "get_dependencies",
             json!({"path": self.importer}),
@@ -117,7 +133,10 @@ impl Probe {
         if got == want {
             Ok(())
         } else {
-            Err(format!("{}: rows {got:?}, want {want:?}", self.importer))
+            Err(format!(
+                "{}: rows {got:?} over an index by {by}, want {want:?}",
+                self.importer
+            ))
         }
     }
 }
