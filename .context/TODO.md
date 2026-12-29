@@ -53,12 +53,12 @@ Round 7's K (time limit) is checked since 2026-12-26 (`a_symbol_search_stops_at_
 Round 8 (2026-12-26): class 4 came back (the import graph); 1 new class (O).
 The root `tsconfig.json` is checked since 2026-12-27 (`tests/import_probes/aliases.rs`, `spellings`).
 The ways TypeScript writes an import are checked since 2026-12-27 (`TS_FORMS`, `tests/import_probes/internal.rs`).
+Project setups are checked since 2026-12-28 (`SETUPS`, `tests/import_probes/aliases.rs`).
 In order (evidence for each: round 8 in the research file):
 
-- [ ] **4. TypeScript project setups:** `baseUrl` without `paths`, `extends`, `references`,
-  `jsconfig.json`, npm workspace packages, `"imports"` of `package.json`. To decide:
-  `import('./a')` with a literal (the docs leave dynamic imports out). Rare, not read:
-  `export import a = require('./a')`.
+- [ ] **4. TypeScript, what is left** (small): `import('./a')` with a literal (to decide: the
+  docs leave dynamic imports out), `export import a = require('./a')`, aliases that only a
+  bundler's config has (webpack `resolve.alias`, Vite), a `file:` dependency.
 - [ ] **4. Python without a config file** (`requirements.txt`, Django's `manage.py`, scripts) or
   without `__init__.py`: every absolute import is `external`.
 - [ ] **O. An index that is cut off or cannot be written.** A first `rfx index` stopped halfway:
@@ -682,8 +682,7 @@ item below is a parameter or mode on an existing tool; measure its schema cost w
 
 ### 3. Other
 
-- Advanced dependency path resolution: `package.json` workspaces, Cargo workspace members,
-  Python virtualenv paths.
+- Advanced dependency path resolution: Cargo workspace members, Python virtualenv paths.
 - One query across several indexed repositories (a `repo` column).
 - `reflexd` background daemon.
 - LSP adapter.

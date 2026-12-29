@@ -12,6 +12,7 @@ pub mod cpp;
 pub mod csharp;
 pub mod go;
 pub mod java;
+pub mod js_packages;
 pub mod kotlin;
 pub mod php;
 pub mod preview;

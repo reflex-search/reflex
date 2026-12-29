@@ -491,7 +491,8 @@ The MCP-facing shape (`files_modified`, `files_added`, `files_deleted`, `truncat
 During indexing, each language module that implements `DependencyExtractor`
 (`src/parsers/mod.rs`) extracts **static** imports: string literals only. Dynamic
 imports are dropped, so the graph is deterministic. TypeScript, JavaScript and Vue
-resolve path aliases from every `tsconfig.json` (`parsers::tsconfig::parse_all_tsconfigs`,
+resolve path aliases from every `tsconfig.json` and `jsconfig.json`, and workspace packages from
+`package.json` (`parsers::js_packages`, `parsers::tsconfig::parse_all_tsconfigs`,
 parsed once per run), and barrel re-exports are recorded in `file_exports`. Dependency
 queries are compiled once per process (`parsers::cached_query`).
 

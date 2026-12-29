@@ -298,7 +298,8 @@ fn refresh_vendored(
     Ok(changed.len())
 }
 
-/// Resolve again every stored import (other than External/Stdlib) and every
+/// Resolve again every stored import (other than Stdlib, and other than External unless
+/// the files decide a type: [`ResolverContext::files_decide_js_types`]) and every
 /// export of the files not in `skip`, updating the rows whose target changed.
 /// Package-keyed rows are skipped: their key depends on the import and the
 /// module config only, and which files a package holds is `package_members`.
@@ -309,36 +310,38 @@ fn reresolve(
     resolver: &crate::dependency::PathResolver,
     skip: &std::collections::HashSet<i64>,
 ) -> Result<usize> {
-    let mut changed: Vec<(i64, Option<i64>)> = Vec::new();
+    let files_decide = ctx.files_decide_js_types();
+    let mut changed: Vec<(i64, Option<i64>, String)> = Vec::new();
     {
         let mut stmt = tx.prepare(
             "SELECT d.id, d.file_id, f.path, d.imported_path, d.resolved_file_id,
-                    d.import_type = 'mod_decl'
+                    d.import_type
              FROM file_dependencies d JOIN files f ON f.id = d.file_id
-             WHERE d.import_type NOT IN ('external', 'stdlib')
+             WHERE d.import_type != 'stdlib' AND (?1 OR d.import_type != 'external')
                AND d.resolved_package IS NULL",
         )?;
-        let rows = stmt.query_map([], |r| {
+        let rows = stmt.query_map([files_decide], |r| {
             Ok((
                 r.get::<_, i64>(0)?,
                 r.get::<_, i64>(1)?,
                 r.get::<_, String>(2)?,
                 r.get::<_, String>(3)?,
                 r.get::<_, Option<i64>>(4)?,
-                r.get::<_, bool>(5)?,
+                r.get::<_, String>(5)?,
             ))
         })?;
         for row in rows {
-            let (id, file_id, path, imported_path, old, mod_decl) = row?;
+            let (id, file_id, path, imported_path, old, old_type) = row?;
             if skip.contains(&file_id) {
                 continue;
             }
+            if old_type == "external" && !crate::dependency_resolve::is_js_file(&path) {
+                continue;
+            }
             // Resolution reads the imported path and whether it is a Rust `mod`
-            // (the stored type is already the reclassified one, and External/Stdlib
-            // rows are skipped above).
             let import = ImportInfo {
                 imported_path,
-                import_type: if mod_decl {
+                import_type: if old_type == "mod_decl" {
                     crate::models::ImportType::ModDecl
                 } else {
                     crate::models::ImportType::Internal
@@ -347,14 +350,22 @@ fn reresolve(
                 imported_symbols: None,
             };
             let new = ctx.resolve_import(&path, &import, resolver);
-            if new != old {
-                changed.push((id, new));
+            let new_type = files_decide
+                .then(|| ctx.js_import_type(&path, &import.imported_path, new.is_some()))
+                .flatten()
+                .map_or(old_type.clone(), |t| {
+                    crate::dependency::import_type_str(&t).to_string()
+                });
+            if new != old || new_type != old_type {
+                changed.push((id, new, new_type));
             }
         }
     }
-    let mut stmt = tx.prepare("UPDATE file_dependencies SET resolved_file_id = ? WHERE id = ?")?;
-    for (id, new) in &changed {
-        stmt.execute(rusqlite::params![new, id])?;
+    let mut stmt = tx.prepare(
+        "UPDATE file_dependencies SET resolved_file_id = ?, import_type = ? WHERE id = ?",
+    )?;
+    for (id, new, new_type) in &changed {
+        stmt.execute(rusqlite::params![new, new_type, id])?;
     }
     let mut total = changed.len();
 

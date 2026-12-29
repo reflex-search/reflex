@@ -1130,7 +1130,7 @@ fn extract_imported_symbols_js(
 ///
 /// Path alias imports (like `@packages/*` from tsconfig.json) are classified as Internal
 /// when they match a configured alias pattern.
-fn classify_js_import(
+pub(crate) fn classify_js_import(
     import_path: &str,
     alias_map: Option<&crate::parsers::tsconfig::PathAliasMap>,
 ) -> ImportType {
@@ -1155,7 +1155,7 @@ fn classify_js_import(
     // Check if import matches a configured path alias (e.g., @packages/*, ~/*): the
     // rule `resolve_alias` uses, so `@/*` does not claim `@tanstack/query`.
     if let Some(map) = alias_map {
-        if map.matching_alias(import_path).is_some() {
+        if map.names_project(import_path) {
             log::trace!("classify_js_import: '{import_path}' => Internal (path alias)");
             return ImportType::Internal;
         }
@@ -1469,22 +1469,24 @@ pub fn resolve_ts_import_to_path(
         alias_map.is_some()
     );
 
-    // Try path alias resolution first (if alias map is provided)
-    if let Some(map) = alias_map {
-        log::debug!(
-            "  Trying alias resolution with {} aliases (config_dir: {:?}, base_url: {:?})",
-            map.aliases.len(),
-            map.config_dir,
-            map.base_url
-        );
-        if let Some(resolved_alias) = map.resolve_alias(import_path) {
-            log::debug!("  Alias matched! {} => {}", import_path, resolved_alias);
-            // Alias matched! Now resolve relative to the tsconfig directory
-            let resolved_path = map.resolve_relative_to_config(&resolved_alias);
-            let path_str = crate::index_path::slash(&resolved_path);
-            log::debug!("  After resolve_relative_to_config: {}", path_str);
-
-            let candidates = js_file_candidates(&path_str, current_file_path);
+    // Try path alias resolution first; a relative import is never an alias (`*` fits it)
+    if let Some(map) = alias_map
+        && !is_relative_js_import(import_path)
+    {
+        let mut candidates: Vec<String> = map
+            .resolve_alias(import_path)
+            .iter()
+            .flat_map(|target| js_file_candidates(target, current_file_path))
+            .collect();
+        // `baseUrl`: `components/Button` is a file below it
+        if candidates.is_empty()
+            && let Some(base) = &map.base_url
+            && !import_path.starts_with(['/', '#'])
+        {
+            let below = crate::index_path::fold_path(base, import_path)?;
+            candidates = js_file_candidates(&below, current_file_path);
+        }
+        if !candidates.is_empty() {
             log::trace!("Resolved alias {import_path} => {}", candidates.join(" | "));
             return Some(candidates.join("|"));
         }
@@ -1514,14 +1516,14 @@ pub fn resolve_ts_import_to_path(
 }
 
 /// `./x`, `../x`, and the directories `.` and `..`
-fn is_relative_js_import(import_path: &str) -> bool {
+pub(crate) fn is_relative_js_import(import_path: &str) -> bool {
     import_path.starts_with("./")
         || import_path.starts_with("../")
         || matches!(import_path, "." | "..")
 }
 
 /// The files `path` can name when `importer` imports it, best first.
-fn js_file_candidates(path: &str, importer: Option<&str>) -> Vec<String> {
+pub(crate) fn js_file_candidates(path: &str, importer: Option<&str>) -> Vec<String> {
     // TypeScript writes the compiled name (`./a.js`) for a source (`a.ts`). A `.d.ts`
     // comes last: beside an `a.js` it only describes the code there.
     const SOURCES: &[(&str, &[&str], &str)] = &[

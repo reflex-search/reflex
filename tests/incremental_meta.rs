@@ -247,6 +247,73 @@ fn a_resolver_config_change_re_resolves_every_file() {
     );
 }
 
+/// `baseUrl` makes a bare name a project import only while the file is there, and an
+/// extended config has any name. Each step gives the graph a fresh index gives.
+#[test]
+fn a_bare_import_follows_the_files_and_the_extended_config() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    let base = |dir: &str| format!(r#"{{"compilerOptions": {{"baseUrl": "../{dir}"}}}}"#);
+    write(root, "config/shared.json", &base("src"));
+    write(
+        root,
+        "tsconfig.json",
+        r#"{"extends": "./config/shared.json"}"#,
+    );
+    write(
+        root,
+        "src/app.ts",
+        "import { x } from 'lib/x';\nexport * from 'lib/x';\n",
+    );
+    write(root, "src/lib/other.ts", "export const o = 1;\n");
+    index(root);
+    let same_as_fresh = |want: &str| {
+        let (updated, fresh) = against_fresh(root);
+        assert_eq!(updated, fresh);
+        assert!(updated.contains(want), "want {want}:\n{updated}");
+    };
+    same_as_fresh("src/app.ts | lib/x | -");
+
+    write(root, "src/lib/x.ts", "export const x = 1;\n");
+    index(root);
+    same_as_fresh("src/app.ts | lib/x | src/lib/x.ts");
+
+    // `rfx index` (root `.`) reads the same configs as the library (an absolute root)
+    let digest = |root: &Path| -> String {
+        let sql = "SELECT value FROM statistics WHERE key = 'resolver_config_digest'";
+        meta(root).query_row(sql, [], |r| r.get(0)).unwrap()
+    };
+    let by_library = digest(root);
+    fs::remove_dir_all(root.join(".reflex")).unwrap();
+    let rfx = std::process::Command::new(env!("CARGO_BIN_EXE_rfx"))
+        .args(["index", "--quiet"])
+        .current_dir(root)
+        .status()
+        .unwrap();
+    assert!(rfx.success());
+    assert_eq!(digest(root), by_library);
+
+    fs::remove_file(root.join("src/lib/x.ts")).unwrap();
+    index(root);
+    same_as_fresh("src/app.ts | lib/x | -");
+
+    write(root, "alt/lib/x.ts", "export const x = 1;\n");
+    index(root);
+    // Only a config changes: no file comes or goes
+    write(root, "config/shared.json", &base("alt"));
+    index(root);
+    same_as_fresh("src/app.ts | lib/x | alt/lib/x.ts");
+
+    let package = |to: &str| format!(r##"{{"imports": {{"#x": "./{to}.js"}}}}"##);
+    write(root, "package.json", &package("src/lib/other"));
+    write(root, "src/app.ts", "import '#x';\n");
+    index(root);
+    same_as_fresh("src/app.ts | #x | src/lib/other.ts");
+    write(root, "package.json", &package("alt/lib/x"));
+    index(root);
+    same_as_fresh("src/app.ts | #x | alt/lib/x.ts");
+}
+
 #[test]
 fn a_touch_refreshes_the_fingerprint_without_a_rebuild() {
     let temp = TempDir::new().unwrap();

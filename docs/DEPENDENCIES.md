@@ -421,10 +421,21 @@ import { store } from '../stores'         // internal
 
 Every supported language has a resolver that maps an import to an indexed file
 (`resolve_*_to_path` in `src/parsers/`). Project configuration is read where the language
-needs it: `tsconfig.json` paths (TypeScript/JavaScript), `go.mod` (Go), `composer.json`
+needs it: `tsconfig.json`, `jsconfig.json` and `package.json` (TypeScript/JavaScript), `go.mod` (Go), `composer.json`
 PSR-4 (PHP), Python package configs, Maven/Gradle layouts (Java/Kotlin), gemspecs (Ruby).
 An import that resolves to no indexed file is `external` or `stdlib`.
 
+- **TypeScript, JavaScript, Vue, Svelte:** the nearest `tsconfig.json` (else
+  `jsconfig.json`) above a file gives its names: `paths`, `baseUrl`, the configs it
+  `extends` (a path, or a package of the workspace), and, when it has none of its own,
+  the config files it `references`. A name that `baseUrl` or a wide alias (`"*"`) could
+  also give an installed package is `internal` only when it reaches an indexed file.
+  A package of an npm, yarn, bun or pnpm workspace is reached by its name, through
+  `exports` or its entry fields; when they name a built file that is not indexed, its
+  source is looked for (`dist/button.js` → `src/button.ts`). `#` names come from
+  `imports` of the nearest `package.json`. Not read: aliases that only a bundler's config
+  has, `include` (every file gets the names of all referenced configs), and configs in
+  `node_modules`.
 - **Rust:** a `use` path reaches the most specific module file it names
   (`crate::a::b::Item` → `a/b.rs`, else `a.rs`), else the crate root (`lib.rs`, else
   `main.rs`) for an item of the root (`use crate::Stream;`). The crate root is the
