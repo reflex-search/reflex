@@ -697,7 +697,7 @@ ssh -L 7878:127.0.0.1:7878 devbox    # then query http://127.0.0.1:7878 locally
 
 ## Further reading
 
-- [README](../README.md): installation and CLI usage
+- [CLI.md](CLI.md): installation, CLI usage and configuration
 - [MCP tool cheatsheet](mcp-tool-cheatsheet.md): the MCP server, which has more
   search options than HTTP
 - [Architecture](ARCHITECTURE.md): how the index works

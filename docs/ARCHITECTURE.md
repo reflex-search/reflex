@@ -567,7 +567,7 @@ saved languages).
    indexer's per-file extraction.
 6. **Tests.** Unit tests in the module, plus a fixture in `tests/corpus/` when the
    language needs end-to-end coverage.
-7. **Docs.** Update the language lists in `README.md` and `CLAUDE.md`.
+7. **Docs.** Update the language lists in `README.md`, `docs/CLI.md` and `CLAUDE.md`.
 
 Changing a parser changes `CACHE_SCHEMA_HASH` only if it touches one of the hashed
 files. If symbol output changes, bump `SYMBOL_FORMAT_VERSION` so old caches are dropped.
