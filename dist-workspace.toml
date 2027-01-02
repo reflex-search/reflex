@@ -17,8 +17,8 @@ auto-includes = false
 allow-dirty = ["ci"]
 # The npm package should have this name
 npm-package = "reflex-search"
-# The Homebrew tap: `brew install reflex-search/tap/rfx`. publish-packages.yml
-# pushes the formula there (release.yml is edited by hand, so dist adds no job).
+# The Homebrew tap: `brew install reflex-search/tap/rfx`. A release uploads `rfx.rb`,
+# and the tap's own workflow copies the latest one in (no token on either side).
 tap = "reflex-search/homebrew-tap"
 formula = "rfx"
 # Publish jobs to run in CI

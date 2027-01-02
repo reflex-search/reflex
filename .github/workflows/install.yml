@@ -1,8 +1,12 @@
 name: Install
 
-# Install the published release the ways the docs say to, on fresh machines, and
-# run `rfx` (scripts/check-install.sh). It tests what a visitor gets today, not the
-# code of a pull request: release.yml's dry run covers the files of the next one.
+# Install rfx the ways the docs say to, on fresh machines, and run it
+# (scripts/check-install.sh).
+#
+# * After a release and weekly: what a visitor gets today.
+# * On a pull request: the installers and npm package that dist generates from the
+#   branch, which download the released binaries. cargo and brew have nothing to take
+#   from a branch, so they install the released version.
 
 on:
   workflow_dispatch:
@@ -43,6 +47,24 @@ jobs:
         run: |
           tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+      - name: Generate this branch's installers
+        if: github.event_name == 'pull_request'
+        run: |
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.31.0/cargo-dist-installer.sh | sh
+          dist build --artifacts=global
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: github.event_name == 'pull_request'
+        with:
+          name: installers
+          if-no-files-found: error
+          path: |
+            target/distrib/reflex-search-installer.sh
+            target/distrib/reflex-search-installer.ps1
+            target/distrib/reflex-search-npm-package.tar.gz
 
   native:
     name: ${{ matrix.method }} (${{ matrix.os }})
@@ -62,22 +84,38 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        if: github.event_name == 'pull_request'
+        with:
+          name: installers
+          path: installers
       - name: Shell installer
         if: matrix.method == 'installer' && runner.os != 'Windows'
         shell: bash
         run: |
-          curl --proto '=https' --tlsv1.2 -LsSf "$RELEASE_URL/reflex-search-installer.sh" | sh
+          if [ -d installers ]; then
+            sh installers/reflex-search-installer.sh
+          else
+            curl --proto '=https' --tlsv1.2 -LsSf "$RELEASE_URL/reflex-search-installer.sh" | sh
+          fi
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: PowerShell installer
         if: matrix.method == 'installer' && runner.os == 'Windows'
         shell: powershell
         run: |
           Set-ExecutionPolicy Bypass -Scope Process -Force
-          irm "$env:RELEASE_URL/reflex-search-installer.ps1" | iex
+          if (Test-Path installers) { ./installers/reflex-search-installer.ps1 }
+          else { irm "$env:RELEASE_URL/reflex-search-installer.ps1" | iex }
           "$env:USERPROFILE\.cargo\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: npm
         if: matrix.method == 'npm'
-        run: npm install -g reflex-search
+        shell: bash
+        run: |
+          if [ -d installers ]; then
+            npm install -g ./installers/reflex-search-npm-package.tar.gz
+          else
+            npm install -g reflex-search
+          fi
       - name: cargo
         if: matrix.method == 'cargo'
         # Outside the checkout: its rust-toolchain.toml is not what a visitor has.
@@ -111,6 +149,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        if: github.event_name == 'pull_request'
+        with:
+          name: installers
+          path: installers
       - name: Install and check in ${{ matrix.image }}
         env:
           IMAGE: ${{ matrix.image }}
@@ -119,7 +162,11 @@ jobs:
         run: |
           docker run --rm -i -v "$PWD:/src:ro" -e METHOD -e VERSION -e RELEASE_URL "$IMAGE" sh -eu <<'EOS'
           if [ "$METHOD" = npm ]; then
-            npm install -g reflex-search
+            if [ -d /src/installers ]; then
+              npm install -g /src/installers/reflex-search-npm-package.tar.gz
+            else
+              npm install -g reflex-search
+            fi
             sh /src/scripts/check-install.sh "$VERSION"
           else
             # Only what a fresh image lacks to run the documented command.
@@ -130,7 +177,11 @@ jobs:
             else
               apk add -q curl
             fi
-            curl --proto '=https' --tlsv1.2 -LsSf "$RELEASE_URL/reflex-search-installer.sh" | sh
+            if [ -d /src/installers ]; then
+              sh /src/installers/reflex-search-installer.sh
+            else
+              curl --proto '=https' --tlsv1.2 -LsSf "$RELEASE_URL/reflex-search-installer.sh" | sh
+            fi
             # A new login shell: the installer must have put rfx on PATH.
             sh -lc 'sh /src/scripts/check-install.sh "$VERSION"'
           fi

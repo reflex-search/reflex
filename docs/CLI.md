@@ -119,6 +119,12 @@ The npm `rfx` is a Node wrapper around the binary. It adds about 240 ms to each 
 agent runs `rfx` through a shell (the `reflex` skill). npm 12 blocks the install
 script; `rfx` then downloads the binary at its first run.
 
+### Homebrew (macOS and Linux)
+
+```bash
+brew install reflex-search/tap/rfx
+```
+
 ### Shell installer (native binary)
 
 ```bash

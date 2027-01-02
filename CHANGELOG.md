@@ -2,9 +2,8 @@
 
 ### Added
 
-- **Homebrew formula.** A release now builds `rfx.rb` and pushes it to
-  `reflex-search/homebrew-tap` (`brew install reflex-search/tap/rfx`), once the tap and
-  its token exist.
+- **Homebrew: `brew install reflex-search/tap/rfx`.** A release now builds `rfx.rb`,
+  and `reflex-search/homebrew-tap` takes it within about an hour.
 - **CI installs the published release on fresh macOS, Linux and Windows machines**
   (shell and PowerShell installers, npm, cargo, brew) and runs it, after each release
   and weekly.
