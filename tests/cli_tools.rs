@@ -316,6 +316,12 @@ fn every_path_argument_is_read_from_where_rfx_ran() {
             &["refs", "alpha", "--at", "src/lib.rs:3"],
         ),
         (
+            "impact",
+            "at",
+            &["impact", "lib.rs:3"],
+            &["impact", "src/lib.rs:3"],
+        ),
+        (
             "deps",
             "file",
             &["deps", "util.rs", "--reverse", "--json"],
@@ -380,6 +386,7 @@ fn every_path_argument_refuses_a_path_outside_the_index() {
             let args: Vec<&str> = match (*sub, *arg) {
                 ("query" | "refs" | "locations", "scope") => vec![sub, "alpha", outside],
                 ("refs", "at") => vec!["refs", "alpha", "--at", &at],
+                ("impact", "at") => vec!["impact", &at],
                 ("deps", "file") => vec!["deps", outside],
                 ("context", "path") => vec!["context", "--structure", "--path", outside],
                 _ => panic!("no case for `rfx {sub} --{arg}`: add one"),
@@ -2121,4 +2128,39 @@ fn analyze_reads_its_path_filters() {
     }
     let summary = rfx(root, &["analyze", "--format", "json"]);
     assert!(serde_json::from_slice::<Value>(&summary.stdout).is_ok());
+}
+
+/// `rfx impact` takes a line inside the function, and gives the uses outside tests with
+/// their callers, then the tests and the chain from each.
+#[test]
+fn impact_lists_uses_and_tests() {
+    let temp = indexed_fixture();
+    let root = temp.path();
+    std::fs::write(
+        root.join("src/check.rs"),
+        "#[test]\nfn gamma_runs() {\n    crate::util::gamma();\n}\n",
+    )
+    .unwrap();
+    // `alpha` is on line 3; line 4 is its body.
+    let out = rfx(root, &["impact", "src/lib.rs:4"]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    let text = stdout(&out);
+    assert!(text.starts_with("alpha  src/lib.rs:3\n"), "{text}");
+    assert!(text.contains("src/util.rs:6  [in gamma]"), "{text}");
+    assert!(
+        text.contains("via gamma src/util.rs:5 -> alpha\n  src/check.rs: 2 gamma_runs\n"),
+        "{text}"
+    );
+    let out = rfx(root, &["impact", "src/lib.rs:3", "--json"]);
+    let json: Value = serde_json::from_str(&stdout(&out)).unwrap();
+    assert_eq!(json["status"], "fresh", "{json}");
+    assert_eq!(json["tests"]["test_count"], 1, "{json}");
+    assert_eq!(json["uses"]["definition"]["symbol"], "alpha", "{json}");
+    let out = rfx(root, &["impact", "src/lib.rs:1"]);
+    assert!(!out.status.success());
+    assert!(
+        stderr(&out).contains("no function at src/lib.rs:1"),
+        "{}",
+        stderr(&out)
+    );
 }

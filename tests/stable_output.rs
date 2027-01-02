@@ -229,6 +229,8 @@ const CASES: &[&[&str]] = &[
         "--json",
     ],
     &["refs", "alpha"],
+    &["impact", "src/a.rs:3"],
+    &["impact", "src/lib.rs:5", "--json"],
     &["deps", "src/a.rs", "--json"],
     &["deps", "src/a.rs", "--reverse", "--json"],
     &["deps", "src/a.rs", "--depth", "3", "--json"],

@@ -432,6 +432,30 @@ pub enum Command {
         preview: bool,
     },
 
+    /// What breaks if you change this function: its uses, callers and tests
+    ///
+    /// Takes the line of a function, or any line inside it. Prints the uses outside
+    /// tests, each with the function it is in, then the tests that run it and the
+    /// call chain from each to the function. Reads source code; runs nothing.
+    /// Languages: docs/language-support.md.
+    ///
+    /// Example:
+    ///   rfx impact src/escape.rs:26
+    Impact {
+        /// The function: PATH:LINE
+        #[arg(value_name = "PATH:LINE")]
+        at: String,
+
+        /// Print `{status, can_trust_results, uses, tests}`: the `find_references`
+        /// answers with `at`, without and with `tests`
+        #[arg(long)]
+        json: bool,
+
+        /// Pretty-print the JSON (with --json)
+        #[arg(long)]
+        pretty: bool,
+    },
+
     /// Start a local HTTP API server
     Serve {
         /// Port to listen on
@@ -1196,6 +1220,7 @@ fn searches_enclosing_index(command: &Command) -> bool {
         Command::Query { .. }
             | Command::Refs { .. }
             | Command::Locations { .. }
+            | Command::Impact { .. }
             | Command::Stats { .. }
             | Command::ListFiles { .. }
             | Command::Analyze { .. }
@@ -1245,6 +1270,7 @@ pub const PATH_ARGS: &[(&str, &str, PathArg)] = &[
     ("refs", "glob", PathArg::Root),
     ("refs", "exclude", PathArg::Root),
     ("refs", "file", PathArg::NotAPath),
+    ("impact", "at", PathArg::Here),
     ("locations", "scope", PathArg::Here),
     ("locations", "glob", PathArg::Root),
     ("locations", "exclude", PathArg::Root),
@@ -1274,13 +1300,11 @@ fn rebase_user_paths(command: &mut Command, cwd: &std::path::Path, rel: &std::pa
         Command::Locations { filters, .. } => rebase_scope(&mut filters.scope, rel),
         Command::Refs { filters, at, .. } => {
             rebase_scope(&mut filters.scope, rel);
-            if let Some(at) = at
-                && let Some((path, line)) = at.rsplit_once(':')
-                && let Some(path) = from_here(path)
-            {
-                *at = format!("{path}:{line}");
+            if let Some(at) = at {
+                rebase_at(at, &from_here);
             }
         }
+        Command::Impact { at, .. } => rebase_at(at, &from_here),
         Command::Deps { file, .. } => {
             if file.is_relative() {
                 *file = rel.join(&*file);
@@ -1294,6 +1318,15 @@ fn rebase_user_paths(command: &mut Command, cwd: &std::path::Path, rel: &std::pa
             }
         }
         _ => {}
+    }
+}
+
+/// `PATH:LINE` with a PATH that exists from here, as an index path.
+fn rebase_at(at: &mut String, from_here: &dyn Fn(&str) -> Option<String>) {
+    if let Some((path, line)) = at.rsplit_once(':')
+        && let Some(path) = from_here(path)
+    {
+        *at = format!("{path}:{line}");
     }
 }
 
@@ -1658,6 +1691,9 @@ impl Cli {
             ),
             Some(Command::Locations { filters, preview }) => {
                 tools::handle_locations(filters, preview, no_update)
+            }
+            Some(Command::Impact { at, json, pretty }) => {
+                tools::handle_impact(&at, json, pretty, no_update)
             }
             Some(Command::Serve { port, host }) => serve::handle_serve(port, host, no_update),
             Some(Command::Stats { json, pretty }) => misc::handle_stats(json, pretty),

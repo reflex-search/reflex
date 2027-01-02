@@ -1828,7 +1828,7 @@ pub(crate) fn walk_text(data: &Value, json_hints: bool) -> String {
             out.push_str(&format!("  {path}: {}\n", lines.join(", ")));
         }
     }
-    if let Some(t) = tests {
+    if let Some(t) = tests.filter(|t| !t.is_empty()) {
         let chains = data["chains"].as_object();
         // With a `likely` list, only its tests keep their names: the names were 70–75 %
         // of the text, and each walk stays in the session's context for every later

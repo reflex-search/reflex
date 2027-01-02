@@ -55,6 +55,8 @@ ops! {
     FindReferences,
     /// Every matching line, path and line only.
     ListLocations,
+    /// A function's uses and the tests that run it.
+    Impact,
     /// What a file imports.
     Dependencies,
     /// What imports a file.
@@ -306,6 +308,14 @@ pub fn row(op: Op) -> Row {
         Op::ListLocations => row(
             Held(cli(&["locations", "alpha", "--json"]), Identical),
             Primary(mcp("list_locations", r#"{"pattern":"alpha"}"#)),
+            NotOffered(SERVE_HAS),
+        ),
+        Op::Impact => row(
+            Primary(cli(&["impact", "src/lib.rs:4", "--json"])),
+            NotOffered(
+                "find_references with `at`, without and with `tests`, is this answer; \
+                 every listed tool costs an agent tokens",
+            ),
             NotOffered(SERVE_HAS),
         ),
         Op::Dependencies => row(

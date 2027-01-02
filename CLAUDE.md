@@ -134,6 +134,7 @@ rfx locations "extract_symbols"            # --preview adds the line text
 rfx refs "extract_symbols"                 # --count, --json
 rfx refs "run" --at src/a.rs:3              # Rust, Go, TS, JS, Python, Java, Kotlin, C#, PHP, Ruby, C, C++, Zig: only the uses of the `run` defined at that line
 rfx refs "run" --at src/a.rs:3 --tests      # Rust, Go, TS, JS, Python, Java, Kotlin, C#, PHP, Ruby, C, C++, Zig: walk its callers up to the tests, with each call's guard
+rfx impact src/a.rs:3                       # both: uses outside tests with their callers, then the tests (CLI only, `src/cli/tools.rs`)
 rfx refs "builder" --tests                  # only the uses inside test functions ([in test f:LINE]); every language with a grammar
 
 # Symbol definitions only (--symbols finds DEFINITIONS, not usages)

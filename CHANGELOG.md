@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+### Added
+
+- **`rfx impact PATH:LINE`** answers "what breaks if I change this?" in one command: the
+  uses of the function on that line (or around it), each with the function it is in, then
+  the tests that run it and the call chain from each. `--json` gives the two
+  `find_references` answers (`uses`, `tests`).
+
 ### Fixed
 
 - **The tests walk is several times faster** (`rfx refs X --at path:line --tests`). It
