@@ -7,25 +7,15 @@
 
 `rfx` is a local code search engine. Point it at one definition and it shows that definition's uses, the functions that call it, and the tests that run it, not those of every other item with the same name. Where it can't tell, it says `possible`.
 
+![Typing rfx impact crates/cli/src/escape.rs:26 in ripgrep lists the two places outside tests that use escape, each with its function, then the 13 tests that run it and the call chain from each.](docs/media/impact.gif)
+
 ## Example
 
 ripgrep has more than one `escape`, and `rg -w escape -t rust` prints 74 lines. Ask about one:
 
-```console
-$ git clone --depth 1 --branch 15.2.0 https://github.com/BurntSushi/ripgrep && cd ripgrep
-$ rfx refs escape --at crates/cli/src/escape.rs:26 --tests
-definition crates/cli/src/escape.rs:26 Function escape
-walk to the tests: 13 tests in 2 files, 14 functions on the way
-tests, grouped by the function they call (FN PATH:LINE -> ... -> target):
-calling it directly (crates/cli/src/escape.rs:26):
-  crates/cli/src/escape.rs: 90 empty, 96 backslash, 102 nul, 109 nl, 115 tab, ...
-via pattern_from_bytes crates/cli/src/pattern.rs:67 -> escape
-  crates/cli/src/pattern.rs: 165 bytes
-via pattern_from_os crates/cli/src/pattern.rs:51 -> escape_os -> escape
-  crates/cli/src/pattern.rs: 173 os
-...
-possible, not walked (10 lines; the receiver's type is not written):
-...
+```bash
+git clone --depth 1 --branch 15.2.0 https://github.com/BurntSushi/ripgrep && cd ripgrep
+rfx impact crates/cli/src/escape.rs:26    # the GIF above
 ```
 
 We put `panic!()` at the top of that function and ran `cargo test --workspace`. Those 13 tests failed, and so did one doctest that `rfx` does not list.
@@ -44,6 +34,7 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/reflex-search/reflex/re
 Then, in your project:
 
 ```bash
+rfx impact FILE:LINE                     # what breaks: uses, callers and tests
 rfx refs NAME                            # every use in code, not comments or strings
 rfx refs NAME --at FILE:LINE             # only the uses of that definition
 rfx refs NAME --at FILE:LINE --tests     # the tests that run it

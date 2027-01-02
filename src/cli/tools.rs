@@ -438,6 +438,100 @@ fn refs_text(data: &Value, at_hint: bool) -> String {
     out
 }
 
+/// The function on or around `file:line`: its name and the `at` of its name's line.
+fn function_at(spec: &str) -> Result<(String, String)> {
+    use crate::models::SymbolKind;
+    let (file, line) = crate::bind::parse_at(spec)?;
+    let root = super::command_root()?;
+    let path = crate::index_path::IndexPath::given(&root, &file)?.into_string();
+    let source =
+        std::fs::read_to_string(root.join(&path)).map_err(|e| anyhow::anyhow!("{path}: {e}"))?;
+    let lang = crate::models::Language::from_path(std::path::Path::new(&path));
+    // The innermost function around the line: `LINE` may point into its body.
+    let found = crate::parsers::ParserFactory::parse(&path, &source, lang)?
+        .into_iter()
+        .filter(|s| matches!(s.kind, SymbolKind::Function | SymbolKind::Method))
+        .filter(|s| s.span.start_line <= line && line <= s.span.end_line)
+        .max_by_key(|s| s.span.start_line);
+    let Some((name, start)) = found.and_then(|s| Some((s.symbol?, s.span.start_line))) else {
+        anyhow::bail!("no function at {path}:{line}");
+    };
+    // Attributes and doc comments can come first.
+    let named = source
+        .lines()
+        .enumerate()
+        .skip(start.saturating_sub(1))
+        .find(|(_, t)| crate::bind::names_word(t, &name))
+        .map_or(start, |(i, _)| i + 1);
+    Ok((name, format!("{path}:{named}")))
+}
+
+/// `rfx impact FILE:LINE`: the uses of the function there (`find_references` `at`) and
+/// the walk from it to the tests that run it (`tests`).
+pub(super) fn handle_impact(spec: &str, json: bool, pretty: bool, no_update: bool) -> Result<()> {
+    let (name, at) = function_at(spec)?;
+    let mut args = Map::new();
+    args.insert("pattern".into(), json!(name));
+    args.insert("at".into(), json!(at));
+    let uses = call("find_references", args.clone(), no_update)?;
+    args.insert("tests".into(), json!(true));
+    let walk = call("find_references", args, true)?;
+    if json {
+        let out = json!({
+            "status": walk["status"],
+            "can_trust_results": walk["can_trust_results"],
+            "uses": uses,
+            "tests": walk,
+        });
+        return print_json(&out, pretty);
+    }
+    report_notes(&uses);
+    print!("{}", impact_text(&name, &at, &uses, walk));
+    Ok(())
+}
+
+/// The uses outside tests, each with its caller, then the walk. The uses and calls it
+/// cannot place are counted, not listed: `rfx refs` lists them.
+fn impact_text(name: &str, at: &str, uses: &Value, mut walk: Value) -> String {
+    let rows = |k: &str| uses[k].as_array().map_or(&[][..], |a| a.as_slice());
+    let calls = rows("references")
+        .iter()
+        .filter(|r| r["import"] != json!(true));
+    let (tested, used): (Vec<&Value>, Vec<&Value>) =
+        calls.partition(|r| r["in_test"] == json!(true));
+    let mut out = format!(
+        "{name}  {at}\n\nuses outside tests: {} ({} more in tests)\n",
+        used.len(),
+        tested.len()
+    );
+    for r in used {
+        let caller = r["in"]
+            .as_str()
+            .map(|c| format!("  [in {c}]"))
+            .unwrap_or_default();
+        out.push_str(&format!(
+            "  {}:{}{caller}  {}\n",
+            r["path"].as_str().unwrap_or(""),
+            r["line"],
+            first_line(r["preview"].as_str().unwrap_or("")).trim(),
+        ));
+    }
+    let calls_left = walk["possible_count"].as_u64().unwrap_or(0);
+    walk["possible"] = json!([]);
+    let text = walk_text(&walk, true);
+    // `walk_text` starts with the definition line, which the header already says.
+    out.push('\n');
+    out.push_str(text.split_once('\n').map_or("", |(_, rest)| rest));
+    let uses_left = rows("possible").len();
+    if uses_left > 0 || calls_left > 0 {
+        out.push_str(&format!(
+            "not shown: {uses_left} possible uses and {calls_left} possible calls (the receiver's type is not written): rfx refs {name} --at {at} [--tests]\n"
+        ));
+    }
+    out.push_str("A static walk: it can miss tests, or list ones that never reach the function.\n");
+    out
+}
+
 /// `rfx locations`: every matching line, by file (`list_locations`).
 pub(super) fn handle_locations(filters: ToolFilters, preview: bool, no_update: bool) -> Result<()> {
     let mut args = filters.arguments()?;

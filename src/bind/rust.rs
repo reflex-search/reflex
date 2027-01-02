@@ -19,6 +19,7 @@
 //! binds to the target only when the target is the only method with that name.
 //! Rust only. Measured on compiler answer keys: `.context/AGENT_EDGE_RESEARCH.md`.
 
+use super::trees::{self, Code, Parsed};
 use super::up::{Climb, Indexed, ParseIndexed};
 use crate::bind::cut::Cut;
 use anyhow::{Result, bail};
@@ -95,14 +96,21 @@ impl super::Spec for RustSpec {
 struct File {
     /// The path relative to the root.
     rel: String,
-    src: String,
-    tree: Indexed,
+    /// `src` and `tree`.
+    code: Parsed,
     krate: String,
     module: Vec<String>,
     /// The crate's root directory (the one with `lib.rs` or `main.rs`).
     base: PathBuf,
     /// The dependencies of the file's package (`[dependencies]` and the like).
     deps: HashSet<String>,
+}
+
+impl std::ops::Deref for File {
+    type Target = Code;
+    fn deref(&self) -> &Code {
+        &self.code
+    }
 }
 
 /// Where a type comes from, judged by the file's imports and its package's
@@ -154,7 +162,7 @@ pub fn bind(
             }
             continue;
         };
-        let Some((src, tree)) = parse_flat(&mut parser, src) else {
+        let Some(code) = flat(&mut parser, p, src) else {
             continue;
         };
         let (krate, module, package, base) = crate_module(root, p);
@@ -169,8 +177,7 @@ pub fn bind(
             p.clone(),
             File {
                 rel: p.clone(),
-                src,
-                tree,
+                code,
                 krate,
                 module,
                 base,
@@ -228,6 +235,7 @@ pub fn bind(
         alias_alts: RefCell::new(HashMap::new()),
         homes: RefCell::new(HashMap::new()),
         depth: std::cell::Cell::new(0),
+        arity: files.get(&target.path).and_then(|f| arity(f, &target)),
     };
     cx.find_type_homes();
     let mut out = Vec::new();
@@ -342,7 +350,7 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
     {
         return vec![LineFn::default(); lines.len()];
     }
-    let mut parsed: HashMap<String, Option<super::trees::Parsed>> = HashMap::new();
+    let mut parsed: HashMap<String, Option<Parsed>> = HashMap::new();
     lines
         .iter()
         .map(|(p, line)| {
@@ -353,11 +361,11 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
             // is still inside its function, and opening those costs up to 8 more parses.
             let entry = parsed.entry(p.clone()).or_insert_with(|| {
                 let src = std::fs::read_to_string(root.join(p)).ok()?;
-                super::trees::parsed(super::trees::Kind::RustItems, p, src, |src| {
+                trees::parsed(trees::Kind::RustItems, p, src, |src| {
                     parse_items(&mut parser, src)
                 })
             });
-            let Some((src, tree)) = entry.as_deref() else {
+            let Some(Code { src, tree, .. }) = entry.as_deref() else {
                 return LineFn::default();
             };
             let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
@@ -398,6 +406,12 @@ pub fn enclosing_fns(root: &Path, name: &str, lines: &[(String, usize)]) -> Vec<
 /// tokens, not items, for tree-sitter, and tokio wraps most of its code in such
 /// blocks. `name! {` and its `}` become spaces (same byte offsets and lines), so the
 /// items sit in the enclosing module or impl, where the cfg macro puts them.
+fn flat(parser: &mut Parser, path: &str, src: String) -> Option<Parsed> {
+    trees::parsed(trees::Kind::RustFlat, path, src, |src| {
+        parse_flat(parser, src)
+    })
+}
+
 fn parse_flat(parser: &mut Parser, src: String) -> Option<(String, Indexed)> {
     let (src, tree) = parse_items(parser, src)?;
     open_expr_macros(parser, src, tree)
@@ -795,7 +809,7 @@ pub fn in_test_code(root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
                 "tests" | "test" | "testutil" | "test_util" | "test_utils"
             )
     };
-    let mut parsed: HashMap<String, Option<(String, Indexed)>> = HashMap::new();
+    let mut parsed: HashMap<String, Option<Parsed>> = HashMap::new();
     lines
         .iter()
         .map(|(p, line)| {
@@ -807,9 +821,9 @@ pub fn in_test_code(root: &Path, lines: &[(String, usize)]) -> Vec<bool> {
             }
             let entry = parsed.entry(p.clone()).or_insert_with(|| {
                 let src = std::fs::read_to_string(root.join(p)).ok()?;
-                parse_flat(&mut parser, src)
+                flat(&mut parser, p, src)
             });
-            let Some((src, tree)) = entry.as_ref() else {
+            let Some(Code { src, tree, .. }) = entry.as_deref() else {
                 return false;
             };
             let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
@@ -1321,7 +1335,12 @@ pub fn fn_params(root: &Path, path: &str, line: usize) -> Option<(bool, Vec<Stri
     parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
         .ok()?;
-    let (src, tree) = parse_flat(&mut parser, std::fs::read_to_string(root.join(path)).ok()?)?;
+    let parsed = flat(
+        &mut parser,
+        path,
+        std::fs::read_to_string(root.join(path)).ok()?,
+    )?;
+    let Code { src, tree, .. } = &*parsed;
     let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
     let row = src.split('\n').nth(line - 1)?;
     let col = row.len() - row.trim_start().len();
@@ -1345,7 +1364,7 @@ pub fn fn_params(root: &Path, path: &str, line: usize) -> Option<(bool, Vec<Stri
             "parameter" => out.push(
                 p.child_by_field_name("pattern")
                     .filter(|x| x.kind() == "identifier")
-                    .map_or("_".to_string(), |x| text(x, &src).to_string()),
+                    .map_or("_".to_string(), |x| text(x, src).to_string()),
             ),
             _ => {}
         }
@@ -1361,7 +1380,12 @@ pub fn impl_of(root: &Path, path: &str, line: usize) -> Option<String> {
     parser
         .set_language(&tree_sitter_rust::LANGUAGE.into())
         .ok()?;
-    let (src, tree) = parse_flat(&mut parser, std::fs::read_to_string(root.join(path)).ok()?)?;
+    let parsed = flat(
+        &mut parser,
+        path,
+        std::fs::read_to_string(root.join(path)).ok()?,
+    )?;
+    let Code { src, tree, .. } = &*parsed;
     let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
     let row = src.split('\n').nth(line - 1)?;
     let col = row.len() - row.trim_start().len();
@@ -1375,7 +1399,7 @@ pub fn impl_of(root: &Path, path: &str, line: usize) -> Option<String> {
                 return Some(String::new());
             }
             let ty = owner.child_by_field_name("type")?;
-            let t = text(ty, &src);
+            let t = text(ty, src);
             return Some(t.split('<').next().unwrap_or(t).trim().to_string());
         }
         cur = n.up();
@@ -1444,15 +1468,15 @@ fn with_bodies<T: Clone>(
     {
         return vec![default; lines.len()];
     }
-    let mut parsed: HashMap<String, Option<(String, Indexed)>> = HashMap::new();
+    let mut parsed: HashMap<String, Option<Parsed>> = HashMap::new();
     lines
         .iter()
         .map(|(p, line)| {
             let entry = parsed.entry(p.clone()).or_insert_with(|| {
                 let src = std::fs::read_to_string(root.join(p)).ok()?;
-                parse_flat(&mut parser, src)
+                flat(&mut parser, p, src)
             });
-            let found = entry.as_ref().and_then(|(src, tree)| {
+            let found = entry.as_deref().and_then(|Code { src, tree, .. }| {
                 let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
                 let row = src.split('\n').nth(line - 1)?;
                 let col = row.len() - row.trim_start().len();
@@ -1491,12 +1515,13 @@ pub fn bound_names(root: &Path, path: &str, line: usize) -> HashSet<String> {
     {
         return out;
     }
-    let Some((src, tree)) = std::fs::read_to_string(root.join(path))
+    let Some(parsed) = std::fs::read_to_string(root.join(path))
         .ok()
-        .and_then(|s| parse_flat(&mut parser, s))
+        .and_then(|s| flat(&mut parser, path, s))
     else {
         return out;
     };
+    let Code { src, tree, .. } = &*parsed;
     let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
     let Some(row) = src.split('\n').nth(line - 1) else {
         return out;
@@ -1543,10 +1568,10 @@ pub fn bound_names(root: &Path, path: &str, line: usize) -> HashSet<String> {
         match n.kind() {
             "parameter" | "let_declaration" | "let_condition" | "for_expression" | "match_arm" => {
                 if let Some(p) = n.child_by_field_name("pattern") {
-                    names(p, &src, &mut out);
+                    names(p, src, &mut out);
                 }
             }
-            "closure_parameters" => names(n, &src, &mut out),
+            "closure_parameters" => names(n, src, &mut out),
             _ => {}
         }
         let mut c = n.walk();
@@ -1619,7 +1644,7 @@ pub fn guard_parts_outer(
     {
         return vec![Default::default(); lines.len()];
     }
-    let mut parsed: HashMap<String, Option<(String, Indexed)>> = HashMap::new();
+    let mut parsed: HashMap<String, Option<Parsed>> = HashMap::new();
     lines
         .iter()
         .map(|(p, line)| {
@@ -1628,10 +1653,10 @@ pub fn guard_parts_outer(
             }
             let entry = parsed.entry(p.clone()).or_insert_with(|| {
                 let src = std::fs::read_to_string(root.join(p)).ok()?;
-                parse_flat(&mut parser, src)
+                flat(&mut parser, p, src)
             });
-            let at = |entry: &Option<(String, Indexed)>| -> Option<(GuardParts, Vec<Guard>)> {
-                let (src, tree) = entry.as_ref()?;
+            let at = |entry: &Option<Parsed>| -> Option<(GuardParts, Vec<Guard>)> {
+                let Code { src, tree, .. } = entry.as_deref()?;
                 let start: usize = src.split('\n').take(line - 1).map(|l| l.len() + 1).sum();
                 let row = src.split('\n').nth(line - 1)?;
                 let col = row.find(name)?;
@@ -2312,6 +2337,9 @@ struct Cx<'a> {
     /// `receiver_type` nesting: a cycle the rules missed gives "unknown", never a
     /// stack overflow (that aborts `rfx mcp`).
     depth: std::cell::Cell<usize>,
+    /// The arguments a method call of the target takes (`self` aside). None: a
+    /// parameter has an attribute (`#[cfg]`), so the count depends on the build.
+    arity: Option<usize>,
 }
 
 impl Cx<'_> {
@@ -3352,6 +3380,14 @@ impl Cx<'_> {
         if !self.target.has_self {
             return Verdict::Other; // `.x()` cannot call a free or associated fn
         }
+        // Rust has no overloads or default arguments: `conn.execute(sql, [])` is not
+        // `Cli::execute(self)`, whatever `conn` is.
+        if self
+            .arity
+            .is_some_and(|a| method_args(n).is_some_and(|b| a != b))
+        {
+            return Verdict::Other;
+        }
         let t = self.receiver_type(f, receiver, n);
         let v = match &t {
             Some(t) => self.of_type(&self.resolve(f, t)),
@@ -3457,7 +3493,19 @@ impl Cx<'_> {
             return Verdict::Other;
         }
         if is_upper(last) {
-            let t = self.tag_path(f, &module_of(f, n), Some(n.start_byte()), &q.join("::"));
+            let here = module_of(f, n);
+            // `use a::ContextSeparator as Separator;`: `Separator::new` names the former.
+            let aliased = self.uses_of(f).iter().find_map(|u| {
+                let at = n.start_byte();
+                (q.len() == 1
+                    && u.bound == *last
+                    && u.full.last() != Some(last)
+                    && u.module == here
+                    && u.scope.is_none_or(|(a, b)| a <= at && at < b))
+                .then(|| u.full.join("::"))
+            });
+            let path = aliased.unwrap_or_else(|| q.join("::"));
+            let t = self.tag_path(f, &here, Some(n.start_byte()), &path);
             return self.of_type(&self.resolve(f, &t));
         }
         if !self.target.free {
@@ -3722,6 +3770,57 @@ fn is_called(field_expr: Node) -> bool {
         })
 }
 
+/// The arguments of the method call whose method name is `n`.
+fn method_args(n: Node) -> Option<usize> {
+    let mut call = n.up()?.up()?;
+    if call.kind() == "generic_function" {
+        call = call.up()?;
+    }
+    let args = call.child_by_field_name("arguments")?;
+    let mut c = args.walk();
+    Some(
+        args.named_children(&mut c)
+            .filter(|a| {
+                !matches!(
+                    a.kind(),
+                    "line_comment" | "block_comment" | "attribute_item"
+                )
+            })
+            .count(),
+    )
+}
+
+/// The parameters of `target` without `self` (`Cx::arity`).
+fn arity(f: &File, target: &Def) -> Option<usize> {
+    let mut stack = vec![f.tree.root_node()];
+    while let Some(n) = stack.pop() {
+        if matches!(n.kind(), "function_item" | "function_signature_item")
+            && n.child_by_field_name("name")
+                .is_some_and(|x| x.start_position().row + 1 == target.line)
+        {
+            let ps = n.child_by_field_name("parameters")?;
+            let mut c = ps.walk();
+            let mut count = 0;
+            for p in ps.named_children(&mut c) {
+                match p.kind() {
+                    "attribute_item" => return None,
+                    "parameter"
+                        if p.child_by_field_name("pattern")
+                            .is_none_or(|x| x.kind() != "self") =>
+                    {
+                        count += 1
+                    }
+                    _ => {}
+                }
+            }
+            return Some(count);
+        }
+        let mut c = n.walk();
+        stack.extend(n.named_children(&mut c));
+    }
+    None
+}
+
 /// The pattern binds `name` (`x`, `mut x`, `(a, x)`, `Some(x)`).
 fn pattern_binds(p: Node, src: &str, name: &str) -> bool {
     // `Foo { x, .. }` binds x (a shorthand field).
@@ -3751,14 +3850,19 @@ fn renamed(x: Node) -> bool {
         .is_some_and(|p| p.kind() == "use_as_clause" && p.child_by_field_name("path") == Some(node))
 }
 
+/// Read once per file: a walk over the whole tree for every name was 16 % of a walk.
 fn imported_root(f: &File, name: &str) -> Option<String> {
+    f.imports.get_or_init(|| imports(f)).get(name).cloned()
+}
+
+fn imports(f: &File) -> HashMap<String, String> {
+    let mut out = HashMap::new();
     let mut stack = vec![f.tree.root_node()];
     while let Some(c) = stack.pop() {
         if c.kind() == "use_declaration" {
             let mut inner = vec![c];
             while let Some(x) = inner.pop() {
                 let leaf = x.kind() == "identifier"
-                    && text(x, &f.src) == name
                     && x.up().is_none_or(|p| {
                         p.kind() != "scoped_identifier" || p.child_by_field_name("name") == Some(x)
                     })
@@ -3781,7 +3885,8 @@ fn imported_root(f: &File, name: &str) -> Option<String> {
                     while let Some(ch) = first.named_child(0) {
                         first = ch;
                     }
-                    return Some(text(first, &f.src).to_string());
+                    out.entry(text(x, &f.src).to_string())
+                        .or_insert_with(|| text(first, &f.src).to_string());
                 }
                 let mut w = x.walk();
                 inner.extend(x.named_children(&mut w));
@@ -3791,7 +3896,7 @@ fn imported_root(f: &File, name: &str) -> Option<String> {
         let mut w = c.walk();
         stack.extend(c.named_children(&mut w));
     }
-    None
+    out
 }
 
 /// The one free function (not in an `impl` or `trait`) named `name` in `f`.
@@ -4326,12 +4431,11 @@ impl Cx<'_> {
                         parser
                             .set_language(&tree_sitter_rust::LANGUAGE.into())
                             .ok()?;
-                        let (src, tree) = parse_flat(&mut parser, src)?;
+                        let code = flat(&mut parser, rel, src)?;
                         let (krate, module, _, base) = crate_module(self.root, rel);
                         Some(Rc::new(File {
                             rel: rel.to_string(),
-                            src,
-                            tree,
+                            code,
                             krate,
                             module,
                             base,
@@ -5544,6 +5648,46 @@ fn a(c: Option<u8>, d: bool, e: bool) {\n\
             get("src/lib.rs:17"),
             Some(Verdict::This),
             "let t = Instant::now()"
+        );
+    }
+
+    /// `conn` has no written type, and `conn.execute(sql, [])` was read as `Cli::execute`.
+    #[test]
+    fn a_method_call_with_other_arguments_is_not_the_target() {
+        let files = [
+            CARGO,
+            (
+                "src/lib.rs",
+                "pub struct Cli;\nimpl Cli {\n    pub fn execute(self) {}\n}\nfn a() {\n    let conn = open();\n    conn.execute(\"DROP\", []);\n    conn.execute::<u8>(\n        1, // one\n    );\n    let c = open();\n    c.execute(\n        // none\n    );\n}\n",
+            ),
+        ];
+        let v = verdicts(&files, "src/lib.rs:3", "execute");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
+        assert_eq!(get("src/lib.rs:7"), Some(Verdict::Other), "two arguments");
+        assert_eq!(get("src/lib.rs:8"), Some(Verdict::Other), "turbofish, one");
+        assert_ne!(
+            get("src/lib.rs:12"),
+            Some(Verdict::Other),
+            "none, as declared"
+        );
+    }
+
+    #[test]
+    fn a_renamed_import_names_the_type_it_renames() {
+        let files = [
+            CARGO,
+            (
+                "src/lib.rs",
+                "pub struct Walk;\nimpl Walk {\n    pub fn new(p: u8) -> Walk { Walk }\n}\npub struct Sep;\nimpl Sep {\n    pub fn new(p: u8) -> Sep { Sep }\n}\nfn a() {\n    use crate::Sep as Separator;\n    Separator::new(1);\n}\nfn b() {\n    use crate::Walk as Tree;\n    Tree::new(1);\n}\n",
+            ),
+        ];
+        let v = verdicts(&files, "src/lib.rs:3", "new");
+        let get = |k: &str| v.iter().find(|(p, _)| p == k).map(|x| x.1);
+        assert_eq!(get("src/lib.rs:11"), Some(Verdict::Other), "another type");
+        assert_eq!(
+            get("src/lib.rs:15"),
+            Some(Verdict::This),
+            "the target's type"
         );
     }
 

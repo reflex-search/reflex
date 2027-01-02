@@ -699,7 +699,7 @@ impl Table {
                     .entry(p.clone())
                     .or_insert_with(|| self.parse(&mut parser, root, p));
                 match entry.as_deref() {
-                    Some((src, tree)) if *line > 0 => f(p, src, tree, *line),
+                    Some(c) if *line > 0 => f(p, &c.src, &c.tree, *line),
                     _ => default.clone(),
                 }
             })

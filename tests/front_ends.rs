@@ -258,6 +258,7 @@ fn core(op: Op, v: &Value) -> Value {
         | Op::Paths
         | Op::FindReferences
         | Op::ListLocations
+        | Op::Impact
         | Op::Dependencies
         | Op::Dependents
         | Op::TransitiveDependencies

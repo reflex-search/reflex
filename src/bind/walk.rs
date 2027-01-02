@@ -220,6 +220,8 @@ pub(crate) fn walk_tests(
     include_strings: bool,
 ) -> Result<Value> {
     use std::collections::{BTreeMap, HashMap, HashSet};
+    // The walk binds the same files function after function: parse each once.
+    let _trees = crate::bind::trees::keep_for_walk();
     let (at_path, at_line) = crate::bind::parse_at(at)?;
     let Some((spec, support)) = crate::bind::spec_for(root, &at_path)
         .and_then(|s| Some((s, crate::parity::walk(s.language())?)))
@@ -1826,7 +1828,7 @@ pub(crate) fn walk_text(data: &Value, json_hints: bool) -> String {
             out.push_str(&format!("  {path}: {}\n", lines.join(", ")));
         }
     }
-    if let Some(t) = tests {
+    if let Some(t) = tests.filter(|t| !t.is_empty()) {
         let chains = data["chains"].as_object();
         // With a `likely` list, only its tests keep their names: the names were 70–75 %
         // of the text, and each walk stays in the session's context for every later

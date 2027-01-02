@@ -20,6 +20,10 @@ rfx refs "run" --at src/a.rs:3
 # The tests that run it: its callers walked up to the tests, with each call's condition
 rfx refs "run" --at src/a.rs:3 --tests
 
+# Both at once: the uses outside tests, each with its caller, then the tests.
+# Takes the function's line or any line inside it; --json gives both full answers.
+rfx impact src/a.rs:3
+
 # Only the uses inside test functions
 rfx refs "builder" --tests
 

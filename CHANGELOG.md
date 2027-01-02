@@ -2,10 +2,26 @@
 
 ### Added
 
+- **`rfx impact PATH:LINE`** answers "what breaks if I change this?" in one command: the
+  uses of the function on that line (or around it), each with the function it is in, then
+  the tests that run it and the call chain from each. `--json` gives the two
+  `find_references` answers (`uses`, `tests`).
 - **`rfx setup` connects Reflex to your coding agents.** Claude Code gets the `reflex`
   plugin; Codex, Cursor, Gemini CLI and OpenCode get `rfx mcp` in their user settings.
   `rfx setup --dry-run` prints the steps. `rfx mcp --editor-workspace` searches the
   folder Cursor has open.
+
+### Fixed
+
+- **The tests walk is several times faster** (`rfx refs X --at path:line --tests`). It
+  parsed the same files again for every function it visited. On Reflex's own code
+  `classify` went from 56 s to 5 s and `slugify` from 69 s to 6 s; on ripgrep 15.2.0
+  `Override::matched` from 17 s to 7 s.
+- **Rust: a method call with the wrong number of arguments is no longer a use.**
+  `conn.execute(sql, [])`, on a receiver with no written type, was read as
+  `Cli::execute(self)`, and the walk listed tests that never run it.
+- **Rust: `Type::method` through `use a::Type as Other;` names `Type`.** It was
+  `possible`, and the walk followed it into tests that never run the function.
 
 ### Changed
 
