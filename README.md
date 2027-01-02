@@ -36,6 +36,8 @@ The walk reads source code; it runs nothing. It can miss tests, or list ones tha
 
 ```bash
 npm install -g reflex-search
+# or, with Homebrew
+brew install reflex-search/tap/rfx
 # or the native binary, into ~/.cargo/bin
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/reflex-search/reflex/releases/latest/download/reflex-search-installer.sh | sh
 # or: cargo install reflex-search

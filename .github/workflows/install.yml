@@ -1,0 +1,214 @@
+name: Install
+
+# Install rfx the ways the docs say to, on fresh machines, and run it
+# (scripts/check-install.sh).
+#
+# * After a release and weekly: what a visitor gets today.
+# * On a pull request: the installers and npm package that dist generates from the
+#   branch, which download the released binaries. cargo and brew have nothing to take
+#   from a branch, so they install the released version.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 9 * * 1'  # Mondays
+  # After a release reaches npm and the Homebrew tap.
+  workflow_run:
+    workflows: ["Publish Packages"]
+    types: [completed]
+  pull_request:
+    paths:
+      - .github/workflows/install.yml
+      - scripts/check-install.sh
+      - dist-workspace.toml
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_URL: https://github.com/reflex-search/reflex/releases/latest/download
+
+jobs:
+  latest:
+    name: Latest release
+    # Publish Packages also runs (and skips everything) for tag pushes and pull
+    # requests; only its run after the Release workflow publishes to npm.
+    if: |
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'workflow_run')
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.latest.outputs.version }}
+    steps:
+      - id: latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+      - name: Generate this branch's installers
+        if: github.event_name == 'pull_request'
+        run: |
+          curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.31.0/cargo-dist-installer.sh | sh
+          dist build --artifacts=global
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: github.event_name == 'pull_request'
+        with:
+          name: installers
+          if-no-files-found: error
+          path: |
+            target/distrib/reflex-search-installer.sh
+            target/distrib/reflex-search-installer.ps1
+            target/distrib/reflex-search-npm-package.tar.gz
+
+  native:
+    name: ${{ matrix.method }} (${{ matrix.os }})
+    needs: latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+        method: [installer, npm]
+        include:
+          # Compiles from source, so one per OS family.
+          - { os: ubuntu-latest, method: cargo }
+          - { os: macos-latest, method: cargo }
+          - { os: windows-latest, method: cargo }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        if: github.event_name == 'pull_request'
+        with:
+          name: installers
+          path: installers
+      - name: Shell installer
+        if: matrix.method == 'installer' && runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ -d installers ]; then
+            sh installers/reflex-search-installer.sh
+          else
+            curl --proto '=https' --tlsv1.2 -LsSf "$RELEASE_URL/reflex-search-installer.sh" | sh
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: PowerShell installer
+        if: matrix.method == 'installer' && runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Set-ExecutionPolicy Bypass -Scope Process -Force
+          if (Test-Path installers) { ./installers/reflex-search-installer.ps1 }
+          else { irm "$env:RELEASE_URL/reflex-search-installer.ps1" | iex }
+          "$env:USERPROFILE\.cargo\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: npm
+        if: matrix.method == 'npm'
+        shell: bash
+        run: |
+          if [ -d installers ]; then
+            npm install -g ./installers/reflex-search-npm-package.tar.gz
+          else
+            npm install -g reflex-search
+          fi
+      - name: cargo
+        if: matrix.method == 'cargo'
+        # Outside the checkout: its rust-toolchain.toml is not what a visitor has.
+        working-directory: ${{ runner.temp }}
+        run: cargo install reflex-search
+      - name: Check the install
+        shell: bash
+        run: scripts/check-install.sh "${{ needs.latest.outputs.version }}"
+
+  containers:
+    name: ${{ matrix.method }} (${{ matrix.image }})
+    needs: latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          # glibc 2.31: must get the musl binary. (Not debian:11: it is end of life
+          # and `apt-get install` fails there. node:24-bullseye covers it with npm.)
+          - ubuntu:20.04
+          - ubuntu:24.04
+          - rockylinux:9  # glibc 2.34: the oldest that gets the gnu binary
+          - amazonlinux:2023
+          - alpine:3
+        method: [installer]
+        include:
+          - { image: 'node:24-bullseye', method: npm }
+          - { image: 'node:24-bookworm', method: npm }
+          - { image: 'node:24-alpine', method: npm }
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        if: github.event_name == 'pull_request'
+        with:
+          name: installers
+          path: installers
+      - name: Install and check in ${{ matrix.image }}
+        env:
+          IMAGE: ${{ matrix.image }}
+          METHOD: ${{ matrix.method }}
+          VERSION: ${{ needs.latest.outputs.version }}
+        run: |
+          docker run --rm -i -v "$PWD:/src:ro" -e METHOD -e VERSION -e RELEASE_URL "$IMAGE" sh -eu <<'EOS'
+          if [ "$METHOD" = npm ]; then
+            if [ -d /src/installers ]; then
+              npm install -g /src/installers/reflex-search-npm-package.tar.gz
+            else
+              npm install -g reflex-search
+            fi
+            sh /src/scripts/check-install.sh "$VERSION"
+          else
+            # Only what a fresh image lacks to run the documented command.
+            if command -v apt-get >/dev/null; then
+              apt-get update -qq && apt-get install -y -qq curl ca-certificates xz-utils >/dev/null
+            elif command -v dnf >/dev/null; then
+              dnf install -y -q tar xz gzip >/dev/null
+            else
+              apk add -q curl
+            fi
+            if [ -d /src/installers ]; then
+              sh /src/installers/reflex-search-installer.sh
+            else
+              curl --proto '=https' --tlsv1.2 -LsSf "$RELEASE_URL/reflex-search-installer.sh" | sh
+            fi
+            # A new login shell: the installer must have put rfx on PATH.
+            sh -lc 'sh /src/scripts/check-install.sh "$VERSION"'
+          fi
+          EOS
+
+  brew:
+    name: brew (${{ matrix.os }})
+    needs: latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install and check
+        env:
+          VERSION: ${{ needs.latest.outputs.version }}
+        run: |
+          if ! curl -fsSL -o /dev/null https://raw.githubusercontent.com/reflex-search/homebrew-tap/HEAD/Formula/rfx.rb; then
+            echo "::warning::reflex-search/homebrew-tap has no Formula/rfx.rb yet: brew was not tested."
+            exit 0
+          fi
+          if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
+            eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          fi
+          brew install reflex-search/tap/rfx
+          scripts/check-install.sh "$VERSION"

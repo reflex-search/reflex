@@ -348,7 +348,7 @@ jobs:
           rm -f artifacts/*-dist-manifest.json
       # rfx-search-<target>[.exe] from each archive, then every file the release
       # needs: one archive and one binary per dist-workspace.toml target, both
-      # installers, an npm tarball with no links and the crate's version. The
+      # installers, the Homebrew formula, an npm tarball with no links and the crate's version. The
       # x86_64 Linux binaries must print that version.
       - name: Extract raw binaries from archives
         run: python3 scripts/release_assets.py extract artifacts
@@ -379,6 +379,7 @@ jobs:
             --notes-file "$RUNNER_TEMP/notes.txt" \
             rfx-* \
             *installer* \
+            rfx.rb \
             *-npm-package.tar.gz \
             *.tar.xz \
             *.zip

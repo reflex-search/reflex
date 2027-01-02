@@ -16,6 +16,7 @@ The raw binaries keep the names every release since v1.0.0 uploaded
 import io
 import json
 import platform
+import re
 import subprocess
 import sys
 import tarfile
@@ -27,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = "reflex-search"
 NPM_TARBALL = f"{PACKAGE}-npm-package.tar.gz"
 INSTALLERS = [f"{PACKAGE}-installer.sh", f"{PACKAGE}-installer.ps1"]
+FORMULA = "rfx.rb"  # `formula` in dist-workspace.toml; publish-packages.yml pushes it
 
 
 def targets():
@@ -80,6 +82,32 @@ def extract(dir):
     return errors
 
 
+def min_glibc():
+    with open(ROOT / "dist-workspace.toml", "rb") as f:
+        return tuple(int(n) for n in tomllib.load(f)["dist"]["min-glibc-version"]["*"].split("."))
+
+
+def check_glibc(binary):
+    """The installers trust min-glibc-version; a binary that needs more does not start."""
+    found = re.findall(rb"GLIBC_(\d+)\.(\d+)", binary.read_bytes())
+    need = max(((int(a), int(b)) for a, b in found), default=(0, 0))
+    allowed = min_glibc()
+    if need > allowed:
+        return [f"{binary.name} needs glibc {need[0]}.{need[1]}, but dist-workspace.toml "
+                f"min-glibc-version says {allowed[0]}.{allowed[1]}"]
+    return []
+
+
+def check_formula(formula):
+    """A url without its sha256 is a formula built without the archives."""
+    text = formula.read_text()
+    urls = len(re.findall(r'^\s*url "', text, re.M))
+    sums = len(re.findall(r'^\s*sha256 "[0-9a-f]{64}"', text, re.M))
+    if not urls or urls != sums:
+        return [f"{formula.name}: {urls} url lines and {sums} sha256 lines"]
+    return []
+
+
 def check_npm(tarball, want_version):
     """The registry refuses a tarball with links in it (3569b84, a6d0295)."""
     errors = []
@@ -121,6 +149,8 @@ def check(dir):
             if not path.is_file() or path.stat().st_size == 0:
                 errors.append(f"missing or empty {name}")
         binary = dir / binary_name(target)
+        if binary.is_file() and target.endswith("-linux-gnu"):
+            errors += check_glibc(binary)
         if binary.is_file() and runs_here(target):
             try:
                 out = subprocess.run([str(binary), "--version"], capture_output=True, text=True)
@@ -135,6 +165,10 @@ def check(dir):
         want.add(name)
         if not (dir / name).is_file():
             errors.append(f"missing {name}")
+    if (dir / FORMULA).is_file():
+        errors += check_formula(dir / FORMULA)
+    else:
+        errors.append(f"missing {FORMULA}")
     want.add(NPM_TARBALL)
     tarball = dir / NPM_TARBALL
     if tarball.is_file():
