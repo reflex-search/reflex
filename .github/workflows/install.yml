@@ -94,9 +94,8 @@ jobs:
       fail-fast: false
       matrix:
         image:
-          # Debian 11, glibc 2.31: must get the musl binary. Not `debian:11`: it is end
-          # of life and `apt-get install` fails on its security archive.
-          - buildpack-deps:bullseye
+          # glibc 2.31: must get the musl binary. (Not debian:11: it is end of life
+          # and `apt-get install` fails there. node:24-bullseye covers it with npm.)
           - ubuntu:20.04
           - ubuntu:24.04
           - rockylinux:9  # glibc 2.34: the oldest that gets the gnu binary
@@ -124,9 +123,7 @@ jobs:
             sh /src/scripts/check-install.sh "$VERSION"
           else
             # Only what a fresh image lacks to run the documented command.
-            if command -v curl >/dev/null && command -v xz >/dev/null; then
-              :
-            elif command -v apt-get >/dev/null; then
+            if command -v apt-get >/dev/null; then
               apt-get update -qq && apt-get install -y -qq curl ca-certificates xz-utils >/dev/null
             elif command -v dnf >/dev/null; then
               dnf install -y -q tar xz gzip >/dev/null
