@@ -37,8 +37,8 @@ KEYS_WORK = Path(os.environ.get("COMPILER_KEYS_WORK", "/scratch/cache/compiler-k
 CHECKS = {
     "reflex": [["--lib", "--bins"], ["--lib", "--bins", "--profile", "test"]],
     "ripgrep": [["--workspace", "--lib", "--bins"], ["--workspace", "--lib", "--bins", "--profile", "test"]],
-    "tokio": [["-p", "tokio", "--lib", "--features", "full"],
-              ["-p", "tokio", "--lib", "--features", "full", "--profile", "test"]],
+    "tokio": [["--manifest-path", "tokio/Cargo.toml", "--lib", "--features", "full"],
+              ["--manifest-path", "tokio/Cargo.toml", "--lib", "--features", "full", "--profile", "test"]],
     "delta": [["--bins"], ["--bins", "--profile", "test"]],
 }
 
@@ -57,9 +57,8 @@ def scratch_copy(repo: str, src: Path) -> Path:
     dest = KEYS_WORK / repo
     if dest.exists():
         shutil.rmtree(dest)
-    dest.mkdir(parents=True)
-    subprocess.run(["rsync", "-a", "--exclude", ".git", "--exclude", ".reflex", "--exclude", "target",
-                    f"{src}/", f"{dest}/"], check=True)
+    shutil.copytree(src, dest, symlinks=True, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns(".git", ".reflex", "target"))
     return dest
 
 

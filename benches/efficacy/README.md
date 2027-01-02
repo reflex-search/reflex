@@ -283,6 +283,21 @@ python3 holdout_keys.py --out tasks/at_holdout_1.json
 python3 score_at.py --sessions tasks/at_holdout_1.json -v
 ```
 
+## Tool comparison (`tools_bench.py`)
+
+Plain Claude Code against rfx, CodeGraph, codebase-memory-mcp and Graphify, each in its
+documented default setup and its own home folder. Tasks: find (`investigate`), call path
+(`trace`, keys from `trace_keys.py`: the stack a test run records), `impact-wide` and
+`tests`. Bills an API key (`BENCH_ANTHROPIC_API_KEY`), never the subscription.
+
+```bash
+cargo build --release && mkdir -p corpus   # corpus/tokio, corpus/click at the pins in repos.md
+python3 tools_bench.py setup
+python3 tools_bench.py run --budget 25
+python3 tools_bench.py score
+python3 tools_bench.py usage
+```
+
 ## File layout
 
 ```

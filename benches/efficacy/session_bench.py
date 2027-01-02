@@ -503,6 +503,8 @@ def generate_impact_wide(repos: list[str], n: int, skip: int, keys: list[str]) -
             qs = saved[repo][skip : skip + n]
         else:
             tree = ck.scratch_copy(repo, runner.CORPUS_REPOS[repo])
+            if ck.cargo_errors(repo, tree):  # also writes the dep-info `candidates` reads
+                raise SystemExit(f"{repo}: the corpus does not build; no compiler keys")
             qs = ik.questions(repo, tree, scope, n, skip)
         steps = [{"kind": "impact-wide", "prompt": impact_prompt(q["name"], q["where"], scope),
                   "expected": q["sites"], "dontcare": q["dontcare"], "key": q} for q in qs]
@@ -619,6 +621,8 @@ def grade_tests(step: dict, ans, tree: Path, repo: str) -> float:
                     if p not in ignored} | {w.rsplit(":", 1)[0] for w in want}
     else:
         compiled = ck.compiled_files(repo, ck.KEYS_WORK / repo)
+        if not compiled:  # every answer would be dropped and score 0
+            raise SystemExit(f"{repo}: no build under {ck.KEYS_WORK}; compiler_keys.cargo_errors first")
     test_def = re.compile(r"^func\s+Test\w*\s*\(" if go else r"\bfn\s+\w+")
     got = set()
     for a in ans if isinstance(ans, list) else []:
@@ -893,10 +897,7 @@ def fresh_copy(repo: str, dest: Path) -> None:
     src = runner.CORPUS_REPOS[repo]
     if dest.exists():
         shutil.rmtree(dest)
-    dest.mkdir(parents=True)
-    subprocess.run(
-        ["rsync", "-a", "--exclude", ".git", "--exclude", ".reflex", f"{src}/", f"{dest}/"], check=True
-    )
+    shutil.copytree(src, dest, symlinks=True, ignore=shutil.ignore_patterns(".git", ".reflex"))
     git = ["git", "-C", str(dest), "-c", "user.email=b@example.com", "-c", "user.name=bench"]
     subprocess.run(git + ["init", "-q"], check=True)
     subprocess.run(git + ["add", "-A"], check=True)
@@ -1127,6 +1128,8 @@ def grade(step: dict, ans, tree: Path, scope: str) -> float:
         return 1.0 if ans == len(rg(tree, *step["oracle"])) else 0.0
     if kind == "refs_count":
         return 1.0 if ans == len(code_refs(tree, step["name"], scope)) else 0.0
+    if kind == "trace":
+        return name_f1(ans, step["expected"])
     if kind == "tests":
         repo = next(r for r, sc in SCOPES.items() if sc == scope)
         return grade_tests(step, ans, tree, repo)
@@ -1203,6 +1206,7 @@ def score(args) -> None:
             "lsp_calls": calls["LSP"],
             "toolsearch": calls["ToolSearch"], "raw": raw, "weighted": weighted, "cost": cost,
             "accuracy": statistics.mean(scores),
+            "seconds": round(sum(r.get("duration_ms", 0) for r in results) / 1000),
         })
     if not rows:
         sys.exit(f"no transcripts under {root}")
@@ -1217,12 +1221,12 @@ def score(args) -> None:
     for r in rows:
         by[(r["arm"], r["session"])].append(r)
     print(f"{len(rows)} sessions ({sum(not r['complete'] for r in rows)} incomplete) -> {out_csv}\n")
-    print(f"{'arm':<8}{'sessions':>9}{'turns':>7}{'calls':>7}{'reflex':>7}{'grep':>6}{'lsp':>5}{'raw tok':>10}{'weighted':>10}{'cost $':>8}{'acc':>6}")
+    print(f"{'arm':<8}{'sessions':>9}{'turns':>7}{'calls':>7}{'reflex':>7}{'grep':>6}{'lsp':>5}{'raw tok':>10}{'weighted':>10}{'cost $':>8}{'acc':>6}{'sec':>6}")
     for arm in arms:
         rs = [r for r in rows if r["arm"] == arm]
         med = lambda k: statistics.median(r[k] for r in rs)  # noqa: E731
         print(f"{arm:<8}{len(rs):>9}{med('turns'):>7.0f}{med('tool_calls'):>7.0f}{med('reflex_calls'):>7.0f}{med('grep_calls'):>6.0f}{med('lsp_calls'):>5.0f}"
-              f"{med('raw'):>10.0f}{med('weighted'):>10.0f}{med('cost'):>8.3f}{statistics.mean(r['accuracy'] for r in rs):>6.3f}")
+              f"{med('raw'):>10.0f}{med('weighted'):>10.0f}{med('cost'):>8.3f}{statistics.mean(r['accuracy'] for r in rs):>6.3f}{med('seconds'):>6.0f}")
     print("\nratio vs A (median over sessions of per-session medians):")
     for arm in arms[1:]:
         line = [arm]

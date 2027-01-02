@@ -36,7 +36,7 @@ MARK = "@@REFLEX_TESTS_PROBE@@"
 TEST_ARGS = {
     "reflex": ["--lib", "--bins"],
     "ripgrep": ["--workspace", "--lib", "--bins"],
-    "tokio": ["-p", "tokio", "--lib", "--features", "full"],
+    "tokio": ["--manifest-path", "tokio/Cargo.toml", "--lib", "--features", "full"],
     "delta": ["--bins"],
 }
 RUNNING = re.compile(r"^\s*Running unittests \S+ \((\S+)\)")
