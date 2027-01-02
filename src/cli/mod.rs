@@ -32,6 +32,7 @@ mod misc;
 mod pulse;
 mod query;
 mod serve;
+mod setup;
 pub use serve::QUERY_PARAMS as SERVE_QUERY_PARAMS;
 #[cfg(test)]
 pub(crate) use serve::{check_query as check_serve_query, routes as serve_routes};
@@ -522,7 +523,34 @@ pub enum Command {
     ///     }
     ///   }
     /// }
-    Mcp,
+    ///
+    /// `rfx setup` registers it for you.
+    Mcp {
+        /// Search the folder the editor has open (WORKSPACE_FOLDER_PATHS, set by
+        /// Cursor), not the directory the server was started in
+        #[arg(long)]
+        editor_workspace: bool,
+    },
+
+    /// Connect Reflex to your coding agents
+    ///
+    /// Claude Code gets the `reflex` plugin. Codex, Cursor, Gemini CLI and OpenCode
+    /// get the `rfx mcp` server in their user configuration, so every project has it.
+    /// A `reflex` entry that is already there is replaced. Safe to run again.
+    ///
+    /// Examples:
+    ///   rfx setup                  # every agent found on this machine
+    ///   rfx setup claude codex     # only these
+    ///   rfx setup --dry-run        # print what it would do
+    Setup {
+        /// Agents to set up (default: every one found)
+        #[arg(value_enum)]
+        agents: Vec<setup::Agent>,
+
+        /// Print what would be run and written; change nothing
+        #[arg(long)]
+        dry_run: bool,
+    },
 
     /// Analyze codebase structure and dependencies
     ///
@@ -1673,7 +1701,10 @@ impl Cli {
                 debounce,
                 quiet,
             }) => watch::handle_watch(path, debounce, quiet),
-            Some(Command::Mcp) => misc::handle_mcp(no_update),
+            Some(Command::Mcp { editor_workspace }) => {
+                misc::handle_mcp(no_update, editor_workspace)
+            }
+            Some(Command::Setup { agents, dry_run }) => setup::handle_setup(agents, dry_run),
             Some(Command::Analyze {
                 circular,
                 hotspots,
