@@ -273,9 +273,49 @@ pub(super) fn handle_list_files(
 }
 
 /// Handle the `mcp` subcommand
-pub(super) fn handle_mcp(no_update: bool) -> Result<()> {
+pub(super) fn handle_mcp(no_update: bool, editor_workspace: bool) -> Result<()> {
     log::info!("Starting MCP server");
-    crate::mcp::run_mcp_server(no_update)
+    let root = if editor_workspace {
+        editor_root(
+            crate::env_vars::WORKSPACE_FOLDER_PATHS.get_os(),
+            super::command_root()?,
+            crate::semantic::config::user_home_dir(),
+        )?
+    } else {
+        std::path::PathBuf::from(".")
+    };
+    crate::mcp::run_mcp_server(&root, no_update)
+}
+
+/// The folder an editor has open: `named` (its first directory, comma-separated when
+/// there are several), else `cwd`. The home directory or `/` is refused: the first
+/// tool call would index all of it.
+fn editor_root(
+    named: Option<std::ffi::OsString>,
+    cwd: std::path::PathBuf,
+    home: Option<std::path::PathBuf>,
+) -> Result<std::path::PathBuf> {
+    use std::path::PathBuf;
+    if let Some(named) = named {
+        let whole = PathBuf::from(&named);
+        if whole.is_dir() {
+            return Ok(whole);
+        }
+        if let Some(first) = named
+            .into_string()
+            .ok()
+            .and_then(|list| list.split(',').map(PathBuf::from).find(|p| p.is_dir()))
+        {
+            return Ok(first);
+        }
+    }
+    if cwd.parent().is_none() || home.is_some_and(|home| home == cwd) {
+        anyhow::bail!(
+            "the editor named no workspace (WORKSPACE_FOLDER_PATHS) and started the server in {}; not indexing it. Open a folder, or set up this server in the project's own MCP config",
+            cwd.display()
+        );
+    }
+    Ok(cwd)
 }
 
 /// Handle the `context` command
@@ -334,4 +374,24 @@ pub(super) fn handle_context(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod editor_root_tests {
+    use super::editor_root;
+
+    #[test]
+    fn named_folder_wins_and_home_is_refused() {
+        let a = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let (a, home) = (a.path().to_path_buf(), home.path().to_path_buf());
+        let list = format!("{},{}", a.display(), home.display());
+        for named in [a.display().to_string(), list] {
+            let root = editor_root(Some(named.into()), home.clone(), Some(home.clone()));
+            assert_eq!(root.unwrap(), a);
+        }
+        assert_eq!(editor_root(None, a.clone(), Some(home.clone())).unwrap(), a);
+        assert!(editor_root(None, home.clone(), Some(home.clone())).is_err());
+        assert!(editor_root(Some("".into()), "/".into(), None).is_err());
+    }
 }

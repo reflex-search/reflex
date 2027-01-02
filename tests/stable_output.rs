@@ -318,6 +318,7 @@ const NOT_RUN: &[(&str, &str)] = &[
     ("watch", "runs until stopped"),
     ("mcp", "a server: its tools run in MCP_CASES"),
     ("ask", "asks an LLM"),
+    ("setup", "configures the coding agents of this machine"),
     ("llm config", "edits the LLM settings"),
     ("llm status", "reports the LLM settings of this machine"),
     ("snapshot", "run by snapshots_print_the_same_bytes"),

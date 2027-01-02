@@ -6,6 +6,10 @@
   uses of the function on that line (or around it), each with the function it is in, then
   the tests that run it and the call chain from each. `--json` gives the two
   `find_references` answers (`uses`, `tests`).
+- **`rfx setup` connects Reflex to your coding agents.** Claude Code gets the `reflex`
+  plugin; Codex, Cursor, Gemini CLI and OpenCode get `rfx mcp` in their user settings.
+  `rfx setup --dry-run` prints the steps. `rfx mcp --editor-workspace` searches the
+  folder Cursor has open.
 
 ### Fixed
 
