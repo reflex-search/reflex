@@ -7,6 +7,10 @@
 - **CI installs the published release on fresh macOS, Linux and Windows machines**
   (shell and PowerShell installers, npm, cargo, brew) and runs it, after each release
   and weekly.
+- **`rfx setup` connects Reflex to your coding agents.** Claude Code gets the `reflex`
+  plugin; Codex, Cursor, Gemini CLI and OpenCode get `rfx mcp` in their user settings.
+  `rfx setup --dry-run` prints the steps. `rfx mcp --editor-workspace` searches the
+  folder Cursor has open.
 
 ### Changed
 

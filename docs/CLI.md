@@ -145,6 +145,30 @@ binary (2.4.0 and later).
 
 **Setup note:** run `rfx` commands from your project root directory. The index keeps itself out of git: `.reflex/.gitignore` ignores everything in `.reflex/`. To share the project settings, `git add -f .reflex/config.toml`.
 
+## Agent setup
+
+`rfx setup` connects Reflex to the coding agents on this machine, once for every project:
+
+| Agent | What `rfx setup` does |
+| --- | --- |
+| `claude` | `claude plugin marketplace add reflex-search/reflex`, `claude plugin install reflex@reflex` |
+| `codex` | `codex mcp add reflex -- rfx mcp` |
+| `gemini` | `gemini mcp add -s user reflex rfx mcp` |
+| `opencode` | `opencode mcp add reflex -- rfx mcp` |
+| `cursor` | adds `reflex` to `~/.cursor/mcp.json`, running `rfx mcp --editor-workspace` |
+
+With no agent named, it sets up each one it finds. It replaces a `reflex` entry that is
+already there, so it is safe to run again. `--dry-run` prints the steps and changes
+nothing. To remove it, use the agent's own command (`claude plugin uninstall
+reflex@reflex`, `codex mcp remove reflex`, ...).
+
+Gemini CLI turns user MCP servers off in a folder it does not trust.
+
+Cursor starts a user-level server outside the project. `--editor-workspace` makes
+`rfx mcp` search the folder Cursor names in `WORKSPACE_FOLDER_PATHS` (the first, when
+there are several). With no name and a server started in the home directory or `/`, it
+stops instead of indexing all of it.
+
 ## MCP server by hand
 
 With Claude Code:
