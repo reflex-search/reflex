@@ -197,16 +197,14 @@ failed Zola build still exits 0.
 
 ## 🐛 Open bugs
 
-- **The tests walk is slow on this repository** (2027-01-01, 2.8.4, release build):
-  `rfx refs NAME --at FILE:LINE --tests` took 17 s on ripgrep's `Override::matched`,
-  33–57 s here on `normalize`, `classify` and `slugify`, over 100 s on `levenshtein`,
-  and 2–3 min on `parsers/rust.rs:416 extract_symbols`. Blocks the launch demo
-  (`reflex-marketing-plan.md`, `rfx impact`).
-- **The tests walk binds `conn.execute(..)` to `Cli::execute`** (2027-01-01, 2.8.4): a
-  receiver from `open_meta_db` has no written type, and the `execute` hub still lists
-  such uses in tests, so `classify` (`pulse/extract/roles.rs:84`) names
-  `test_validate_missing_schema_table`, which never reaches it. On ripgrep 15.2.0
-  `Override::matched` likewise names `test_context_separator`.
+- **The tests walk still takes seconds on large call graphs** (2027-01-02): after
+  keeping parsed files, `classify` takes 5 s, `levenshtein` and `extract_symbols` had
+  36–46 s before the argument-count fix. What is left: `rust::bind` walks every tree
+  again at each function (`file_returns`, `collect_defs`), and each search lexes its
+  files again (`mcp::file_regions`).
+- **`fixture().resolve()` is `possible`** (2027-01-02): a free function's return type
+  is not read, so the walk follows another `fn resolve` into tests that never run it
+  (3 of 21 for `classify`, `pulse/extract/roles.rs:84`).
 - **`use super::Item;` reaches no file** (2026-12-14, `fix/import-resolution`, which
   made `crate::Item` reach the crate root). At the top of a file it names the parent
   module's file (`a.rs`, `a/mod.rs`, `lib.rs`); inside `mod tests { }` it names the
