@@ -497,6 +497,12 @@ pub const HOME: Var = var(
     Value::Text,
     "The home directory, after `REFLEX_HOME`.",
 );
+pub const WORKSPACE_FOLDER_PATHS: Var = var(
+    "WORKSPACE_FOLDER_PATHS",
+    Kind::Standard,
+    Value::Text,
+    "The folder an editor has open (set by Cursor); `rfx mcp --editor-workspace` searches it.",
+);
 pub const USERPROFILE: Var = var(
     "USERPROFILE",
     Kind::Standard,
@@ -553,6 +559,7 @@ pub const VARS: &[Var] = &[
     TERM_PROGRAM,
     COLORFGBG,
     HOME,
+    WORKSPACE_FOLDER_PATHS,
     USERPROFILE,
     GO_TREE,
     PULSE_PY_REPO,

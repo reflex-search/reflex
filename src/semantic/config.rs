@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 /// vars (and `REFLEX_HOME` for an explicit override) before falling back to
 /// the OS-native lookup so test code can point us at a temp directory on
 /// every platform.
-fn user_home_dir() -> Option<PathBuf> {
+pub(crate) fn user_home_dir() -> Option<PathBuf> {
     use crate::env_vars::{HOME, HOME_DIR, USERPROFILE};
     for var in [HOME_DIR, HOME, USERPROFILE] {
         if let Some(val) = var.get_os()

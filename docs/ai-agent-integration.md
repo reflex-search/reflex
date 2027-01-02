@@ -12,6 +12,9 @@ common problems. The last section covers the CLI `--json` mode for scripts.
 
 ---
 
+> `rfx setup` runs the plugin steps above for Claude Code, and registers the MCP server
+> with Codex, Cursor, Gemini CLI and OpenCode ([details](CLI.md#agent-setup)).
+
 ## Prerequisites
 
 - [Claude Code](https://claude.ai/code) installed, with the `claude` command on your `PATH`
