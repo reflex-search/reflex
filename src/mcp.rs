@@ -3519,7 +3519,7 @@ fn handle_notification(method: &str, _params: Option<Value>) {
 /// Run the MCP server on stdio.
 /// `rfx mcp`: every tool that reads the index updates a stale one first, unless
 /// `no_update`.
-pub fn run_mcp_server(no_update: bool) -> Result<()> {
+pub fn run_mcp_server(root: &Path, no_update: bool) -> Result<()> {
     let stdin = io::stdin();
     #[expect(
         clippy::disallowed_methods,
@@ -3535,7 +3535,7 @@ pub fn run_mcp_server(no_update: bool) -> Result<()> {
         stdin.lock(),
         stdout.lock(),
         listing,
-        Path::new("."),
+        root,
         (!no_update).then(UpdateOptions::server),
     )
 }

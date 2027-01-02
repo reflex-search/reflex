@@ -75,6 +75,7 @@ Defined by other tools; Reflex reads each as they do.
 | `TERM_PROGRAM` | text | Interactive mode reads the terminal's features from it. |
 | `COLORFGBG` | text | Interactive mode picks a light or dark theme from it. |
 | `HOME` | text | The home directory, after `REFLEX_HOME`. |
+| `WORKSPACE_FOLDER_PATHS` | text | The folder an editor has open (set by Cursor); `rfx mcp --editor-workspace` searches it. |
 | `USERPROFILE` | text | The home directory on Windows, after `REFLEX_HOME` and `HOME`. |
 
 ## Ignored tests

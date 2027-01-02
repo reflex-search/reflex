@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+### Added
+
+- **`rfx setup` connects Reflex to your coding agents.** Claude Code gets the `reflex`
+  plugin; Codex, Cursor, Gemini CLI and OpenCode get `rfx mcp` in their user settings.
+  `rfx setup --dry-run` prints the steps. `rfx mcp --editor-workspace` searches the
+  folder Cursor has open.
+
 ### Changed
 
 - **A path outside the index is refused by every command and tool that takes one.**

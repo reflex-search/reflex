@@ -171,6 +171,7 @@ rfx analyze --hotspots           # Find most-imported files
 
 **Other:**
 ```bash
+rfx setup                        # Connect Claude Code (plugin), Codex, Cursor, Gemini CLI, OpenCode (MCP); --dry-run
 rfx serve --port 7878            # HTTP API server
 rfx mcp                          # Start MCP server on stdio (for AI coding assistants)
 ```

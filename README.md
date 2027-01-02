@@ -53,14 +53,15 @@ rfx deps src/config.rs --reverse         # what imports this file
 
 The index builds and updates itself.
 
-## Use it from Claude Code
+## Connect your coding agent
 
 ```bash
-claude plugin marketplace add reflex-search/reflex
-claude plugin install reflex@reflex
+rfx setup                  # every agent found on this machine
+rfx setup claude codex     # or name them: claude, codex, cursor, gemini, opencode
+rfx setup --dry-run        # see what it would do first
 ```
 
-The plugin needs `rfx` on your `PATH`. It teaches the agent to run `rfx` in the shell. Other agents can use the MCP server, `rfx mcp` ([setup](docs/ai-agent-integration.md)).
+Claude Code gets the `reflex` plugin, which teaches the agent to run `rfx` in the shell. Codex, Cursor, Gemini CLI and OpenCode get the MCP server, `rfx mcp`, in their user settings. ([By hand](docs/ai-agent-integration.md))
 
 ## Measured, including where we lose
 
