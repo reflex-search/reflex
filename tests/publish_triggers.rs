@@ -5,8 +5,8 @@
 //! does not send (a tag push, `workflow_run` from one). Four release fixes were trigger
 //! bugs found only at a release. This test plays each story as GitHub sends it, reads the
 //! real workflow, evaluates its `on:` filters and every `if:`, runs the bash steps that set
-//! outputs (the tag and prerelease checks), and counts the steps that run `cargo publish`
-//! and `npm publish`.
+//! outputs (the tag and prerelease checks), and counts the steps that run `cargo publish`,
+//! `npm publish` and the Homebrew tap push.
 //!
 //! What GitHub does, learned from those fixes, is written into the stories and the rules:
 //! - The Release workflow creates the release with `GITHUB_TOKEN`, so no `release` event
@@ -410,7 +410,11 @@ fn run_workflow(doc: &Yaml, e: &Event) -> Vec<(String, &'static str)> {
             let Some(script) = step["run"].as_str() else {
                 continue; // an action (`uses:`): checkout, setup, auth
             };
-            for (needle, registry) in [("cargo publish", "crates.io"), ("npm publish", "npm")] {
+            for (needle, registry) in [
+                ("cargo publish", "crates.io"),
+                ("npm publish", "npm"),
+                ("git -C tap push", "homebrew"),
+            ] {
                 if script.contains(needle) {
                     published.push((job_name.clone(), registry));
                 }
@@ -610,7 +614,12 @@ fn problems(publish_yml: &str) -> Vec<String> {
                     .push(format!("{job} on {}", e.name));
             }
         }
-        for (registry, want) in [("crates.io", want_crates), ("npm", want_npm)] {
+        // The tap takes the same release asset path as npm.
+        for (registry, want) in [
+            ("crates.io", want_crates),
+            ("npm", want_npm),
+            ("homebrew", want_npm),
+        ] {
             let got = ran.get(registry).cloned().unwrap_or_default();
             if got.len() != want {
                 out.push(format!(
@@ -661,18 +670,20 @@ fn the_release_workflow_creates_the_release_with_github_token() {
 #[test]
 fn each_past_publish_bug_is_caught() {
     let yml = read(PUBLISH);
-    let put_back = |from: &str, to: &str| -> String {
+    let put_back_in = |jobs: usize, from: &str, to: &str| -> String {
         assert_eq!(
             yml.matches(from).count(),
-            1,
+            jobs,
             "{PUBLISH} changed: update this mutation ({from:?})"
         );
-        yml.replacen(from, to, 1)
+        yml.replace(from, to)
     };
+    let put_back = |from: &str, to: &str| put_back_in(1, from, to);
     let bugs = [
         (
-            "3b416fe: the npm job runs after a pull request's Release run",
-            put_back(
+            "3b416fe: the npm and Homebrew jobs run after a pull request's Release run",
+            put_back_in(
+                2,
                 "&&\n        github.event.workflow_run.event == 'push')",
                 ")",
             ),

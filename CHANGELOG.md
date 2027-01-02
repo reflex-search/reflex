@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Added
+
+- **Homebrew formula.** A release now builds `rfx.rb` and pushes it to
+  `reflex-search/homebrew-tap` (`brew install reflex-search/tap/rfx`), once the tap and
+  its token exist.
+- **CI installs the published release on fresh macOS, Linux and Windows machines**
+  (shell and PowerShell installers, npm, cargo, brew) and runs it, after each release
+  and weekly.
+
 ### Changed
 
 - **A path outside the index is refused by every command and tool that takes one.**
@@ -71,6 +80,10 @@
   computes) is no setting. On rich, `Control.home` lists 38 tests instead of 351.
 
 ### Fixed
+
+- **The installers and the npm package gave Debian 11 and Ubuntu 20.04 a binary that
+  does not start** (`GLIBC_2.34 not found`). They took the `-linux-gnu` build from glibc
+  2.31 up; it needs 2.34. Below that they now take the static musl build.
 
 - **The import graph reads how a TypeScript or JavaScript project is set up.** These
   imports were listed as `external`, so nothing said that a link was missing. In Airflow's
