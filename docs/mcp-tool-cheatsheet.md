@@ -311,7 +311,7 @@ which avoids repeating JSON keys per match. The flat rows still repeat `path` an
 ### Reflex vs built-in grep/glob (measured)
 
 Newest first. Cost is API-equivalent, Reflex ÷ built-in Grep/Glob. Tables:
-[README](../README.md#measured-efficiency-ab-vs-built-in-ai-search).
+[BENCHMARKS.md](BENCHMARKS.md#agent-cost-and-accuracy).
 
 - **Which tests run a function (2.4.0, Sonnet 5.5, 12 languages):** with the `reflex`
   plugin, 0.58–0.96× the cost in 11 languages (Ruby 1.03×), and more accurate in 9.
