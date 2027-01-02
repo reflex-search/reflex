@@ -220,6 +220,8 @@ pub(crate) fn walk_tests(
     include_strings: bool,
 ) -> Result<Value> {
     use std::collections::{BTreeMap, HashMap, HashSet};
+    // The walk binds the same files function after function: parse each once.
+    let _trees = crate::bind::trees::keep_for_walk();
     let (at_path, at_line) = crate::bind::parse_at(at)?;
     let Some((spec, support)) = crate::bind::spec_for(root, &at_path)
         .and_then(|s| Some((s, crate::parity::walk(s.language())?)))

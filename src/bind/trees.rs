@@ -13,18 +13,27 @@
 
 use super::up::Indexed;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock};
 
 /// A parsed file: the text the tree was parsed from (Rust's parse rewrites item macros
 /// to spaces first) and its tree.
-pub(crate) type Parsed = Arc<(String, Indexed)>;
+pub(crate) type Parsed = Arc<Code>;
+
+pub(crate) struct Code {
+    pub src: String,
+    pub tree: Indexed,
+    /// `rust::imported_root`: each name a `use` line imports → its path's first segment.
+    pub imports: OnceLock<HashMap<String, String>>,
+}
 
 /// Which parse made a tree: the same bytes give another tree under another parse.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Kind {
     /// `rust::parse_items`: item-level brace macros opened.
     RustItems,
+    /// `rust::parse_flat`: expression macros opened too.
+    RustFlat,
     /// `Table::parse` by the table of a language (`Language as u8`): the grammar
     /// follows the language and the path.
     Table(u8),
@@ -39,6 +48,12 @@ const TREE_PER_BYTE: usize = 34;
 /// the median measured (8–16).
 const CAP_BYTES: usize = (TREE_PER_BYTE + 12) * (2 << 20);
 
+/// The cap while a tests walk runs: the trees of about 12 MiB of text. A walk binds
+/// the same files at every function it visits, and an LRU smaller than the files it
+/// goes round is no cache: without it, one walk on Reflex's own code parsed for 45 of
+/// its 56 s (2.8.4, 2027-01-02).
+const WALK_CAP_BYTES: usize = (TREE_PER_BYTE + 12) * (12 << 20);
+
 /// What a kept file can take: its tree, and the index of the tree that climbs build
 /// once they add up (`up::Indexed::index_bytes`, 48 B a node), counted before it is
 /// built. Counting the text alone held up to ~30 MiB of indexes beyond the cap.
@@ -46,11 +61,36 @@ const CAP_BYTES: usize = (TREE_PER_BYTE + 12) * (2 << 20);
 /// and a session that asked about the same files again parsed them again: RSS
 /// 113 → 137 MiB over 800 `find_references` calls on tokio, each round 15 % slower.
 fn cost(p: &Parsed) -> usize {
-    p.0.len() * TREE_PER_BYTE + p.1.index_bytes()
+    p.src.len() * TREE_PER_BYTE + p.tree.index_bytes()
 }
 
 static ON: AtomicBool = AtomicBool::new(false);
+static WALKS: AtomicUsize = AtomicUsize::new(0);
 static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(Mutex::default);
+
+/// Keeps parsed files, under the larger cap, until it drops.
+pub(crate) struct Walk;
+
+pub(crate) fn keep_for_walk() -> Walk {
+    WALKS.fetch_add(1, Ordering::SeqCst);
+    lock().cap = WALK_CAP_BYTES;
+    Walk
+}
+
+impl Drop for Walk {
+    fn drop(&mut self) {
+        let mut c = lock();
+        if WALKS.fetch_sub(1, Ordering::SeqCst) > 1 {
+            return;
+        }
+        if ON.load(Ordering::Relaxed) {
+            c.cap = CAP_BYTES;
+            c.trim();
+        } else {
+            *c = Cache::default();
+        }
+    }
+}
 
 /// Keep parsed files across calls (`rfx mcp`), or stop and drop the ones kept.
 pub fn keep_parsed_files(on: bool) {
@@ -68,8 +108,15 @@ pub(crate) fn parsed(
     src: String,
     parse: impl FnOnce(String) -> Option<(String, Indexed)>,
 ) -> Option<Parsed> {
-    if !ON.load(Ordering::Relaxed) {
-        return parse(src).map(Arc::new);
+    let code = |(src, tree)| {
+        Arc::new(Code {
+            src,
+            tree,
+            imports: OnceLock::new(),
+        })
+    };
+    if !ON.load(Ordering::Relaxed) && WALKS.load(Ordering::SeqCst) == 0 {
+        return parse(src).map(code);
     }
     let key = Key {
         kind,
@@ -79,7 +126,7 @@ pub(crate) fn parsed(
     if let Some(p) = lock().get(&key) {
         return Some(p);
     }
-    let p = Arc::new(parse(src)?);
+    let p = code(parse(src)?);
     lock().put(key, p.clone());
     Some(p)
 }
@@ -142,6 +189,10 @@ impl Cache {
         }
         self.order.insert(self.tick, key);
         self.bytes += size;
+        self.trim();
+    }
+
+    fn trim(&mut self) {
         while self.bytes > self.cap
             && let Some((_, k)) = self.order.pop_first()
         {
@@ -161,6 +212,15 @@ mod tests {
         let mut p = tree_sitter::Parser::new();
         p.set_language(&tree_sitter_rust::LANGUAGE.into()).unwrap();
         (src.to_string(), p.parse_indexed(src).unwrap())
+    }
+
+    fn code(src: &str) -> Parsed {
+        let (src, tree) = tree(src);
+        Arc::new(Code {
+            src,
+            tree,
+            imports: OnceLock::new(),
+        })
     }
 
     fn key(path: &str, n: u8) -> Key {
@@ -207,15 +267,15 @@ mod tests {
     #[test]
     fn the_least_recently_used_tree_goes_first_past_the_cap() {
         let src = "fn f() { g(1) }\n".repeat(20);
-        let one = cost(&Arc::new(tree(&src)));
+        let one = cost(&code(&src));
         let mut c = Cache {
             cap: 2 * one + one / 2,
             ..Cache::default()
         };
-        c.put(key("a", 1), Arc::new(tree(&src)));
-        c.put(key("b", 2), Arc::new(tree(&src)));
+        c.put(key("a", 1), code(&src));
+        c.put(key("b", 2), code(&src));
         assert!(c.get(&key("a", 1)).is_some());
-        c.put(key("c", 3), Arc::new(tree(&src)));
+        c.put(key("c", 3), code(&src));
         assert!(c.get(&key("b", 2)).is_none(), "b was used least recently");
         assert!(c.get(&key("a", 1)).is_some());
         assert!(c.get(&key("c", 3)).is_some());
@@ -228,10 +288,10 @@ mod tests {
     #[test]
     fn a_tree_counts_its_index_before_it_is_built() {
         let src = "fn f() { g(1) }\n".repeat(20);
-        let p = Arc::new(tree(&src));
+        let p = code(&src);
         let mut c = Cache::default();
         c.put(key("a", 1), p.clone());
-        let index = crate::bind::up::build_index(&p.1);
+        let index = crate::bind::up::build_index(&p.tree);
         assert!(index > 0);
         assert_eq!(c.bytes, src.len() * TREE_PER_BYTE + index);
     }

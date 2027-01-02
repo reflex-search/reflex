@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+### Fixed
+
+- **The tests walk is several times faster** (`rfx refs X --at path:line --tests`). It
+  parsed the same files again for every function it visited. On Reflex's own code
+  `classify` went from 56 s to 5 s and `slugify` from 69 s to 6 s; on ripgrep 15.2.0
+  `Override::matched` from 17 s to 7 s.
+- **Rust: a method call with the wrong number of arguments is no longer a use.**
+  `conn.execute(sql, [])`, on a receiver with no written type, was read as
+  `Cli::execute(self)`, and the walk listed tests that never run it.
+- **Rust: `Type::method` through `use a::Type as Other;` names `Type`.** It was
+  `possible`, and the walk followed it into tests that never run the function.
+
 ### Changed
 
 - **A path outside the index is refused by every command and tool that takes one.**
