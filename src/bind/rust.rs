@@ -1364,7 +1364,7 @@ pub fn fn_params(root: &Path, path: &str, line: usize) -> Option<(bool, Vec<Stri
             "parameter" => out.push(
                 p.child_by_field_name("pattern")
                     .filter(|x| x.kind() == "identifier")
-                    .map_or("_".to_string(), |x| text(x, &src).to_string()),
+                    .map_or("_".to_string(), |x| text(x, src).to_string()),
             ),
             _ => {}
         }
@@ -1399,7 +1399,7 @@ pub fn impl_of(root: &Path, path: &str, line: usize) -> Option<String> {
                 return Some(String::new());
             }
             let ty = owner.child_by_field_name("type")?;
-            let t = text(ty, &src);
+            let t = text(ty, src);
             return Some(t.split('<').next().unwrap_or(t).trim().to_string());
         }
         cur = n.up();
@@ -1568,10 +1568,10 @@ pub fn bound_names(root: &Path, path: &str, line: usize) -> HashSet<String> {
         match n.kind() {
             "parameter" | "let_declaration" | "let_condition" | "for_expression" | "match_arm" => {
                 if let Some(p) = n.child_by_field_name("pattern") {
-                    names(p, &src, &mut out);
+                    names(p, src, &mut out);
                 }
             }
-            "closure_parameters" => names(n, &src, &mut out),
+            "closure_parameters" => names(n, src, &mut out),
             _ => {}
         }
         let mut c = n.walk();
